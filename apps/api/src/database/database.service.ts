@@ -1,0 +1,67 @@
+import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { requestContext } from '../common/request-context/request-context.js';
+import * as schema from './schema.js';
+
+export type Database = NodePgDatabase<typeof schema>;
+export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/** Who a transaction runs for. Defaults to the current request context. */
+export interface TenantScope {
+  workspaceId?: string;
+  userId?: string;
+}
+
+export function createDatabase(pool: Pool): Database {
+  return drizzle({ client: pool, schema, casing: 'snake_case' });
+}
+
+/**
+ * Runs `fn` in one transaction with the tenant scope set for row-level security (D36).
+ * `set_config(..., true)` is `SET LOCAL`: the values vanish at commit/rollback, so a pooled
+ * connection (PgBouncer transaction mode) never carries one workspace's scope into another request.
+ * Without a workspace, tenant tables return no rows and reject writes (fail closed).
+ */
+export async function runScoped<T>(
+  db: Database,
+  scope: TenantScope,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.workspace_id', ${scope.workspaceId ?? ''}, true),
+                 set_config('app.user_id', ${scope.userId ?? ''}, true)`,
+    );
+    return fn(tx);
+  });
+}
+
+@Injectable()
+export class DatabaseService implements OnApplicationShutdown {
+  private readonly pool: Pool;
+  /** Unscoped access: only for tables without row-level security. Tenant data goes through `transaction`. */
+  readonly db: Database;
+
+  constructor(@Inject(ENV) env: Env) {
+    this.pool = new Pool({ connectionString: env.DATABASE_URL, max: env.DATABASE_POOL_MAX });
+    this.db = createDatabase(this.pool);
+  }
+
+  /** Transaction scoped to `scope`, or to the current request's user and workspace. */
+  transaction<T>(fn: (tx: Tx) => Promise<T>, scope?: TenantScope): Promise<T> {
+    const context = requestContext.get();
+    return runScoped(
+      this.db,
+      scope ?? { workspaceId: context?.workspaceId, userId: context?.userId },
+      fn,
+    );
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.pool.end();
+  }
+}

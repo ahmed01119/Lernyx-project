@@ -1,7 +1,7 @@
 # Lernyx — Requirements & Design Document
 
 > Living document: updated after every agreed decision.
-> Status: **Approved — implementation in progress. M0.1 done (awaiting review); next: M0.2.**
+> Status: **Approved — implementation in progress. M0.1 and M0.2 done (M0.2 awaiting review); next: M0.3.**
 > Last updated: 2026-12-07
 
 ---
@@ -83,6 +83,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D59 | Hosting & source control | **DigitalOcean (Frankfurt)** + **Cloudflare**; **GitHub** + GitHub Actions | 2026-12-07 |
 | D60 | Lint tooling | **ESLint** (flat config, typescript-eslint, angular-eslint), one root config; replaces the oxlint default from the NestJS scaffold because Windows Application Control blocks its unsigned native binary | 2026-12-07 |
 | D61 | Platform name | **Lernyx** — written in Latin letters in both Arabic and English UI; no other education product found with this exact name (similar: Lernx, Lernix AI) | 2026-12-07 |
+| D62 | Database roles | Two roles: schema owner for migrations, restricted `edu_app` (no BYPASSRLS, owns nothing) for the API and worker; tenant scope via `set_config(..., true)` per transaction (section 8.5) | 2026-12-07 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -446,6 +447,57 @@ erDiagram
 - **C6** Attendance/grade corrections tracked via `audit_logs`, not dedicated tables.
 - **C7** Live classes reuse `class_sessions` (delivery mode `LIVE`).
 - **C8** Gift codes reuse `access_codes`.
+
+### 8.5 Database Implementation (M0.2)
+
+**Two database roles**
+- **Schema owner** (`DATABASE_MIGRATION_URL`): runs migrations only.
+- **`edu_app`** (`DATABASE_URL`): the role the API and the worker connect as. It is `NOSUPERUSER NOBYPASSRLS` and owns no tables, so row-level security always applies to it.
+- Migration `0000` creates `edu_app` without login. Each environment gives it a password: locally `infra/postgres/init`, in production the managed database console.
+
+**Migrations**
+- Location: `apps/api/drizzle/`.
+- `pnpm db:generate` creates a migration from the Drizzle schema. Each migration is then reviewed and extended by hand with what Drizzle cannot express: RLS policies, partitioning, grants and triggers.
+- `pnpm db:migrate` applies migrations as the owner. After applying, it creates the monthly partitions 12 months ahead, so every deploy keeps partitions current.
+
+**Tenant scope**
+- `DatabaseService.transaction(fn)` opens a transaction and sets `app.workspace_id` / `app.user_id` with `set_config(..., true)`, which is equivalent to `SET LOCAL`.
+- The values come from the request context (AsyncLocalStorage). Worker jobs pass the scope explicitly.
+- The values end with the transaction, which keeps them safe with PgBouncer in transaction mode.
+- Policies read the scope through `app_current_workspace_id()`. When no workspace is set, tenant tables return nothing and reject writes (fail closed).
+
+**Rules for every tenant table**
+- Enable and force RLS.
+- Add a policy per operation, restricted to `edu_app`.
+- Grant only the privileges the app needs.
+
+**Partitioned tables**
+- Privileges are granted on the parent table only. Partitions cannot be queried directly, so the parent's policies cannot be bypassed.
+
+**Helpers from migration `0000`**
+- `set_updated_at()`: trigger that maintains `updated_at`.
+- `ensure_monthly_partitions(table, months_ahead)`.
+
+**`audit_logs`**
+- Partitioned by month on `occurred_at`, with primary key `(occurred_at, id)`.
+- Append-only: the app has SELECT and INSERT only.
+- Written in the same transaction as the change it records, through `AuditLogWriter`. It captures:
+  - actor
+  - request id
+  - IP address
+  - user agent
+  - before/after JSONB
+- `workspace_id` is NULL for platform-level actions. Workspace staff see only their own workspace's rows. Super Admin read access is designed in M0.5.
+- Actor and entity ids are deliberately not foreign keys: audit rows must outlive anonymised users and archived records.
+
+**Guard tests**
+- Integration tests run on real PostgreSQL 18 (Testcontainers) as `edu_app`. They prove:
+  - cross-workspace reads return nothing;
+  - forged writes are rejected;
+  - append-only is enforced;
+  - partitions cannot be read directly;
+  - the scope does not leak across pooled connections.
+- A convention test fails if any table with a `workspace_id` column is missing enabled and forced RLS.
 
 ## 9. API Design (approved: D52)
 
@@ -822,7 +874,7 @@ Scalability: see 11.5 and 11.8.
 | Step | Contents | Needs |
 |---|---|---|
 | M0.1 | Monorepo scaffold (pnpm, `apps/api` NestJS, `apps/web` Angular, `packages/shared`), lint/format, Docker Compose (PostgreSQL, Redis), CI pipeline | Done 2026-12-07 |
-| M0.2 | Database foundation: Drizzle, migrations, conventions (UUIDv7, timestamps), request context + RLS plumbing, `audit_logs` | — |
+| M0.2 | Database foundation: Drizzle, migrations, conventions (UUIDv7, timestamps), request context + RLS plumbing, `audit_logs` | Done 2026-12-07 (see 8.5) |
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | WhatsApp Business API for real sending |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | — |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | — |

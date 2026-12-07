@@ -1,0 +1,3 @@
+// Every Drizzle table, collected for the query builder and for `drizzle-kit generate`.
+// Each module owns its tables in `modules/<module>/infrastructure/*.schema.ts`.
+export * from '../modules/admin/infrastructure/audit-log.schema.js';

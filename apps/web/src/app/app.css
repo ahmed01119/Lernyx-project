@@ -1,0 +1,7 @@
+.placeholder {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-family: system-ui, sans-serif;
+}

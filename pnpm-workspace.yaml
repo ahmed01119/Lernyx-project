@@ -8,3 +8,7 @@ allowBuilds:
   esbuild: false
   lmdb: false
   msgpackr-extract: false
+  # Optional native speed-ups pulled in by Testcontainers (docker-modem); not needed.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

@@ -174,7 +174,24 @@ export const userSessions = pgTable(
   ],
 );
 
+/**
+ * Super Admins (D51 AU3). Created only from the command line (`pnpm admin:create`), which also
+ * generates the TOTP key; there is no endpoint that grants admin rights or changes the key.
+ */
+export const platformAdmins = pgTable('platform_admins', {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  // Base32 TOTP key, encrypted with DATA_ENCRYPTION_KEY (SecretBox).
+  totpSecret: text().notNull(),
+  // Last accepted 30-second step: a code is never accepted twice.
+  totpLastStep: integer(),
+  disabledAt: timestamptz(),
+  ...timestamps,
+});
+
 export type UserRow = typeof users.$inferSelect;
+export type PlatformAdminRow = typeof platformAdmins.$inferSelect;
 export type OtpRow = typeof otpCodes.$inferSelect;
 export type DeviceRow = typeof userDevices.$inferSelect;
 export type SessionRow = typeof userSessions.$inferSelect;

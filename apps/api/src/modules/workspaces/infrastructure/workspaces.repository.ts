@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
-import { auditLogs } from '../../admin/infrastructure/audit-log.schema.js';
 import {
   type InvitationRow,
   type MemberRow,
@@ -358,50 +371,80 @@ export class WorkspacesRepository {
     return new Map(rows.map((r) => [r.userId, r.id]));
   }
 
-  async staffActivity(
+  // ---- Platform administration (Super Admin scope: row-level security shows every workspace) ----
+
+  async adminListWorkspaces(
     tx: Tx,
-    actorUserIds: string[],
+    filter: { status?: WorkspaceRow['status']; q?: string; ownerUserId?: string },
     limit: number,
-    // Exact timestamp text (microseconds), as returned in `cursorTime`.
-    before?: { occurredAt: string; id: string },
-  ) {
-    if (actorUserIds.length === 0) return [];
+    cursor?: string,
+  ): Promise<WorkspaceRow[]> {
+    const pattern = filter.q ? `%${filter.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : undefined;
     return tx
-      .select({
-        id: auditLogs.id,
-        occurredAt: auditLogs.occurredAt,
-        cursorTime: sql<string>`${auditLogs.occurredAt}::text`,
-        actorUserId: auditLogs.actorUserId,
-        action: auditLogs.action,
-        entityType: auditLogs.entityType,
-        entityId: auditLogs.entityId,
-      })
-      .from(auditLogs)
+      .select()
+      .from(workspaces)
       .where(
         and(
-          inArray(auditLogs.actorUserId, actorUserIds),
-          before
+          isNull(workspaces.deletedAt),
+          filter.status ? eq(workspaces.status, filter.status) : undefined,
+          pattern || filter.ownerUserId
             ? or(
-                sql`${auditLogs.occurredAt} < ${before.occurredAt}::timestamptz`,
-                and(
-                  sql`${auditLogs.occurredAt} = ${before.occurredAt}::timestamptz`,
-                  lt(auditLogs.id, before.id),
-                ),
+                pattern ? ilike(workspaces.name, pattern) : undefined,
+                pattern ? ilike(workspaces.slug, pattern) : undefined,
+                filter.ownerUserId ? eq(workspaces.ownerUserId, filter.ownerUserId) : undefined,
               )
             : undefined,
+          cursor ? lt(workspaces.id, cursor) : undefined,
         ),
       )
-      .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
+      .orderBy(desc(workspaces.id))
       .limit(limit);
   }
 
-  /** Action counts per actor and action since `since`. */
-  async actionCounts(tx: Tx, actorUserIds: string[], since: Date) {
-    if (actorUserIds.length === 0) return [];
+  async setWorkspaceStatus(
+    tx: Tx,
+    id: string,
+    patch: Partial<
+      Pick<WorkspaceRow, 'status' | 'reviewedAt' | 'reviewedByUserId' | 'rejectionReason'>
+    >,
+  ): Promise<WorkspaceRow> {
+    const [row] = await tx.update(workspaces).set(patch).where(eq(workspaces.id, id)).returning();
+    return row;
+  }
+
+  async countWorkspacesByStatus(tx: Tx) {
     return tx
-      .select({ actorUserId: auditLogs.actorUserId, action: auditLogs.action, value: count() })
-      .from(auditLogs)
-      .where(and(inArray(auditLogs.actorUserId, actorUserIds), gte(auditLogs.occurredAt, since)))
-      .groupBy(auditLogs.actorUserId, auditLogs.action);
+      .select({ status: workspaces.status, value: count() })
+      .from(workspaces)
+      .where(isNull(workspaces.deletedAt))
+      .groupBy(workspaces.status);
+  }
+
+  /** Active non-owner members; across all workspaces in Super Admin scope. */
+  async countStaff(tx: Tx, workspaceId?: string): Promise<number> {
+    const [row] = await tx
+      .select({ value: count() })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.isOwner, false),
+          eq(workspaceMembers.status, 'ACTIVE'),
+          workspaceId ? eq(workspaceMembers.workspaceId, workspaceId) : undefined,
+        ),
+      );
+    return row.value;
+  }
+
+  async countActiveStudents(tx: Tx, workspaceId?: string): Promise<number> {
+    const [row] = await tx
+      .select({ value: count() })
+      .from(workspaceStudents)
+      .where(
+        and(
+          eq(workspaceStudents.status, 'ACTIVE'),
+          workspaceId ? eq(workspaceStudents.workspaceId, workspaceId) : undefined,
+        ),
+      );
+    return row.value;
   }
 }

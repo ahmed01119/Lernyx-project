@@ -19,7 +19,8 @@
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "db:migrate": "pnpm --filter api db:migrate",
-    "db:generate": "pnpm --filter api db:generate"
+    "db:generate": "pnpm --filter api db:generate",
+    "admin:create": "pnpm --filter api admin:create"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

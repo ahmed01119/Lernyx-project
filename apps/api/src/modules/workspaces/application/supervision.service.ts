@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { ActivityEntry, DeviceSummary, StaffOverviewEntry } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService } from '../../../database/database.service.js';
+import { AuditLogReader } from '../../admin/infrastructure/audit-log.reader.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js';
@@ -20,6 +21,7 @@ export class SupervisionService {
     private readonly database: DatabaseService,
     private readonly repo: WorkspacesRepository,
     private readonly accounts: AccountDirectory,
+    private readonly auditLog: AuditLogReader,
   ) {}
 
   async activity(query: {
@@ -34,18 +36,16 @@ export class SupervisionService {
         actorIds = actorIds.filter((userId) => staff.get(userId) === query.memberId);
         if (actorIds.length === 0) throw new AppError('MEMBER_NOT_FOUND', HttpStatus.NOT_FOUND);
       }
-      const rows = await this.repo.staffActivity(
+      const { rows: page, nextCursor } = await this.auditLog.page(
         tx,
-        actorIds,
-        query.limit + 1,
-        decodeCursor(query.cursor),
+        { actorUserIds: actorIds },
+        query.limit,
+        query.cursor,
       );
-      const page = rows.slice(0, query.limit);
       const names = await this.accounts.findMany(
         tx,
         page.flatMap((r) => (r.actorUserId ? [r.actorUserId] : [])),
       );
-      const last = page.at(-1);
       return {
         data: page.map((r) => ({
           id: r.id,
@@ -56,8 +56,7 @@ export class SupervisionService {
           entityType: r.entityType,
           entityId: r.entityId,
         })),
-        nextCursor:
-          rows.length > query.limit && last ? encodeCursor(last.cursorTime, last.id) : null,
+        nextCursor,
       };
     });
   }
@@ -67,14 +66,14 @@ export class SupervisionService {
       const members = (await this.repo.listActiveMembers(tx)).filter((m) => !m.isOwner);
       const userIds = members.map((m) => m.userId);
       const now = Date.now();
-      const counts30 = await this.repo.actionCounts(tx, userIds, new Date(now - 30 * DAY_MS));
+      const counts30 = await this.auditLog.actionCounts(tx, userIds, new Date(now - 30 * DAY_MS));
       const roleIds = await this.repo.memberRoleIds(
         tx,
         members.map((m) => m.id),
       );
       const roles = await this.repo.listRoles(tx);
       const accounts = await this.accounts.findMany(tx, userIds);
-      const counts7 = await this.repo.actionCounts(tx, userIds, new Date(now - 7 * DAY_MS));
+      const counts7 = await this.auditLog.actionCounts(tx, userIds, new Date(now - 7 * DAY_MS));
       const roleNames = new Map(roles.map((r) => [r.id, r.name]));
 
       return members.map((m) => {
@@ -138,22 +137,4 @@ export class StudentDevicesService {
 
 function sum(rows: { value: number }[]): number {
   return rows.reduce((total, r) => total + r.value, 0);
-}
-
-function encodeCursor(occurredAt: string, id: string): string {
-  return Buffer.from(`${occurredAt}|${id}`).toString('base64url');
-}
-
-// PostgreSQL timestamptz text, e.g. 2026-12-15 10:00:00.123456+00
-const CURSOR_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
-
-function decodeCursor(cursor: string | undefined): { occurredAt: string; id: string } | undefined {
-  if (!cursor) return undefined;
-  const [iso, id] = Buffer.from(cursor, 'base64url').toString().split('|');
-  if (!iso || !id || !CURSOR_TIME.test(iso) || !/^[0-9a-f-]{36}$/.test(id)) {
-    throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
-      errors: [{ field: 'cursor', code: 'INVALID' }],
-    });
-  }
-  return { occurredAt: iso, id };
 }

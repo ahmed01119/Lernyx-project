@@ -6,3 +6,5 @@ export * from './auth/identifier.js';
 export * from './auth/auth.schemas.js';
 export * from './workspaces/permissions.js';
 export * from './workspaces/workspace.schemas.js';
+export * from './admin/admin.schemas.js';
+export * from './admin/admin-workspaces.schemas.js';

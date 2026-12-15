@@ -12,6 +12,7 @@ export default defineConfig({
       REDIS_URL: 'redis://127.0.0.1:1',
       JWT_SECRET: 'e2e-test-jwt-secret-0123456789abcdef',
       OTP_PEPPER: 'e2e-test-otp-pepper-0123456789abcdef',
+      DATA_ENCRYPTION_KEY: 'e2e-test-data-key-0123456789abcdef',
     },
   },
 });

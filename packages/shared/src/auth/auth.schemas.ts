@@ -112,7 +112,7 @@ export interface CurrentUser {
   phoneVerified: boolean;
   emailVerified: boolean;
   locale: 'ar' | 'en';
-  roles: ('STUDENT' | 'TEACHER' | 'ASSISTANT')[];
+  roles: ('STUDENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN')[];
 }
 
 export type AuthResult =

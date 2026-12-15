@@ -5,6 +5,7 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   JWT_SECRET: 'x'.repeat(32),
   OTP_PEPPER: 'y'.repeat(32),
+  DATA_ENCRYPTION_KEY: 'k'.repeat(32),
 };
 
 describe('parseEnv', () => {

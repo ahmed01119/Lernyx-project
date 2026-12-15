@@ -144,10 +144,7 @@
       "compositePrimaryKeys": {
         "audit_logs_occurred_at_id_pk": {
           "name": "audit_logs_occurred_at_id_pk",
-          "columns": [
-            "occurred_at",
-            "id"
-          ]
+          "columns": ["occurred_at", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -265,12 +262,8 @@
           "name": "otp_codes_user_id_users_id_fk",
           "tableFrom": "otp_codes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -312,12 +305,8 @@
           "name": "student_profiles_user_id_users_id_fk",
           "tableFrom": "student_profiles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -394,12 +383,8 @@
           "name": "user_consents_user_id_users_id_fk",
           "tableFrom": "user_consents",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -525,12 +510,8 @@
           "name": "user_devices_user_id_users_id_fk",
           "tableFrom": "user_devices",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -538,12 +519,8 @@
           "name": "user_devices_removed_by_user_id_users_id_fk",
           "tableFrom": "user_devices",
           "tableTo": "users",
-          "columnsFrom": [
-            "removed_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["removed_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -667,12 +644,8 @@
           "name": "user_sessions_user_id_users_id_fk",
           "tableFrom": "user_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -680,12 +653,8 @@
           "name": "user_sessions_device_id_user_devices_id_fk",
           "tableFrom": "user_sessions",
           "tableTo": "user_devices",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["device_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -978,12 +947,8 @@
           "name": "workspace_invitations_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_invitations",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -991,12 +956,8 @@
           "name": "workspace_invitations_invited_by_user_id_users_id_fk",
           "tableFrom": "workspace_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "invited_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1004,12 +965,8 @@
           "name": "workspace_invitations_accepted_by_user_id_users_id_fk",
           "tableFrom": "workspace_invitations",
           "tableTo": "users",
-          "columnsFrom": [
-            "accepted_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["accepted_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1087,12 +1044,8 @@
           "name": "workspace_member_roles_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_member_roles",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1100,12 +1053,8 @@
           "name": "workspace_member_roles_member_id_workspace_members_id_fk",
           "tableFrom": "workspace_member_roles",
           "tableTo": "workspace_members",
-          "columnsFrom": [
-            "member_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1113,12 +1062,8 @@
           "name": "workspace_member_roles_role_id_workspace_roles_id_fk",
           "tableFrom": "workspace_member_roles",
           "tableTo": "workspace_roles",
-          "columnsFrom": [
-            "role_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["role_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1126,10 +1071,7 @@
       "compositePrimaryKeys": {
         "workspace_member_roles_member_id_role_id_pk": {
           "name": "workspace_member_roles_member_id_role_id_pk",
-          "columns": [
-            "member_id",
-            "role_id"
-          ]
+          "columns": ["member_id", "role_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1253,12 +1195,8 @@
           "name": "workspace_members_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_members",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1266,12 +1204,8 @@
           "name": "workspace_members_user_id_users_id_fk",
           "tableFrom": "workspace_members",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1367,12 +1301,8 @@
           "name": "workspace_roles_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_roles",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1512,12 +1442,8 @@
           "name": "workspace_students_workspace_id_workspaces_id_fk",
           "tableFrom": "workspace_students",
           "tableTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1525,12 +1451,8 @@
           "name": "workspace_students_student_user_id_users_id_fk",
           "tableFrom": "workspace_students",
           "tableTo": "users",
-          "columnsFrom": [
-            "student_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1720,12 +1642,8 @@
           "name": "workspaces_owner_user_id_users_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -1733,12 +1651,8 @@
           "name": "workspaces_reviewed_by_user_id_users_id_fk",
           "tableFrom": "workspaces",
           "tableTo": "users",
-          "columnsFrom": [
-            "reviewed_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reviewed_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1754,118 +1668,67 @@
     "public.audit_actor_type": {
       "name": "audit_actor_type",
       "schema": "public",
-      "values": [
-        "USER",
-        "PLATFORM_ADMIN",
-        "SYSTEM"
-      ]
+      "values": ["USER", "PLATFORM_ADMIN", "SYSTEM"]
     },
     "public.consent_document": {
       "name": "consent_document",
       "schema": "public",
-      "values": [
-        "TERMS",
-        "PRIVACY"
-      ]
+      "values": ["TERMS", "PRIVACY"]
     },
     "public.device_platform": {
       "name": "device_platform",
       "schema": "public",
-      "values": [
-        "WEB",
-        "ANDROID",
-        "IOS"
-      ]
+      "values": ["WEB", "ANDROID", "IOS"]
     },
     "public.locale": {
       "name": "locale",
       "schema": "public",
-      "values": [
-        "ar",
-        "en"
-      ]
+      "values": ["ar", "en"]
     },
     "public.otp_channel": {
       "name": "otp_channel",
       "schema": "public",
-      "values": [
-        "WHATSAPP",
-        "EMAIL"
-      ]
+      "values": ["WHATSAPP", "EMAIL"]
     },
     "public.otp_purpose": {
       "name": "otp_purpose",
       "schema": "public",
-      "values": [
-        "VERIFY_ACCOUNT",
-        "NEW_DEVICE",
-        "PASSWORD_RESET",
-        "ADD_IDENTIFIER"
-      ]
+      "values": ["VERIFY_ACCOUNT", "NEW_DEVICE", "PASSWORD_RESET", "ADD_IDENTIFIER"]
     },
     "public.session_revoke_reason": {
       "name": "session_revoke_reason",
       "schema": "public",
-      "values": [
-        "LOGOUT",
-        "REUSE_DETECTED",
-        "PASSWORD_RESET",
-        "DEVICE_REMOVED"
-      ]
+      "values": ["LOGOUT", "REUSE_DETECTED", "PASSWORD_RESET", "DEVICE_REMOVED"]
     },
     "public.user_status": {
       "name": "user_status",
       "schema": "public",
-      "values": [
-        "PENDING_VERIFICATION",
-        "ACTIVE",
-        "SUSPENDED"
-      ]
+      "values": ["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED"]
     },
     "public.invitation_status": {
       "name": "invitation_status",
       "schema": "public",
-      "values": [
-        "PENDING",
-        "ACCEPTED",
-        "DECLINED",
-        "REVOKED"
-      ]
+      "values": ["PENDING", "ACCEPTED", "DECLINED", "REVOKED"]
     },
     "public.member_status": {
       "name": "member_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "REMOVED"
-      ]
+      "values": ["ACTIVE", "REMOVED"]
     },
     "public.workspace_status": {
       "name": "workspace_status",
       "schema": "public",
-      "values": [
-        "PENDING_APPROVAL",
-        "ACTIVE",
-        "REJECTED",
-        "SUSPENDED"
-      ]
+      "values": ["PENDING_APPROVAL", "ACTIVE", "REJECTED", "SUSPENDED"]
     },
     "public.workspace_student_status": {
       "name": "workspace_student_status",
       "schema": "public",
-      "values": [
-        "ACTIVE",
-        "REMOVED",
-        "BANNED"
-      ]
+      "values": ["ACTIVE", "REMOVED", "BANNED"]
     },
     "public.workspace_type": {
       "name": "workspace_type",
       "schema": "public",
-      "values": [
-        "TEACHER",
-        "CENTER"
-      ]
+      "values": ["TEACHER", "CENTER"]
     }
   },
   "schemas": {},

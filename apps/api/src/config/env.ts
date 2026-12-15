@@ -21,6 +21,8 @@ const envSchema = z
     JWT_SECRET: z.string().min(32),
     // Secret mixed into OTP hashes, so a leaked database does not reveal codes.
     OTP_PEPPER: z.string().min(32),
+    // Encrypts secrets stored in the database (Super Admin TOTP keys). Changing it makes them unreadable.
+    DATA_ENCRYPTION_KEY: z.string().min(32),
     // `Secure` flag on auth cookies. Only false for local development over http.
     COOKIE_SECURE: booleanString.default(true),
 

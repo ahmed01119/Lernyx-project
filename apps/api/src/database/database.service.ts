@@ -16,6 +16,8 @@ export interface TenantScope {
   userId?: string;
   /** Verified email; set only to read the invitations sent to it. */
   userEmail?: string;
+  /** Super Admin: row-level security lets every workspace through (only after AdminGuard). */
+  platformAdmin?: boolean;
 }
 
 export function createDatabase(pool: Pool): Database {
@@ -37,7 +39,8 @@ export async function runScoped<T>(
     await tx.execute(
       sql`select set_config('app.workspace_id', ${scope.workspaceId ?? ''}, true),
                  set_config('app.user_id', ${scope.userId ?? ''}, true),
-                 set_config('app.user_email', ${scope.userEmail ?? ''}, true)`,
+                 set_config('app.user_email', ${scope.userEmail ?? ''}, true),
+                 set_config('app.platform_admin', ${scope.platformAdmin ? 'on' : ''}, true)`,
     );
     return fn(tx);
   });
@@ -59,7 +62,11 @@ export class DatabaseService implements OnApplicationShutdown {
     const context = requestContext.get();
     return runScoped(
       this.db,
-      scope ?? { workspaceId: context?.workspaceId, userId: context?.userId },
+      scope ?? {
+        workspaceId: context?.workspaceId,
+        userId: context?.userId,
+        platformAdmin: context?.platformAdmin,
+      },
       fn,
     );
   }

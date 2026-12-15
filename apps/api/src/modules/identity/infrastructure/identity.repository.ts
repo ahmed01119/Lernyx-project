@@ -4,6 +4,7 @@ import type { Identifier } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import {
   otpCodes,
+  platformAdmins,
   studentProfiles,
   userConsents,
   userDevices,
@@ -11,6 +12,7 @@ import {
   userSessions,
   type DeviceRow,
   type OtpRow,
+  type PlatformAdminRow,
   type SessionRow,
   type UserRow,
 } from './identity.schema.js';
@@ -136,6 +138,59 @@ export class IdentityRepository {
   async findUsersByIds(tx: Tx, ids: string[]): Promise<UserRow[]> {
     if (ids.length === 0) return [];
     return tx.select().from(users).where(inArray(users.id, ids));
+  }
+
+  /** Platform-wide account numbers for the Super Admin dashboard. */
+  async countUsers(tx: Tx, since: Date) {
+    const [row] = await tx
+      .select({
+        total: count(),
+        recent: sql<number>`count(*) filter (where ${users.createdAt} >= ${since})::int`,
+      })
+      .from(users)
+      .where(isNull(users.deletedAt));
+    const [students] = await tx.select({ value: count() }).from(studentProfiles);
+    return { total: row.total, newSince: row.recent, students: students.value };
+  }
+
+  // ---- Platform admins ----
+
+  async findPlatformAdmin(tx: Tx, userId: string): Promise<PlatformAdminRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(platformAdmins)
+      .where(and(eq(platformAdmins.userId, userId), isNull(platformAdmins.disabledAt)));
+    return row;
+  }
+
+  async isPlatformAdmin(tx: Tx, userId: string): Promise<boolean> {
+    return (await this.findPlatformAdmin(tx, userId)) !== undefined;
+  }
+
+  /** Records a used TOTP step; false if an equal or later step was already used (replay or race). */
+  async claimTotpStep(tx: Tx, userId: string, step: number): Promise<boolean> {
+    const claimed = await tx
+      .update(platformAdmins)
+      .set({ totpLastStep: step })
+      .where(
+        and(
+          eq(platformAdmins.userId, userId),
+          sql`(${platformAdmins.totpLastStep} is null or ${platformAdmins.totpLastStep} < ${step})`,
+        ),
+      )
+      .returning({ userId: platformAdmins.userId });
+    return claimed.length > 0;
+  }
+
+  /** Creates or re-keys a Super Admin (command line only). */
+  async upsertPlatformAdmin(tx: Tx, userId: string, encryptedSecret: string): Promise<void> {
+    await tx
+      .insert(platformAdmins)
+      .values({ userId, totpSecret: encryptedSecret })
+      .onConflictDoUpdate({
+        target: platformAdmins.userId,
+        set: { totpSecret: encryptedSecret, totpLastStep: null, disabledAt: null },
+      });
   }
 
   // ---- One-time codes ----

@@ -47,6 +47,15 @@ export const ERROR_CODES = [
   'INVITATION_EMAIL_MISMATCH',
   'STUDENT_NOT_FOUND',
   'DEVICE_NOT_FOUND',
+  // Platform administration (M0.5)
+  'ADMIN_MFA_REQUIRED',
+  'ADMIN_MFA_INVALID',
+  'WORKSPACE_STATUS_CONFLICT',
+  'PLAN_NOT_FOUND',
+  'PLAN_LIMIT_REACHED',
+  'SUBSCRIPTION_INACTIVE',
+  'TAXONOMY_ITEM_NOT_FOUND',
+  'GRADE_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

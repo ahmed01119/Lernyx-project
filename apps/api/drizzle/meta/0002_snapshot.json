@@ -144,10 +144,7 @@
       "compositePrimaryKeys": {
         "audit_logs_occurred_at_id_pk": {
           "name": "audit_logs_occurred_at_id_pk",
-          "columns": [
-            "occurred_at",
-            "id"
-          ]
+          "columns": ["occurred_at", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -265,12 +262,8 @@
           "name": "otp_codes_user_id_users_id_fk",
           "tableFrom": "otp_codes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -312,12 +305,8 @@
           "name": "student_profiles_user_id_users_id_fk",
           "tableFrom": "student_profiles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -394,12 +383,8 @@
           "name": "user_consents_user_id_users_id_fk",
           "tableFrom": "user_consents",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -525,12 +510,8 @@
           "name": "user_devices_user_id_users_id_fk",
           "tableFrom": "user_devices",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -538,12 +519,8 @@
           "name": "user_devices_removed_by_user_id_users_id_fk",
           "tableFrom": "user_devices",
           "tableTo": "users",
-          "columnsFrom": [
-            "removed_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["removed_by_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -667,12 +644,8 @@
           "name": "user_sessions_user_id_users_id_fk",
           "tableFrom": "user_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -680,12 +653,8 @@
           "name": "user_sessions_device_id_user_devices_id_fk",
           "tableFrom": "user_sessions",
           "tableTo": "user_devices",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["device_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -831,73 +800,42 @@
     "public.audit_actor_type": {
       "name": "audit_actor_type",
       "schema": "public",
-      "values": [
-        "USER",
-        "PLATFORM_ADMIN",
-        "SYSTEM"
-      ]
+      "values": ["USER", "PLATFORM_ADMIN", "SYSTEM"]
     },
     "public.consent_document": {
       "name": "consent_document",
       "schema": "public",
-      "values": [
-        "TERMS",
-        "PRIVACY"
-      ]
+      "values": ["TERMS", "PRIVACY"]
     },
     "public.device_platform": {
       "name": "device_platform",
       "schema": "public",
-      "values": [
-        "WEB",
-        "ANDROID",
-        "IOS"
-      ]
+      "values": ["WEB", "ANDROID", "IOS"]
     },
     "public.locale": {
       "name": "locale",
       "schema": "public",
-      "values": [
-        "ar",
-        "en"
-      ]
+      "values": ["ar", "en"]
     },
     "public.otp_channel": {
       "name": "otp_channel",
       "schema": "public",
-      "values": [
-        "WHATSAPP",
-        "EMAIL"
-      ]
+      "values": ["WHATSAPP", "EMAIL"]
     },
     "public.otp_purpose": {
       "name": "otp_purpose",
       "schema": "public",
-      "values": [
-        "VERIFY_ACCOUNT",
-        "NEW_DEVICE",
-        "PASSWORD_RESET",
-        "ADD_IDENTIFIER"
-      ]
+      "values": ["VERIFY_ACCOUNT", "NEW_DEVICE", "PASSWORD_RESET", "ADD_IDENTIFIER"]
     },
     "public.session_revoke_reason": {
       "name": "session_revoke_reason",
       "schema": "public",
-      "values": [
-        "LOGOUT",
-        "REUSE_DETECTED",
-        "PASSWORD_RESET",
-        "DEVICE_REMOVED"
-      ]
+      "values": ["LOGOUT", "REUSE_DETECTED", "PASSWORD_RESET", "DEVICE_REMOVED"]
     },
     "public.user_status": {
       "name": "user_status",
       "schema": "public",
-      "values": [
-        "PENDING_VERIFICATION",
-        "ACTIVE",
-        "SUSPENDED"
-      ]
+      "values": ["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED"]
     }
   },
   "schemas": {},

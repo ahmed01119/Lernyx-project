@@ -4,6 +4,9 @@ import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { AdminModule } from '../admin/admin.module.js';
 import { AccountDirectory } from './application/account-directory.js';
+import { AdminAuthService } from './application/admin-auth.service.js';
+import { AdminGuard } from './interface/admin.guard.js';
+import { AdminSessionController } from './interface/admin-session.controller.js';
 import { AuthService } from './application/auth.service.js';
 import { OTP_SENDER } from './application/otp-sender.port.js';
 import { IdentityRepository } from './infrastructure/identity.repository.js';
@@ -17,10 +20,12 @@ import { MeController } from './interface/me.controller.js';
 // Identity module (section 7.1): users, OTP, devices, sessions.
 @Module({
   imports: [AdminModule],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, MeController, AdminSessionController],
   providers: [
     AuthService,
     AccountDirectory,
+    AdminAuthService,
+    AdminGuard,
     IdentityRepository,
     PasswordHasher,
     TokenService,
@@ -28,6 +33,6 @@ import { MeController } from './interface/me.controller.js';
     // Every endpoint requires an access token unless marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [TokenService, AccountDirectory],
+  exports: [TokenService, AccountDirectory, AdminAuthService, AdminGuard],
 })
 export class IdentityModule {}

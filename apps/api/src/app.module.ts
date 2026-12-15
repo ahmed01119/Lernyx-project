@@ -7,6 +7,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { StaffRolesModule } from './modules/workspaces/staff-roles.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
+import { PlatformModule } from './modules/platform/platform.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
@@ -20,6 +21,7 @@ import { MailModule } from './common/mail/mail.module.js';
     StaffRolesModule,
     IdentityModule,
     WorkspacesModule,
+    PlatformModule,
     HealthModule,
   ],
 })

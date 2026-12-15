@@ -52,6 +52,7 @@ describe('authentication flows', () => {
       REDIS_URL: inject('redisUrl'),
       JWT_SECRET: 'integration-test-jwt-secret-0123456789',
       OTP_PEPPER: 'integration-test-otp-pepper-0123456789',
+      DATA_ENCRYPTION_KEY: 'integration-test-data-key-0123456789',
       COOKIE_SECURE: 'false',
     });
     otp = new CapturingOtpSender();

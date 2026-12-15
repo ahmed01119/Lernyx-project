@@ -17,7 +17,9 @@ export class AuditLogWriter {
     const actorUserId = entry.actorUserId ?? context?.userId;
     await tx.insert(auditLogs).values({
       workspaceId: sql`nullif(current_setting('app.workspace_id', true), '')::uuid`,
-      actorType: entry.actorType ?? (actorUserId ? 'USER' : 'SYSTEM'),
+      actorType:
+        entry.actorType ??
+        (context?.platformAdmin ? 'PLATFORM_ADMIN' : actorUserId ? 'USER' : 'SYSTEM'),
       actorUserId,
       action: entry.action,
       entityType: entry.entityType,

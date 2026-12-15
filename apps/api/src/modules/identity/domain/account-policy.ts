@@ -8,11 +8,11 @@ export const STAFF_SESSION_DAYS = 14;
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
-export type AccountRole = 'STUDENT' | 'TEACHER' | 'ASSISTANT';
+export type AccountRole = 'STUDENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN';
 
 /** What the platform knows about the user's roles when signing in. */
 export interface AccountKind {
-  /** Owner or member of any workspace (Super Admin joins in M0.5). */
+  /** Owner or member of any workspace, or Super Admin. */
   isStaff: boolean;
   roles: AccountRole[];
 }
@@ -21,12 +21,17 @@ export function accountKindFrom(flags: {
   isStudent: boolean;
   isTeacher: boolean;
   isAssistant: boolean;
+  isPlatformAdmin?: boolean;
 }): AccountKind {
   const roles: AccountRole[] = [];
   if (flags.isStudent) roles.push('STUDENT');
   if (flags.isTeacher) roles.push('TEACHER');
   if (flags.isAssistant) roles.push('ASSISTANT');
-  return { isStaff: flags.isTeacher || flags.isAssistant, roles };
+  if (flags.isPlatformAdmin) roles.push('PLATFORM_ADMIN');
+  return {
+    isStaff: flags.isTeacher || flags.isAssistant || Boolean(flags.isPlatformAdmin),
+    roles,
+  };
 }
 
 /** Staff accounts have no device cap (section 10.2); students have 4. */

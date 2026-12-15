@@ -31,6 +31,22 @@ describe('schema conventions', () => {
     expect(rows.filter((r) => !r.enabled || !r.forced).map((r) => r.table)).toEqual([]);
   });
 
+  it('every row-level secured table has a Super Admin policy', async () => {
+    const { rows } = await owner.db.execute<{ table: string }>(sql`
+      select c.relname as table
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relispartition
+        and c.relrowsecurity
+        and not exists (
+          select 1 from pg_policies p
+          where p.schemaname = 'public' and p.tablename = c.relname
+            and p.qual like '%app_is_platform_admin()%'
+        )
+    `);
+    expect(rows.map((r) => r.table)).toEqual([]);
+  });
+
   it('the app role cannot bypass row-level security and owns nothing', async () => {
     const { rows } = await owner.db.execute<{ super: boolean; bypass: boolean; owned: number }>(sql`
       select r.rolsuper as super, r.rolbypassrls as bypass,

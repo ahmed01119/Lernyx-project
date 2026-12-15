@@ -37,6 +37,11 @@ export class AccountDirectory {
     return new Map(users.map((u) => [u.id, toInfo(u)]));
   }
 
+  async counts(tx: Tx): Promise<{ total: number; students: number; newLast7Days: number }> {
+    const counts = await this.repo.countUsers(tx, new Date(Date.now() - 7 * 86_400_000));
+    return { total: counts.total, students: counts.students, newLast7Days: counts.newSince };
+  }
+
   async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
     const devices = await this.repo.listActiveDevices(tx, userId);
     return devices.map((d) => ({

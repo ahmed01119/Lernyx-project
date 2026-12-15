@@ -663,11 +663,11 @@ export class AuthService {
 
   /** Student / teacher / assistant flags of a user; staff rules apply to teachers and assistants. */
   private async accountKind(tx: Tx, userId: string): Promise<AccountKind> {
-    const [isStudent, staff] = await Promise.all([
-      this.repo.hasStudentProfile(tx, userId),
-      this.staffRoles.rolesOf(tx, userId),
-    ]);
-    return accountKindFrom({ isStudent, ...staff });
+    // One connection per transaction: queries run one after another.
+    const isStudent = await this.repo.hasStudentProfile(tx, userId);
+    const staff = await this.staffRoles.rolesOf(tx, userId);
+    const isPlatformAdmin = await this.repo.isPlatformAdmin(tx, userId);
+    return accountKindFrom({ isStudent, ...staff, isPlatformAdmin });
   }
 
   private async issue(

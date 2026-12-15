@@ -15,6 +15,8 @@ export interface RequestContext {
   /** Member id and effective permissions in the active workspace, set by the workspace guard. */
   memberId?: string;
   permissions?: readonly string[];
+  /** Set by AdminGuard once the user is a Super Admin with a verified TOTP for this session. */
+  platformAdmin?: boolean;
   ip?: string;
   userAgent?: string;
 }

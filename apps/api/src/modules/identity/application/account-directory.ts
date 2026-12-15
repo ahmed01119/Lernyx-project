@@ -1,0 +1,86 @@
+import { Injectable } from '@nestjs/common';
+import type { DeviceSummary } from '@edu/shared';
+import type { Tx } from '../../../database/database.service.js';
+import { IdentityRepository } from '../infrastructure/identity.repository.js';
+
+/** What other modules may know about an account. */
+export interface AccountInfo {
+  id: string;
+  fullName: string;
+  email: string | null;
+  emailVerified: boolean;
+  phone: string | null;
+  preferredLocale: 'ar' | 'en';
+}
+
+/**
+ * Identity's public surface for other modules (section 7.1: modules never read each other's
+ * tables). Methods run inside the caller's transaction, so a workspace action and its effect on
+ * an account commit together with the audit record.
+ */
+@Injectable()
+export class AccountDirectory {
+  constructor(private readonly repo: IdentityRepository) {}
+
+  async find(tx: Tx, userId: string): Promise<AccountInfo | undefined> {
+    const user = await this.repo.findUserById(tx, userId);
+    return user && !user.deletedAt ? toInfo(user) : undefined;
+  }
+
+  async findByVerifiedEmail(tx: Tx, email: string): Promise<AccountInfo | undefined> {
+    const user = await this.repo.findByVerifiedEmail(tx, email);
+    return user ? toInfo(user) : undefined;
+  }
+
+  async findMany(tx: Tx, userIds: string[]): Promise<Map<string, AccountInfo>> {
+    const users = await this.repo.findUsersByIds(tx, [...new Set(userIds)]);
+    return new Map(users.map((u) => [u.id, toInfo(u)]));
+  }
+
+  async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
+    const devices = await this.repo.listActiveDevices(tx, userId);
+    return devices.map((d) => ({
+      id: d.id,
+      platform: d.platform,
+      label: d.label,
+      registeredAt: d.createdAt.toISOString(),
+      lastSeenAt: d.lastSeenAt.toISOString(),
+      current: false,
+    }));
+  }
+
+  /**
+   * Removes one of the user's devices and signs it out (D20). Returns false when the device
+   * does not belong to the user or is already removed.
+   */
+  async removeDevice(
+    tx: Tx,
+    userId: string,
+    deviceId: string,
+    removedByUserId: string,
+  ): Promise<boolean> {
+    const device = await this.repo.findDeviceById(tx, deviceId);
+    if (!device || device.userId !== userId || device.removedAt) return false;
+    await this.repo.removeDevice(tx, deviceId, removedByUserId);
+    await this.repo.revokeDeviceSessions(tx, deviceId, 'DEVICE_REMOVED');
+    return true;
+  }
+}
+
+function toInfo(user: {
+  id: string;
+  fullName: string;
+  email: string | null;
+  emailVerifiedAt: Date | null;
+  phone: string | null;
+  preferredLocale: 'ar' | 'en';
+}): AccountInfo {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    emailVerified: user.emailVerifiedAt !== null,
+    phone: user.phone,
+    preferredLocale: user.preferredLocale,
+  };
+}

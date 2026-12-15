@@ -2,3 +2,4 @@
 // Each module owns its tables in `modules/<module>/infrastructure/*.schema.ts`.
 export * from '../modules/admin/infrastructure/audit-log.schema.js';
 export * from '../modules/identity/infrastructure/identity.schema.js';
+export * from '../modules/workspaces/infrastructure/workspaces.schema.js';

@@ -5,9 +5,22 @@ import { RedisModule } from './redis/redis.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { StaffRolesModule } from './modules/workspaces/staff-roles.module.js';
+import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
+import { MailModule } from './common/mail/mail.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
 @Module({
-  imports: [ConfigModule, DatabaseModule, RedisModule, AdminModule, IdentityModule, HealthModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    RedisModule,
+    MailModule,
+    AdminModule,
+    StaffRolesModule,
+    IdentityModule,
+    WorkspacesModule,
+    HealthModule,
+  ],
 })
 export class AppModule {}

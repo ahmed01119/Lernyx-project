@@ -10,12 +10,18 @@ import type {
 import { parseIdentifier } from '@edu/shared';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
+import { isUniqueViolation } from '../../../database/errors.js';
 import { AppError } from '../../../common/errors/app-error.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
-import { deviceLimitFor, sessionLifetimeFor } from '../domain/account-policy.js';
+import {
+  accountKindFrom,
+  deviceLimitFor,
+  sessionLifetimeFor,
+  type AccountKind,
+} from '../domain/account-policy.js';
 import {
   generateOtpCode,
   maskDestination,
@@ -32,6 +38,7 @@ import { PasswordHasher } from '../infrastructure/password-hasher.js';
 import { hmac, randomToken, safeEqual, sha256 } from '../infrastructure/secrets.js';
 import { TokenService } from '../infrastructure/token.service.js';
 import { OTP_SENDER, type OtpSender } from './otp-sender.port.js';
+import { STAFF_ROLES_LOOKUP, type StaffRolesLookup } from './staff-roles.port.js';
 
 /** Version of the terms and privacy policy accepted at signup (section 14.3). */
 export const CURRENT_POLICY_VERSION = '2026-12-draft';
@@ -87,12 +94,7 @@ function passwordError(problem: string, field: string): AppError {
   });
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const cause = (error as { cause?: { code?: string } }).cause;
-  return (cause?.code ?? (error as { code?: string }).code) === '23505';
-}
-
-export function toCurrentUser(user: UserRow): CurrentUser {
+export function toCurrentUser(user: UserRow, kind: AccountKind): CurrentUser {
   return {
     id: user.id,
     fullName: user.fullName,
@@ -101,7 +103,7 @@ export function toCurrentUser(user: UserRow): CurrentUser {
     phoneVerified: user.phoneVerifiedAt !== null,
     emailVerified: user.emailVerifiedAt !== null,
     locale: user.preferredLocale,
-    roles: ['STUDENT'],
+    roles: kind.roles,
   };
 }
 
@@ -121,6 +123,7 @@ export class AuthService {
     private readonly rateLimiter: RateLimiter,
     private readonly audit: AuditLogWriter,
     @Inject(OTP_SENDER) private readonly otpSender: OtpSender,
+    @Inject(STAFF_ROLES_LOOKUP) private readonly staffRoles: StaffRolesLookup,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -132,6 +135,7 @@ export class AuthService {
     password: string;
     locale: 'ar' | 'en';
     device: DeviceInfo;
+    accountType: 'STUDENT' | 'TEACHER';
   }): Promise<AuthOutcome> {
     const problem = checkPassword(input.password, [input.identifier.value]);
     if (problem) throw passwordError(problem, 'password');
@@ -150,7 +154,11 @@ export class AuthService {
         const data = { fullName: input.fullName, passwordHash, locale: input.locale };
         const user = existing
           ? await this.repo.resetPendingUser(tx, existing.id, data)
-          : await this.repo.insertStudent(tx, { ...data, identifier: input.identifier });
+          : await this.repo.insertUser(tx, {
+              ...data,
+              identifier: input.identifier,
+              asStudent: input.accountType === 'STUDENT',
+            });
         if (!existing) {
           await this.repo.recordConsents(tx, user.id, CURRENT_POLICY_VERSION, this.ip());
           await this.audit.record(tx, {
@@ -341,12 +349,12 @@ export class AuthService {
         return fail(new AppError('AUTH_SESSION_REVOKED', HttpStatus.UNAUTHORIZED));
       }
 
-      const kind = await this.repo.resolveAccountKind(tx, user.id);
+      const kind = await this.accountKind(tx, user.id);
       const secret = randomToken();
       const expiresAt = new Date(Date.now() + sessionLifetimeFor(kind) * 1000);
       await this.repo.rotateSession(tx, session, sha256(secret), expiresAt);
       await this.repo.touchDevice(tx, device.id, device.label);
-      return { ok: true, value: await this.issue(user, session.id, secret, expiresAt) };
+      return { ok: true, value: await this.issue(user, kind, session.id, secret, expiresAt) };
     });
     if (!result.ok) throw result.error;
     return result.value;
@@ -422,9 +430,11 @@ export class AuthService {
   // ---------------------------------------------------------------- account
 
   async currentUser(userId: string): Promise<CurrentUser> {
-    const user = await this.database.transaction((tx) => this.repo.findUserById(tx, userId));
-    if (!user) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
-    return toCurrentUser(user);
+    return this.database.transaction(async (tx) => {
+      const user = await this.repo.findUserById(tx, userId);
+      if (!user) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+      return toCurrentUser(user, await this.accountKind(tx, userId));
+    });
   }
 
   async devices(userId: string, sessionId: string | undefined): Promise<DeviceSummary[]> {
@@ -462,7 +472,7 @@ export class AuthService {
   ): Promise<CurrentUser> {
     await this.rateLimiter.hit(LIMITS.otpVerifyPerIp, this.ip());
     const result = await this.database
-      .transaction(async (tx): Promise<Checked<UserRow>> => {
+      .transaction(async (tx): Promise<Checked<CurrentUser>> => {
         const checked = await this.checkOtp(tx, input.verificationId, input.code, [
           'ADD_IDENTIFIER',
         ]);
@@ -479,7 +489,7 @@ export class AuthService {
           entityId: userId,
           after: { kind: identifier.kind },
         });
-        return { ok: true, value: user };
+        return { ok: true, value: toCurrentUser(user, await this.accountKind(tx, userId)) };
       })
       .catch((error: unknown) => {
         if (isUniqueViolation(error))
@@ -487,7 +497,7 @@ export class AuthService {
         throw error;
       });
     if (!result.ok) throw result.error;
-    return toCurrentUser(result.value);
+    return result.value;
   }
 
   // ---------------------------------------------------------------- internals
@@ -600,7 +610,7 @@ export class AuthService {
 
   /** Throws AUTH_DEVICE_LIMIT_REACHED, listing the registered devices (section 10.2). */
   private async assertDeviceSlot(tx: Tx, userId: string): Promise<void> {
-    const limit = deviceLimitFor(await this.repo.resolveAccountKind(tx, userId));
+    const limit = deviceLimitFor(await this.accountKind(tx, userId));
     if (limit === null) return;
     const devices = await this.repo.listActiveDevices(tx, userId);
     if (devices.length >= limit) {
@@ -639,7 +649,7 @@ export class AuthService {
   }
 
   private async startSession(tx: Tx, user: UserRow, deviceId: string): Promise<IssuedSession> {
-    const kind = await this.repo.resolveAccountKind(tx, user.id);
+    const kind = await this.accountKind(tx, user.id);
     const secret = randomToken();
     const expiresAt = new Date(Date.now() + sessionLifetimeFor(kind) * 1000);
     const session = await this.repo.insertSession(tx, {
@@ -648,11 +658,21 @@ export class AuthService {
       refreshTokenHash: sha256(secret),
       expiresAt,
     });
-    return this.issue(user, session.id, secret, expiresAt);
+    return this.issue(user, kind, session.id, secret, expiresAt);
+  }
+
+  /** Student / teacher / assistant flags of a user; staff rules apply to teachers and assistants. */
+  private async accountKind(tx: Tx, userId: string): Promise<AccountKind> {
+    const [isStudent, staff] = await Promise.all([
+      this.repo.hasStudentProfile(tx, userId),
+      this.staffRoles.rolesOf(tx, userId),
+    ]);
+    return accountKindFrom({ isStudent, ...staff });
   }
 
   private async issue(
     user: UserRow,
+    kind: AccountKind,
     sessionId: string,
     secret: string,
     expiresAt: Date,
@@ -663,7 +683,7 @@ export class AuthService {
       accessTokenExpiresAt: access.expiresAt,
       refreshToken: `${sessionId}.${secret}`,
       refreshTokenExpiresAt: expiresAt,
-      user: toCurrentUser(user),
+      user: toCurrentUser(user, kind),
     };
   }
 

@@ -9,6 +9,8 @@ const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    // Address of the web app, used in links inside emails (invitations, …).
+    APP_URL: z.url().default('http://localhost:4200'),
 
     // Runtime connection: the restricted `edu_app` role, which is subject to row-level security.
     DATABASE_URL: z.url(),

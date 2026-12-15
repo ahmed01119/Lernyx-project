@@ -12,6 +12,9 @@ export interface RequestContext {
   /** Refresh session behind the access token (identifies the device). */
   sessionId?: string;
   workspaceId?: string;
+  /** Member id and effective permissions in the active workspace, set by the workspace guard. */
+  memberId?: string;
+  permissions?: readonly string[];
   ip?: string;
   userAgent?: string;
 }

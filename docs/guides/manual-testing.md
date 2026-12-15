@@ -65,12 +65,65 @@ Requests that need a code ask for it in a prompt.
 - **Same number twice:** register an already verified number: `409 AUTH_IDENTIFIER_TAKEN`.
 - **Weak password:** `12345678` or `Password123`: `PASSWORD_TOO_COMMON`.
 
+## M0.4: teacher application, staff and permissions
+
+Open `apps/api/requests/workspaces.http` and send the requests top to bottom. Email codes and
+invitation emails are not sent locally; they appear in the `pnpm dev:api` terminal:
+
+```
+WARN [DevOtp] OTP for hany@example.com via EMAIL: 123456
+WARN [DevMail] Email to mona@example.com: دعوة للانضمام إلى ... | Invitation to join ...
+```
+
+Approving a teacher is a Super Admin screen that arrives in M0.5. Until then, approve by hand after
+request 7 (the second command clears the cached access):
+
+```bash
+docker compose exec postgres psql -U edu -d edu -c "update workspaces set status='ACTIVE' where slug='hany-physics'"
+docker compose exec redis redis-cli flushall
+```
+
+| # | What you do | What you should see |
+|---|---|---|
+| 1 | Register a teacher with a phone | `400`, field code `EMAIL_REQUIRED` |
+| 2–3 | Register the teacher with an email, enter the code | `AUTHENTICATED` |
+| 4 | Check the page address | `available: true` (try `admin`: `SLUG_RESERVED`) |
+| 5 | Apply | `201`, `PENDING_APPROVAL` |
+| 6 | Open the workspace before approval | `403 WORKSPACE_PENDING_APPROVAL` |
+| 7 | My workspaces | One workspace, `PENDING_APPROVAL`, `isOwner: true` |
+| — | Approve by hand (commands above) | |
+| 8 | My access as owner | `ACTIVE` and every permission |
+| 9 | Roles | 6 presets: Support, Finance, Grading, Content, Student affairs, Supervisor |
+| 10 | Invite Mona with Support + `reports.view` | `201` and the email in the terminal |
+| 11–12 | Mona registers with that email | `AUTHENTICATED` |
+| 13–14 | Mona lists and accepts the invitation | One invitation; accepting returns the workspace |
+| 15 | Mona's access | Only the Support permissions and `reports.view` |
+| 16 | Mona lists members | `403 PERMISSION_DENIED`, `missing: ["members.view"]` |
+| 17–18 | Owner gives Mona the Supervisor role and `members.invite` | Works at once, no sign-in needed |
+| 19 | Mona invites with the Finance role | `403 CANNOT_GRANT_UNHELD_PERMISSION` |
+| 20 | Mona invites with a permission she holds | `201` |
+| 21–22 | Supervisor screens | Mona's actions listed, none of the owner's; counts per assistant |
+| 23 | Someone else's workspace id | `404 WORKSPACE_NOT_FOUND` |
+| 24–25 | Student devices (enrol a student by hand first, see the file) | Devices listed; removal `204` signs that device out |
+| 26 | Remove Mona | `204`; her next workspace request gets `404` |
+
+### More things worth trying
+
+- **Rejected application:** set `status='REJECTED', rejection_reason='...'` in SQL, then
+  `PATCH /teacher-application` with a fixed name: it goes back to `PENDING_APPROVAL`.
+- **Second application:** `POST /teacher-application` again: `409 TEACHER_WORKSPACE_EXISTS`.
+- **Student account without email:** a phone-only account that applies gets `403 TEACHER_EMAIL_REQUIRED`.
+  Adding and confirming an email (`/me/identifiers`) unlocks it.
+- **Expired invitation:** `update workspace_invitations set expires_at = now() - interval '1 day'`,
+  then accept: `410 INVITATION_EXPIRED`.
+- **Owner protection:** `PATCH` or `DELETE` the owner's member id: `403 OWNER_IMMUTABLE`.
+
 ### Looking at the data
 
 Connect any PostgreSQL client (for example the VS Code "PostgreSQL" extension or DBeaver) to
 `localhost:5434`, database `edu`, user `edu`, password `edu_local_password`. Interesting tables:
 `users`, `user_devices`, `user_sessions`, `otp_codes` (codes are stored only as hashes),
-`audit_logs`.
+`audit_logs`, `workspaces`, `workspace_members`, `workspace_roles`, `workspace_invitations`.
 
 ### Starting over
 

@@ -4,3 +4,5 @@ export * from './api/health.js';
 export * from './errors/error-codes.js';
 export * from './auth/identifier.js';
 export * from './auth/auth.schemas.js';
+export * from './workspaces/permissions.js';
+export * from './workspaces/workspace.schemas.js';

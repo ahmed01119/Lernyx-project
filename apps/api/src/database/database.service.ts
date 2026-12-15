@@ -14,6 +14,8 @@ export type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 export interface TenantScope {
   workspaceId?: string;
   userId?: string;
+  /** Verified email; set only to read the invitations sent to it. */
+  userEmail?: string;
 }
 
 export function createDatabase(pool: Pool): Database {
@@ -34,7 +36,8 @@ export async function runScoped<T>(
   return db.transaction(async (tx) => {
     await tx.execute(
       sql`select set_config('app.workspace_id', ${scope.workspaceId ?? ''}, true),
-                 set_config('app.user_id', ${scope.userId ?? ''}, true)`,
+                 set_config('app.user_id', ${scope.userId ?? ''}, true),
+                 set_config('app.user_email', ${scope.userEmail ?? ''}, true)`,
     );
     return fn(tx);
   });
@@ -64,4 +67,9 @@ export class DatabaseService implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     await this.pool.end();
   }
+}
+
+/** Moves an open transaction into a workspace's scope, e.g. right after creating the workspace. */
+export async function setWorkspaceScope(tx: Tx, workspaceId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.workspace_id', ${workspaceId}, true)`);
 }

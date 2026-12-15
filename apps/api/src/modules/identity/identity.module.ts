@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { AdminModule } from '../admin/admin.module.js';
+import { AccountDirectory } from './application/account-directory.js';
 import { AuthService } from './application/auth.service.js';
 import { OTP_SENDER } from './application/otp-sender.port.js';
 import { IdentityRepository } from './infrastructure/identity.repository.js';
@@ -19,6 +20,7 @@ import { MeController } from './interface/me.controller.js';
   controllers: [AuthController, MeController],
   providers: [
     AuthService,
+    AccountDirectory,
     IdentityRepository,
     PasswordHasher,
     TokenService,
@@ -26,6 +28,6 @@ import { MeController } from './interface/me.controller.js';
     // Every endpoint requires an access token unless marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [TokenService],
+  exports: [TokenService, AccountDirectory],
 })
 export class IdentityModule {}

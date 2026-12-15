@@ -31,14 +31,23 @@ export type DeviceInfo = z.infer<typeof deviceSchema>;
 
 const otpCodeSchema = z.string().regex(/^\d{6}$/, 'INVALID');
 
-export const registerRequestSchema = z.object({
-  fullName: z.string().trim().min(3, 'TOO_SHORT').max(100, 'TOO_LONG'),
-  identifier: identifierSchema,
-  password: passwordSchema,
-  locale: localeSchema,
-  acceptTerms: z.literal(true, 'TERMS_NOT_ACCEPTED'),
-  device: deviceSchema,
-});
+export const accountTypeSchema = z.enum(['STUDENT', 'TEACHER']);
+
+export const registerRequestSchema = z
+  .object({
+    fullName: z.string().trim().min(3, 'TOO_SHORT').max(100, 'TOO_LONG'),
+    identifier: identifierSchema,
+    password: passwordSchema,
+    locale: localeSchema,
+    acceptTerms: z.literal(true, 'TERMS_NOT_ACCEPTED'),
+    device: deviceSchema,
+    // Teachers sign up with an email (D65); they apply for their workspace after verifying it.
+    accountType: accountTypeSchema.default('STUDENT'),
+  })
+  .refine((r) => r.accountType !== 'TEACHER' || r.identifier.kind === 'email', {
+    path: ['identifier'],
+    message: 'EMAIL_REQUIRED',
+  });
 export type RegisterRequest = z.input<typeof registerRequestSchema>;
 
 export const loginRequestSchema = z.object({
@@ -103,7 +112,7 @@ export interface CurrentUser {
   phoneVerified: boolean;
   emailVerified: boolean;
   locale: 'ar' | 'en';
-  roles: 'STUDENT'[];
+  roles: ('STUDENT' | 'TEACHER' | 'ASSISTANT')[];
 }
 
 export type AuthResult =

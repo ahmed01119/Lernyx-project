@@ -1,0 +1,244 @@
+# Manual tests for workspaces, staff and permissions (M0.4). Open in VS Code with the "REST Client"
+# extension and click "Send Request" above each request, top to bottom.
+# The API must be running (pnpm dev:api). Email codes and invitation emails appear in the API terminal:
+#   WARN [DevOtp] OTP for hany@example.com via EMAIL: 123456
+#   WARN [DevMail] Email to mona@example.com: ...
+# Full walkthrough: docs/guides/manual-testing.md (section M0.4)
+
+@baseUrl = http://localhost:3000/api/v1
+# Change these to start over with fresh accounts.
+@teacherEmail = hany@example.com
+@assistantEmail = mona@example.com
+@slug = hany-physics
+@password = kitab-el-fizya-2026
+
+###
+# 1) A teacher must register with an email. With a phone: expect 400, field code EMAIL_REQUIRED.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Hany Adel",
+  "identifier": "01055555555",
+  "password": "{{password}}",
+  "locale": "ar",
+  "acceptTerms": true,
+  "accountType": "TEACHER",
+  "device": { "id": "manual-teacher-laptop-01", "platform": "WEB", "label": "Hany's laptop" }
+}
+
+###
+# 2) Register the teacher with an email. Expect 201 OTP_REQUIRED, channel EMAIL.
+# @name teacherRegister
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Hany Adel",
+  "identifier": "{{teacherEmail}}",
+  "password": "{{password}}",
+  "locale": "ar",
+  "acceptTerms": true,
+  "accountType": "TEACHER",
+  "device": { "id": "manual-teacher-mobile-01", "platform": "ANDROID", "label": "Hany's phone" }
+}
+
+###
+# 3) Enter the teacher's code. Expect AUTHENTICATED.
+# @prompt code Code from the API terminal
+# @name teacher
+POST {{baseUrl}}/auth/otp/verify
+Content-Type: application/json
+
+{
+  "verificationId": "{{teacherRegister.response.body.$.data.challenge.verificationId}}",
+  "code": "{{code}}",
+  "device": { "id": "manual-teacher-mobile-01", "platform": "ANDROID", "label": "Hany's phone" }
+}
+
+###
+# 4) Is the page address free? Expect available: true. Try "admin" too: SLUG_RESERVED.
+GET {{baseUrl}}/workspaces/slug-availability?slug={{slug}}
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+
+###
+# 5) Apply. Expect 201 with status PENDING_APPROVAL.
+# @name application
+POST {{baseUrl}}/teacher-application
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "workspaceName": "Physics with Mr. Hany", "slug": "{{slug}}", "phone": "01012345678" }
+
+###
+# 6) Before approval nothing works inside the workspace. Expect 403 WORKSPACE_PENDING_APPROVAL.
+GET {{baseUrl}}/workspace/roles
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 7) My workspaces. Expect one, PENDING_APPROVAL, isOwner: true.
+GET {{baseUrl}}/me/workspaces
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+
+###
+# >>> APPROVE NOW. The admin screen comes in M0.5; until then run in a terminal:
+#   docker compose exec postgres psql -U edu -d edu -c "update workspaces set status='ACTIVE' where slug='hany-physics'"
+#   docker compose exec redis redis-cli flushall
+###
+
+###
+# 8) My access as owner. Expect status ACTIVE and every permission.
+GET {{baseUrl}}/workspace
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 9) Roles. Expect the 6 preset roles (SUPPORT, FINANCE, GRADING, CONTENT, STUDENT_AFFAIRS, SUPERVISOR).
+# @name roles
+GET {{baseUrl}}/workspace/roles
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 10) Invite an assistant with the first preset (SUPPORT) plus one extra permission.
+# Expect 201, and the invitation email in the API terminal ([DevMail]).
+POST {{baseUrl}}/workspace/invitations
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+Content-Type: application/json
+
+{
+  "email": "{{assistantEmail}}",
+  "roleIds": ["{{roles.response.body.$.data[0].id}}"],
+  "extraPermissions": ["reports.view"]
+}
+
+###
+# 11) The assistant registers with the invited email.
+# @name assistantRegister
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Mona Samir",
+  "identifier": "{{assistantEmail}}",
+  "password": "{{password}}",
+  "locale": "ar",
+  "acceptTerms": true,
+  "device": { "id": "manual-assistant-phone-1", "platform": "ANDROID", "label": "Mona's phone" }
+}
+
+###
+# 12) Enter the assistant's code.
+# @prompt code Code from the API terminal
+# @name assistant
+POST {{baseUrl}}/auth/otp/verify
+Content-Type: application/json
+
+{
+  "verificationId": "{{assistantRegister.response.body.$.data.challenge.verificationId}}",
+  "code": "{{code}}",
+  "device": { "id": "manual-assistant-phone-1", "platform": "ANDROID", "label": "Mona's phone" }
+}
+
+###
+# 13) The assistant's invitations. Expect one, from "Physics with Mr. Hany".
+# @name myInvitations
+GET {{baseUrl}}/me/invitations
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+
+###
+# 14) Accept it.
+POST {{baseUrl}}/me/invitations/{{myInvitations.response.body.$.data[0].id}}/accept
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+
+###
+# 15) The assistant's access: only the SUPPORT permissions + reports.view.
+GET {{baseUrl}}/workspace
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 16) Something SUPPORT may not do. Expect 403 PERMISSION_DENIED, missing: ["members.view"].
+GET {{baseUrl}}/workspace/members
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 17) Members, as the owner. Expect the owner and Mona with her role.
+# @name members
+GET {{baseUrl}}/workspace/members
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 18) Give Mona the SUPERVISOR role too (last preset) and the right to invite. Takes effect at once.
+PATCH {{baseUrl}}/workspace/members/{{members.response.body.$.data[1].id}}
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+Content-Type: application/json
+
+{
+  "roleIds": ["{{roles.response.body.$.data[0].id}}", "{{roles.response.body.$.data[5].id}}"],
+  "extraPermissions": ["reports.view", "members.invite"]
+}
+
+###
+# 19) Mona tries to invite someone with the FINANCE role, which she does not hold.
+# Expect 403 CANNOT_GRANT_UNHELD_PERMISSION.
+POST {{baseUrl}}/workspace/invitations
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+Content-Type: application/json
+
+{ "email": "someone@example.com", "roleIds": ["{{roles.response.body.$.data[1].id}}"], "extraPermissions": [] }
+
+###
+# 20) Mona invites with permissions she holds. Expect 201.
+POST {{baseUrl}}/workspace/invitations
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+Content-Type: application/json
+
+{ "email": "someone@example.com", "roleIds": [], "extraPermissions": ["support.ticket.view"] }
+
+###
+# 21) Supervisor view: staff activity. Expect Mona's join and invitation; none of the owner's actions.
+GET {{baseUrl}}/workspace/staff/activity?limit=20
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 22) Supervisor view: overview per assistant (last active, actions in 7/30 days, top actions).
+GET {{baseUrl}}/workspace/staff/overview
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 23) A workspace you are not a member of looks like it does not exist. Expect 404 WORKSPACE_NOT_FOUND.
+GET {{baseUrl}}/workspace
+Authorization: Bearer {{assistant.response.body.$.data.accessToken}}
+X-Workspace-Id: 0190a000-0000-7000-8000-000000000099
+
+###
+# 24) Student devices. First enrol a student (purchases arrive in M2), e.g. Sara from auth.http:
+#   docker compose exec postgres psql -U edu -d edu -c "insert into workspace_students (workspace_id, student_user_id) select w.id, u.id from workspaces w, users u where w.slug='hany-physics' and u.phone='+201012345678'"
+# Then put Sara's user id (GET /me in auth.http) here:
+@studentId = paste-sara-user-id-here
+# @name studentDevices
+GET {{baseUrl}}/workspace/students/{{studentId}}/devices
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 25) Remove Sara's first device. Expect 204; that device is signed out.
+DELETE {{baseUrl}}/workspace/students/{{studentId}}/devices/{{studentDevices.response.body.$.data[0].id}}
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}
+
+###
+# 26) Remove Mona from the team. Expect 204; her next workspace request gets 404.
+DELETE {{baseUrl}}/workspace/members/{{members.response.body.$.data[1].id}}
+Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
+X-Workspace-Id: {{application.response.body.$.data.workspace.id}}

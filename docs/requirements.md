@@ -1,7 +1,7 @@
 # Lernyx — Requirements & Design Document
 
 > Living document: updated after every agreed decision.
-> Status: **Approved — implementation in progress. M0.1–M0.3 done (M0.3 awaiting review); next: M0.4.**
+> Status: **Approved — implementation in progress. M0.1–M0.4 done; next: M0.5.**
 > Last updated: 2026-12-07
 
 ---
@@ -85,6 +85,10 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D61 | Platform name | **Lernyx** — written in Latin letters in both Arabic and English UI; no other education product found with this exact name (similar: Lernx, Lernix AI) | 2026-12-07 |
 | D62 | Database roles | Two roles: schema owner for migrations, restricted `edu_app` (no BYPASSRLS, owns nothing) for the API and worker; tenant scope via `set_config(..., true)` per transaction (section 8.5) | 2026-12-07 |
 | D63 | M0.3 identity details | Student signup collects full name, phone **or** email, password, preferred language and terms acceptance (grade chosen after M0.5). Staff sessions **14 days** sliding (students 60, D51). Password: **min 8 characters**, not on the common-password list, no composition rules. OTP caps: **5 per phone/email per day**, **20 per IP per day**. Students **cannot remove their own devices** (D20) but can see them. A second identifier (phone/email) can be added later from the account page after OTP verification | 2026-12-07 |
+| D64 | M0.4/M0.5 proposals | All proposals for M0.4 and M0.5 accepted except where D65–D67 say otherwise; OTP resend cooldown is per purpose (daily caps across all purposes) | 2026-12-15 |
+| D65 | Teacher signup & approval | Teachers sign up with a **mandatory email**, verified by email OTP (WhatsApp postponed; its settings stay in place, phone optional). One teacher workspace per account; an existing student account can apply. **Until Super Admin approval the teacher can prepare nothing**: only see the application status and edit / resubmit it (rejection carries a reason) | 2026-12-15 |
+| D66 | Staff access model | Fine-grained permission catalog covering every module. **Least privilege**: a staff member sees and does only what their permissions allow. A member can hold **several roles**; effective permissions = union of their roles + individual extra permissions. Workspaces get editable preset roles. A member who manages others can never grant a permission they do not hold. Invitations are sent **by email** until WhatsApp is enabled (7-day validity) | 2026-12-15 |
+| D67 | Staff supervisor | A **Supervisor** role (preset, permissions `staff.activity.view`, `staff.performance.view`) follows the other assistants' work: per-member activity log, last activity, action counts. Work-quality metrics (response times, pending items per assistant) are added as the modules that produce them land (M2 receipts, M4 tickets/alerts). Supervisors see assistants' activity, not the owner's | 2026-12-15 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -140,8 +144,8 @@ An education platform connecting tutoring centers, independent teachers, and stu
 - [ ] UI design direction (D16) — **deferred by the user**; must be chosen before the UI step of M0 (M0.6). Current candidates: G / H / G+H (section 13).
 - [x] Platform name → D61.
 - [x] Multi-tenancy & data isolation → D36.
-- [ ] Academic year rollover → proposed P-1 (section 19), in final approval.
-- [ ] Notification channels → proposed P-2 (section 19), in final approval.
+- [x] Academic year rollover → P-1 approved with the final summary.
+- [x] Notification channels → P-2 approved with the final summary.
 - [ ] Assignments details → detailed in M3 requirements.
 - [x] Expected user volume → D54.
 - [x] Minors' privacy / PDPL → D57.
@@ -659,8 +663,8 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 - Checked again while holding a row lock on the user, so two devices confirming at once cannot both take the last slot.
 
 **Staff vs student**
-- No one is staff before M0.4 (workspace membership) and M0.5 (Super Admin), so every account gets student rules.
-- The rule lives in `IdentityRepository.resolveAccountKind`.
+- An account is staff when it owns a teacher workspace or is an active non-owner member of one (M0.4); staff get the staff device limit and session length.
+- Identity asks the workspaces module through the `StaffRolesLookup` port (`STAFF_ROLES_LOOKUP`), so it never reads workspace tables.
 
 **Passwords**
 - Hashed with Argon2id using Node's built-in `crypto.argon2` (Node ≥ 24.7), so no native add-on is needed.
@@ -673,9 +677,77 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
   - Resend email.
 
 **Not in M0.3**
-- Removing devices (needs workspace permissions; M0.4 / M0.5).
-- Teacher signup (M0.4).
+- Removing devices (done in M0.4, see 10.6).
+- Teacher signup (done in M0.4, see 10.6).
 - TOTP for Super Admin (M0.5).
+
+### 10.6 Implementation Notes (M0.4)
+
+**Endpoints** (all under `/api/v1`; "WS" = needs header `X-Workspace-Id`)
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/teacher-application` | — | Needs a verified email (D65); creates a PENDING_APPROVAL workspace, the owner membership and the preset roles |
+| GET | `/teacher-application` | — | The user's own application, or `null` |
+| PATCH | `/teacher-application` | — | Allowed while PENDING_APPROVAL or REJECTED; a rejected one goes back to the queue |
+| GET | `/workspaces/slug-availability?slug=` | — | `available` and a `reason` code (TAKEN, SLUG_RESERVED, INVALID_SLUG, ...) |
+| GET | `/permissions` | — | Permission catalog: groups, owner-only codes, preset contents |
+| GET | `/me/workspaces` | — | Workspaces the user owns or works in, any status |
+| GET | `/me/invitations` | — | Open invitations sent to the user's verified email |
+| POST | `/me/invitations/:id/accept` · `/decline` | — | |
+| GET | `/workspace` | WS | The caller's access: workspace, member id, effective permissions |
+| GET | `/workspace/members` | WS `members.view` | |
+| PATCH | `/workspace/members/:id` | WS `members.edit` | Replaces the member's roles and extra permissions |
+| DELETE | `/workspace/members/:id` | WS `members.remove` | |
+| GET | `/workspace/roles` | WS `members.view` | |
+| POST · PATCH · DELETE | `/workspace/roles[/:id]` | WS `roles.manage` | |
+| GET | `/workspace/invitations` | WS `members.view` | |
+| POST · DELETE | `/workspace/invitations[/:id]` | WS `members.invite` | Email invitation valid 7 days; max 30 per workspace per day |
+| GET | `/workspace/staff/activity` | WS `staff.activity.view` | Audit entries by non-owner staff, newest first, cursor pages (D67) |
+| GET | `/workspace/staff/overview` | WS `staff.performance.view` | Per assistant: last active, actions in 7 and 30 days, top actions |
+| GET | `/workspace/students/:studentId/devices` | WS `students.device.view` | Only students enrolled in the workspace |
+| DELETE | `/workspace/students/:studentId/devices/:deviceId` | WS `students.device.remove` | Soft-removes the device and signs it out (`DEVICE_REMOVED`) |
+
+**Pipeline**
+- `WorkspaceGuard` (controllers marked `@WorkspaceRoute()`) runs after the global `AuthGuard`. It checks, in order:
+  1. the `X-Workspace-Id` header (`WORKSPACE_REQUIRED`);
+  2. active membership (`WORKSPACE_NOT_FOUND`, 404, so ids cannot be probed);
+  3. workspace status: only ACTIVE passes (`WORKSPACE_PENDING_APPROVAL` / `_REJECTED` / `_SUSPENDED`), so a teacher prepares nothing before approval (D65);
+  4. the handler's `@RequirePermission(...)` (`PERMISSION_DENIED` lists the `missing` codes).
+- The separate `PermissionGuard` of section 10.3 is folded into this guard. `PlanGuard` arrives with subscriptions (M0.5).
+- Access is cached in Redis for 60 s under a per-workspace version key. Every change to members, roles or the application bumps the version, so changes apply on the next request.
+
+**Permissions (D66, D67)**
+- Catalog: `packages/shared/src/workspaces/permissions.ts`, codes `module.resource.action` for every module of the full scope.
+- `billing.manage` and `ownership.transfer` are owner-only and cannot be granted.
+- Effective permissions: the owner holds all of them; a member holds the union of their roles and extra permissions.
+- Preset roles are created with each workspace and stay editable: Support, Finance, Grading, Content, Student affairs, Supervisor.
+- Least privilege, checked on the server:
+  - a member can grant only permissions they hold (`CANNOT_GRANT_UNHELD_PERMISSION`);
+  - a member can edit or remove only staff whose whole current access they hold;
+  - nobody can change their own access or the owner's (`OWNER_IMMUTABLE`).
+- The default roles table in 10.3 (MANAGER, RECEPTIONIST, ...) is superseded by these presets for teacher workspaces; center roles come with M8.
+
+**Invitations**
+- By email until WhatsApp is enabled (D66). The email is bilingual (Arabic and English) and links to `APP_URL/invitations`.
+- Only an account whose verified email matches can see or answer an invitation. The database enforces this too: the invitations policy matches `app.user_email`.
+- A new invitation to the same address replaces the open one. Roles deleted after the invitation was sent are skipped on acceptance.
+- The assistant limit of the plan (trial: 1 assistant) is enforced with subscriptions in M0.5.
+
+**Supervision (D67)**
+- Every staff action is written to `audit_logs` with the acting user. The supervisor views read that log, excluding the owner.
+- `last_active_at` on the membership is updated at most every 5 minutes per member.
+
+**Module boundaries**
+- Workspaces reads accounts and manages student devices only through identity's `AccountDirectory`.
+- Identity reads staff status only through `StaffRolesLookup`.
+- `StaffRolesModule` is global to keep the module graph free of cycles.
+
+**Database (migration `0003_workspaces`)**
+- Tables: `workspaces`, `workspace_members`, `workspace_roles`, `workspace_member_roles`, `workspace_invitations`, `workspace_students`.
+- Every table with `workspace_id` has forced RLS. `workspaces` itself has no `workspace_id` and is read only after a membership check.
+- A user can read their own membership rows without a workspace scope, so `/me/workspaces` works.
+- One live teacher workspace per account, and slugs are unique among live workspaces (partial unique indexes).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -942,20 +1014,31 @@ Scalability: see 11.5 and 11.8.
 | M0.1 | Monorepo scaffold (pnpm, `apps/api` NestJS, `apps/web` Angular, `packages/shared`), lint/format, Docker Compose (PostgreSQL, Redis), CI pipeline | Done 2026-12-07 |
 | M0.2 | Database foundation: Drizzle, migrations, conventions (UUIDv7, timestamps), request context + RLS plumbing, `audit_logs` | Done 2026-12-07 (see 8.5) |
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
-| M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | — |
+| M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | Done 2026-12-15 (see 10.6) |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | — |
 | M0.6 | Frontend foundation: app shell, i18n + RTL, dark/light tokens, PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components | **UI design direction (D16)** |
 | M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
 
 M0.1–M0.5 can start before the design direction is chosen.
 
-### 16.3 External Dependencies (start in parallel, not code)
-- WhatsApp Business API account (needed by M0).
-- Video service account, e.g. Bunny Stream (needed by M1).
-- Payment gateway merchant contract with split-payment support (needed by M8).
-- Google Play / Apple developer accounts (needed by M11).
-- Pilot teachers (needed after M4).
-- Error tracking account (Sentry) (needed by M0).
+### 16.3 Pending List: External Accounts & Subscriptions
+
+Nothing here blocks development: every external service sits behind an adapter with a local stand-in
+(e.g. OTP codes printed in the API terminal). Each item is set up when its "needed by" point arrives.
+
+| # | Item | Needed by | Local stand-in until then | Guide / notes | Status |
+|---|---|---|---|---|---|
+| 1 | Domain name (e.g. `lernyx.app`) | Email sending, M0.7 staging | `localhost` | Check availability before buying (D61) | Pending |
+| 2 | WhatsApp Cloud API (Meta Business, Egypt) | Real OTP messages; pilot | Codes printed in the API terminal | `docs/guides/whatsapp-setup.md` | Pending |
+| 3 | Email sending (Resend) + domain verification | Email OTP; pilot | Codes printed in the API terminal | Needs item 1 | Pending |
+| 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |
+| 5 | DigitalOcean (Frankfurt): app platform / droplets, managed PostgreSQL + Redis, Spaces (S3 storage) | M0.7 staging | Docker Compose, local disk storage | D59 | Pending |
+| 6 | Cloudflare (DNS, CDN, firewall) | M0.7 | — | Needs item 1 | Pending |
+| 7 | Bunny Stream (video) | M1 | Fake video provider in development | D18 | Pending |
+| 8 | Payment gateway with split payments | M8 | — | D3 | Pending |
+| 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
+| 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |
+| 11 | Platform transfer accounts (InstaPay / Vodafone Cash) for teacher subscriptions | Before charging teachers | Admin records payments manually | D28 | Pending |
 
 ---
 

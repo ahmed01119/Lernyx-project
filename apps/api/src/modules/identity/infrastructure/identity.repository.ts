@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Identifier } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
-import type { AccountKind } from '../domain/account-policy.js';
 import {
   otpCodes,
   studentProfiles,
@@ -42,9 +41,16 @@ export class IdentityRepository {
     return user;
   }
 
-  async insertStudent(
+  /** Students get a student profile; teachers apply for a workspace instead (D65). */
+  async insertUser(
     tx: Tx,
-    data: { fullName: string; identifier: Identifier; passwordHash: string; locale: 'ar' | 'en' },
+    data: {
+      fullName: string;
+      identifier: Identifier;
+      passwordHash: string;
+      locale: 'ar' | 'en';
+      asStudent: boolean;
+    },
   ): Promise<UserRow> {
     const [user] = await tx
       .insert(users)
@@ -55,7 +61,7 @@ export class IdentityRepository {
         preferredLocale: data.locale,
       })
       .returning();
-    await tx.insert(studentProfiles).values({ userId: user.id });
+    if (data.asStudent) await tx.insert(studentProfiles).values({ userId: user.id });
     return user;
   }
 
@@ -108,9 +114,28 @@ export class IdentityRepository {
     await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
   }
 
-  /** Staff = workspace member or Super Admin. Neither exists before M0.4/M0.5, so everyone is a student. */
-  resolveAccountKind(_tx: Tx, _userId: string): Promise<AccountKind> {
-    return Promise.resolve({ isStaff: false });
+  async hasStudentProfile(tx: Tx, userId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ userId: studentProfiles.userId })
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, userId));
+    return row !== undefined;
+  }
+
+  /** Verified-email lookup for invitations; never returns unverified or deleted accounts. */
+  async findByVerifiedEmail(tx: Tx, email: string): Promise<UserRow | undefined> {
+    const [user] = await tx
+      .select()
+      .from(users)
+      .where(
+        and(eq(users.email, email), isNull(users.deletedAt), isNotNull(users.emailVerifiedAt)),
+      );
+    return user;
+  }
+
+  async findUsersByIds(tx: Tx, ids: string[]): Promise<UserRow[]> {
+    if (ids.length === 0) return [];
+    return tx.select().from(users).where(inArray(users.id, ids));
   }
 
   // ---- One-time codes ----
@@ -195,6 +220,16 @@ export class IdentityRepository {
     return device;
   }
 
+  /** Soft-removes a device; returns false if it was already removed. */
+  async removeDevice(tx: Tx, id: string, removedByUserId: string): Promise<boolean> {
+    const removed = await tx
+      .update(userDevices)
+      .set({ removedAt: now(), removedByUserId })
+      .where(and(eq(userDevices.id, id), isNull(userDevices.removedAt)))
+      .returning({ id: userDevices.id });
+    return removed.length > 0;
+  }
+
   // ---- Sessions ----
 
   async insertSession(
@@ -242,6 +277,19 @@ export class IdentityRepository {
       .update(userSessions)
       .set({ revokedAt: now(), revokeReason: reason })
       .where(and(eq(userSessions.id, id), isNull(userSessions.revokedAt)));
+  }
+
+  async revokeDeviceSessions(
+    tx: Tx,
+    deviceId: string,
+    reason: SessionRow['revokeReason'],
+  ): Promise<number> {
+    const revoked = await tx
+      .update(userSessions)
+      .set({ revokedAt: now(), revokeReason: reason })
+      .where(and(eq(userSessions.deviceId, deviceId), isNull(userSessions.revokedAt)))
+      .returning({ id: userSessions.id });
+    return revoked.length;
   }
 
   async revokeAllSessions(

@@ -8,18 +8,33 @@ export const STAFF_SESSION_DAYS = 14;
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 
+export type AccountRole = 'STUDENT' | 'TEACHER' | 'ASSISTANT';
+
 /** What the platform knows about the user's roles when signing in. */
 export interface AccountKind {
-  /** Member of any workspace, or Super Admin. Workspace membership arrives in M0.4. */
+  /** Owner or member of any workspace (Super Admin joins in M0.5). */
   isStaff: boolean;
+  roles: AccountRole[];
+}
+
+export function accountKindFrom(flags: {
+  isStudent: boolean;
+  isTeacher: boolean;
+  isAssistant: boolean;
+}): AccountKind {
+  const roles: AccountRole[] = [];
+  if (flags.isStudent) roles.push('STUDENT');
+  if (flags.isTeacher) roles.push('TEACHER');
+  if (flags.isAssistant) roles.push('ASSISTANT');
+  return { isStaff: flags.isTeacher || flags.isAssistant, roles };
 }
 
 /** Staff accounts have no device cap (section 10.2); students have 4. */
-export function deviceLimitFor(kind: AccountKind): number | null {
+export function deviceLimitFor(kind: Pick<AccountKind, 'isStaff'>): number | null {
   return kind.isStaff ? null : STUDENT_DEVICE_LIMIT;
 }
 
 /** Sliding session lifetime in seconds: 14 days for staff, 60 days for students. */
-export function sessionLifetimeFor(kind: AccountKind): number {
+export function sessionLifetimeFor(kind: Pick<AccountKind, 'isStaff'>): number {
   return (kind.isStaff ? STAFF_SESSION_DAYS : STUDENT_SESSION_DAYS) * DAY_SECONDS;
 }

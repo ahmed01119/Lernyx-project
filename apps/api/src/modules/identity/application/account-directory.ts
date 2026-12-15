@@ -42,6 +42,16 @@ export class AccountDirectory {
     return { total: counts.total, students: counts.students, newLast7Days: counts.newSince };
   }
 
+  /** Undefined when the account is not a student. */
+  studentGrade(tx: Tx, userId: string): Promise<string | null | undefined> {
+    return this.repo.studentGrade(tx, userId);
+  }
+
+  /** False when the account is not a student. */
+  setStudentGrade(tx: Tx, userId: string, gradeLevelId: string): Promise<boolean> {
+    return this.repo.setStudentGrade(tx, userId, gradeLevelId);
+  }
+
   async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
     const devices = await this.repo.listActiveDevices(tx, userId);
     return devices.map((d) => ({

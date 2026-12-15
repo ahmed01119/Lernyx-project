@@ -1,0 +1,214 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import type {
+  PaymentSummary,
+  PlanLimits,
+  recordSubscriptionSchema,
+  SubscriptionState,
+  SubscriptionSummary,
+} from '@edu/shared';
+import type { z } from 'zod';
+import { AppError } from '../../../common/errors/app-error.js';
+import { requestContext } from '../../../common/request-context/request-context.js';
+import type { Tx } from '../../../database/database.service.js';
+import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import type { WorkspaceLifecycle } from '../../workspaces/application/workspace-lifecycle.port.js';
+import {
+  addMonths,
+  currentOf,
+  graceEndsAt,
+  nextOf,
+  startOfNewSubscription,
+  stateOf,
+} from '../domain/subscription-rules.js';
+import type { PaymentRow } from '../infrastructure/billing.schema.js';
+import {
+  BillingRepository,
+  type SubscriptionWithPlan,
+} from '../infrastructure/billing.repository.js';
+
+type RecordInput = z.output<typeof recordSubscriptionSchema>;
+
+/** The plan in force for a workspace: what limits apply and whether writes are allowed. */
+export interface PlanInForce {
+  state: SubscriptionState;
+  limits: PlanLimits;
+  endsAt: string | null;
+}
+
+// With no subscription (never approved, or expired), nothing new can be added.
+const NO_LIMITS: PlanLimits = { maxStudents: 0, maxStorageGb: 0, maxAssistants: 0 };
+
+/**
+ * Workspace subscriptions (D24–D28). Every method runs in the caller's transaction, scoped to
+ * the workspace (staff reading their own) or to the Super Admin (writes).
+ */
+@Injectable()
+export class SubscriptionsService implements WorkspaceLifecycle {
+  constructor(
+    private readonly repo: BillingRepository,
+    private readonly audit: AuditLogWriter,
+  ) {}
+
+  /** Starts the free trial when a teacher is approved (D24, D27). Called once per workspace. */
+  async onApproved(tx: Tx, workspaceId: string): Promise<void> {
+    if ((await this.repo.listSubscriptions(tx, workspaceId)).length > 0) return;
+    const trial = await this.repo.findTrialPlan(tx);
+    if (!trial) throw new Error('No trial plan configured');
+    const now = new Date();
+    const sub = await this.repo.insertSubscription(tx, {
+      workspaceId,
+      planVersionId: trial.version.id,
+      isTrial: true,
+      periodMonths: null,
+      startsAt: now,
+      endsAt: addMonths(now, trial.version.trialMonths ?? 3),
+      createdByUserId: requestContext.get()?.userId ?? null,
+    });
+    await this.audit.record(tx, {
+      action: 'subscription.trial.start',
+      entityType: 'workspace_subscription',
+      entityId: sub.id,
+      after: { planVersionId: trial.version.id, endsAt: sub.endsAt.toISOString() },
+    });
+  }
+
+  async planInForce(tx: Tx, workspaceId: string): Promise<PlanInForce> {
+    const now = new Date();
+    const current = currentOf(await this.repo.listSubscriptions(tx, workspaceId), now);
+    return {
+      state: stateOf(current, now),
+      limits: current ? limitsOf(current) : NO_LIMITS,
+      endsAt: current?.endsAt.toISOString() ?? null,
+    };
+  }
+
+  async overview(tx: Tx, workspaceId: string) {
+    const now = new Date();
+    const subs = await this.repo.listSubscriptions(tx, workspaceId);
+    const current = currentOf(subs, now);
+    const next = nextOf(subs, now);
+    return {
+      state: stateOf(current, now),
+      current: current ? toSummary(current) : null,
+      next: next ? toSummary(next) : null,
+      limits: current ? limitsOf(current) : NO_LIMITS,
+      history: subs.map(toSummary),
+    };
+  }
+
+  async payments(tx: Tx, workspaceId: string): Promise<PaymentSummary[]> {
+    return (await this.repo.listPayments(tx, workspaceId)).map(toPayment);
+  }
+
+  /**
+   * Records a manual payment and the subscription it buys (D28). An upgrade starts at once and
+   * replaces any not-yet-started subscription; a renewal or downgrade starts when the paid time
+   * ends (D64). Transaction scope: Super Admin, workspace set for the audit rows.
+   */
+  async record(tx: Tx, workspaceId: string, input: RecordInput): Promise<void> {
+    const found = await this.repo.findPlan(tx, input.planId);
+    if (!found) throw new AppError('PLAN_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const { plan, version } = found;
+    if (plan.isTrial || version.prices[String(input.periodMonths) as '1'] === undefined) {
+      throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+        errors: [{ field: 'periodMonths', code: 'INVALID' }],
+      });
+    }
+
+    const now = new Date();
+    const subs = await this.repo.listSubscriptions(tx, workspaceId);
+    const current = currentOf(subs, now);
+    // Renewals and downgrades queue after the current subscription (the trial included) and
+    // anything already queued. Older rows were replaced by an upgrade and no longer count.
+    const lastEnd = subs
+      .filter((s) => !s.canceledAt && (!current || s.startsAt >= current.startsAt))
+      .reduce<Date | undefined>(
+        (latest, s) => (!latest || s.endsAt > latest ? s.endsAt : latest),
+        undefined,
+      );
+    const { startsAt, upgrade } = startOfNewSubscription(
+      now,
+      stateOf(current, now),
+      current ? limitsOf(current) : undefined,
+      limitsOf({ version }),
+      lastEnd,
+    );
+    const canceled = upgrade ? await this.repo.cancelScheduled(tx, workspaceId, now) : [];
+
+    const adminUserId = requestContext.get()!.userId!;
+    const sub = await this.repo.insertSubscription(tx, {
+      workspaceId,
+      planVersionId: version.id,
+      isTrial: false,
+      periodMonths: input.periodMonths,
+      startsAt,
+      endsAt: addMonths(startsAt, input.periodMonths),
+      createdByUserId: adminUserId,
+    });
+    const payment = await this.repo.insertPayment(tx, {
+      workspaceId,
+      subscriptionId: sub.id,
+      amountPiasters: input.payment.amountPiasters,
+      method: input.payment.method,
+      reference: input.payment.reference ?? null,
+      paidAt: input.payment.paidAt ? new Date(input.payment.paidAt) : now,
+      notes: input.payment.notes ?? null,
+      recordedByUserId: adminUserId,
+    });
+    await this.audit.record(tx, {
+      action: upgrade ? 'subscription.upgrade' : 'subscription.purchase',
+      entityType: 'workspace_subscription',
+      entityId: sub.id,
+      after: {
+        plan: plan.code,
+        version: version.version,
+        periodMonths: input.periodMonths,
+        startsAt: sub.startsAt.toISOString(),
+        endsAt: sub.endsAt.toISOString(),
+        paymentId: payment.id,
+        amountPiasters: payment.amountPiasters,
+        canceledScheduled: canceled,
+      },
+    });
+  }
+}
+
+function limitsOf(sub: { version: SubscriptionWithPlan['version'] }): PlanLimits {
+  return {
+    maxStudents: sub.version.maxStudents,
+    maxStorageGb: sub.version.maxStorageGb,
+    maxAssistants: sub.version.maxAssistants,
+  };
+}
+
+function toSummary(sub: SubscriptionWithPlan): SubscriptionSummary {
+  return {
+    id: sub.id,
+    plan: {
+      id: sub.plan.id,
+      code: sub.plan.code,
+      nameAr: sub.plan.nameAr,
+      nameEn: sub.plan.nameEn,
+      version: sub.version.version,
+    },
+    limits: limitsOf(sub),
+    isTrial: sub.isTrial,
+    periodMonths: sub.periodMonths,
+    startsAt: sub.startsAt.toISOString(),
+    endsAt: sub.endsAt.toISOString(),
+    graceEndsAt: graceEndsAt(sub).toISOString(),
+    canceledAt: sub.canceledAt?.toISOString() ?? null,
+  };
+}
+
+function toPayment(payment: PaymentRow): PaymentSummary {
+  return {
+    id: payment.id,
+    subscriptionId: payment.subscriptionId,
+    amountPiasters: payment.amountPiasters,
+    method: payment.method,
+    reference: payment.reference,
+    paidAt: payment.paidAt.toISOString(),
+    notes: payment.notes,
+  };
+}

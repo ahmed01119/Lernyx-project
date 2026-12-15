@@ -124,6 +124,24 @@ export class IdentityRepository {
     return row !== undefined;
   }
 
+  /** The student's grade: undefined when the account has no student profile. */
+  async studentGrade(tx: Tx, userId: string): Promise<string | null | undefined> {
+    const [row] = await tx
+      .select({ gradeLevelId: studentProfiles.gradeLevelId })
+      .from(studentProfiles)
+      .where(eq(studentProfiles.userId, userId));
+    return row ? row.gradeLevelId : undefined;
+  }
+
+  async setStudentGrade(tx: Tx, userId: string, gradeLevelId: string): Promise<boolean> {
+    const rows = await tx
+      .update(studentProfiles)
+      .set({ gradeLevelId })
+      .where(eq(studentProfiles.userId, userId))
+      .returning({ userId: studentProfiles.userId });
+    return rows.length > 0;
+  }
+
   /** Verified-email lookup for invitations; never returns unverified or deleted accounts. */
   async findByVerifiedEmail(tx: Tx, email: string): Promise<UserRow | undefined> {
     const [user] = await tx

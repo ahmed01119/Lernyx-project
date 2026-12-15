@@ -145,6 +145,8 @@ export interface WorkspaceAccess {
   workspace: WorkspaceSummary;
   memberId: string;
   permissions: Permission[];
+  /** Subscription state: the web app shows warnings and hides selling when it is EXPIRED. */
+  subscription: { state: 'TRIAL' | 'ACTIVE' | 'GRACE' | 'EXPIRED' | 'NONE'; endsAt: string | null };
 }
 
 export interface RoleSummary {

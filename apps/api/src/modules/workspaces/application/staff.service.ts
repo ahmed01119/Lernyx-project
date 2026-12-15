@@ -18,6 +18,7 @@ import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/d
 import { isUniqueViolation } from '../../../database/errors.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { effectivePermissions, unheldPermissions } from '../domain/access-rules.js';
 import type {
@@ -58,6 +59,7 @@ export class StaffService {
     private readonly audit: AuditLogWriter,
     private readonly access: WorkspaceAccessService,
     private readonly limiter: RateLimiter,
+    private readonly subscriptions: SubscriptionsService,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -205,6 +207,12 @@ export class StaffService {
 
       // A new invitation to the same address replaces any open one.
       await this.repo.revokePendingFor(tx, input.email);
+      // Open invitations count too, so the limit cannot be passed by inviting many at once.
+      await this.assertAssistantSlot(
+        tx,
+        actor.workspaceId,
+        await this.repo.countOpenInvitations(tx),
+      );
       const invitation = await this.repo.insertInvitation(tx, {
         workspaceId: actor.workspaceId,
         email: input.email,
@@ -289,6 +297,7 @@ export class StaffService {
           if (await this.repo.findActiveMemberByUser(tx, workspace.id, userId)) {
             throw new AppError('ALREADY_MEMBER', HttpStatus.CONFLICT);
           }
+          await this.assertAssistantSlot(tx, workspace.id, 0);
           // Roles deleted since the invitation was sent are skipped.
           const roles = await this.repo.findRolesByIds(tx, invitation.roleIds);
           const member = await this.repo.insertMember(tx, {
@@ -341,6 +350,17 @@ export class StaffService {
   }
 
   // ---- Helpers ----
+
+  /** Throws PLAN_LIMIT_REACHED when the plan has no room for another assistant. */
+  private async assertAssistantSlot(tx: Tx, workspaceId: string, pending: number): Promise<void> {
+    const plan = await this.subscriptions.planInForce(tx, workspaceId);
+    const used = (await this.repo.countStaff(tx, workspaceId)) + pending;
+    if (used >= plan.limits.maxAssistants) {
+      throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
+        extensions: { resource: 'assistants', used, limit: plan.limits.maxAssistants },
+      });
+    }
+  }
 
   private async verifiedEmailOf(userId: string): Promise<string | undefined> {
     const account = await this.database.transaction((tx) => this.accounts.find(tx, userId));

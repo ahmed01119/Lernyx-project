@@ -8,6 +8,8 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { StaffRolesModule } from './modules/workspaces/staff-roles.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 import { PlatformModule } from './modules/platform/platform.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
+import { TaxonomyModule } from './modules/taxonomy/taxonomy.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
@@ -20,8 +22,10 @@ import { MailModule } from './common/mail/mail.module.js';
     AdminModule,
     StaffRolesModule,
     IdentityModule,
+    BillingModule,
     WorkspacesModule,
     PlatformModule,
+    TaxonomyModule,
     HealthModule,
   ],
 })

@@ -1,13 +1,16 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import {
   adminWorkspaceQuerySchema,
+  recordSubscriptionSchema,
   reviewReasonSchema,
+  type AdminWorkspaceBilling,
   type AdminWorkspaceDetail,
   type AdminWorkspaceSummary,
 } from '@edu/shared';
 import { z } from 'zod';
 import { AdminRoute } from '../../identity/interface/admin.guard.js';
 import { AdminWorkspacesService } from '../application/admin-workspaces.service.js';
+import { BillingViewService } from '../application/billing-view.service.js';
 
 const idSchema = z.uuid('INVALID');
 const optionalNoteSchema = z.object({ reason: z.string().trim().max(500, 'TOO_LONG').optional() });
@@ -16,7 +19,26 @@ const optionalNoteSchema = z.object({ reason: z.string().trim().max(500, 'TOO_LO
 @Controller('admin/workspaces')
 @AdminRoute()
 export class AdminWorkspacesController {
-  constructor(private readonly workspaces: AdminWorkspacesService) {}
+  constructor(
+    private readonly workspaces: AdminWorkspacesService,
+    private readonly billing: BillingViewService,
+  ) {}
+
+  @Get(':id/billing')
+  async billingView(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: AdminWorkspaceBilling }> {
+    return { data: await this.billing.forAdmin(id) };
+  }
+
+  /** Records a manual transfer and the subscription it pays for (D28). */
+  @Post(':id/subscriptions')
+  async recordSubscription(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: recordSubscriptionSchema }) body: z.output<typeof recordSubscriptionSchema>,
+  ): Promise<{ data: AdminWorkspaceBilling }> {
+    return { data: await this.billing.record(id, body) };
+  }
 
   /** `?status=PENDING_APPROVAL` is the review queue. */
   @Get()

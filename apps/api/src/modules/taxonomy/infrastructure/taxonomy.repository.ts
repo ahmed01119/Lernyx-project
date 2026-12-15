@@ -1,0 +1,122 @@
+import { Injectable } from '@nestjs/common';
+import { asc, eq, sql } from 'drizzle-orm';
+import type { TaxonomyKind } from '@edu/shared';
+import type { Tx } from '../../../database/database.service.js';
+import {
+  academicYears,
+  educationStages,
+  educationSystems,
+  gradeLevels,
+  gradeSubjects,
+  subjects,
+  type AcademicYearRow,
+} from './taxonomy.schema.js';
+
+const TABLES = {
+  systems: educationSystems,
+  stages: educationStages,
+  grades: gradeLevels,
+  subjects,
+} as const;
+
+interface ItemData {
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  sortOrder: number;
+}
+
+/** Taxonomy data access. Platform data: no row-level security; writes come from admin routes. */
+@Injectable()
+export class TaxonomyRepository {
+  async all(tx: Tx) {
+    const order = (t: (typeof TABLES)[TaxonomyKind]) => [asc(t.sortOrder), asc(t.id)];
+    return {
+      systems: await tx
+        .select()
+        .from(educationSystems)
+        .orderBy(...order(educationSystems)),
+      stages: await tx
+        .select()
+        .from(educationStages)
+        .orderBy(...order(educationStages)),
+      grades: await tx
+        .select()
+        .from(gradeLevels)
+        .orderBy(...order(gradeLevels)),
+      subjects: await tx
+        .select()
+        .from(subjects)
+        .orderBy(...order(subjects)),
+      gradeSubjects: await tx.select().from(gradeSubjects),
+      academicYears: await tx.select().from(academicYears).orderBy(asc(academicYears.startsOn)),
+    };
+  }
+
+  async exists(tx: Tx, kind: TaxonomyKind, id: string): Promise<boolean> {
+    const table = TABLES[kind];
+    const [row] = await tx.select({ id: table.id }).from(table).where(eq(table.id, id));
+    return row !== undefined;
+  }
+
+  async insert(tx: Tx, kind: TaxonomyKind, data: ItemData, parentId?: string): Promise<string> {
+    const [row] =
+      kind === 'stages'
+        ? await tx
+            .insert(educationStages)
+            .values({ ...data, systemId: parentId! })
+            .returning({ id: educationStages.id })
+        : kind === 'grades'
+          ? await tx
+              .insert(gradeLevels)
+              .values({ ...data, stageId: parentId! })
+              .returning({ id: gradeLevels.id })
+          : await tx.insert(TABLES[kind]).values(data).returning({ id: TABLES[kind].id });
+    return row.id;
+  }
+
+  async update(
+    tx: Tx,
+    kind: TaxonomyKind,
+    id: string,
+    data: Partial<Pick<ItemData, 'nameAr' | 'nameEn' | 'sortOrder'> & { isActive: boolean }>,
+  ): Promise<boolean> {
+    const table = TABLES[kind];
+    const rows = await tx
+      .update(table)
+      .set(data)
+      .where(eq(table.id, id))
+      .returning({ id: table.id });
+    return rows.length > 0;
+  }
+
+  async replaceGradeSubjects(tx: Tx, gradeLevelId: string, subjectIds: string[]): Promise<void> {
+    await tx.delete(gradeSubjects).where(eq(gradeSubjects.gradeLevelId, gradeLevelId));
+    if (subjectIds.length === 0) return;
+    await tx
+      .insert(gradeSubjects)
+      .values(subjectIds.map((subjectId) => ({ gradeLevelId, subjectId })));
+  }
+
+  async insertAcademicYear(
+    tx: Tx,
+    data: Pick<AcademicYearRow, 'label' | 'startsOn' | 'endsOn' | 'isCurrent'>,
+  ): Promise<void> {
+    // Only one current year: the new one takes over.
+    if (data.isCurrent) {
+      await tx
+        .update(academicYears)
+        .set({ isCurrent: false })
+        .where(sql`true`);
+    }
+    await tx.insert(academicYears).values(data);
+  }
+
+  async isActiveGrade(tx: Tx, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ active: gradeLevels.isActive })
+      .from(gradeLevels)
+      .where(eq(gradeLevels.id, id));
+    return row?.active === true;
+  }
+}

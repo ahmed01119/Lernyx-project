@@ -3,3 +3,5 @@
 export * from '../modules/admin/infrastructure/audit-log.schema.js';
 export * from '../modules/identity/infrastructure/identity.schema.js';
 export * from '../modules/workspaces/infrastructure/workspaces.schema.js';
+export * from '../modules/billing/infrastructure/billing.schema.js';
+export * from '../modules/taxonomy/infrastructure/taxonomy.schema.js';

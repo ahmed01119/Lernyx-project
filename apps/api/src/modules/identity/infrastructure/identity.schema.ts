@@ -11,6 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz } from '../../../database/columns.js';
+import { gradeLevels } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 
 // Identity tables (section 8.2 "Identity & access", section 10). Not workspace-owned, so no RLS:
 // access is limited by the application (a user only ever reads their own rows).
@@ -48,13 +49,22 @@ export const users = pgTable(
   ],
 );
 
-/** 1:1 with users. Grade and other study details arrive with the taxonomy (M0.5). */
-export const studentProfiles = pgTable('student_profiles', {
-  userId: uuid()
-    .primaryKey()
-    .references(() => users.id, { onDelete: 'restrict' }),
-  ...timestamps,
-});
+/** 1:1 with users. The student picks their grade after signing up (M0.5). */
+export const studentProfiles = pgTable(
+  'student_profiles',
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    gradeLevelId: uuid().references(() => gradeLevels.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    index('student_profiles_grade')
+      .on(t.gradeLevelId)
+      .where(sql`${t.gradeLevelId} is not null`),
+  ],
+);
 
 export const consentDocument = pgEnum('consent_document', ['TERMS', 'PRIVACY']);
 

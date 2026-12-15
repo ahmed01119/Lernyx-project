@@ -82,7 +82,7 @@ GET {{baseUrl}}/me/workspaces
 Authorization: Bearer {{teacher.response.body.$.data.accessToken}}
 
 ###
-# >>> APPROVE NOW. The admin screen comes in M0.5; until then run in a terminal:
+# >>> APPROVE NOW with admin.http (requests 7–8), which also starts the free trial. Or by hand:
 #   docker compose exec postgres psql -U edu -d edu -c "update workspaces set status='ACTIVE' where slug='hany-physics'"
 #   docker compose exec redis redis-cli flushall
 ###

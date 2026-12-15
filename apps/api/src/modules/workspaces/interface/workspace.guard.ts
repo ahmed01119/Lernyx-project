@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { ErrorCode, Permission } from '@edu/shared';
+import { subscriptionAllowsWrites, type ErrorCode, type Permission } from '@edu/shared';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -10,6 +10,8 @@ import { WorkspaceAccessService } from '../application/workspace-access.service.
 export const WORKSPACE_HEADER = 'x-workspace-id';
 /** Metadata key set by @RequirePermission(). */
 export const REQUIRED_PERMISSIONS = 'workspace:required-permissions';
+/** Metadata key set by @RequireActivePlan(). */
+export const REQUIRES_ACTIVE_PLAN = 'workspace:requires-active-plan';
 
 const STATUS_ERRORS: Partial<Record<string, ErrorCode>> = {
   PENDING_APPROVAL: 'WORKSPACE_PENDING_APPROVAL',
@@ -53,6 +55,17 @@ export class WorkspaceGuard implements CanActivate {
     const missing = required.filter((p) => !held.has(p));
     if (missing.length > 0) {
       throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN, { extensions: { missing } });
+    }
+
+    // Plan layer (D26): after the grace period, nothing new can be added or sold.
+    const needsPlan = this.reflector.getAllAndOverride<boolean | undefined>(REQUIRES_ACTIVE_PLAN, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (needsPlan && !subscriptionAllowsWrites(access.plan.state)) {
+      throw new AppError('SUBSCRIPTION_INACTIVE', HttpStatus.FORBIDDEN, {
+        extensions: { subscriptionState: access.plan.state },
+      });
     }
 
     store.workspaceId = access.workspace.id;

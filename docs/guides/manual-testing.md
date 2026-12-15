@@ -75,8 +75,9 @@ WARN [DevOtp] OTP for hany@example.com via EMAIL: 123456
 WARN [DevMail] Email to mona@example.com: دعوة للانضمام إلى ... | Invitation to join ...
 ```
 
-Approving a teacher is a Super Admin screen that arrives in M0.5. Until then, approve by hand after
-request 7 (the second command clears the cached access):
+Approve the teacher after request 7, either through the Super Admin API (`apps/api/requests/admin.http`,
+section M0.5 below) or by hand (the second command clears the cached access; this way there is no
+trial subscription, so inviting staff answers `SUBSCRIPTION_INACTIVE`):
 
 ```bash
 docker compose exec postgres psql -U edu -d edu -c "update workspaces set status='ACTIVE' where slug='hany-physics'"
@@ -118,12 +119,53 @@ docker compose exec redis redis-cli flushall
   then accept: `410 INVITATION_EXPIRED`.
 - **Owner protection:** `PATCH` or `DELETE` the owner's member id: `403 OWNER_IMMUTABLE`.
 
+## M0.5: Super Admin, plans, subscriptions, taxonomy
+
+First make yourself a Super Admin:
+
+1. Send requests 1–2 of `apps/api/requests/admin.http` (register and verify `admin@example.com`).
+2. In a terminal at the repository root run `pnpm admin:create admin@example.com`. It prints a key.
+3. In an authenticator app (Google Authenticator, Microsoft Authenticator, ...) choose
+   "Enter a setup key", paste the key, type "time-based". The app shows a 6-digit code.
+
+Then send the rest of `admin.http` top to bottom:
+
+| # | What you do | What you should see |
+|---|---|---|
+| 3–4 | Sign in, open the dashboard | `403 ADMIN_MFA_REQUIRED` |
+| 5 | Enter the authenticator code | `mfaVerified: true` (valid 12 hours on this device) |
+| 6 | Dashboard | Counts of users, students, workspaces by status, staff |
+| 7–8 | Review queue, approve | `ACTIVE`; an email to the teacher in the terminal; the trial starts |
+| 9 | Billing of that workspace | `TRIAL`, 100 students / 10 GB / 1 assistant, ends in 3 months |
+| 10–11 | Plans, create "Pro" | The trial plan, then Pro (prices in piasters: 30000 = 300 EGP) |
+| 12 | Record an InstaPay payment for 1 month of Pro | Bigger than the trial, so `ACTIVE` at once; the payment is listed |
+| 13 | New limits for Pro | Version 2; the running subscription keeps version 1 |
+| 14 | Reject an application | Teacher sees the reason in `GET /teacher-application` and can resubmit |
+| 15 | Audit log | Every action, with actor type `PLATFORM_ADMIN` for yours |
+| 16–17 | Taxonomy, add a subject | 5 systems with stages and grades; the new subject appears at once |
+| 18 | A student picks a grade | `gradeLevelId` saved; a teacher account gets `403` |
+
+### More things worth trying
+
+- **Wrong code:** a wrong authenticator code gives `401 ADMIN_MFA_INVALID`; after 5, `429` for 15 minutes.
+  The same right code cannot be used twice.
+- **Not an admin:** any admin URL with a normal account answers `404`.
+- **Assistant limit:** in the trial, invite one assistant (`201`), then a second (`403 PLAN_LIMIT_REACHED`).
+- **Renewal / downgrade:** record another month of the same plan: it appears as `next`, starting when
+  the current one ends. A smaller plan also waits; a bigger plan starts at once and cancels what waits.
+- **Expired subscription:** in SQL,
+  `update workspace_subscriptions set starts_at = now() - interval '100 days', ends_at = now() - interval '8 days'`,
+  then `docker compose exec redis redis-cli flushall`. Inviting staff gives `403 SUBSCRIPTION_INACTIVE`;
+  reading still works.
+- **Lost phone:** run `pnpm admin:create admin@example.com` again: a new key, the old one stops working.
+
 ### Looking at the data
 
 Connect any PostgreSQL client (for example the VS Code "PostgreSQL" extension or DBeaver) to
 `localhost:5434`, database `edu`, user `edu`, password `edu_local_password`. Interesting tables:
 `users`, `user_devices`, `user_sessions`, `otp_codes` (codes are stored only as hashes),
-`audit_logs`, `workspaces`, `workspace_members`, `workspace_roles`, `workspace_invitations`.
+`audit_logs`, `workspaces`, `workspace_members`, `workspace_roles`, `workspace_invitations`,
+`platform_admins` (keys are encrypted), `platform_plans`, `workspace_subscriptions`, `education_systems`.
 
 ### Starting over
 

@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Permission, WorkspaceSummary } from '@edu/shared';
 import { DatabaseService } from '../../../database/database.service.js';
+import {
+  type PlanInForce,
+  SubscriptionsService,
+} from '../../billing/application/subscriptions.service.js';
 import { RedisService } from '../../../redis/redis.service.js';
 import { effectivePermissions } from '../domain/access-rules.js';
 import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js';
@@ -11,6 +15,7 @@ export interface ResolvedAccess {
   memberId: string;
   isOwner: boolean;
   permissions: Permission[];
+  plan: PlanInForce;
 }
 
 const CACHE_SECONDS = 60;
@@ -29,6 +34,7 @@ export class WorkspaceAccessService {
     private readonly database: DatabaseService,
     private readonly repo: WorkspacesRepository,
     private readonly redis: RedisService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   /** Undefined when the workspace does not exist or the user is not an active member. */
@@ -89,6 +95,7 @@ export class WorkspaceAccessService {
             roles.map((r) => r.permissions),
             member.extraPermissions,
           ),
+          plan: await this.subscriptions.planInForce(tx, workspaceId),
         };
       },
       { workspaceId, userId },

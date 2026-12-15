@@ -23,13 +23,19 @@ import {
   type RoleSummary,
   type StaffOverviewEntry,
   type WorkspaceAccess,
+  type WorkspaceBilling,
 } from '@edu/shared';
 import { z } from 'zod';
 import { actingMember } from '../application/acting-member.js';
 import { StaffService } from '../application/staff.service.js';
 import { StudentDevicesService, SupervisionService } from '../application/supervision.service.js';
 import { WorkspaceAccessService } from '../application/workspace-access.service.js';
-import { RequirePermission, WorkspaceRoute } from './workspace-route.decorator.js';
+import { BillingViewService } from '../application/billing-view.service.js';
+import {
+  RequireActivePlan,
+  RequirePermission,
+  WorkspaceRoute,
+} from './workspace-route.decorator.js';
 
 const idSchema = z.uuid('INVALID');
 
@@ -42,6 +48,7 @@ export class WorkspaceController {
     private readonly staff: StaffService,
     private readonly supervision: SupervisionService,
     private readonly devices: StudentDevicesService,
+    private readonly billing: BillingViewService,
   ) {}
 
   /** The caller's own access: what the web app shows and hides. */
@@ -54,8 +61,16 @@ export class WorkspaceController {
         workspace: { ...access.workspace, isOwner: access.isOwner },
         memberId: access.memberId,
         permissions: access.permissions,
+        subscription: { state: access.plan.state, endsAt: access.plan.endsAt },
       },
     };
+  }
+
+  /** The workspace's plan, limits and usage (owner only: billing is an owner permission). */
+  @Get('billing')
+  @RequirePermission('billing.manage')
+  async billingView(): Promise<{ data: WorkspaceBilling }> {
+    return { data: await this.billing.forWorkspace(actingMember().workspaceId) };
   }
 
   // ---- Members ----
@@ -126,6 +141,7 @@ export class WorkspaceController {
 
   @Post('invitations')
   @RequirePermission('members.invite')
+  @RequireActivePlan()
   async invite(
     @Body({ schema: invitationRequestSchema }) body: z.output<typeof invitationRequestSchema>,
   ): Promise<{ data: InvitationSummary }> {

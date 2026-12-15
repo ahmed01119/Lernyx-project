@@ -1,7 +1,7 @@
 # Lernyx — Requirements & Design Document
 
 > Living document: updated after every agreed decision.
-> Status: **Approved — implementation in progress. M0.1–M0.4 done; next: M0.5.**
+> Status: **Approved — implementation in progress. M0.1–M0.5 done; next: M0.6 (waits for the UI design direction).**
 > Last updated: 2026-12-07
 
 ---
@@ -89,6 +89,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D65 | Teacher signup & approval | Teachers sign up with a **mandatory email**, verified by email OTP (WhatsApp postponed; its settings stay in place, phone optional). One teacher workspace per account; an existing student account can apply. **Until Super Admin approval the teacher can prepare nothing**: only see the application status and edit / resubmit it (rejection carries a reason) | 2026-12-15 |
 | D66 | Staff access model | Fine-grained permission catalog covering every module. **Least privilege**: a staff member sees and does only what their permissions allow. A member can hold **several roles**; effective permissions = union of their roles + individual extra permissions. Workspaces get editable preset roles. A member who manages others can never grant a permission they do not hold. Invitations are sent **by email** until WhatsApp is enabled (7-day validity) | 2026-12-15 |
 | D67 | Staff supervisor | A **Supervisor** role (preset, permissions `staff.activity.view`, `staff.performance.view`) follows the other assistants' work: per-member activity log, last activity, action counts. Work-quality metrics (response times, pending items per assistant) are added as the modules that produce them land (M2 receipts, M4 tickets/alerts). Supervisors see assistants' activity, not the owner's | 2026-12-15 |
+| D68 | M0.5 implementation choices | Super Admin TOTP check lasts **12 hours per signed-in device**; 5 wrong codes lock for 15 minutes; admin routes answer 404 to everyone else. Buying a plan **bigger** than the current one (more students) starts at once; the same or smaller starts when the current one ends, **including during the trial** (no trial days lost). An upgrade cancels queued subscriptions (refunds handled by hand). Open invitations count toward the assistant limit. The plan guard blocks adding staff now; content and sales routes get it in M1/M2. Seeded taxonomy: General (KG, primary, preparatory, secondary), Azhar, Egyptian Baccalaureate, British (IGCSE), American, 27 subjects, year 2026/2027; which grade studies which subject is set by the admin | 2026-12-15 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -492,7 +493,7 @@ erDiagram
   - IP address
   - user agent
   - before/after JSONB
-- `workspace_id` is NULL for platform-level actions. Workspace staff see only their own workspace's rows. Super Admin read access is designed in M0.5.
+- `workspace_id` is NULL for platform-level actions. Workspace staff see only their own workspace's rows. The Super Admin reads every row through a separate policy (section 10.7).
 - Actor and entity ids are deliberately not foreign keys: audit rows must outlive anonymised users and archived records.
 
 **Guard tests**
@@ -732,7 +733,7 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 - By email until WhatsApp is enabled (D66). The email is bilingual (Arabic and English) and links to `APP_URL/invitations`.
 - Only an account whose verified email matches can see or answer an invitation. The database enforces this too: the invitations policy matches `app.user_email`.
 - A new invitation to the same address replaces the open one. Roles deleted after the invitation was sent are skipped on acceptance.
-- The assistant limit of the plan (trial: 1 assistant) is enforced with subscriptions in M0.5.
+- The assistant limit of the plan (trial: 1 assistant) is enforced since M0.5 (section 10.7).
 
 **Supervision (D67)**
 - Every staff action is written to `audit_logs` with the acting user. The supervisor views read that log, excluding the owner.
@@ -748,6 +749,76 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 - Every table with `workspace_id` has forced RLS. `workspaces` itself has no `workspace_id` and is read only after a membership check.
 - A user can read their own membership rows without a workspace scope, so `/me/workspaces` works.
 - One live teacher workspace per account, and slugs are unique among live workspaces (partial unique indexes).
+
+### 10.7 Implementation Notes (M0.5)
+
+**Super Admin (D51 AU3, D68)**
+- Created only from the command line: `pnpm admin:create <email>`. The account must already exist with a verified email.
+  - The command prints a new TOTP key for an authenticator app. Running it again replaces the key (lost phone).
+  - No endpoint can grant admin rights.
+- The key is stored encrypted (AES-256-GCM) with `DATA_ENCRYPTION_KEY`. Never change that variable once data exists.
+- After a normal sign-in, the admin sends a 6-digit code to `POST /admin/session/verify`:
+  - the verification is tied to that refresh session (device) for 12 hours;
+  - a code is never accepted twice;
+  - 5 wrong codes lock for 15 minutes.
+- `AdminGuard` (`@AdminRoute()`) checks the admin row and the verification. To everyone else, admin routes answer 404.
+- Admin requests set `app.platform_admin`. A permissive RLS policy on every tenant table lets them through (`app_is_platform_admin()`). A convention test fails if a secured table lacks one.
+- Admin actions are audited with actor type `PLATFORM_ADMIN`.
+
+**Endpoints** (Super Admin, under `/api/v1/admin`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET · POST | `/session` · `/session/verify` | Admin status of this session; TOTP check |
+| GET | `/dashboard` | Users, students, workspaces by status, staff |
+| GET | `/audit-logs` | Platform-wide; filter by workspace, actor, action prefix; cursor pages |
+| GET | `/workspaces` | `?status=PENDING_APPROVAL` is the review queue; `q` = name, slug or owner email |
+| GET | `/workspaces/:id` | Details with staff and student counts |
+| POST | `/workspaces/:id/approve` · `reject` · `suspend` · `reactivate` | Reason required to reject or suspend; the owner is emailed in their language |
+| GET | `/workspaces/:id/billing` | Current and next subscription, history, payments, usage |
+| POST | `/workspaces/:id/subscriptions` | Records a manual payment and the period it buys (D28) |
+| GET · POST · PATCH | `/plans` · `/plans/:id` | Plans: names, order, offered or not |
+| PUT | `/plans/:id/version` | New limits and prices; running subscriptions keep their version (W7) |
+| GET · POST · PATCH | `/taxonomy`, `/taxonomy/:kind`, `/taxonomy/:kind/:id` | kind = systems, stages, grades, subjects; deactivate instead of delete |
+| PUT · POST | `/taxonomy/grades/:id/subjects` · `/taxonomy/academic-years` | |
+
+Other endpoints:
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/taxonomy` | Public; active items; Redis-cached; ETag and 304 |
+| GET · PATCH | `/me/student-profile` | The student's grade (students only) |
+| GET | `/workspace/billing` | Owner only (`billing.manage`): plan, limits, usage with warning level |
+
+**Subscriptions (D24–D28, D64, D68)**
+- Approval starts the trial: 3 months, 100 students, 10 GB and 1 assistant. These are the seeded `TRIAL` plan's version 1, editable by the admin.
+- The state is derived from dates, so nothing runs on a schedule:
+  - `TRIAL` / `ACTIVE` until `ends_at`;
+  - `GRACE` for 7 more days;
+  - then `EXPIRED`.
+- The current subscription is the latest one that has started. A queued one starts when the current one ends.
+- Plan guard (`@RequireActivePlan()`): after the grace period, adding staff is refused (`SUBSCRIPTION_INACTIVE`). Reading still works.
+- Limits: at 100 % adding is refused (`PLAN_LIMIT_REACHED` with resource, used, limit). `/workspace/billing` reports `NEAR_LIMIT` from 80 %.
+  - Students are counted from M2 (enrolment) and storage from M1 (media).
+- Money is stored in piasters (integers). Prices are per period: 1, 3, 6 or 12 months.
+- Module boundaries:
+  - billing does not depend on workspaces;
+  - workspaces counts usage and starts the trial through the `WorkspaceLifecycle` port;
+  - audit reads go through the admin module's `AuditLogReader`.
+
+**Database (migrations `0004_admin`, `0005_billing_taxonomy`)**
+- New tables:
+  - `platform_admins`;
+  - `platform_plans`, `platform_plan_versions`;
+  - `workspace_subscriptions`, `workspace_subscription_payments` (RLS: a workspace reads its own; only the admin writes);
+  - taxonomy tables;
+  - `student_profiles.grade_level_id`.
+- The seed is written in the migration: the trial plan, the taxonomy (D68) and the 2026/2027 academic year.
+
+**Not in M0.5**
+- Admin screens (M0.6 onwards, after the design direction).
+- Scheduled reminders before trial or subscription end (notifications module).
+- Payment gateway for teachers (Pending List).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1015,7 +1086,7 @@ Scalability: see 11.5 and 11.8.
 | M0.2 | Database foundation: Drizzle, migrations, conventions (UUIDv7, timestamps), request context + RLS plumbing, `audit_logs` | Done 2026-12-07 (see 8.5) |
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | Done 2026-12-15 (see 10.6) |
-| M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | — |
+| M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | Done 2026-12-15 (see 10.7) |
 | M0.6 | Frontend foundation: app shell, i18n + RTL, dark/light tokens, PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components | **UI design direction (D16)** |
 | M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
 

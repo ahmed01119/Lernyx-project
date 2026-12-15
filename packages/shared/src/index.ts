@@ -8,3 +8,5 @@ export * from './workspaces/permissions.js';
 export * from './workspaces/workspace.schemas.js';
 export * from './admin/admin.schemas.js';
 export * from './admin/admin-workspaces.schemas.js';
+export * from './billing/billing.schemas.js';
+export * from './taxonomy/taxonomy.schemas.js';

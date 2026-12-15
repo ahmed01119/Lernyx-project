@@ -323,6 +323,17 @@ export class WorkspacesRepository {
       .where(eq(workspaceInvitations.id, id));
   }
 
+  /** Open invitations of the scoped workspace (they count toward the assistant limit). */
+  async countOpenInvitations(tx: Tx): Promise<number> {
+    const [row] = await tx
+      .select({ value: count() })
+      .from(workspaceInvitations)
+      .where(
+        and(eq(workspaceInvitations.status, 'PENDING'), gt(workspaceInvitations.expiresAt, now())),
+      );
+    return row.value;
+  }
+
   /** Open invitations sent to the scoped `app.user_email`, across workspaces. */
   async listOpenInvitationsForEmail(
     tx: Tx,

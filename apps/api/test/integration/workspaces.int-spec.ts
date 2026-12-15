@@ -124,6 +124,20 @@ describe('workspaces', () => {
   /** Stands in for the admin approval of M0.5. */
   async function approve(workspaceId: string) {
     await owner.pool.query(`update workspaces set status = 'ACTIVE' where id = $1`, [workspaceId]);
+    // A roomy plan, so these tests are not limited by the trial's single assistant.
+    await owner.pool.query(`
+      insert into platform_plans (code, name_ar, name_en) values ('TEST_TEAM', 'فريق', 'Team')
+      on conflict (code) do nothing`);
+    await owner.pool.query(`
+      insert into platform_plan_versions (plan_id, version, max_students, max_storage_gb, max_assistants)
+      select id, 1, 1000, 100, 50 from platform_plans where code = 'TEST_TEAM'
+      on conflict do nothing`);
+    await owner.pool.query(
+      `insert into workspace_subscriptions (workspace_id, plan_version_id, starts_at, ends_at)
+       select $1, v.id, now(), now() + interval '1 month'
+       from platform_plan_versions v join platform_plans p on p.id = v.plan_id where p.code = 'TEST_TEAM'`,
+      [workspaceId],
+    );
     await app.get(RedisService).client.flushall();
   }
 

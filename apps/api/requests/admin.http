@@ -1,0 +1,172 @@
+# Manual tests for the Super Admin, plans, subscriptions and taxonomy (M0.5).
+# Open in VS Code with the "REST Client" extension; send the requests top to bottom.
+# Full walkthrough: docs/guides/manual-testing.md (section M0.5)
+#
+# BEFORE YOU START (once):
+#   1. Register an account with an email and verify it (requests 1–2 below).
+#   2. In a terminal at the repository root:  pnpm admin:create admin@example.com
+#      Add the printed key to an authenticator app (Google Authenticator: "+" > "Enter a setup key",
+#      time-based). The app now shows a 6-digit code that changes every 30 seconds.
+
+@baseUrl = http://localhost:3000/api/v1
+@adminEmail = admin@example.com
+@password = kitab-el-fizya-2026
+
+###
+# 1) Register the future admin. A code appears in the API terminal.
+# @name adminRegister
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Platform Admin",
+  "identifier": "{{adminEmail}}",
+  "password": "{{password}}",
+  "locale": "ar",
+  "acceptTerms": true,
+  "device": { "id": "manual-admin-laptop-0001", "platform": "ANDROID", "label": "Admin laptop" }
+}
+
+###
+# 2) Enter the code.
+# @prompt code Code from the API terminal
+POST {{baseUrl}}/auth/otp/verify
+Content-Type: application/json
+
+{
+  "verificationId": "{{adminRegister.response.body.$.data.challenge.verificationId}}",
+  "code": "{{code}}",
+  "device": { "id": "manual-admin-laptop-0001", "platform": "ANDROID", "label": "Admin laptop" }
+}
+
+###
+# >>> Now run:  pnpm admin:create admin@example.com   (see the top of this file)
+###
+
+###
+# 3) Sign in as admin (same device: no code needed).
+# @name admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminEmail}}",
+  "password": "{{password}}",
+  "device": { "id": "manual-admin-laptop-0001", "platform": "ANDROID", "label": "Admin laptop" }
+}
+
+###
+# 4) Admin pages need the second factor first. Expect 403 ADMIN_MFA_REQUIRED.
+GET {{baseUrl}}/admin/dashboard
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 5) Enter the 6-digit code from the authenticator app. Expect mfaVerified: true for 12 hours.
+# @prompt totp Code from the authenticator app
+POST {{baseUrl}}/admin/session/verify
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "code": "{{totp}}" }
+
+###
+# 6) Dashboard: users, workspaces by status, staff.
+GET {{baseUrl}}/admin/dashboard
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 7) Review queue: applications waiting for approval (e.g. "Physics with Mr. Hany" from workspaces.http).
+# @name queue
+GET {{baseUrl}}/admin/workspaces?status=PENDING_APPROVAL
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 8) Approve the first one. Expect ACTIVE; the teacher gets an email ([DevMail]); the trial starts.
+POST {{baseUrl}}/admin/workspaces/{{queue.response.body.$.data[0].id}}/approve
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{}
+
+###
+# 9) Its billing: TRIAL, 100 students / 10 GB / 1 assistant, ends in 3 months.
+GET {{baseUrl}}/admin/workspaces/{{queue.response.body.$.data[0].id}}/billing
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 10) Plans. Only the free trial exists at first.
+GET {{baseUrl}}/admin/plans
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 11) Create a plan. Prices are in piasters: 30000 = 300 EGP. Periods offered here: 1 and 12 months.
+# @name pro
+POST {{baseUrl}}/admin/plans
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "code": "PRO",
+  "nameAr": "الباقة الاحترافية",
+  "nameEn": "Pro",
+  "maxStudents": 500,
+  "maxStorageGb": 50,
+  "maxAssistants": 3,
+  "prices": { "1": 30000, "12": 300000 }
+}
+
+###
+# 12) Record the teacher's InstaPay transfer for 1 month of Pro. Bigger than the trial, so it
+# starts now (upgrade). Expect state ACTIVE and the payment in the list.
+POST {{baseUrl}}/admin/workspaces/{{queue.response.body.$.data[0].id}}/subscriptions
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "planId": "{{pro.response.body.$.data.id}}",
+  "periodMonths": 1,
+  "payment": { "amountPiasters": 30000, "method": "INSTAPAY", "reference": "IP-123456" }
+}
+
+###
+# 13) Change Pro's limits: a new version. The running subscription keeps version 1.
+PUT {{baseUrl}}/admin/plans/{{pro.response.body.$.data.id}}/version
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "maxStudents": 600, "maxStorageGb": 50, "maxAssistants": 3, "prices": { "1": 35000, "12": 350000 } }
+
+###
+# 14) Reject with a reason (use another pending application, or expect 409 WORKSPACE_STATUS_CONFLICT).
+POST {{baseUrl}}/admin/workspaces/{{queue.response.body.$.data[0].id}}/reject
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "reason": "Please write the workspace name in full" }
+
+###
+# 15) Platform audit log: every action, newest first. Try ?action=workspace. or ?action=subscription.
+GET {{baseUrl}}/admin/audit-logs?limit=20
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+
+###
+# 16) Taxonomy as the apps see it (no sign-in needed): systems > stages > grades, subjects, years.
+# @name taxonomy
+GET {{baseUrl}}/taxonomy
+
+###
+# 17) Add a subject as admin.
+POST {{baseUrl}}/admin/taxonomy/subjects
+Authorization: Bearer {{admin.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "code": "ASTRONOMY", "nameAr": "الفلك", "nameEn": "Astronomy" }
+
+###
+# 18) A student picks their grade: 3rd Secondary of General education. Use a student token
+# (e.g. Sara's from auth.http) instead of the admin token here.
+PATCH {{baseUrl}}/me/student-profile
+Authorization: Bearer paste-a-student-access-token-here
+Content-Type: application/json
+
+{ "gradeLevelId": "{{taxonomy.response.body.$.data.systems[0].stages[3].grades[2].id}}" }

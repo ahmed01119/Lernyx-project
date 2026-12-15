@@ -240,7 +240,10 @@ describe('platform administration', () => {
         .set(auth(admin.token))
         .send({})
         .expect(409);
-      expect(again.body).toMatchObject({ code: 'WORKSPACE_STATUS_CONFLICT', currentStatus: 'ACTIVE' });
+      expect(again.body).toMatchObject({
+        code: 'WORKSPACE_STATUS_CONFLICT',
+        currentStatus: 'ACTIVE',
+      });
 
       const log = await http
         .get('/api/v1/admin/audit-logs')

@@ -1,7 +1,7 @@
 # Lernyx — Requirements & Design Document
 
 > Living document: updated after every agreed decision.
-> Status: **Approved — implementation in progress. M0.1 and M0.2 done (M0.2 awaiting review); next: M0.3.**
+> Status: **Approved — implementation in progress. M0.1–M0.3 done (M0.3 awaiting review); next: M0.4.**
 > Last updated: 2026-12-07
 
 ---
@@ -84,6 +84,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D60 | Lint tooling | **ESLint** (flat config, typescript-eslint, angular-eslint), one root config; replaces the oxlint default from the NestJS scaffold because Windows Application Control blocks its unsigned native binary | 2026-12-07 |
 | D61 | Platform name | **Lernyx** — written in Latin letters in both Arabic and English UI; no other education product found with this exact name (similar: Lernx, Lernix AI) | 2026-12-07 |
 | D62 | Database roles | Two roles: schema owner for migrations, restricted `edu_app` (no BYPASSRLS, owns nothing) for the API and worker; tenant scope via `set_config(..., true)` per transaction (section 8.5) | 2026-12-07 |
+| D63 | M0.3 identity details | Student signup collects full name, phone **or** email, password, preferred language and terms acceptance (grade chosen after M0.5). Staff sessions **14 days** sliding (students 60, D51). Password: **min 8 characters**, not on the common-password list, no composition rules. OTP caps: **5 per phone/email per day**, **20 per IP per day**. Students **cannot remove their own devices** (D20) but can see them. A second identifier (phone/email) can be added later from the account page after OTP verification | 2026-12-07 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -611,6 +612,71 @@ Server-Sent Events (SSE) for in-app notifications and live counters (one-way, si
 
 **Frontend:** route guards and hidden UI based on the permissions returned by `/me` — for UX only; the backend is always the authority.
 
+### 10.5 Implementation Notes (M0.3)
+
+**Endpoints** (all under `/api/v1`)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/auth/register` | Creates the account and returns an OTP challenge |
+| POST | `/auth/login` | Signs in directly on a known device; otherwise returns an OTP challenge |
+| POST | `/auth/otp/verify` | Confirms sign-up or a new device, then signs in |
+| POST | `/auth/otp/resend` | Replaces the previous code with a new one |
+| POST | `/auth/refresh` | Rotates the refresh token |
+| POST | `/auth/logout` | Ends the session |
+| POST | `/auth/password/forgot` | Sends a reset code |
+| POST | `/auth/password/reset` | Sets the new password |
+| GET | `/me` | The signed-in user |
+| GET | `/me/devices` | Read only for the student (D63) |
+| POST | `/me/identifiers` | Starts adding a second identifier |
+| POST | `/me/identifiers/confirm` | Confirms it with the code |
+
+Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ERROR_CODES`.
+
+**Guards**
+- A global `AuthGuard` protects every endpoint. Public endpoints are marked `@Public()`.
+
+**Tokens and sessions**
+- An access token is a JWT (HS256). It stays valid until it expires (≤ 15 minutes), even after the session is revoked.
+- A refresh token has the form `<session id>.<secret>`, and only its SHA-256 hash is stored.
+- An old refresh token presented again:
+  - **within 10 seconds** of the rotation: answered with `AUTH_REFRESH_STALE`, without revoking. This covers two tabs refreshing at once.
+  - **later**: the session is revoked (`REUSE_DETECTED`) and the event is audited.
+
+**Web vs mobile**
+- **Web** (`device.platform = WEB`): the refresh token goes in the `lernyx_rt` cookie, which is httpOnly, SameSite=Strict and limited to path `/api/v1/auth`.
+- Web refresh and logout must also send header `X-CSRF-Token` equal to the readable `lernyx_csrf` cookie (double submit).
+- **Mobile**: the refresh token is returned in the body and sent back in the body.
+
+**One-time codes**
+- Only an HMAC of the code is stored. The secret is `OTP_PEPPER`.
+- A code is bound to the device that asked for it.
+- The 60-second resend cooldown is per purpose. The daily caps (5 per destination, 20 per IP) cover all purposes.
+- If the identifier already has an account, registration answers that before using any OTP quota.
+
+**Device limit**
+- Checked before a new-device code is sent, so no message is wasted.
+- Checked again while holding a row lock on the user, so two devices confirming at once cannot both take the last slot.
+
+**Staff vs student**
+- No one is staff before M0.4 (workspace membership) and M0.5 (Super Admin), so every account gets student rules.
+- The rule lives in `IdentityRepository.resolveAccountKind`.
+
+**Passwords**
+- Hashed with Argon2id using Node's built-in `crypto.argon2` (Node ≥ 24.7), so no native add-on is needed.
+- Parameters: 19 MiB memory, 2 passes.
+
+**OTP delivery**
+- Through the `OtpSender` port. Adapters:
+  - console (development only; the API refuses to start with it in production);
+  - WhatsApp Cloud API authentication template (`docs/guides/whatsapp-setup.md`);
+  - Resend email.
+
+**Not in M0.3**
+- Removing devices (needs workspace permissions; M0.4 / M0.5).
+- Teacher signup (M0.4).
+- TOTP for Super Admin (M0.5).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -875,7 +941,7 @@ Scalability: see 11.5 and 11.8.
 |---|---|---|
 | M0.1 | Monorepo scaffold (pnpm, `apps/api` NestJS, `apps/web` Angular, `packages/shared`), lint/format, Docker Compose (PostgreSQL, Redis), CI pipeline | Done 2026-12-07 |
 | M0.2 | Database foundation: Drizzle, migrations, conventions (UUIDv7, timestamps), request context + RLS plumbing, `audit_logs` | Done 2026-12-07 (see 8.5) |
-| M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | WhatsApp Business API for real sending |
+| M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | — |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | — |
 | M0.6 | Frontend foundation: app shell, i18n + RTL, dark/light tokens, PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components | **UI design direction (D16)** |

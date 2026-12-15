@@ -4,6 +4,8 @@ Multi-tenant education platform for independent teachers, tutoring centers and s
 
 Requirements, decisions and design: [`docs/requirements.md`](docs/requirements.md).
 
+Guides: [manual testing](docs/guides/manual-testing.md) · [WhatsApp OTP setup](docs/guides/whatsapp-setup.md).
+
 ## Repository layout
 
 | Path              | What                                                                |
@@ -15,7 +17,7 @@ Requirements, decisions and design: [`docs/requirements.md`](docs/requirements.m
 
 ## Prerequisites
 
-- Node.js 24 LTS or newer (`.nvmrc`)
+- Node.js 24 LTS, 24.7 or newer (`.nvmrc`; password hashing uses its built-in Argon2)
 - pnpm 11 (`packageManager` in `package.json`)
 - Docker (local PostgreSQL and Redis)
 

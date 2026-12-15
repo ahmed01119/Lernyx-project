@@ -2,14 +2,70 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
+const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
+
 // Every environment variable the API reads, validated once at startup (section 7.1: "Config").
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3000),
-  // Runtime connection: the restricted `edu_app` role, which is subject to row-level security.
-  DATABASE_URL: z.url(),
-  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+
+    // Runtime connection: the restricted `edu_app` role, which is subject to row-level security.
+    DATABASE_URL: z.url(),
+    DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+    REDIS_URL: z.url(),
+
+    // Signs access tokens (HS256). At least 32 random characters; different per environment.
+    JWT_SECRET: z.string().min(32),
+    // Secret mixed into OTP hashes, so a leaked database does not reveal codes.
+    OTP_PEPPER: z.string().min(32),
+    // `Secure` flag on auth cookies. Only false for local development over http.
+    COOKIE_SECURE: booleanString.default(true),
+
+    // OTP delivery. `console` prints codes to the API log (development only).
+    OTP_WHATSAPP_MODE: z.enum(['console', 'cloud_api']).default('console'),
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+    WHATSAPP_OTP_TEMPLATE: z.string().default('lernyx_otp'),
+    WHATSAPP_GRAPH_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/)
+      .default('v23.0'),
+
+    OTP_EMAIL_MODE: z.enum(['console', 'resend']).default('console'),
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    const require = (key: keyof typeof env, when: string) => {
+      if (!env[key])
+        ctx.addIssue({ code: 'custom', path: [key], message: `Required when ${when}` });
+    };
+    if (env.OTP_WHATSAPP_MODE === 'cloud_api') {
+      require('WHATSAPP_ACCESS_TOKEN', 'OTP_WHATSAPP_MODE=cloud_api');
+      require('WHATSAPP_PHONE_NUMBER_ID', 'OTP_WHATSAPP_MODE=cloud_api');
+    }
+    if (env.OTP_EMAIL_MODE === 'resend') {
+      require('RESEND_API_KEY', 'OTP_EMAIL_MODE=resend');
+      require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
+    }
+    if (env.NODE_ENV === 'production') {
+      if (env.OTP_WHATSAPP_MODE === 'console' || env.OTP_EMAIL_MODE === 'console') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['OTP_WHATSAPP_MODE'],
+          message: 'Console OTP delivery is not allowed in production',
+        });
+      }
+      if (!env.COOKIE_SECURE) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['COOKIE_SECURE'],
+          message: 'Must be true in production',
+        });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

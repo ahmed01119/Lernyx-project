@@ -9,6 +9,8 @@ import type { NextFunction, Request, Response } from 'express';
 export interface RequestContext {
   requestId: string;
   userId?: string;
+  /** Refresh session behind the access token (identifies the device). */
+  sessionId?: string;
   workspaceId?: string;
   ip?: string;
   userAgent?: string;

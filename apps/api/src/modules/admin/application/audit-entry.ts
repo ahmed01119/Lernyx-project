@@ -5,6 +5,8 @@ export interface AuditEntry {
   entityId?: string;
   before?: unknown;
   after?: unknown;
-  /** Defaults to `USER` when a user is signed in, otherwise `SYSTEM`. */
+  /** Defaults to the signed-in user of the request (e.g. set explicitly during signup). */
+  actorUserId?: string;
+  /** Defaults to `USER` when there is an actor user, otherwise `SYSTEM`. */
   actorType?: 'USER' | 'PLATFORM_ADMIN' | 'SYSTEM';
 }

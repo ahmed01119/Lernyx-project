@@ -1,0 +1,189 @@
+# Manual tests for authentication (M0.3). Open in VS Code with the "REST Client" extension
+# (humao.rest-client) and click "Send Request" above each request, top to bottom.
+# The API must be running (pnpm dev:api). OTP codes appear in the API terminal as:
+#   WARN [DevOtp] OTP for +2010... via WHATSAPP: 123456
+# Requests marked @prompt ask you for the code.
+# Full walkthrough: docs/guides/manual-testing.md
+
+@baseUrl = http://localhost:3000/api/v1
+# Change the phone to a new one to start over with a fresh account.
+@phone = 01012345678
+@password = kitab-el-fizya-2026
+
+###
+# 1) Health check (no sign-in needed)
+GET {{baseUrl}}/health
+
+###
+# 2) Register a student. Expect 201, status OTP_REQUIRED, and a code in the API terminal.
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Sara Ahmed",
+  "identifier": "{{phone}}",
+  "password": "{{password}}",
+  "locale": "ar",
+  "acceptTerms": true,
+  "device": { "id": "manual-device-phone-0001", "platform": "ANDROID", "label": "Sara's phone" }
+}
+
+###
+# 3) Enter the code. Expect 200, status AUTHENTICATED, an accessToken and a refreshToken.
+# @prompt code Code from the API terminal
+# @name verify
+POST {{baseUrl}}/auth/otp/verify
+Content-Type: application/json
+
+{
+  "verificationId": "{{register.response.body.$.data.challenge.verificationId}}",
+  "code": "{{code}}",
+  "device": { "id": "manual-device-phone-0001", "platform": "ANDROID", "label": "Sara's phone" }
+}
+
+###
+# 4) Who am I? Expect 200 with your name and phoneVerified: true.
+GET {{baseUrl}}/me
+Authorization: Bearer {{verify.response.body.$.data.accessToken}}
+
+###
+# 5) Sign in again on the same device. Expect AUTHENTICATED directly, and NO new code.
+# @name loginSameDevice
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{phone}}",
+  "password": "{{password}}",
+  "device": { "id": "manual-device-phone-0001", "platform": "ANDROID", "label": "Sara's phone" }
+}
+
+###
+# 6) Sign in on a NEW device. Expect status OTP_REQUIRED, reason NEW_DEVICE, and a new code.
+# @name loginNewDevice
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{phone}}",
+  "password": "{{password}}",
+  "device": { "id": "manual-device-laptop-0002", "platform": "ANDROID", "label": "Sara's laptop" }
+}
+
+###
+# 7) Confirm the new device with its code. Expect AUTHENTICATED.
+# @prompt code Code from the API terminal
+# @name verifyNewDevice
+POST {{baseUrl}}/auth/otp/verify
+Content-Type: application/json
+
+{
+  "verificationId": "{{loginNewDevice.response.body.$.data.challenge.verificationId}}",
+  "code": "{{code}}",
+  "device": { "id": "manual-device-laptop-0002", "platform": "ANDROID", "label": "Sara's laptop" }
+}
+
+###
+# 8) List my devices. Expect 2 devices; the laptop has "current": true.
+GET {{baseUrl}}/me/devices
+Authorization: Bearer {{verifyNewDevice.response.body.$.data.accessToken}}
+
+###
+# 9) Refresh the session. Expect a NEW accessToken and a NEW refreshToken.
+# @name refresh
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{verifyNewDevice.response.body.$.data.refreshToken}}" }
+
+###
+# 10) Use the OLD refresh token again right away. Expect 401 AUTH_REFRESH_STALE (two tabs, not theft).
+#     Wait 15 seconds and send it again: expect 401 AUTH_SESSION_REVOKED (copied token → session ended).
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{verifyNewDevice.response.body.$.data.refreshToken}}" }
+
+###
+# 11) Wrong password. Expect 401 AUTH_INVALID_CREDENTIALS.
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{phone}}",
+  "password": "wrong-password-123",
+  "device": { "id": "manual-device-phone-0001", "platform": "ANDROID", "label": "Sara's phone" }
+}
+
+###
+# 12) Forgot password. Expect 200 and a code in the API terminal.
+# @name forgot
+POST {{baseUrl}}/auth/password/forgot
+Content-Type: application/json
+
+{ "identifier": "{{phone}}" }
+
+###
+# 13) Set a new password with the code. Expect 204. Every device is signed out.
+# @prompt code Code from the API terminal
+POST {{baseUrl}}/auth/password/reset
+Content-Type: application/json
+
+{
+  "verificationId": "{{forgot.response.body.$.data.verificationId}}",
+  "code": "{{code}}",
+  "newPassword": "new-password-for-sara-2026"
+}
+
+###
+# 14) The old password no longer works (expect 401); the new one does (change "password" to
+#     new-password-for-sara-2026 and send again: expect AUTHENTICATED).
+# @name loginAfterReset
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{phone}}",
+  "password": "{{password}}",
+  "device": { "id": "manual-device-phone-0001", "platform": "ANDROID", "label": "Sara's phone" }
+}
+
+###
+# 15) Add an email to the account (use the token from a successful sign-in). Expect a code "via EMAIL".
+# @name addEmail
+POST {{baseUrl}}/me/identifiers
+Authorization: Bearer {{loginAfterReset.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{ "identifier": "sara@example.com" }
+
+###
+# 16) Confirm the email. Expect 200 with email set and emailVerified: true.
+# @prompt code Code from the API terminal
+POST {{baseUrl}}/me/identifiers/confirm
+Authorization: Bearer {{loginAfterReset.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "verificationId": "{{addEmail.response.body.$.data.verificationId}}",
+  "code": "{{code}}"
+}
+
+###
+# 17) Validation errors. Expect 400 VALIDATION_FAILED with a list of field codes.
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "S",
+  "identifier": "0131234",
+  "password": "12345678",
+  "locale": "fr",
+  "acceptTerms": false,
+  "device": { "id": "short", "platform": "WEB", "label": "" }
+}
+
+###
+# 18) No token. Expect 401 UNAUTHENTICATED.
+GET {{baseUrl}}/me

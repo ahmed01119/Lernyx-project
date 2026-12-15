@@ -1,4 +1,5 @@
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { RedisContainer } from '@testcontainers/redis';
 import { Client } from 'pg';
 import type { TestProject } from 'vitest/node';
 import { runMigrations } from '../../src/database/migrate.js';
@@ -9,15 +10,17 @@ declare module 'vitest' {
     ownerDatabaseUrl: string;
     /** Restricted runtime role `edu_app`, exactly as the API connects. */
     appDatabaseUrl: string;
+    redisUrl: string;
   }
 }
 
 const APP_PASSWORD = 'edu_app_test_password';
 
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
-  const container: StartedPostgreSqlContainer = await new PostgreSqlContainer('postgres:18-alpine')
-    .withDatabase('edu_test')
-    .start();
+  const [container, redis] = await Promise.all([
+    new PostgreSqlContainer('postgres:18-alpine').withDatabase('edu_test').start(),
+    new RedisContainer('redis:8-alpine').start(),
+  ]);
   const ownerUrl = container.getConnectionUri();
 
   await runMigrations(ownerUrl);
@@ -34,8 +37,9 @@ export default async function setup(project: TestProject): Promise<() => Promise
 
   project.provide('ownerDatabaseUrl', ownerUrl);
   project.provide('appDatabaseUrl', appUrl.toString());
+  project.provide('redisUrl', redis.getConnectionUrl());
 
   return async () => {
-    await container.stop();
+    await Promise.all([container.stop(), redis.stop()]);
   };
 }

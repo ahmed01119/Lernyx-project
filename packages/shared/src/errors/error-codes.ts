@@ -1,0 +1,59 @@
+// Stable error codes returned in Problem Details responses (section 9.3).
+// The web app translates each code into Arabic and English; never rename a code once released.
+export const ERROR_CODES = [
+  // Generic
+  'VALIDATION_FAILED',
+  'NOT_FOUND',
+  'UNAUTHENTICATED',
+  'FORBIDDEN',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+  // Authentication (M0.3)
+  'AUTH_INVALID_CREDENTIALS',
+  'AUTH_IDENTIFIER_TAKEN',
+  'AUTH_ACCOUNT_NOT_FOUND',
+  'AUTH_ACCOUNT_SUSPENDED',
+  'AUTH_WEAK_PASSWORD',
+  'AUTH_OTP_INVALID',
+  'AUTH_OTP_EXPIRED',
+  'AUTH_OTP_TOO_MANY_ATTEMPTS',
+  'AUTH_OTP_RESEND_TOO_SOON',
+  'AUTH_OTP_DELIVERY_FAILED',
+  'AUTH_DEVICE_MISMATCH',
+  'AUTH_DEVICE_LIMIT_REACHED',
+  'AUTH_SESSION_EXPIRED',
+  'AUTH_SESSION_REVOKED',
+  'AUTH_REFRESH_STALE',
+  'AUTH_CSRF_FAILED',
+  'AUTH_IDENTIFIER_ALREADY_SET',
+] as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** Field-level validation codes used in `errors[].code`. */
+export const FIELD_ERROR_CODES = [
+  'REQUIRED',
+  'INVALID',
+  'INVALID_IDENTIFIER',
+  'TOO_SHORT',
+  'TOO_LONG',
+  'PASSWORD_TOO_SHORT',
+  'PASSWORD_TOO_COMMON',
+  'TERMS_NOT_ACCEPTED',
+  // Identifier already used by another account.
+  'TAKEN',
+] as const;
+
+export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];
+
+/** Body of every error response: RFC 9457 Problem Details plus a stable `code`. */
+export interface ProblemDetails {
+  type: string;
+  title: string;
+  status: number;
+  code: ErrorCode;
+  traceId?: string;
+  /** Field codes are FIELD_ERROR_CODES; typed as string so older clients tolerate new codes. */
+  errors?: { field: string; code: string }[];
+  [extension: string]: unknown;
+}

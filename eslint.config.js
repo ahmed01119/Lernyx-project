@@ -40,11 +40,13 @@ export default tseslint.config(
 
   // Tests: Vitest globals and looser typing for assertions on HTTP bodies.
   {
-    files: ['**/*.spec.ts', '**/*.e2e-spec.ts'],
+    files: ['**/*.spec.ts', '**/*.e2e-spec.ts', '**/*.int-spec.ts'],
     languageOptions: { globals: { ...globals.node, ...globals.vitest } },
     rules: {
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
     },
   },
 

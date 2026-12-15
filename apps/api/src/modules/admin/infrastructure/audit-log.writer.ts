@@ -14,7 +14,7 @@ import { requestContext } from '../../../common/request-context/request-context.
 export class AuditLogWriter {
   async record(tx: Tx, entry: AuditEntry): Promise<void> {
     const context = requestContext.get();
-    const actorUserId = context?.userId;
+    const actorUserId = entry.actorUserId ?? context?.userId;
     await tx.insert(auditLogs).values({
       workspaceId: sql`nullif(current_setting('app.workspace_id', true), '')::uuid`,
       actorType: entry.actorType ?? (actorUserId ? 'USER' : 'SYSTEM'),

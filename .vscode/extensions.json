@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "humao.rest-client",
+    "angular.ng-template",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode"
+  ]
+}

@@ -5,7 +5,7 @@
   "description": "Multi-tenant education platform for teachers, centers and students.",
   "packageManager": "pnpm@11.17.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=24.7"
   },
   "scripts": {
     "dev:api": "pnpm --filter api start:dev",

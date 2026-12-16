@@ -20,7 +20,7 @@ Working notes collected from reference videos and examples before the UI design 
 |---|---|---|---|
 | frontend-design | `anthropics/skills` (official) | Installed (user level) | Distinctive, non-templated UI when building screens |
 | ui-ux-pro-max | `nextlevelbuilder/ui-ux-pro-max-skill` (third party) | Reviewed, installed (user level, tests removed) | Design-system generation (colours, fonts, layout, UX rules); supports Angular and RTL (`--rtl`) |
-| unslop | `heydamir/unslop` (third party, CC BY 4.0, credit Damir Sokolovsky) | Reviewed, **awaiting approval** | Audits and removes "AI look" (gradients, glows, emoji labels, uneven spacing); has dedicated Arabic/RTL rules (`references/rtl.md`). Optional scripts use local Chrome and ffmpeg only |
+| unslop | `heydamir/unslop` (third party, CC BY 4.0, credit Damir Sokolovsky) | Reviewed, installed (user level, with its CC BY 4.0 licence) | Audits and removes "AI look" (gradients, glows, emoji labels, uneven spacing); has dedicated Arabic/RTL rules (`references/rtl.md`). Optional scripts use local Chrome and ffmpeg only |
 | canvas-design | `anthropics/skills` (official) | Not installed | Posters / static graphics; possible later for marketing material |
 
 ### Design rules (proposed, to confirm when design resumes)

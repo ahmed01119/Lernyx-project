@@ -23,7 +23,13 @@ Working notes collected from reference videos and examples before the UI design 
 | unslop | `heydamir/unslop` (third party, CC BY 4.0, credit Damir Sokolovsky) | Reviewed, installed (user level, with its CC BY 4.0 licence) | Audits and removes "AI look" (gradients, glows, emoji labels, uneven spacing); has dedicated Arabic/RTL rules (`references/rtl.md`). Optional scripts use local Chrome and ffmpeg only |
 | canvas-design | `anthropics/skills` (official) | Not installed | Posters / static graphics; possible later for marketing material |
 
-### Design rules (proposed, to confirm when design resumes)
+### Chosen direction
+
+**Round 6** was approved on 2026-12-16 (D70, D71 in `docs/requirements.md`). It follows the V9 reference (health-tracker dashboard): grey canvas, white rounded cards, floating dark icon rail, top pill navigation, large title with inline KPI chips, a dark emphasis card and a sparing red accent. The locked font, type scale, spacing and colour tokens are in `docs/requirements.md` section 13.1. Every card must be backed by real data (D71).
+
+Notes against the rules below: R3 is relaxed for cards (round 6 uses a very soft card shadow on the grey canvas); R10 is widened to the seven-step type scale in section 13.1.
+
+### Design rules (confirmed with round 6)
 
 Collected from V2, V4, V6 and V7. These are the strongest, most repeated points:
 

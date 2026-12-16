@@ -91,6 +91,8 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D67 | Staff supervisor | A **Supervisor** role (preset, permissions `staff.activity.view`, `staff.performance.view`) follows the other assistants' work: per-member activity log, last activity, action counts. Work-quality metrics (response times, pending items per assistant) are added as the modules that produce them land (M2 receipts, M4 tickets/alerts). Supervisors see assistants' activity, not the owner's | 2026-12-15 |
 | D68 | M0.5 implementation choices | Super Admin TOTP check lasts **12 hours per signed-in device**; 5 wrong codes lock for 15 minutes; admin routes answer 404 to everyone else. Buying a plan **bigger** than the current one (more students) starts at once; the same or smaller starts when the current one ends, **including during the trial** (no trial days lost). An upgrade cancels queued subscriptions (refunds handled by hand). Open invitations count toward the assistant limit. The plan guard blocks adding staff now; content and sales routes get it in M1/M2. Seeded taxonomy: General (KG, primary, preparatory, secondary), Azhar, Egyptian Baccalaureate, British (IGCSE), American, 27 subjects, year 2026/2027; which grade studies which subject is set by the admin | 2026-12-15 |
 | D69 | UI copy & digits | Arabic UI copy in **Modern Standard Arabic** (plain, no hype, no exclamation marks); **Western digits (0–9)** in both languages, formatted with `Intl.NumberFormat` (`ar-EG` with `numberingSystem: "latn"`). Palette candidates for the design come from the reference videos (`docs/design/inspiration.md`) | 2026-12-16 |
+| D70 | UI design direction & tokens | **Round 6** (reference style V9) chosen; closes D16. One font family: **IBM Plex Sans Arabic** (Arabic) + **IBM Plex Sans** (Latin, digits), weights 400/500/600 only, tabular digits. Fixed type scale, spacing, radius and light/dark colour tokens as listed in section 13.1 | 2026-12-16 |
+| D71 | Data-backed UI | Every card, metric or element on screen must come from real project data and answer a question its user actually has; no decorative or placeholder figures. Each backend feature ships with its UI part in the same milestone step (vertical slice), and the step is done only when both work. Round 6 cards are visual references only: each appears when its feature is built. Screens without data show a clear empty state with the next action | 2026-12-16 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -143,7 +145,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 - [x] UX states → D55.
 - [x] Security → D56, D57.
 - [x] Testing & deployment → D58, D59.
-- [ ] UI design direction (D16) — **deferred by the user**; must be chosen before the UI step of M0 (M0.6). Current candidates: G / H / G+H (section 13).
+- [x] UI design direction (D16) — **Round 6 chosen (D70)**; tokens in section 13.1, data-backed rule D71.
 - [x] Platform name → D61.
 - [x] Multi-tenancy & data isolation → D36.
 - [x] Academic year rollover → P-1 approved with the final summary.
@@ -964,7 +966,70 @@ Round 2 was also rejected. User's stated preference: **modern and simple, like N
 | G — Workspace (Notion-like) | Inter + IBM Plex Sans Arabic | White page, warm-gray sidebar `#F7F7F5`, text `#37352F`, accent `#2383E2`; dark `#191919` | Sidebar navigation, big page title, callout, simple table, pastel status tags, no shadows |
 | H — Polished (Apple-like) | Inter + IBM Plex Sans Arabic | Ground `#F5F5F7`, white cards, action blue `#0071E3`; dark pure black + `#1C1C1E` cards | Large titles, segmented control, soft-shadow cards, grouped lists with chevrons, pill buttons |
 
-_Selection pending (D16)._
+Round 3 was not chosen. Rounds 4 (calm, graphite) and 5 (lively, palette variants) were built from the reference videos (`docs/design/inspiration.md`) and not chosen.
+
+### 13.1 Chosen direction: Round 6 (D70, D71)
+
+Approved 2026-12-16. Style taken from reference video V9 (health-tracker dashboard): light grey canvas with white rounded cards, a floating dark icon rail, a top pill navigation with a dark active pill, a large page title followed by inline KPI chips, a dark emphasis card, and red used sparingly.
+
+Design canvas (round 6 page): https://claude.ai/artifact/4McRANgnT1xBVUWQ4kviHU
+
+**Font**
+
+- Arabic: IBM Plex Sans Arabic. Latin and digits: IBM Plex Sans.
+- Weights: 400 (body), 500 (light emphasis), 600 (titles, numbers). No other weights.
+- Digits are Western (D69) and tabular (`font-variant-numeric: tabular-nums`).
+- Arabic text: letter-spacing 0, line-height 1.6.
+
+**Type scale (px)**
+
+| Token | Size | Weight | Use |
+|---|---|---|---|
+| `display` | 46 | 600 | Big number inside a gauge |
+| `title` | 34 | 600 | Page title |
+| `kpi` | 20 | 600 | KPI chip numbers |
+| `heading` | 15 | 600 | Card title |
+| `body` | 14 | 400 | Default text |
+| `caption` | 12 | 400 | Secondary text, descriptions |
+| `tag` | 11 | 400–500 | Status pills, badges |
+
+**Spacing and shape**
+
+- Spacing on a 4 px grid; gap between cards and card padding: 20.
+- Radius: card 22, row inside a card 14, buttons/tabs/pills full (999), icon buttons circular.
+- Light shadow on cards: `0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04)`; none in dark mode.
+
+**Colour tokens**
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#ECEDED` | `#0F1010` | Page background |
+| `card` | `#FFFFFF` | `#1A1B1B` | Cards, nav container |
+| `row` | `#F5F6F6` | `#222323` | Rows inside a card |
+| `track` | `#EEEFEF` | `#2C2D2D` | Progress tracks, muted bars |
+| `text` | `#161818` | `#F1F2F2` | Main text |
+| `muted` | `#636868` | `#9A9E9E` | Secondary text |
+| `ink` | `#1D1F1F` | `#F1F2F2` | Icon rail, dark emphasis card, selected tab |
+| `on-ink` | `#FFFFFF` | `#111212` | Text on `ink` |
+| `accent` | `#E5383B` | `#FF5A5F` | Primary button, current value in charts, critical state, notification dot |
+| `accent-text` | `#C8262A` | `#FF5A5F` | Small red text (links, status pills) |
+| `positive` | `#14A05A` | `#3DD68C` | Improvement, done |
+
+`muted` and `accent-text` were adjusted from the round 6 canvas (`#6E7373`, `#E5383B`) so small text meets the 4.5:1 contrast ratio. Red stays rare: one primary action per screen, the current value in a chart, critical states and dots.
+
+**Motion** (all disabled under `prefers-reduced-motion`)
+
+- Theme switch: circular reveal from the click point (View Transitions).
+- Sliding indicator under the selected nav item or tab.
+- Count-up on KPI numbers and gauge fill on first load.
+- Easing `cubic-bezier(0.22, 1, 0.36, 1)`; 150 ms for hover, 360 ms for sliding indicators, about 1 s for count-up.
+
+**Data-backed rule (D71)**
+
+- A card or number appears only when its data source exists in the backend and answers a real question for the teacher, assistant or student.
+- Each milestone step builds the API and its screen or card together.
+- The round 6 cards (engagement gauge, weekly bars, live sessions, follow-up list, schedule, publishing heat grid) are references for look only. Each is added in the milestone that builds its data.
+- Every data view has loading, empty (with the next action) and error states.
 
 ## 14. Security & Scalability (approved: D56, D57)
 
@@ -1088,7 +1153,7 @@ Scalability: see 11.5 and 11.8.
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | Done 2026-12-15 (see 10.6) |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | Done 2026-12-15 (see 10.7) |
-| M0.6 | Frontend foundation: app shell, i18n + RTL, dark/light tokens, PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components | **UI design direction (D16)** |
+| M0.6 | Frontend foundation: app shell (round 6: icon rail, pill nav), i18n + RTL, dark/light tokens (section 13.1), PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components; no data cards (D71) | UI design direction — **done (D70)** |
 | M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
 
 M0.1–M0.5 can start before the design direction is chosen.

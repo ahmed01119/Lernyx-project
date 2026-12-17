@@ -3,15 +3,21 @@ import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   AdminDashboard,
+  AdminWorkspaceBilling,
   AdminWorkspaceDetail,
   AdminWorkspaceSummary,
+  PlanSummary,
+  recordSubscriptionSchema,
   WorkspaceStatus,
 } from '@edu/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
+import type { z } from 'zod';
 import { AdminAccess } from '../../core/admin/admin-access';
 import { API, toApiError } from '../../core/api/api-error';
 
 export type WorkspaceDecision = 'approve' | 'reject' | 'suspend' | 'reactivate';
+
+export type RecordPaymentInput = z.input<typeof recordSubscriptionSchema>;
 
 export interface AdminWorkspacePage {
   data: AdminWorkspaceSummary[];
@@ -68,6 +74,35 @@ export class AdminApi {
         ),
       )
     ).data;
+  }
+
+  /** Subscription, usage against the plan's limits, every subscription and every payment. */
+  async billing(id: string): Promise<AdminWorkspaceBilling> {
+    return (
+      await this.call(
+        this.http.get<{ data: AdminWorkspaceBilling }>(`${this.base}/workspaces/${id}/billing`),
+      )
+    ).data;
+  }
+
+  /**
+   * Records a teacher's transfer and the subscription it pays for (D28). An upgrade starts at
+   * once; a renewal or a smaller plan starts when the paid time ends (D64).
+   */
+  async recordPayment(id: string, input: RecordPaymentInput): Promise<AdminWorkspaceBilling> {
+    return (
+      await this.call(
+        this.http.post<{ data: AdminWorkspaceBilling }>(
+          `${this.base}/workspaces/${id}/subscriptions`,
+          input,
+        ),
+      )
+    ).data;
+  }
+
+  /** Every plan, the trial and retired ones included. */
+  async plans(): Promise<PlanSummary[]> {
+    return (await this.call(this.http.get<{ data: PlanSummary[] }>(`${this.base}/plans`))).data;
   }
 
   /** When the device's code check lapses (12 hours), asks for the code again, then comes back. */

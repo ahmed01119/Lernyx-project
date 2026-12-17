@@ -18,6 +18,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { AdminApi, type WorkspaceDecision } from './admin.api';
+import { WorkspaceBilling } from './workspace-billing';
 import { WorkspaceStatusTag } from './workspace-status';
 
 /** Rejecting and suspending need a reason the teacher reads (3 to 500 characters, API rule). */
@@ -25,8 +26,9 @@ const REASON_MIN = 3;
 const REASON_MAX = 500;
 
 /**
- * One workspace for the Super Admin (A2): owner and contact details, counts, the reason of a
- * rejection or suspension, and the decisions its status allows. Each decision emails the owner.
+ * One workspace for the Super Admin (A2, A3): owner and contact details, the reason of a
+ * rejection or suspension, the decisions its status allows (each emails the owner), and for an
+ * approved workspace its subscription, usage and payments.
  */
 @Component({
   selector: 'app-admin-workspace',
@@ -43,6 +45,7 @@ const REASON_MAX = 500;
     EmptyState,
     ErrorState,
     SkeletonRows,
+    WorkspaceBilling,
     WorkspaceStatusTag,
   ],
   template: `
@@ -130,20 +133,23 @@ const REASON_MAX = 500;
           </div>
 
           <div class="flex flex-col gap-5">
-            <section class="grid grid-cols-2 gap-3">
-              <div class="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">
-                <span class="text-caption text-muted">{{
-                  'admin.workspace.students' | transloco
-                }}</span>
-                <span class="num text-kpi font-semibold">{{ w.studentCount | lxNumber }}</span>
-              </div>
-              <div class="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">
-                <span class="text-caption text-muted">{{
-                  'admin.workspace.assistants' | transloco
-                }}</span>
-                <span class="num text-kpi font-semibold">{{ w.staffCount | lxNumber }}</span>
-              </div>
-            </section>
+            <!-- With a subscription, the billing usage card shows these counts against the limits. -->
+            @if (!hasBilling()) {
+              <section class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">
+                  <span class="text-caption text-muted">{{
+                    'admin.workspace.students' | transloco
+                  }}</span>
+                  <span class="num text-kpi font-semibold">{{ w.studentCount | lxNumber }}</span>
+                </div>
+                <div class="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">
+                  <span class="text-caption text-muted">{{
+                    'admin.workspace.assistants' | transloco
+                  }}</span>
+                  <span class="num text-kpi font-semibold">{{ w.staffCount | lxNumber }}</span>
+                </div>
+              </section>
+            }
 
             <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
               <h2 class="m-0 text-heading font-semibold">
@@ -216,7 +222,7 @@ const REASON_MAX = 500;
                         <textarea
                           #reasonBox
                           appAutofocus
-                          class="lx-input"
+                          class="lx-input bg-card"
                           rows="3"
                           [attr.maxlength]="reasonMax"
                           [value]="reason()"
@@ -259,6 +265,10 @@ const REASON_MAX = 500;
             </section>
           </div>
         </div>
+
+        @if (hasBilling()) {
+          <app-workspace-billing [workspaceId]="w.id" />
+        }
       } @else {
         <section class="rounded-card bg-card p-5 shadow-card">
           <app-skeleton-rows [rows]="5" />
@@ -284,6 +294,11 @@ export class AdminWorkspacePage implements OnInit {
   protected readonly reasonMin = REASON_MIN;
   protected readonly reasonMax = REASON_MAX;
 
+  /** Approved workspaces have a subscription (the trial at least) to show and pay for. */
+  protected readonly hasBilling = computed(() => {
+    const status = this.workspace()?.status;
+    return status === 'ACTIVE' || status === 'SUSPENDED';
+  });
   protected readonly needsReason = computed(
     () => this.asking() === 'reject' || this.asking() === 'suspend',
   );

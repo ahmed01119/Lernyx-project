@@ -373,6 +373,68 @@
         "suspend": "Suspended. The reason was sent to the teacher.",
         "reactivate": "The workspace is active again."
       }
+    },
+    "billing": {
+      "title": "Subscription",
+      "state": {
+        "TRIAL": "Free trial",
+        "ACTIVE": "Paid",
+        "GRACE": "Grace period",
+        "EXPIRED": "Expired",
+        "NONE": "No subscription"
+      },
+      "months": {
+        "one": "1 month",
+        "other": "{{n}} months"
+      },
+      "range": "{{from}} to {{to}}",
+      "graceUntil": "The paid time has ended. The teacher can keep working until {{date}}; then adding and selling stop.",
+      "noCurrent": "No subscription in force. The teacher cannot add content or new students until a payment is recorded.",
+      "next": "Next: {{plan}} from {{from}}",
+      "record": "Record a payment",
+      "noPlans": "There is no paid plan yet. Add a plan first to record payments.",
+      "form": {
+        "plan": "Plan",
+        "period": "Period",
+        "amount": "Amount paid (EGP)",
+        "listPrice": "Plan price: {{amount}}. Change it if the teacher paid a different amount.",
+        "method": "Payment method",
+        "paidAt": "Payment date",
+        "reference": "Transaction number",
+        "referenceHint": "The transfer or receipt number, to look it up later.",
+        "notes": "Notes",
+        "rule": "A bigger plan starts at once. A renewal or a smaller plan starts when the current paid time ends.",
+        "submit": "Record payment"
+      },
+      "method": {
+        "INSTAPAY": "InstaPay",
+        "VODAFONE_CASH": "Vodafone Cash",
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Cash",
+        "OTHER": "Other"
+      },
+      "egp": "EGP {{amount}}",
+      "done": "Payment recorded. {{plan}} from {{from}} to {{to}}.",
+      "history": "Subscriptions and payments",
+      "noHistory": "No subscriptions yet.",
+      "row": {
+        "CURRENT": "Current",
+        "NEXT": "Next",
+        "SCHEDULED": "Scheduled",
+        "REPLACED": "Replaced by a bigger plan",
+        "ENDED": "Ended",
+        "CANCELED": "Canceled before it started"
+      },
+      "usage": "Usage",
+      "usageOf": {
+        "students": "Students",
+        "assistants": "Assistants",
+        "storageGb": "Storage (GB)"
+      },
+      "level": {
+        "NEAR_LIMIT": "Close to the plan limit.",
+        "AT_LIMIT": "At the plan limit; adding more is blocked."
+      }
     }
   },
   "errors": {
@@ -429,7 +491,8 @@
     "UPLOAD_EXPIRED": "The upload expired. Upload the file again.",
     "ADMIN_MFA_INVALID": "The code is wrong or was already used. Wait for the next code and try again.",
     "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again.",
-    "WORKSPACE_STATUS_CONFLICT": "The workspace status changed before this action. This is its status now."
+    "WORKSPACE_STATUS_CONFLICT": "The workspace status changed before this action. This is its status now.",
+    "PLAN_NOT_FOUND": "The plan was not found."
   },
   "fields": {
     "REQUIRED": "This field is required.",

@@ -37,8 +37,8 @@ const NAV: NavItem[] = [
   imports: [RouterOutlet, RouterLink, TranslocoPipe, Icon, Logo],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
-      <!-- The bars keep the Arabic arrangement in both languages (D73); only their labels change.
-           The page content below follows the language. -->
+      <!-- The top bar keeps the Arabic arrangement in both languages (D73); only its labels change.
+           Everything below it follows the language. -->
       <header dir="rtl" class="flex flex-wrap items-center justify-between gap-4">
         <app-logo class="min-w-[150px]" />
 
@@ -104,7 +104,7 @@ const NAV: NavItem[] = [
         </div>
       </header>
 
-      <div dir="rtl" class="flex flex-1 items-start gap-5">
+      <div class="flex flex-1 items-start gap-5">
         <nav
           [attr.aria-label]="'nav.tools' | transloco"
           class="sticky top-5 hidden w-14 flex-none flex-col items-center gap-1.5 rounded-[28px] bg-rail py-3 md:flex"
@@ -140,7 +140,7 @@ const NAV: NavItem[] = [
           </button>
         </nav>
 
-        <main [attr.dir]="language.dir()" class="min-w-0 flex-1">
+        <main class="min-w-0 flex-1">
           <router-outlet />
         </main>
       </div>

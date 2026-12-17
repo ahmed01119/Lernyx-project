@@ -81,7 +81,12 @@ export class Logo {
       [attr.aria-label]="'common.switchLanguage' | transloco"
       class="h-9 min-w-9 rounded-full border-0 bg-transparent px-3 text-caption font-semibold text-muted transition-colors duration-150 hover:bg-row hover:text-fg active:scale-[0.97]"
     >
-      <span [attr.lang]="language.lang() === 'ar' ? 'en' : 'ar'">{{ otherLanguage() }}</span>
+      <!-- A lone «ع» reads small next to «EN», so it gets a slightly larger size. -->
+      <span
+        [attr.lang]="language.lang() === 'ar' ? 'en' : 'ar'"
+        [style.font-size.px]="language.lang() === 'ar' ? null : 17"
+        >{{ otherLanguage() }}</span
+      >
     </button>
     <button
       type="button"
@@ -97,7 +102,5 @@ export class Logo {
 export class TopTools {
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
-  protected readonly otherLanguage = computed(() =>
-    this.language.lang() === 'ar' ? 'EN' : 'عربي',
-  );
+  protected readonly otherLanguage = computed(() => (this.language.lang() === 'ar' ? 'EN' : 'ع'));
 }

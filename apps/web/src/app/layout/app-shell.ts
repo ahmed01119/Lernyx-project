@@ -99,7 +99,7 @@ const NAV: NavItem[] = [
             [title]="'common.switchLanguage' | transloco"
             class="flex size-10 items-center justify-center rounded-full border-0 bg-transparent text-tag font-semibold text-rail-icon transition-colors duration-150 hover:bg-rail-active hover:text-white"
           >
-            {{ language.lang() === 'ar' ? 'EN' : 'ع' }}
+            {{ language.lang() === 'ar' ? 'EN' : 'AR' }}
           </button>
           <button
             type="button"

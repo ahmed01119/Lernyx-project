@@ -43,7 +43,18 @@ type AccountType = 'STUDENT' | 'TEACHER';
         {{ 'auth.register.step' | transloco }}
       </p>
       <h1 class="m-0 mt-1 text-kpi font-semibold">{{ 'auth.register.title' | transloco }}</h1>
-      <p class="mt-1 mb-6 text-caption text-muted">{{ 'auth.register.subtitle' | transloco }}</p>
+      <!-- For teachers the subtitle says how their sign-up works, in place of a separate note. -->
+      <p class="mt-1 mb-5 min-h-[1.5em] text-caption text-muted" aria-live="polite">
+        @if (accountType() === 'TEACHER') {
+          <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
+            'auth.register.teacherNote' | transloco
+          }}</span>
+        } @else {
+          <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
+            'auth.register.subtitle' | transloco
+          }}</span>
+        }
+      </p>
     </div>
 
     @if (state.error(); as error) {
@@ -53,30 +64,17 @@ type AccountType = 'STUDENT' | 'TEACHER';
     <form
       [formGroup]="form"
       (ngSubmit)="submit()"
-      class="flex flex-col gap-4"
+      class="flex flex-col gap-3.5"
       [class.lx-shake]="state.shake()"
       novalidate
     >
-      <div class="lx-rise flex flex-col gap-2" style="--i: 2">
+      <div class="lx-rise" style="--i: 2">
         <app-segmented
           [options]="types()"
           [label]="'auth.register.accountType' | transloco"
           [value]="accountType()"
           (valueChange)="form.controls.accountType.setValue($event)"
         />
-        <!-- The teacher note opens and closes smoothly (grid-rows 0fr → 1fr). -->
-        <div
-          class="grid transition-[grid-template-rows,opacity] duration-300 ease-lx"
-          [style.grid-template-rows]="accountType() === 'TEACHER' ? '1fr' : '0fr'"
-          [class.opacity-0]="accountType() !== 'TEACHER'"
-          [attr.aria-hidden]="accountType() !== 'TEACHER'"
-        >
-          <p class="m-0 overflow-hidden">
-            <span class="mt-1 block rounded-row bg-row px-3.5 py-2.5 text-caption text-muted">
-              {{ 'auth.register.teacherNote' | transloco }}
-            </span>
-          </p>
-        </div>
       </div>
 
       <app-field
@@ -123,7 +121,7 @@ type AccountType = 'STUDENT' | 'TEACHER';
         style="--i: 5"
         for="password"
         [label]="'auth.register.password' | transloco"
-        [hint]="'auth.register.passwordHint' | transloco"
+        [hint]="form.controls.password.value ? '' : ('auth.register.passwordHint' | transloco)"
         [error]="state.field('password')"
       >
         <app-password-field
@@ -165,7 +163,7 @@ type AccountType = 'STUDENT' | 'TEACHER';
       </button>
     </form>
 
-    <p class="lx-rise mt-6 mb-0 text-center text-caption text-muted" style="--i: 8">
+    <p class="lx-rise mt-5 mb-0 text-center text-caption text-muted" style="--i: 8">
       {{ 'auth.register.haveAccount' | transloco }}
       <a
         routerLink="/auth/login"

@@ -19,7 +19,7 @@ import { Icon } from '../shared/ui/icon';
 })
 export class Logo {}
 
-/** Language and theme switches, as round buttons on the canvas (auth pages, small screens). */
+/** Language and theme switches, as round buttons (auth pages). */
 @Component({
   selector: 'app-top-tools',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,7 +30,7 @@ export class Logo {}
       type="button"
       (click)="language.toggle()"
       [attr.aria-label]="'common.switchLanguage' | transloco"
-      class="h-9 rounded-full border-0 bg-card px-3 text-caption shadow-card transition-colors duration-150 hover:bg-row active:scale-[0.97]"
+      class="h-9 rounded-full border-0 bg-row px-3 text-caption transition-colors duration-150 hover:bg-track active:scale-[0.97]"
     >
       {{ 'common.otherLanguage' | transloco }}
     </button>
@@ -39,7 +39,7 @@ export class Logo {}
       (click)="theme.toggle($event)"
       [attr.aria-label]="'common.toggleTheme' | transloco"
       [attr.aria-pressed]="theme.dark()"
-      class="flex size-9 items-center justify-center rounded-full border-0 bg-card shadow-card transition-colors duration-150 hover:bg-row active:scale-[0.97]"
+      class="flex size-9 items-center justify-center rounded-full border-0 bg-row transition-colors duration-150 hover:bg-track active:scale-[0.97]"
     >
       <app-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="17" />
     </button>

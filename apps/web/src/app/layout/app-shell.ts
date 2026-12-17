@@ -37,7 +37,9 @@ const NAV: NavItem[] = [
   imports: [RouterOutlet, RouterLink, TranslocoPipe, Icon, Logo],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
-      <header class="flex flex-wrap items-center justify-between gap-4">
+      <!-- The bars keep the Arabic arrangement in both languages (D73); only their labels change.
+           The page content below follows the language. -->
+      <header dir="rtl" class="flex flex-wrap items-center justify-between gap-4">
         <app-logo class="min-w-[150px]" />
 
         <nav
@@ -102,7 +104,7 @@ const NAV: NavItem[] = [
         </div>
       </header>
 
-      <div class="flex flex-1 items-start gap-5">
+      <div dir="rtl" class="flex flex-1 items-start gap-5">
         <nav
           [attr.aria-label]="'nav.tools' | transloco"
           class="sticky top-5 hidden w-14 flex-none flex-col items-center gap-1.5 rounded-[28px] bg-rail py-3 md:flex"
@@ -138,7 +140,7 @@ const NAV: NavItem[] = [
           </button>
         </nav>
 
-        <main class="min-w-0 flex-1">
+        <main [attr.dir]="language.dir()" class="min-w-0 flex-1">
           <router-outlet />
         </main>
       </div>
@@ -183,10 +185,8 @@ export class AppShell {
     return index === -1 ? 0 : index;
   });
 
-  protected readonly indicator = computed(() => {
-    const sign = this.language.dir() === 'rtl' ? -1 : 1;
-    return `translateX(${this.activeIndex() * 100 * sign}%)`;
-  });
+  /** The bar is always right-to-left (D73), so the indicator moves towards the left. */
+  protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
 
   protected link(item: NavItem): string {
     return item.path ? `${this.base()}/${item.path}` : this.base();

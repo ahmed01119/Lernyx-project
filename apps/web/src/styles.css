@@ -15,6 +15,10 @@
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* rtl:/ltr: follow the element's own direction, so a fixed RTL frame (bars, D73) can hold
+   content in the user's language without the frame's direction leaking into it. */
+@custom-variant rtl (&:where(:dir(rtl)));
+@custom-variant ltr (&:where(:dir(ltr)));
 
 @theme inline {
   --color-canvas: var(--lx-canvas);

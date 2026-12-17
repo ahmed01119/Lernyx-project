@@ -1,11 +1,6 @@
 import { isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
-import {
-  homeRedirectGuard,
-  signedInGuard,
-  signedOutGuard,
-  workspaceGuard,
-} from './core/auth/guards';
+import { publicHomeGuard, signedInGuard, signedOutGuard, workspaceGuard } from './core/auth/guards';
 import { NotFoundPage } from './features/misc/not-found.page';
 
 const accountRoute = {
@@ -14,7 +9,12 @@ const accountRoute = {
 };
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', canActivate: [homeRedirectGuard], children: [] },
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [publicHomeGuard],
+    loadComponent: () => import('./features/landing/landing.page').then((m) => m.LandingPage),
+  },
   {
     path: 'auth',
     loadComponent: () => import('./layout/auth-layout').then((m) => m.AuthLayout),

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -173,7 +181,7 @@ type AccountType = 'STUDENT' | 'TEACHER';
     </p>
   `,
 })
-export class RegisterPage {
+export class RegisterPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly landing = inject(Landing);
   private readonly router = inject(Router);
@@ -202,6 +210,13 @@ export class RegisterPage {
       { value: 'TEACHER', label: this.transloco.translate('auth.register.teacher') },
     ];
   });
+
+  /** `?type=teacher` (from the landing page) opens the form on the teacher tab. */
+  readonly type = input<string>();
+
+  ngOnInit(): void {
+    if (this.type() === 'teacher') this.form.controls.accountType.setValue('TEACHER');
+  }
 
   constructor() {
     // Teachers sign up with an email (D65).

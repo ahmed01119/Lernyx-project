@@ -212,5 +212,60 @@
     "INVALID_PHONE": "Enter a valid Egyptian mobile number.",
     "INVALID_SLUG": "Lower-case Latin letters, digits and hyphens only.",
     "SLUG_RESERVED": "This address is reserved. Choose another one."
+  },
+  "landing": {
+    "nav": {
+      "login": "Sign in",
+      "register": "Create account"
+    },
+    "hero": {
+      "body": "A platform for teachers and learning centres in Egypt. We build it step by step, and every new feature appears here on the day it ships.",
+      "student": "Create a student account",
+      "teacher": "Join as a teacher"
+    },
+    "features": {
+      "eyebrow": "Available now",
+      "title": "What you can use today",
+      "body": "Each feature is added to this list on the day it ships.",
+      "new": "New"
+    },
+    "audience": {
+      "all": "Everyone",
+      "student": "Students",
+      "teacher": "Teachers"
+    },
+    "items": {
+      "accounts": {
+        "title": "One account by mobile or email",
+        "body": "Sign up with your mobile number or email and confirm it with a code sent by WhatsApp or email. Reset your password the same way."
+      },
+      "workspace": {
+        "title": "A workspace for every teacher",
+        "body": "Teachers apply for a workspace with their name and page address on lernyx.app; the platform team reviews it before activation."
+      },
+      "devices": {
+        "title": "Your devices in one place",
+        "body": "See the devices registered on your account and when each was last used."
+      },
+      "interface": {
+        "title": "Arabic and English, light and dark",
+        "body": "The whole interface in both languages, in light or dark mode as you prefer."
+      }
+    },
+    "steps": {
+      "title": "How to start",
+      "1": {
+        "title": "Create your account",
+        "body": "With your mobile number or email, in under a minute."
+      },
+      "2": {
+        "title": "Confirm the code",
+        "body": "You receive a 6-digit code to confirm your account."
+      },
+      "3": {
+        "title": "Start",
+        "body": "Students go straight to their page; teachers apply for a workspace."
+      }
+    }
   }
 }

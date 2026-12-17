@@ -45,11 +45,10 @@ export class Landing {
   }
 }
 
-/** The root path redirects to the right home. */
-export const homeRedirectGuard: CanActivateFn = () => {
+/** The landing page (/): visitors see it; signed-in users go to their home. */
+export const publicHomeGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  const router = inject(Router);
-  if (auth.status() !== 'authenticated') return router.createUrlTree(['/auth/login']);
+  if (auth.status() !== 'authenticated') return true;
   return inject(Landing).url();
 };
 

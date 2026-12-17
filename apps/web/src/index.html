@@ -6,6 +6,25 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      // Applies the saved language and theme before the first paint, so the page does not flash
+      // in the wrong direction or colours. LanguageService and ThemeService own these keys.
+      (function () {
+        try {
+          var root = document.documentElement;
+          var lang = localStorage.getItem('lx.lang');
+          if (lang === 'en' || lang === 'ar') {
+            root.lang = lang;
+            root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+          }
+          var theme = localStorage.getItem('lx.theme') || 'system';
+          var dark =
+            theme === 'dark' ||
+            (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          root.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <app-root></app-root>

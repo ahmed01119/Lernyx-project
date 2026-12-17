@@ -1,0 +1,231 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { AuthService } from '../../core/auth/auth.service';
+import { Landing } from '../../core/auth/guards';
+import { LanguageService } from '../../core/i18n/language.service';
+import { Alert } from '../../shared/ui/alert';
+import { Button } from '../../shared/ui/button';
+import { FormField } from '../../shared/ui/form-field';
+import { PasswordField } from '../../shared/ui/password-field';
+import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
+import {
+  email,
+  FormState,
+  identifier,
+  minLength,
+  mustBeTrue,
+  password,
+  required,
+} from './form-helpers';
+import { DONE_PAUSE_MS } from './login.page';
+
+type AccountType = 'STUDENT' | 'TEACHER';
+
+@Component({
+  selector: 'app-register-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    TranslocoPipe,
+    Alert,
+    Button,
+    FormField,
+    PasswordField,
+    Segmented,
+  ],
+  template: `
+    <div class="lx-rise" style="--i: 1">
+      <p class="m-0 text-caption font-medium text-accent-text">
+        {{ 'auth.register.step' | transloco }}
+      </p>
+      <h1 class="m-0 mt-1 text-kpi font-semibold">{{ 'auth.register.title' | transloco }}</h1>
+      <p class="mt-1 mb-6 text-caption text-muted">{{ 'auth.register.subtitle' | transloco }}</p>
+    </div>
+
+    @if (state.error(); as error) {
+      <app-alert class="mb-4">{{ error.messageKey | transloco }}</app-alert>
+    }
+
+    <form
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      class="flex flex-col gap-4"
+      [class.lx-shake]="state.shake()"
+      novalidate
+    >
+      <div class="lx-rise flex flex-col gap-2" style="--i: 2">
+        <app-segmented
+          [options]="types()"
+          [label]="'auth.register.accountType' | transloco"
+          [value]="accountType()"
+          (valueChange)="form.controls.accountType.setValue($event)"
+        />
+        <!-- The teacher note opens and closes smoothly (grid-rows 0fr → 1fr). -->
+        <div
+          class="grid transition-[grid-template-rows,opacity] duration-300 ease-lx"
+          [style.grid-template-rows]="accountType() === 'TEACHER' ? '1fr' : '0fr'"
+          [class.opacity-0]="accountType() !== 'TEACHER'"
+          [attr.aria-hidden]="accountType() !== 'TEACHER'"
+        >
+          <p class="m-0 overflow-hidden">
+            <span class="mt-1 block rounded-row bg-row px-3.5 py-2.5 text-caption text-muted">
+              {{ 'auth.register.teacherNote' | transloco }}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <app-field
+        class="lx-rise"
+        style="--i: 3"
+        for="fullName"
+        [label]="'auth.register.fullName' | transloco"
+        [error]="state.field('fullName')"
+      >
+        <input
+          id="fullName"
+          class="lx-input"
+          formControlName="fullName"
+          autocomplete="name"
+          [attr.aria-invalid]="!!state.field('fullName')"
+        />
+      </app-field>
+
+      <app-field
+        class="lx-rise"
+        style="--i: 4"
+        for="identifier"
+        [label]="
+          (accountType() === 'TEACHER'
+            ? 'auth.register.identifierTeacher'
+            : 'auth.register.identifierStudent'
+          ) | transloco
+        "
+        [error]="state.field('identifier')"
+      >
+        <input
+          id="identifier"
+          class="lx-input"
+          formControlName="identifier"
+          autocomplete="username"
+          inputmode="email"
+          dir="auto"
+          [attr.aria-invalid]="!!state.field('identifier')"
+        />
+      </app-field>
+
+      <app-field
+        class="lx-rise"
+        style="--i: 5"
+        for="password"
+        [label]="'auth.register.password' | transloco"
+        [hint]="'auth.register.passwordHint' | transloco"
+        [error]="state.field('password')"
+      >
+        <app-password-field
+          inputId="password"
+          formControlName="password"
+          autocomplete="new-password"
+          [meter]="true"
+          [invalid]="!!state.field('password')"
+        />
+      </app-field>
+
+      <div class="lx-rise flex flex-col gap-1.5" style="--i: 6">
+        <div class="flex items-start gap-2.5 text-caption">
+          <input
+            id="terms"
+            type="checkbox"
+            class="lx-checkbox mt-px"
+            formControlName="acceptTerms"
+            [attr.aria-invalid]="!!state.field('acceptTerms')"
+          />
+          <label for="terms" class="cursor-pointer">{{ 'auth.register.terms' | transloco }}</label>
+        </div>
+        @if (state.field('acceptTerms'); as code) {
+          <span class="text-caption text-accent-text">{{ 'fields.' + code | transloco }}</span>
+        }
+      </div>
+
+      <button
+        appButton
+        type="submit"
+        variant="accent"
+        [block]="true"
+        [loading]="state.busy()"
+        [done]="done()"
+        class="lx-rise"
+        style="--i: 7"
+      >
+        {{ 'auth.register.submit' | transloco }}
+      </button>
+    </form>
+
+    <p class="lx-rise mt-6 mb-0 text-center text-caption text-muted" style="--i: 8">
+      {{ 'auth.register.haveAccount' | transloco }}
+      <a
+        routerLink="/auth/login"
+        class="font-semibold text-fg underline-offset-4 hover:underline"
+        >{{ 'auth.register.login' | transloco }}</a
+      >
+    </p>
+  `,
+})
+export class RegisterPage {
+  private readonly auth = inject(AuthService);
+  private readonly landing = inject(Landing);
+  private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
+
+  private readonly fb = inject(NonNullableFormBuilder);
+  protected readonly form = this.fb.group({
+    accountType: this.fb.control<AccountType>('STUDENT'),
+    fullName: ['', [required, minLength(3)]],
+    identifier: ['', [required, identifier]],
+    password: ['', [required, password]],
+    acceptTerms: [false, [mustBeTrue]],
+  });
+  protected readonly state = new FormState(this.form);
+  protected readonly done = signal(false);
+
+  protected readonly accountType = toSignal(this.form.controls.accountType.valueChanges, {
+    initialValue: this.form.controls.accountType.value,
+  });
+
+  protected readonly types = computed<SegmentOption<AccountType>[]>(() => {
+    this.language.lang();
+    return [
+      { value: 'STUDENT', label: this.transloco.translate('auth.register.student') },
+      { value: 'TEACHER', label: this.transloco.translate('auth.register.teacher') },
+    ];
+  });
+
+  constructor() {
+    // Teachers sign up with an email (D65).
+    this.form.controls.accountType.valueChanges.subscribe((type) => {
+      const control = this.form.controls.identifier;
+      control.setValidators(type === 'TEACHER' ? [required, email] : [required, identifier]);
+      control.updateValueAndValidity();
+    });
+  }
+
+  protected async submit(): Promise<void> {
+    const { fullName, identifier: id, password: pass, accountType } = this.form.getRawValue();
+    const input = { fullName, identifier: id, password: pass, accountType };
+    let status: string | undefined;
+    const ok = await this.state.submit(async () => (status = await this.auth.register(input)));
+    if (!ok) return;
+    if (status === 'OTP_REQUIRED') {
+      await this.router.navigate(['/auth/verify']);
+      return;
+    }
+    this.done.set(true);
+    await new Promise((r) => setTimeout(r, DONE_PAUSE_MS));
+    await this.landing.go();
+  }
+}

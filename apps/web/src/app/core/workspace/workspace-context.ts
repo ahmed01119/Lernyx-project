@@ -1,0 +1,46 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import type { WorkspaceAccess, WorkspaceSummary } from '@edu/shared';
+import { firstValueFrom } from 'rxjs';
+import { API } from '../api/api-error';
+
+/**
+ * The active workspace for the console under /w/:slug. Its id is sent as `X-Workspace-Id` on every
+ * API call (section 9), and `access` tells the UI what to show (permissions, subscription state).
+ */
+@Injectable({ providedIn: 'root' })
+export class WorkspaceContext {
+  private readonly http = inject(HttpClient);
+
+  readonly id = signal<string | null>(null);
+  readonly access = signal<WorkspaceAccess | null>(null);
+
+  async mine(): Promise<WorkspaceSummary[]> {
+    return (
+      await firstValueFrom(this.http.get<{ data: WorkspaceSummary[] }>(`${API}/me/workspaces`))
+    ).data;
+  }
+
+  /** Opens the workspace with this slug, or returns false if the user cannot use it. */
+  async open(slug: string): Promise<boolean> {
+    const target = (await this.mine()).find((w) => w.slug === slug && w.status === 'ACTIVE');
+    if (!target) return false;
+    if (this.id() === target.id && this.access()) return true;
+    this.id.set(target.id);
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ data: WorkspaceAccess }>(`${API}/workspace`),
+      );
+      this.access.set(res.data);
+      return true;
+    } catch {
+      this.close();
+      return false;
+    }
+  }
+
+  close(): void {
+    this.id.set(null);
+    this.access.set(null);
+  }
+}

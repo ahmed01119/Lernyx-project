@@ -1,1 +1,337 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Design tokens of the chosen direction, round 6 (docs/requirements.md section 13.1, D70).
+ * Components use these through Tailwind classes (bg-card, text-muted, text-title, rounded-card, ...)
+ * or directly as CSS variables. Never hard-code a colour or a font size in a component.
+ */
+
+/* Weights 400/500/600 only (D70). Self-hosted, so no request goes to a font CDN. */
+@import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
+@import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-canvas: var(--lx-canvas);
+  --color-card: var(--lx-card);
+  --color-row: var(--lx-row);
+  --color-track: var(--lx-track);
+  --color-fg: var(--lx-text);
+  --color-muted: var(--lx-muted);
+  --color-line: var(--lx-line);
+  --color-ink: var(--lx-ink);
+  --color-on-ink: var(--lx-on-ink);
+  --color-rail: var(--lx-rail);
+  --color-rail-icon: var(--lx-rail-icon);
+  --color-rail-active: var(--lx-rail-active);
+  --color-accent: var(--lx-accent);
+  --color-on-accent: var(--lx-on-accent);
+  --color-accent-text: var(--lx-accent-text);
+  --color-accent-soft: var(--lx-accent-soft);
+  --color-positive: var(--lx-positive);
+  --color-positive-soft: var(--lx-positive-soft);
+
+  --font-sans: var(--lx-font);
+
+  /* Type scale (section 13.1). */
+  --text-display: 46px;
+  --text-display--line-height: 1.1;
+  --text-title: 34px;
+  --text-title--line-height: 1.3;
+  --text-kpi: 20px;
+  --text-kpi--line-height: 1.25;
+  --text-heading: 15px;
+  --text-heading--line-height: 1.4;
+  --text-body: 14px;
+  --text-body--line-height: 1.6;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.5;
+  --text-tag: 11px;
+  --text-tag--line-height: 1.4;
+
+  --radius-card: 22px;
+  --radius-row: 14px;
+
+  --shadow-card: var(--lx-shadow);
+
+  --ease-lx: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  --lx-canvas: #eceded;
+  --lx-card: #ffffff;
+  --lx-row: #f5f6f6;
+  --lx-track: #eeefef;
+  --lx-text: #161818;
+  --lx-muted: #636868;
+  --lx-line: rgba(0, 0, 0, 0.08);
+  --lx-ink: #1d1f1f;
+  --lx-on-ink: #ffffff;
+  --lx-rail: #1d1f1f;
+  --lx-rail-icon: #8e9292;
+  --lx-rail-active: #3a3c3c;
+  --lx-accent: #e5383b;
+  --lx-on-accent: #ffffff;
+  --lx-accent-text: #c8262a;
+  --lx-accent-soft: rgba(229, 56, 59, 0.1);
+  --lx-positive: #14a05a;
+  --lx-positive-soft: rgba(20, 160, 90, 0.1);
+  --lx-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --lx-font: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif;
+  color-scheme: light;
+}
+
+:root.dark {
+  --lx-canvas: #0f1010;
+  --lx-card: #1a1b1b;
+  --lx-row: #222323;
+  --lx-track: #2c2d2d;
+  --lx-text: #f1f2f2;
+  --lx-muted: #9a9e9e;
+  --lx-line: rgba(255, 255, 255, 0.1);
+  --lx-ink: #f1f2f2;
+  --lx-on-ink: #111212;
+  --lx-rail: #000000;
+  --lx-rail-icon: #8e9292;
+  --lx-rail-active: #2a2b2b;
+  --lx-accent: #ff5a5f;
+  --lx-on-accent: #111212;
+  --lx-accent-text: #ff5a5f;
+  --lx-accent-soft: rgba(255, 90, 95, 0.14);
+  --lx-positive: #3dd68c;
+  --lx-positive-soft: rgba(61, 214, 140, 0.14);
+  --lx-shadow: none;
+  color-scheme: dark;
+}
+
+/* Latin text leads with the Latin face; Arabic text with the Arabic face. */
+:root[lang='en'] {
+  --lx-font: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--lx-canvas);
+    color: var(--lx-text);
+    font-family: var(--lx-font);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Arabic is never letter-spaced (unslop RTL rules). */
+  :root[lang='ar'] * {
+    letter-spacing: 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--lx-ink);
+    outline-offset: 2px;
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Shared controls (D47 revised: no third-party UI kit). Components and pages use these classes;
+ * behaviour lives in shared/ui (button, password, OTP, alert) and @angular/aria.
+ */
+@layer components {
+  .lx-input {
+    height: 2.75rem;
+    width: 100%;
+    border-radius: var(--radius-row);
+    border: 1px solid transparent;
+    background: var(--lx-row);
+    padding-inline: 0.875rem;
+    color: var(--lx-text);
+    font: inherit;
+    outline: none;
+    transition:
+      border-color 150ms var(--ease-lx),
+      background-color 150ms var(--ease-lx),
+      box-shadow 200ms var(--ease-lx);
+  }
+  .lx-input::placeholder {
+    color: var(--lx-muted);
+  }
+  .lx-input:hover {
+    border-color: var(--lx-line);
+  }
+  .lx-input:focus,
+  .lx-input:focus-within {
+    border-color: var(--lx-ink);
+    background: var(--lx-card);
+    box-shadow: 0 0 0 4px var(--lx-line);
+  }
+  .lx-input[aria-invalid='true'],
+  .lx-input:has([aria-invalid='true']) {
+    border-color: var(--lx-accent);
+  }
+
+  .lx-checkbox {
+    appearance: none;
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    border-radius: 6px;
+    border: 1.5px solid var(--lx-muted);
+    background: var(--lx-card);
+    cursor: pointer;
+    transition:
+      background-color 150ms var(--ease-lx),
+      border-color 150ms var(--ease-lx),
+      transform 150ms var(--ease-lx);
+  }
+  .lx-checkbox:checked {
+    border-color: var(--lx-ink);
+    background: var(--lx-ink)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E")
+      center / 14px no-repeat;
+    animation: lx-pop 220ms var(--ease-lx);
+  }
+  .dark .lx-checkbox:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111212' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+  }
+  .lx-checkbox[aria-invalid='true'] {
+    border-color: var(--lx-accent);
+  }
+
+  .lx-skeleton {
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--lx-track) 25%, var(--lx-row) 50%, var(--lx-track) 75%);
+    background-size: 200% 100%;
+    animation: lx-shimmer 1.4s linear infinite;
+  }
+
+  /* Entrance: children rise one after another (--i = order). */
+  .lx-rise {
+    animation: lx-rise 520ms var(--ease-lx) both;
+    animation-delay: calc(var(--i, 0) * 60ms);
+  }
+  .lx-shake {
+    animation: lx-shake 420ms var(--ease-lx);
+  }
+}
+
+@keyframes lx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes lx-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+@keyframes lx-shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes lx-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes lx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lx-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes lx-mark {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes lx-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes lx-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes lx-swap {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  12%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* Page changes cross-fade (router view transitions); the auth card morphs between pages. */
+.lx-auth-card {
+  view-transition-name: auth-card;
+}
+/* During a theme switch only the root takes part, so the whole page reveals as one circle. */
+.lx-theme-switch .lx-auth-card {
+  view-transition-name: none;
+}
+::view-transition-group(auth-card) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Theme switch: the new theme grows as a circle from the click point (ThemeService). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Edge adds its own reveal and clear buttons to inputs; the password field has its own toggle. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

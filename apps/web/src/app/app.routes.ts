@@ -1,3 +1,102 @@
+import { isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
+import {
+  homeRedirectGuard,
+  signedInGuard,
+  signedOutGuard,
+  workspaceGuard,
+} from './core/auth/guards';
+import { NotFoundPage } from './features/misc/not-found.page';
 
-export const routes: Routes = [];
+const accountRoute = {
+  path: 'account',
+  loadComponent: () => import('./features/account/account.page').then((m) => m.AccountPage),
+};
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', canActivate: [homeRedirectGuard], children: [] },
+  {
+    path: 'auth',
+    loadComponent: () => import('./layout/auth-layout').then((m) => m.AuthLayout),
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'login' },
+      {
+        path: 'login',
+        canActivate: [signedOutGuard],
+        loadComponent: () => import('./features/auth/login.page').then((m) => m.LoginPage),
+      },
+      {
+        path: 'register',
+        canActivate: [signedOutGuard],
+        loadComponent: () => import('./features/auth/register.page').then((m) => m.RegisterPage),
+      },
+      {
+        path: 'verify',
+        loadComponent: () => import('./features/auth/verify.page').then((m) => m.VerifyPage),
+      },
+      {
+        path: 'forgot',
+        canActivate: [signedOutGuard],
+        loadComponent: () => import('./features/auth/forgot.page').then((m) => m.ForgotPage),
+      },
+      {
+        path: 'reset',
+        loadComponent: () => import('./features/auth/reset.page').then((m) => m.ResetPage),
+      },
+    ],
+  },
+  // Student area.
+  {
+    path: 'learn',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/home/home.pages').then((m) => m.StudentHomePage),
+      },
+      accountRoute,
+    ],
+  },
+  // A teacher whose workspace is not active yet.
+  {
+    path: 'teacher',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/teacher/teacher-application.page').then(
+            (m) => m.TeacherApplicationPage,
+          ),
+      },
+      accountRoute,
+    ],
+  },
+  // Workspace console (teacher, center, assistants).
+  {
+    path: 'w/:slug',
+    canActivate: [signedInGuard, workspaceGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/home/home.pages').then((m) => m.WorkspaceHomePage),
+      },
+      accountRoute,
+    ],
+  },
+  ...(isDevMode()
+    ? [
+        {
+          path: 'dev/ui',
+          loadComponent: () => import('./features/dev/ui-check.page').then((m) => m.UiCheckPage),
+        },
+      ]
+    : []),
+  { path: '**', component: NotFoundPage },
+];

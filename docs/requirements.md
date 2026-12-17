@@ -68,7 +68,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D44 | Data access | **Drizzle ORM** + SQL migrations for RLS, exclusion constraints, partitions | 2026-12-07 |
 | D45 | Repository | **Monorepo, pnpm workspaces** (`apps/api`, `apps/web`, `packages/shared`) | 2026-12-07 |
 | D46 | Jobs / cache | **Redis + BullMQ**; separate `api` and `worker` processes | 2026-12-07 |
-| D47 | UI kit | **PrimeNG + Tailwind CSS** (RTL support to be verified with a prototype before final adoption) | 2026-12-07 |
+| D47 | UI kit | ~~PrimeNG + Tailwind CSS~~ — **superseded by D72** | 2026-12-07 |
 | D48 | Rendering | **SSR for public pages only**; CSR behind login | 2026-12-07 |
 | D49 | Frontend app | **Single Angular app** with lazy role-based areas | 2026-12-07 |
 | D50 | Removing a student from a workspace | Affects **only that workspace**: `workspace_students` status → `REMOVED`; the student account and all other workspaces stay intact. If the student has no other active workspace, they still log in but see an empty state explaining they were removed. History (payments, grades, attendance) is kept, not deleted. **Paid access that is still valid stays visible until it expires.** The teacher chooses **remove** (student may rejoin later by buying / redeeming) or **remove + ban** (student cannot buy, redeem, or rejoin until unbanned). Before removal the teacher sees a warning listing the student's active paid access | 2026-12-07 |
@@ -93,6 +93,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D69 | UI copy & digits | Arabic UI copy in **Modern Standard Arabic** (plain, no hype, no exclamation marks); **Western digits (0–9)** in both languages, formatted with `Intl.NumberFormat` (`ar-EG` with `numberingSystem: "latn"`). Palette candidates for the design come from the reference videos (`docs/design/inspiration.md`) | 2026-12-16 |
 | D70 | UI design direction & tokens | **Round 6** (reference style V9) chosen; closes D16. One font family: **IBM Plex Sans Arabic** (Arabic) + **IBM Plex Sans** (Latin, digits), weights 400/500/600 only, tabular digits. Fixed type scale, spacing, radius and light/dark colour tokens as listed in section 13.1 | 2026-12-16 |
 | D71 | Data-backed UI | Every card, metric or element on screen must come from real project data and answer a question its user actually has; no decorative or placeholder figures. Each backend feature ships with its UI part in the same milestone step (vertical slice), and the step is done only when both work. Round 6 cards are visual references only: each appears when its feature is built. Screens without data show a clear empty state with the next action | 2026-12-16 |
+| D72 | UI kit (replaces D47) | **No third-party component kit.** Angular CDK and `@angular/aria` (Angular team, MIT) for accessible behaviour (bidi, listbox, focus), plus our own small components styled with **Tailwind CSS** v4 on the section 13.1 tokens (button, input, password field, OTP input, segmented control, alert, empty/error/skeleton states). Reason: PrimeNG 22 requires a paid PrimeUI licence for commercial use and shows a licence banner without one; our own components also cut the initial bundle from 689 kB to 394 kB | 2026-12-17 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -300,7 +301,7 @@ Each feature folder mirrors a backend module and owns its routes, pages, compone
 **UX states (section 12):** standard skeleton, empty, and error components used by every list/page.
 
 ### 7.4 Frontend Choices
-U1 PrimeNG + Tailwind, U2 SSR for public pages, U3 single app — all approved.
+U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeNG), U2 SSR for public pages, U3 single app — all approved.
 
 ## 8. Database Design (ERD, Tables, Constraints, Indexes)
 
@@ -1153,7 +1154,7 @@ Scalability: see 11.5 and 11.8.
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | Done 2026-12-15 (see 10.6) |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | Done 2026-12-15 (see 10.7) |
-| M0.6 | Frontend foundation: app shell (round 6: icon rail, pill nav), i18n + RTL, dark/light tokens (section 13.1), PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components; no data cards (D71) | UI design direction — **done (D70)** |
+| M0.6 | Frontend foundation: app shell (round 6: icon rail, pill nav), i18n + RTL, dark/light tokens (section 13.1), Angular CDK + `@angular/aria` + own Tailwind components (D72), auth screens, skeleton/empty/error components; no data cards (D71) | Done 2026-12-17 |
 | M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
 
 M0.1–M0.5 can start before the design direction is chosen.
@@ -1219,7 +1220,7 @@ Platforms reviewed: Classplus, Teachmint, Wise (India/global coaching tools); Te
 
 **Business:** teachers/centers pay a plan subscription (flexible plans, 3-month capped trial, grace period) + commission on online payments via split payments; each teacher/center collects student money directly (D3, D4, D24–D28).
 
-**Stack:** TypeScript everywhere; NestJS modular monolith (Clean Architecture) + Angular (single app, SSR for public pages, PrimeNG + Tailwind) + PostgreSQL (Drizzle, RLS) + Redis/BullMQ; pnpm monorepo; Bunny Stream for video; DigitalOcean (Frankfurt) + Cloudflare; GitHub Actions; Sentry (D35–D49, D58, D59).
+**Stack:** TypeScript everywhere; NestJS modular monolith (Clean Architecture) + Angular (single app, SSR for public pages, Angular CDK + `@angular/aria` + Tailwind) + PostgreSQL (Drizzle, RLS) + Redis/BullMQ; pnpm monorepo; Bunny Stream for video; DigitalOcean (Frankfurt) + Cloudflare; GitHub Actions; Sentry (D35–D49, D58, D59, D72).
 
 **Data:** `workspaces` tenancy with `workspace_id` + RLS; UUIDv7; `access_grants` as the single source of truth for content access; full conceptual ERD in section 8; indexes defined per milestone from real queries using the strategy in 11.3.
 

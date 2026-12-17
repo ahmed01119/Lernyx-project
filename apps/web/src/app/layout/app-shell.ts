@@ -8,7 +8,7 @@ import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
 import { Icon, type IconName } from '../shared/ui/icon';
-import { Logo } from './top-tools';
+import { Logo, TopTools } from './top-tools';
 
 interface NavItem {
   key: string;
@@ -34,13 +34,13 @@ const NAV: NavItem[] = [
 @Component({
   selector: 'app-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, TranslocoPipe, Icon, Logo],
+  imports: [RouterOutlet, RouterLink, TranslocoPipe, Icon, Logo, TopTools],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
       <!-- The top bar keeps the Arabic arrangement in both languages (D73); only its labels change.
            Everything below it follows the language. -->
       <header dir="rtl" class="flex flex-wrap items-center justify-between gap-4">
-        <app-logo class="min-w-[150px]" />
+        <app-logo class="min-w-[150px]" [height]="24" />
 
         <nav
           [attr.aria-label]="'nav.sections' | transloco"
@@ -68,24 +68,7 @@ const NAV: NavItem[] = [
         </nav>
 
         <div class="flex min-w-[150px] items-center justify-end gap-2">
-          <div class="flex items-center gap-2 md:hidden">
-            <button
-              type="button"
-              (click)="language.toggle()"
-              [attr.aria-label]="'common.switchLanguage' | transloco"
-              class="h-9 rounded-full border-0 bg-card px-3 text-caption shadow-card"
-            >
-              {{ 'common.otherLanguage' | transloco }}
-            </button>
-            <button
-              type="button"
-              (click)="theme.toggle($event)"
-              [attr.aria-label]="'common.toggleTheme' | transloco"
-              class="flex size-9 items-center justify-center rounded-full border-0 bg-card shadow-card"
-            >
-              <app-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="17" />
-            </button>
-          </div>
+          <app-top-tools class="md:hidden" />
           @if (user(); as u) {
             <span class="hidden flex-col items-end leading-tight sm:flex">
               <bdi class="max-w-[180px] truncate text-caption font-medium" [title]="u.fullName">{{

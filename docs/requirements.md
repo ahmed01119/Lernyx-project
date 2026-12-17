@@ -1250,7 +1250,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | Step | Contents | Status |
 |---|---|---|
 | A1 | Admin area at `/admin`: code page (TOTP, 12 hours per device), dashboard with platform numbers and the newest applications | Done 2026-12-18 |
-| A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Pending |
+| A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Done 2026-12-18 |
 | A3 | A workspace's subscription: current and next, history, payments, usage; recording a payment | Pending |
 | A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Pending |
 | A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Pending |

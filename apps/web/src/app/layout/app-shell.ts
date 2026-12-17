@@ -36,6 +36,7 @@ const NAV: NavItem[] = [
 /** The Super Admin area (section 10.7); sections are added as their screens are built. */
 const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminHome', icon: 'home', path: '' },
+  { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 

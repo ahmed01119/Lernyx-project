@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import type { AdminDashboard, AdminWorkspaceSummary, WorkspaceStatus } from '@edu/shared';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Icon, type IconName } from '../../shared/ui/icon';
@@ -31,7 +32,16 @@ const STATUSES: WorkspaceStatus[] = ['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 
 @Component({
   selector: 'app-admin-dashboard',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxNumberPipe, LxDatePipe, Icon, EmptyState, ErrorState, SkeletonRows],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxNumberPipe,
+    LxDatePipe,
+    Icon,
+    EmptyState,
+    ErrorState,
+    SkeletonRows,
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-1">
@@ -90,35 +100,40 @@ const STATUSES: WorkspaceStatus[] = ['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 
             } @else if (pending()!.length) {
               <ul class="m-0 flex list-none flex-col gap-2 p-0">
                 @for (w of pending(); track w.id) {
-                  <li class="flex items-center gap-3 rounded-row bg-row px-3.5 py-3">
-                    <span
-                      class="flex size-9 flex-none items-center justify-center rounded-full bg-card font-semibold"
-                      aria-hidden="true"
-                      >{{ w.name.trim().charAt(0) }}</span
+                  <li>
+                    <a
+                      [routerLink]="['/admin/workspaces', w.id]"
+                      class="flex items-center gap-3 rounded-row bg-row px-3.5 py-3 text-fg no-underline transition-colors duration-150 hover:bg-track"
                     >
-                    <span class="flex min-w-0 flex-1 flex-col">
-                      <span class="truncate font-medium"
-                        ><bdi>{{ w.name }}</bdi></span
+                      <span
+                        class="flex size-9 flex-none items-center justify-center rounded-full bg-card font-semibold"
+                        aria-hidden="true"
+                        >{{ w.name.trim().charAt(0) }}</span
                       >
-                      <span class="truncate text-caption text-muted">
-                        <bdi>{{ w.owner.fullName }}</bdi> ·
-                        <bdi dir="ltr">{{ w.owner.email ?? w.owner.phone }}</bdi>
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate font-medium"
+                          ><bdi>{{ w.name }}</bdi></span
+                        >
+                        <span class="truncate text-caption text-muted">
+                          <bdi>{{ w.owner.fullName }}</bdi> ·
+                          <bdi dir="ltr">{{ w.owner.email ?? w.owner.phone }}</bdi>
+                        </span>
                       </span>
-                    </span>
-                    <span class="num hidden flex-none text-tag text-muted sm:inline">{{
-                      'admin.dashboard.submitted' | transloco: { date: (w.submittedAt | lxDate) }
-                    }}</span>
+                      <span class="num hidden flex-none text-tag text-muted sm:inline">{{
+                        'admin.dashboard.submitted' | transloco: { date: (w.submittedAt | lxDate) }
+                      }}</span>
+                    </a>
                   </li>
                 }
               </ul>
               @if (stats(); as s) {
                 @if (s.workspaces.PENDING_APPROVAL > pending()!.length) {
-                  <p class="num m-0 text-caption text-muted">
+                  <a routerLink="/admin/workspaces" class="num text-caption font-medium text-fg">
                     {{
                       'admin.dashboard.morePending'
                         | transloco: { n: s.workspaces.PENDING_APPROVAL - pending()!.length }
                     }}
-                  </p>
+                  </a>
                 }
               }
             } @else {

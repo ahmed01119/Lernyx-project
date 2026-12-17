@@ -26,7 +26,8 @@
     "courses": "Courses",
     "account": "Account",
     "admin": "Admin",
-    "adminHome": "Home"
+    "adminHome": "Home",
+    "adminWorkspaces": "Teachers"
   },
   "auth": {
     "login": {
@@ -290,7 +291,7 @@
       "assistants": "Assistants",
       "pendingTitle": "Applications awaiting review",
       "submitted": "Submitted {{date}}",
-      "morePending": "Other applications: {{n}}",
+      "morePending": "See the other applications: {{n}}",
       "noPendingTitle": "No new applications",
       "noPendingBody": "New teacher applications appear here as soon as they are sent.",
       "workspacesTitle": "Teachers by status"
@@ -300,6 +301,78 @@
       "ACTIVE": "Active",
       "SUSPENDED": "Suspended",
       "REJECTED": "Rejected"
+    },
+    "workspaces": {
+      "title": "Teachers",
+      "subtitle": "New teacher applications and existing workspaces.",
+      "filter": "Filter by status",
+      "tab": {
+        "PENDING_APPROVAL": "Awaiting review",
+        "ACTIVE": "Active",
+        "SUSPENDED": "Suspended",
+        "REJECTED": "Rejected",
+        "ALL": "All"
+      },
+      "search": "Search by name, link or email",
+      "searchButton": "Search",
+      "reason": "Reason",
+      "more": "Show more",
+      "noMatch": "Nothing matches the search",
+      "empty": {
+        "PENDING_APPROVAL": "No applications awaiting review",
+        "ACTIVE": "No active workspaces",
+        "SUSPENDED": "No suspended workspaces",
+        "REJECTED": "No rejected applications",
+        "ALL": "No workspaces yet"
+      }
+    },
+    "workspace": {
+      "reviewed": "Reviewed {{date}}",
+      "owner": "Workspace owner",
+      "name": "Name",
+      "email": "Email",
+      "phone": "Phone",
+      "contactPhone": "Contact phone",
+      "type": "Type",
+      "types": {
+        "TEACHER": "Teacher",
+        "CENTER": "Centre"
+      },
+      "reasonTitle": {
+        "REJECTED": "Reason for rejection",
+        "SUSPENDED": "Reason for suspension"
+      },
+      "students": "Students",
+      "assistants": "Assistants",
+      "actions": "Actions",
+      "pendingHint": "Check the details, then approve or reject the application. The teacher is emailed the decision.",
+      "activeHint": "The workspace is active. Suspending it stops the teacher and assistants from opening it until it is reactivated.",
+      "suspendedHint": "The workspace is suspended. Reactivating it lets the teacher and assistants back in.",
+      "rejectedHint": "The application was rejected. It comes back here once the teacher edits and resends it.",
+      "approve": "Approve application",
+      "reject": "Reject application",
+      "suspend": "Suspend workspace",
+      "reactivate": "Reactivate",
+      "confirm": {
+        "approve": "The workspace becomes active and the free trial starts now. The teacher is emailed.",
+        "reject": "Write the reason. The teacher sees it, edits the application and resends it.",
+        "suspend": "Write the reason. The teacher receives it and, with the assistants, cannot open the workspace until it is reactivated.",
+        "reactivate": "The teacher and assistants get the workspace back. The teacher is emailed."
+      },
+      "confirmButton": {
+        "approve": "Confirm approval",
+        "reject": "Reject application",
+        "suspend": "Suspend workspace",
+        "reactivate": "Confirm reactivation"
+      },
+      "reasonLabel": "Reason",
+      "reasonHint": "3 to 500 characters. The teacher reads it as written.",
+      "done": {
+        "approve": "Approved. The free trial has started.",
+        "reject": "Rejected. The reason was sent to the teacher.",
+        "suspend": "Suspended. The reason was sent to the teacher.",
+        "reactivate": "The workspace is active again."
+      }
     }
   },
   "errors": {
@@ -355,7 +428,8 @@
     "UPLOAD_OFFSET_MISMATCH": "The upload was interrupted. Try again.",
     "UPLOAD_EXPIRED": "The upload expired. Upload the file again.",
     "ADMIN_MFA_INVALID": "The code is wrong or was already used. Wait for the next code and try again.",
-    "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again."
+    "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again.",
+    "WORKSPACE_STATUS_CONFLICT": "The workspace status changed before this action. This is its status now."
   },
   "fields": {
     "REQUIRED": "This field is required.",

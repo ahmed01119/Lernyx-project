@@ -145,6 +145,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPage),
       },
+      {
+        path: 'workspaces',
+        loadComponent: () =>
+          import('./features/admin/admin-workspaces.page').then((m) => m.AdminWorkspacesPage),
+      },
+      {
+        path: 'workspaces/:id',
+        loadComponent: () =>
+          import('./features/admin/admin-workspace.page').then((m) => m.AdminWorkspacePage),
+      },
       accountRoute,
     ],
   },

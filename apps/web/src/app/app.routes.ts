@@ -155,6 +155,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-workspace.page').then((m) => m.AdminWorkspacePage),
       },
+      {
+        path: 'plans',
+        loadComponent: () =>
+          import('./features/admin/admin-plans.page').then((m) => m.AdminPlansPage),
+      },
       accountRoute,
     ],
   },

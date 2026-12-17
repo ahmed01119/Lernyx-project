@@ -27,7 +27,8 @@
     "account": "Account",
     "admin": "Admin",
     "adminHome": "Home",
-    "adminWorkspaces": "Teachers"
+    "adminWorkspaces": "Teachers",
+    "adminPlans": "Plans"
   },
   "auth": {
     "login": {
@@ -435,6 +436,58 @@
         "NEAR_LIMIT": "Close to the plan limit.",
         "AT_LIMIT": "At the plan limit; adding more is blocked."
       }
+    },
+    "plans": {
+      "title": "Plans",
+      "subtitle": "Each plan's limits and prices. Teachers see the offered plans in this order.",
+      "new": "New plan",
+      "tag": {
+        "TRIAL": "Free trial",
+        "OFFERED": "Offered",
+        "HIDDEN": "Hidden"
+      },
+      "version": "Version {{version}}",
+      "order": "Order {{order}}",
+      "running": "Running subscriptions: {{count}}",
+      "trialLength": "Trial length",
+      "trialFree": "free, starts when the teacher is approved",
+      "editTerms": "Change limits and prices",
+      "editDetails": "Edit name and order",
+      "done": {
+        "create": "Plan added.",
+        "details": "Changes saved.",
+        "terms": "Version {{version}} saved. It applies to new subscriptions only."
+      },
+      "form": {
+        "title": {
+          "create": "New plan",
+          "details": "Edit name and order",
+          "terms": "Change limits and prices"
+        },
+        "code": "Code",
+        "codeHint": "Capital English letters, digits and _, e.g. BASIC. It cannot change later.",
+        "sortOrder": "Order",
+        "sortOrderHint": "Lower shows first.",
+        "nameAr": "Arabic name",
+        "nameEn": "English name",
+        "isActive": "Offered",
+        "isActiveHint": "Hiding it stops new subscriptions; running ones are not affected.",
+        "limits": "Limits",
+        "maxStudents": "Students",
+        "maxStorageGb": "Storage (GB)",
+        "maxAssistants": "Assistants",
+        "trialMonths": "Trial length (months)",
+        "prices": "Prices (EGP)",
+        "pricesHint": "Leave a period empty if it is not offered. At least one price is needed.",
+        "notOffered": "Not offered",
+        "needPrice": "Enter a price for at least one period.",
+        "versionNote": "This is saved as version {{version}}. Running subscriptions keep their current limits and prices until they end.",
+        "submit": {
+          "create": "Add plan",
+          "details": "Save",
+          "terms": "Save new version"
+        }
+      }
     }
   },
   "errors": {
@@ -509,7 +562,8 @@
     "INVALID_SLUG": "Lower-case Latin letters, digits and hyphens only.",
     "SLUG_RESERVED": "This address is reserved. Choose another one.",
     "FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
-    "FILE_TOO_LARGE": "The file is larger than allowed."
+    "FILE_TOO_LARGE": "The file is larger than allowed.",
+    "CODE_TAKEN": "Another plan uses this code."
   },
   "landing": {
     "nav": {

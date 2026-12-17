@@ -6,8 +6,11 @@ import type {
   AdminWorkspaceBilling,
   AdminWorkspaceDetail,
   AdminWorkspaceSummary,
+  createPlanSchema,
+  planVersionSchema,
   PlanSummary,
   recordSubscriptionSchema,
+  updatePlanSchema,
   WorkspaceStatus,
 } from '@edu/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
@@ -18,6 +21,9 @@ import { API, toApiError } from '../../core/api/api-error';
 export type WorkspaceDecision = 'approve' | 'reject' | 'suspend' | 'reactivate';
 
 export type RecordPaymentInput = z.input<typeof recordSubscriptionSchema>;
+export type CreatePlanInput = z.input<typeof createPlanSchema>;
+export type PlanTermsInput = z.input<typeof planVersionSchema>;
+export type PlanDetailsInput = z.input<typeof updatePlanSchema>;
 
 export interface AdminWorkspacePage {
   data: AdminWorkspaceSummary[];
@@ -103,6 +109,27 @@ export class AdminApi {
   /** Every plan, the trial and retired ones included. */
   async plans(): Promise<PlanSummary[]> {
     return (await this.call(this.http.get<{ data: PlanSummary[] }>(`${this.base}/plans`))).data;
+  }
+
+  async createPlan(input: CreatePlanInput): Promise<PlanSummary> {
+    return (await this.call(this.http.post<{ data: PlanSummary }>(`${this.base}/plans`, input)))
+      .data;
+  }
+
+  /** Names, order, and whether new teachers can buy it. */
+  async updatePlan(id: string, input: PlanDetailsInput): Promise<PlanSummary> {
+    return (
+      await this.call(this.http.patch<{ data: PlanSummary }>(`${this.base}/plans/${id}`, input))
+    ).data;
+  }
+
+  /** New limits and prices for future subscriptions; running ones keep theirs (W7). */
+  async newPlanVersion(id: string, input: PlanTermsInput): Promise<PlanSummary> {
+    return (
+      await this.call(
+        this.http.put<{ data: PlanSummary }>(`${this.base}/plans/${id}/version`, input),
+      )
+    ).data;
   }
 
   /** When the device's code check lapses (12 hours), asks for the code again, then comes back. */

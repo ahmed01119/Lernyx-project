@@ -100,6 +100,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D76 | Staging | **Staging deploys from `develop`** (every green CI run builds the images); `main` is for production later, with manual approval. Staging runs the production build with `APP_ENV=staging`, which may print OTP codes to its log until real sending is set up; `APP_ENV=production` refuses that. No domain yet (not buying now): staging can use the server IP through sslip.io with an automatic HTTPS certificate. Hosting shape (one server with Docker Compose vs managed services) is decided in M0.7b. **Postponed (2026-12-17):** work stays local until the product is complete; M0.7b, hosting and accounts come then | 2026-12-17 |
 | D77 | M1 content plan | M1 is built in six steps, each with its screens (M1.1 course structure, M1.2 video and files, M1.3 publishing and free previews, M1.4 teacher public page, M1.5 watching and progress, M1.6 books). While work is local, videos and files are stored on the local disk behind `VideoProvider` and a storage adapter, and play for real; Bunny Stream replaces the local provider later without other changes. Until purchases exist (M2), students watch only free preview lessons; staff of the workspace see everything. The optional watermark (D10) is drawn over the video in M1.5; watermarking PDFs comes with book sales in M2 | 2026-12-17 |
 | D78 | Super Admin screens | The admin API from M0.5 gets its web screens before M1.3, in six steps (A1 sign-in and dashboard, A2 teacher applications and workspaces, A3 workspace subscriptions and payments, A4 plans, A5 taxonomy, A6 audit log). They live in the same app under `/admin`. Everyone who is not a Super Admin sees "page not found" there, at the same address. A Super Admin with no active workspace lands there after sign-in; one who also runs a workspace gets an "Admin" item in the console bar. Admin screens are internal, so they get no landing-page announcement (D75 covers what teachers and students see) | 2026-12-18 |
+| D79 | Teacher-attracting ideas go into the future plan | Seven ideas aimed at what teachers pay for (more income, less work, protected content) are recorded in 16.7 as future work. None is scheduled yet; each gets its own decision and milestone before it is built. We have not researched the market, so none is claimed as unique | 2026-12-18 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1252,9 +1253,23 @@ M0.1–M0.5 can start before the design direction is chosen.
 | A1 | Admin area at `/admin`: code page (TOTP, 12 hours per device), dashboard with platform numbers and the newest applications | Done 2026-12-18 |
 | A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Done 2026-12-18 |
 | A3 | A workspace's subscription: current and next, history, payments, usage; recording a payment | Done 2026-12-18 |
-| A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Pending |
+| A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Done 2026-12-18 |
 | A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Pending |
 | A6 | Audit log: every action on the platform, with filters | Pending |
+
+### 16.7 Future Ideas to Attract Teachers (D79; not scheduled)
+Each idea is weighed and given a milestone before it is built. "Builds on" names the existing or planned
+work it reuses.
+
+| # | Idea | What the teacher gets | Builds on |
+|---|---|---|---|
+| F1 | Find the leaker | The teacher uploads a frame or screenshot of a leaked video; the platform names the student, their number and when they watched | Video watermark (D10, M1.5), watch log |
+| F2 | Weekly parent report on WhatsApp | Each parent gets attendance, lessons watched and exam marks every week, so fewer "how is my son doing" calls and more renewals | WhatsApp adapter, M3 results, M5 attendance, M6 weekly summaries |
+| F3 | Students at risk | A weekly list of students who stopped watching, for an assistant to call before their access ends | Watch progress (M1.5), M4 alerts |
+| F4 | Distributors and bookshops | Access codes batched per bookshop or center; sales and commission owed per distributor | Access codes (M2) |
+| F5 | Grade paper exams with the phone camera | An assistant photographs bubble sheets; marks go to each student's record | M3 exams, M5 centers |
+| F6 | Free move-in | We move the teacher's students and videos from YouTube, Drive or an old platform. It can start as a manual service for early teachers, with no code | Excel import (M5), media uploads (M1.2) |
+| F7 | Data-saver mode for students | Lower quality or audio only for explanation lessons, to save mobile data | Video provider (M1.5) |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

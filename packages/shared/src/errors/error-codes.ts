@@ -65,6 +65,16 @@ export const ERROR_CODES = [
   // The item changed since the client read it (section 9.5): reload, then retry.
   'VERSION_CONFLICT',
   'OUTLINE_CHANGED',
+  // Lesson media (M1.2)
+  'MEDIA_NOT_FOUND',
+  'MEDIA_NOT_READY',
+  'MEDIA_LIMIT_REACHED',
+  'STORAGE_LIMIT_REACHED',
+  // The file's content is not what its name says (checked from its first bytes).
+  'MEDIA_INVALID_FILE',
+  'UPLOAD_INCOMPLETE',
+  'UPLOAD_OFFSET_MISMATCH',
+  'UPLOAD_EXPIRED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -85,6 +95,8 @@ export const FIELD_ERROR_CODES = [
   'INVALID_PHONE',
   'INVALID_SLUG',
   'SLUG_RESERVED',
+  'FILE_TYPE_NOT_ALLOWED',
+  'FILE_TOO_LARGE',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

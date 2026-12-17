@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MediaSummary } from './media.schemas.js';
 
 // Content contracts (M1): courses, units and lessons (D77). Step M1.1 covers the structure only;
 // media, publishing and watching add their fields in later steps.
@@ -93,6 +94,8 @@ export interface LessonOutline {
   title: string;
   description: string | null;
   version: number;
+  /** Videos and files, in order (M1.2). */
+  media: MediaSummary[];
 }
 
 export interface UnitOutline {

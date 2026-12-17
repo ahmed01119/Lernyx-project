@@ -8,6 +8,7 @@ import {
   type createCourseSchema,
   type createLessonSchema,
   type LessonOutline,
+  type MediaSummary,
   type outlineOrderSchema,
   type UnitOutline,
   type updateCourseSchema,
@@ -21,6 +22,7 @@ import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repos
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { isSameOutline, nextPosition } from '../domain/outline.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
+import { MediaService } from './media.service.js';
 import type { CourseRow, LessonRow, UnitRow } from '../infrastructure/content.schema.js';
 
 type ListQuery = z.output<typeof courseListQuerySchema>;
@@ -42,6 +44,7 @@ export class CoursesService {
     private readonly repo: ContentRepository,
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
+    private readonly media: MediaService,
   ) {}
 
   // ---- Courses ----
@@ -80,7 +83,7 @@ export class CoursesService {
         entityId: course.id,
         after: { title: course.title, kind: course.kind },
       });
-      return toDetail(course, [], []);
+      return toDetail(course, [], [], new Map());
     });
   }
 
@@ -114,16 +117,20 @@ export class CoursesService {
   }
 
   async remove(id: string): Promise<void> {
-    await this.database.transaction(async (tx) => {
+    const refs = await this.database.transaction(async (tx) => {
       const course = await this.lockedCourse(tx, id);
+      const lessonIds = (await this.repo.listLessons(tx, id)).map((l) => l.id);
+      const released = await this.media.releaseForLessons(tx, lessonIds);
       await this.repo.softDeleteCourse(tx, id);
       await this.audit.record(tx, {
         action: 'content.course.delete',
         entityType: 'course',
         entityId: id,
-        before: { title: course.title, status: course.status },
+        before: { title: course.title, status: course.status, files: released.length },
       });
+      return released;
     });
+    await this.media.removeBytes(refs);
   }
 
   // ---- Units ----
@@ -158,18 +165,24 @@ export class CoursesService {
 
   /** Deletes the unit with its lessons (the web app asks for confirmation first). */
   async removeUnit(unitId: string): Promise<CourseDetail> {
-    return this.database.transaction(async (tx) => {
+    const { detail, refs } = await this.database.transaction(async (tx) => {
       const { course, unit } = await this.lockedUnit(tx, unitId);
+      const lessonIds = (await this.repo.listLessons(tx, course.id))
+        .filter((l) => l.unitId === unitId)
+        .map((l) => l.id);
+      const released = await this.media.releaseForLessons(tx, lessonIds);
       await this.repo.deleteUnit(tx, unitId);
       await this.repo.touchCourse(tx, course.id);
       await this.audit.record(tx, {
         action: 'content.unit.delete',
         entityType: 'course_unit',
         entityId: unitId,
-        before: { courseId: course.id, title: unit.title },
+        before: { courseId: course.id, title: unit.title, files: released.length },
       });
-      return this.detail(tx, course);
+      return { detail: await this.detail(tx, course), refs: released };
     });
+    await this.media.removeBytes(refs);
+    return detail;
   }
 
   // ---- Lessons ----
@@ -206,23 +219,27 @@ export class CoursesService {
         version: lesson.version + 1,
       });
       await this.repo.touchCourse(tx, course.id);
-      return toLesson(updated);
+      const media = await this.media.forLessons(tx, [lessonId]);
+      return toLesson(updated, media.get(lessonId) ?? []);
     });
   }
 
   async removeLesson(lessonId: string): Promise<CourseDetail> {
-    return this.database.transaction(async (tx) => {
+    const { detail, refs } = await this.database.transaction(async (tx) => {
       const { course, lesson } = await this.lockedLesson(tx, lessonId);
+      const released = await this.media.releaseForLessons(tx, [lessonId]);
       await this.repo.deleteLesson(tx, lessonId);
       await this.repo.touchCourse(tx, course.id);
       await this.audit.record(tx, {
         action: 'content.lesson.delete',
         entityType: 'lesson',
         entityId: lessonId,
-        before: { courseId: course.id, title: lesson.title },
+        before: { courseId: course.id, title: lesson.title, files: released.length },
       });
-      return this.detail(tx, course);
+      return { detail: await this.detail(tx, course), refs: released };
     });
+    await this.media.removeBytes(refs);
+    return detail;
   }
 
   /** Applies a whole new order; refused when the client's outline is out of date. */
@@ -255,7 +272,11 @@ export class CoursesService {
     const fresh = (await this.repo.findCourse(tx, course.id)) ?? course;
     const units = await this.repo.listUnits(tx, course.id);
     const lessonRows = await this.repo.listLessons(tx, course.id);
-    return toDetail(fresh, units, lessonRows);
+    const media = await this.media.forLessons(
+      tx,
+      lessonRows.map((l) => l.id),
+    );
+    return toDetail(fresh, units, lessonRows, media);
   }
 
   private async lockedCourse(tx: Tx, id: string): Promise<CourseRow> {
@@ -336,21 +357,29 @@ function toSummary(c: CourseRow, counts: { units: number; lessons: number }): Co
   };
 }
 
-function toLesson(l: LessonRow): LessonOutline {
+function toLesson(l: LessonRow, media: MediaSummary[]): LessonOutline {
   return {
     id: l.id,
     unitId: l.unitId,
     title: l.title,
     description: l.description,
     version: l.version,
+    media,
   };
 }
 
-function toDetail(c: CourseRow, units: UnitRow[], lessonRows: LessonRow[]): CourseDetail {
+function toDetail(
+  c: CourseRow,
+  units: UnitRow[],
+  lessonRows: LessonRow[],
+  media: Map<string, MediaSummary[]>,
+): CourseDetail {
   const outline: UnitOutline[] = units.map((u) => ({
     id: u.id,
     title: u.title,
-    lessons: lessonRows.filter((l) => l.unitId === u.id).map(toLesson),
+    lessons: lessonRows
+      .filter((l) => l.unitId === u.id)
+      .map((l) => toLesson(l, media.get(l.id) ?? [])),
   }));
   return {
     ...toSummary(c, { units: units.length, lessons: lessonRows.length }),

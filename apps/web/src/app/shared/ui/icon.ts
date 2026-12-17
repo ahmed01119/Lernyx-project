@@ -29,6 +29,12 @@ const PATHS = {
   // Points to the start side in LTR; flip it in RTL with rtl:-scale-x-100.
   'arrow-back': 'M19 12H5M11 18l-6-6 6-6',
   layers: 'M12 3 2 8l10 5 10-5zM2 13l10 5 10-5',
+  film: 'M3 5h18v14H3zM7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4',
+  file: 'M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h6',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
+  play: 'M7 4.5v15l12-7.5z',
+  close: 'M6 6l12 12M18 6 6 18',
+  'external-link': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

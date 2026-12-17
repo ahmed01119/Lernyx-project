@@ -24,3 +24,6 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Lesson media stored on local disk (MEDIA_STORAGE_DIR)
+apps/api/storage/

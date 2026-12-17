@@ -11,6 +11,7 @@ import { PlatformModule } from './modules/platform/platform.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module.js';
 import { ContentModule } from './modules/content/content.module.js';
+import { MediaUsageModule } from './modules/content/media-usage.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
@@ -27,6 +28,7 @@ import { MailModule } from './common/mail/mail.module.js';
     WorkspacesModule,
     PlatformModule,
     TaxonomyModule,
+    MediaUsageModule,
     ContentModule,
     HealthModule,
   ],

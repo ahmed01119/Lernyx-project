@@ -221,6 +221,45 @@
       "descriptionHint": "What students will learn, and what they need before starting."
     }
   },
+  "media": {
+    "title": "Lesson files",
+    "add": {
+      "VIDEO": "Upload video",
+      "DOCUMENT": "Upload PDF"
+    },
+    "empty": "No files yet. Upload the lesson video and PDF files for study.",
+    "status": {
+      "UPLOADING": "Upload not finished",
+      "PROCESSING": "Processing",
+      "READY": "Ready",
+      "FAILED": "Refused"
+    },
+    "watch": "Watch video",
+    "hide": "Hide video",
+    "open": "Open file",
+    "remove": "Delete file",
+    "removeConfirm": "Delete this file for good?",
+    "cancel": "Cancel upload",
+    "dismiss": "Close",
+    "checking": "Checking the file",
+    "uploadingShort": "Uploading",
+    "videoCount": "Videos: {{n}}",
+    "documentCount": "PDF files: {{n}}",
+    "usage": "Storage used: {{used}} of {{limit}}",
+    "wrongType": {
+      "VIDEO": "Videos must be MP4 or MOV.",
+      "DOCUMENT": "Files must be PDF."
+    },
+    "tooLarge": {
+      "VIDEO": "A video can be up to 4 GB.",
+      "DOCUMENT": "A PDF can be up to 100 MB."
+    },
+    "invalid": {
+      "VIDEO": "The video could not be read. Export it as MP4 and upload it again.",
+      "DOCUMENT": "The file is not a valid PDF."
+    },
+    "empty_file": "The file is empty."
+  },
   "state": {
     "errorTitle": "Could not load the data",
     "errorBody": "Check your connection and try again.",
@@ -271,7 +310,15 @@
     "LESSON_NOT_FOUND": "The lesson does not exist or was deleted.",
     "COURSE_LIMIT_REACHED": "The course has reached its limit of units or lessons.",
     "VERSION_CONFLICT": "This was changed on another device. Check it, then save again.",
-    "OUTLINE_CHANGED": "The course order changed on another device. Try again."
+    "OUTLINE_CHANGED": "The course order changed on another device. Try again.",
+    "MEDIA_NOT_FOUND": "The file does not exist or was deleted.",
+    "MEDIA_NOT_READY": "The file is not ready yet.",
+    "MEDIA_LIMIT_REACHED": "The lesson has reached its limit of 20 files.",
+    "STORAGE_LIMIT_REACHED": "Your plan does not have enough storage left for this file.",
+    "MEDIA_INVALID_FILE": "The file content does not match its type.",
+    "UPLOAD_INCOMPLETE": "The upload did not finish.",
+    "UPLOAD_OFFSET_MISMATCH": "The upload was interrupted. Try again.",
+    "UPLOAD_EXPIRED": "The upload expired. Upload the file again."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -286,7 +333,9 @@
     "EMAIL_REQUIRED": "Enter an email.",
     "INVALID_PHONE": "Enter a valid Egyptian mobile number.",
     "INVALID_SLUG": "Lower-case Latin letters, digits and hyphens only.",
-    "SLUG_RESERVED": "This address is reserved. Choose another one."
+    "SLUG_RESERVED": "This address is reserved. Choose another one.",
+    "FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
+    "FILE_TOO_LARGE": "The file is larger than allowed."
   },
   "landing": {
     "nav": {
@@ -329,6 +378,10 @@
       "courses": {
         "title": "Course building",
         "body": "Split your course into units and lessons, reorder them by dragging, and every change is saved at once. Your team can work on the same course without losing anyone's edits."
+      },
+      "media": {
+        "title": "Videos and PDF files",
+        "body": "Upload the lesson video and study files, even on a weak connection: an interrupted upload continues where it stopped. Every file is checked before it appears, and you see how much storage your plan has left."
       }
     },
     "steps": {

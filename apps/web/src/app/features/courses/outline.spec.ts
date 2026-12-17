@@ -7,6 +7,7 @@ const lesson = (id: string, unitId: string) => ({
   title: id,
   description: null,
   version: 1,
+  media: [],
 });
 
 const units: UnitOutline[] = [

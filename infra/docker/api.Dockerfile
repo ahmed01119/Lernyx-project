@@ -22,6 +22,8 @@ FROM node:24-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
+# Lesson media folder (MEDIA_STORAGE_DIR); a volume mounted here keeps the node owner.
+RUN mkdir -p /app/storage && chown node:node /app/storage
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
 USER node

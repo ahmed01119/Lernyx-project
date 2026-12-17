@@ -6,3 +6,4 @@ export * from '../modules/workspaces/infrastructure/workspaces.schema.js';
 export * from '../modules/billing/infrastructure/billing.schema.js';
 export * from '../modules/taxonomy/infrastructure/taxonomy.schema.js';
 export * from '../modules/content/infrastructure/content.schema.js';
+export * from '../modules/content/infrastructure/media.schema.js';

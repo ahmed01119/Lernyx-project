@@ -34,6 +34,10 @@ const envSchema = z
     // rate limits and audit logs. 0 locally; each proxy hop adds one.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 
+    // Lesson media on local disk (D77) until Bunny Stream and S3 storage are set up. Relative paths
+    // start from the API's working folder.
+    MEDIA_STORAGE_DIR: z.string().min(1).default('./storage'),
+
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
     // Error reports (Sentry, D55). Unset or empty: reporting is off.

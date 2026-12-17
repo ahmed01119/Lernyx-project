@@ -14,12 +14,13 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import type { CourseDetail, LessonOutline, UnitOutline } from '@edu/shared';
+import type { CourseDetail, LessonOutline, MediaSummary, UnitOutline } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
-import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
+import { LxDatePipe, LxDurationPipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Alert } from '../../shared/ui/alert';
@@ -30,7 +31,9 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CourseChips } from './course-chips';
 import { CourseForm } from './course-form';
 import { CoursesApi, type CourseFields } from './courses.api';
+import { LessonMedia } from './lesson-media';
 import { moveLesson, moveUnit, sameOrder } from './outline';
+import { UploadQueue } from './upload-queue';
 
 type Notice = { tone: 'error' | 'success' | 'info'; key: string } | null;
 
@@ -55,6 +58,7 @@ const STALE = new Set([
     LxDatePipe,
     LxNumberPipe,
     LxCountPipe,
+    LxDurationPipe,
     CdkDropList,
     CdkDrag,
     CdkDragHandle,
@@ -68,6 +72,7 @@ const STALE = new Set([
     SkeletonRows,
     CourseChips,
     CourseForm,
+    LessonMedia,
   ],
   template: `
     <div class="mx-auto flex max-w-[960px] flex-col gap-5">
@@ -420,6 +425,11 @@ const STALE = new Set([
                               {{ 'common.cancel' | transloco }}
                             </button>
                           </div>
+                          <app-lesson-media
+                            [lesson]="lesson"
+                            [canUpload]="canUpload"
+                            (mediaChange)="setLessonMedia(lesson.id, $event)"
+                          />
                         </div>
                       } @else {
                         <div class="flex items-center gap-2 py-1.5 ps-2 pe-1.5">
@@ -445,6 +455,38 @@ const STALE = new Set([
                               >
                             }
                           </span>
+                          @if (mediaStats(lesson); as m) {
+                            <span
+                              class="num hidden flex-none items-center gap-3 text-tag text-muted sm:flex"
+                            >
+                              @if (m.uploading) {
+                                <span class="font-medium text-fg">{{
+                                  'media.uploadingShort' | transloco
+                                }}</span>
+                              }
+                              @if (m.videos) {
+                                <span
+                                  class="flex items-center gap-1"
+                                  [title]="'media.videoCount' | transloco: { n: m.videos }"
+                                >
+                                  <app-icon name="film" [size]="14" />{{ m.seconds | lxDuration }}
+                                </span>
+                              }
+                              @if (m.documents) {
+                                <span
+                                  class="flex items-center gap-1"
+                                  [title]="'media.documentCount' | transloco: { n: m.documents }"
+                                >
+                                  <app-icon name="file" [size]="14" />{{ m.documents | lxNumber }}
+                                </span>
+                              }
+                              @if (m.failed) {
+                                <span class="flex items-center gap-1 text-accent-text">
+                                  <app-icon name="alert" [size]="14" />{{ m.failed | lxNumber }}
+                                </span>
+                              }
+                            </span>
+                          }
                           @if (canEdit) {
                             <span class="flex flex-none items-center">
                               <button
@@ -632,6 +674,8 @@ export class CourseEditorPage implements OnInit {
 
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canDelete = this.workspace.can('content.course.delete');
+  protected readonly canUpload = this.workspace.can('content.media.upload');
+  private readonly queue = inject(UploadQueue);
 
   protected readonly course = signal<CourseDetail | null>(null);
   protected readonly loading = signal(true);
@@ -664,8 +708,44 @@ export class CourseEditorPage implements OnInit {
     (this.course()?.units ?? []).map((u) => `lessons-${u.id}`),
   );
 
+  constructor() {
+    // A file finished uploading (or was refused): show the lesson's current list.
+    this.queue.finished.pipe(takeUntilDestroyed()).subscribe(({ lessonId }) => {
+      if (this.course()?.units.some((u) => u.lessons.some((l) => l.id === lessonId))) {
+        void this.refresh();
+      }
+    });
+  }
+
   ngOnInit(): void {
     void this.load();
+  }
+
+  /** Small summary next to a lesson's name; null when there is nothing to show. */
+  protected mediaStats(lesson: LessonOutline) {
+    const ready = lesson.media.filter((m) => m.status === 'READY');
+    const stats = {
+      videos: ready.filter((m) => m.kind === 'VIDEO').length,
+      seconds: ready.reduce((total, m) => total + (m.durationSeconds ?? 0), 0),
+      documents: ready.filter((m) => m.kind === 'DOCUMENT').length,
+      failed: lesson.media.filter((m) => m.status === 'FAILED').length,
+      uploading: this.queue.uploads().some((u) => u.lessonId === lesson.id && u.state !== 'failed'),
+    };
+    return stats.videos || stats.documents || stats.failed || stats.uploading ? stats : null;
+  }
+
+  protected setLessonMedia(lessonId: string, media: MediaSummary[]): void {
+    this.course.update((c) =>
+      c
+        ? {
+            ...c,
+            units: c.units.map((u) => ({
+              ...u,
+              lessons: u.lessons.map((l) => (l.id === lessonId ? { ...l, media } : l)),
+            })),
+          }
+        : c,
+    );
   }
 
   protected async load(): Promise<void> {

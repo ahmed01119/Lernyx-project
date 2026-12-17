@@ -16,6 +16,11 @@ import {
 import { runScoped } from '../../src/database/database.service.js';
 import { courses } from '../../src/modules/content/infrastructure/content.schema.js';
 import { connect, type TestDatabase } from './database-helpers.js';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const mediaDir = mkdtempSync(join(tmpdir(), 'lx-media-'));
 
 // Courses, units and lessons over HTTP (M1.1): outline edits, versions, permissions, isolation.
 
@@ -54,6 +59,7 @@ describe('content: courses', () => {
       OTP_PEPPER: 'integration-test-otp-pepper-0123456789',
       DATA_ENCRYPTION_KEY: 'integration-test-data-key-0123456789',
       COOKIE_SECURE: 'false',
+      MEDIA_STORAGE_DIR: mediaDir,
     });
     otp = new Capture<OtpMessage>();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -80,6 +86,7 @@ describe('content: courses', () => {
   afterAll(async () => {
     await app.close();
     await Promise.all([owner.pool.end(), appDb.pool.end()]);
+    rmSync(mediaDir, { recursive: true, force: true });
   });
 
   beforeEach(async () => {
@@ -339,5 +346,198 @@ describe('content: courses', () => {
       missing: ['content.course.edit'],
     });
     await http.delete(`/api/v1/workspace/courses/${course.id}`).set(viewer).expect(403);
+  });
+
+  // ---- Lesson media (M1.2) ----
+
+  const pdf = (size: number) => {
+    const bytes = Buffer.alloc(size, 0x20);
+    bytes.write('%PDF-1.7\n', 0);
+    return bytes;
+  };
+
+  /** A minimal MP4: `ftyp`, media data, then `moov` with a movie header of `seconds`. */
+  const mp4 = (seconds: number) => {
+    const box = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(8 + body.length, 0);
+      head.write(type, 4, 'latin1');
+      return Buffer.concat([head, body]);
+    };
+    const mvhd = Buffer.alloc(20);
+    mvhd.writeUInt32BE(600, 12);
+    mvhd.writeUInt32BE(600 * seconds, 16);
+    return Buffer.concat([
+      box('ftyp', Buffer.from('isom0000')),
+      box('mdat', Buffer.alloc(4096)),
+      box('moov', box('mvhd', mvhd)),
+    ]);
+  };
+
+  async function lessonIn(headers: Record<string, string>) {
+    const course = await createCourse(headers);
+    const base = `/api/v1/workspace/courses/${course.id}`;
+    const unit = (await http.post(`${base}/units`).set(headers).send({ title: 'Unit' })).body
+      .data as CourseDetail;
+    const withLesson = (
+      await http
+        .post(`${base}/lessons`)
+        .set(headers)
+        .send({ unitId: unit.units[0].id, title: 'Lesson' })
+    ).body.data as CourseDetail;
+    return { course, lessonId: withLesson.units[0].lessons[0].id };
+  }
+
+  async function upload(
+    headers: Record<string, string>,
+    lessonId: string,
+    fileName: string,
+    bytes: Buffer,
+    kind: 'VIDEO' | 'DOCUMENT',
+  ) {
+    const ticket = await http
+      .post(`/api/v1/workspace/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind, fileName, sizeBytes: bytes.length })
+      .expect(201);
+    const { uploadUrl, media } = ticket.body.data as { uploadUrl: string; media: { id: string } };
+    await http
+      .put(uploadUrl)
+      .set('Upload-Offset', '0')
+      .set('Content-Type', 'application/octet-stream')
+      .send(bytes)
+      .expect(200);
+    return { mediaId: media.id, uploadUrl };
+  }
+
+  it('uploads a PDF in chunks, resumes after a wrong offset, and serves it', async () => {
+    const { headers } = await teacherWorkspace();
+    const { course, lessonId } = await lessonIn(headers);
+    const file = pdf(3000);
+
+    const ticket = await http
+      .post(`/api/v1/workspace/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind: 'DOCUMENT', fileName: 'Chapter 1.pdf', sizeBytes: file.length })
+      .expect(201);
+    const { uploadUrl, media } = ticket.body.data as { uploadUrl: string; media: { id: string } };
+    const put = (offset: number, part: Buffer) =>
+      http
+        .put(uploadUrl)
+        .set('Upload-Offset', String(offset))
+        .set('Content-Type', 'application/octet-stream')
+        .send(part);
+
+    expect((await put(0, file.subarray(0, 1000))).body.data.receivedBytes).toBe(1000);
+    // A repeated chunk is refused with the real position, so the client can go on from there.
+    const stale = await put(0, file.subarray(0, 1000)).expect(409);
+    expect(stale.body).toMatchObject({ code: 'UPLOAD_OFFSET_MISMATCH', receivedBytes: 1000 });
+    const early = await http.post(`/api/v1/workspace/media/${media.id}/complete`).set(headers);
+    expect(early.body).toMatchObject({ code: 'UPLOAD_INCOMPLETE', receivedBytes: 1000 });
+    await put(1000, file.subarray(1000)).expect(200);
+
+    const done = await http
+      .post(`/api/v1/workspace/media/${media.id}/complete`)
+      .set(headers)
+      .expect(200);
+    expect(done.body.data).toMatchObject({ status: 'READY', kind: 'DOCUMENT', sizeBytes: 3000 });
+
+    const detail = await http.get(`/api/v1/workspace/courses/${course.id}`).set(headers);
+    expect(detail.body.data.units[0].lessons[0].media).toHaveLength(1);
+
+    const link = await http.get(`/api/v1/workspace/media/${media.id}/url`).set(headers).expect(200);
+    const served = await http.get(link.body.data.url as string).expect(200);
+    expect(served.headers['content-type']).toBe('application/pdf');
+    expect(served.headers['x-content-type-options']).toBe('nosniff');
+    expect(
+      Buffer.from(served.body as Buffer)
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
+
+    const usage = await http.get('/api/v1/workspace/media/usage').set(headers).expect(200);
+    expect(usage.body.data.usedBytes).toBe(3000);
+  });
+
+  it('reads a video length and refuses a file that is not what its name says', async () => {
+    const { headers } = await teacherWorkspace();
+    const { lessonId } = await lessonIn(headers);
+
+    const video = await upload(headers, lessonId, 'Lesson 1.mp4', mp4(754), 'VIDEO');
+    const ready = await http
+      .post(`/api/v1/workspace/media/${video.mediaId}/complete`)
+      .set(headers)
+      .expect(200);
+    expect(ready.body.data).toMatchObject({ status: 'READY', durationSeconds: 754 });
+
+    const fake = await upload(
+      headers,
+      lessonId,
+      'notes.pdf',
+      Buffer.from('<html><script>alert(1)</script></html>'),
+      'DOCUMENT',
+    );
+    const refused = await http
+      .post(`/api/v1/workspace/media/${fake.mediaId}/complete`)
+      .set(headers)
+      .expect(422);
+    expect(refused.body.code).toBe('MEDIA_INVALID_FILE');
+    const row = await owner.pool.query(
+      `select status, provider_ref from media_assets where id = $1`,
+      [fake.mediaId],
+    );
+    expect(row.rows[0].status).toBe('FAILED');
+    expect(existsSync(join(mediaDir, ...(row.rows[0].provider_ref as string).split('/')))).toBe(
+      false,
+    );
+    await http.get(`/api/v1/workspace/media/${fake.mediaId}/url`).set(headers).expect(409);
+
+    // The name decides the kind too.
+    const wrongType = await http
+      .post(`/api/v1/workspace/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind: 'VIDEO', fileName: 'virus.exe', sizeBytes: 10 })
+      .expect(400);
+    expect(wrongType.body.errors).toContainEqual({
+      field: 'fileName',
+      code: 'FILE_TYPE_NOT_ALLOWED',
+    });
+  });
+
+  it('keeps uploads within the plan storage', async () => {
+    const { headers, workspaceId } = await teacherWorkspace();
+    const { lessonId } = await lessonIn(headers);
+    // Fill the 100 GB plan.
+    await owner.pool.query(
+      `insert into media_assets (workspace_id, kind, status, provider, provider_ref, file_name, content_type, size_bytes, created_by_user_id)
+       select $1, 'VIDEO', 'READY', 'LOCAL', 'x', 'big.mp4', 'video/mp4', 100 * 1024::bigint ^ 3, owner_user_id
+       from workspaces where id = $1`,
+      [workspaceId],
+    );
+    const res = await http
+      .post(`/api/v1/workspace/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind: 'DOCUMENT', fileName: 'one-more.pdf', sizeBytes: 10 })
+      .expect(409);
+    expect(res.body).toMatchObject({ code: 'STORAGE_LIMIT_REACHED', limitBytes: 100 * 1024 ** 3 });
+  });
+
+  it('deletes the files of a deleted lesson, and keeps them to their workspace', async () => {
+    const a = await teacherWorkspace();
+    const b = await teacherWorkspace();
+    const { lessonId } = await lessonIn(a.headers);
+    const doc = await upload(a.headers, lessonId, 'sheet.pdf', pdf(500), 'DOCUMENT');
+    await http.post(`/api/v1/workspace/media/${doc.mediaId}/complete`).set(a.headers).expect(200);
+
+    // Another workspace cannot see, open or delete it.
+    await http.get(`/api/v1/workspace/media/${doc.mediaId}/url`).set(b.headers).expect(404);
+    await http.delete(`/api/v1/workspace/media/${doc.mediaId}`).set(b.headers).expect(404);
+
+    const filesBefore = readdirSync(join(mediaDir, a.workspaceId));
+    expect(filesBefore).toHaveLength(1);
+    await http.delete(`/api/v1/workspace/lessons/${lessonId}`).set(a.headers).expect(200);
+    expect(readdirSync(join(mediaDir, a.workspaceId))).toHaveLength(0);
+    const usage = await http.get('/api/v1/workspace/media/usage').set(a.headers);
+    expect(usage.body.data.usedBytes).toBe(0);
   });
 });

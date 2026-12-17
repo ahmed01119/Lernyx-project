@@ -73,7 +73,12 @@ services:
   api:
     image: ${API_IMAGE:-lernyx-api:local}
     restart: unless-stopped
-    environment: *api-env
+    environment:
+      <<: *api-env
+      # Lesson media on the server's disk until Bunny Stream / S3 storage (D77).
+      MEDIA_STORAGE_DIR: /app/storage
+    volumes:
+      - media-data:/app/storage
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -116,5 +121,6 @@ services:
 
 volumes:
   caddy-data:
+  media-data:
   postgres-data:
   redis-data:

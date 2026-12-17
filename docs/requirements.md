@@ -861,6 +861,43 @@ Other endpoints:
 - The console home shows the three latest courses (D71). The landing page announces "Course building" (D75).
 - Counts follow Arabic plural forms (درس واحد، درسان، 3 دروس، 11 درسًا) through `lxCount`.
 
+### 10.9 Implementation Notes (M1.2: lesson videos and files)
+
+**Data (migration `0007_media`)**
+- `media_assets`: one uploaded file. Kind (`VIDEO`, `DOCUMENT`), status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), provider and its reference, file name, content type, size, video length in seconds, who uploaded it, `deleted_at`.
+- `lesson_media`: which lesson holds a file, in order. A file belongs to exactly one lesson.
+- Both tables are row-level secured by workspace, with the Super Admin policy.
+
+**Storage**
+- Everything goes through the `MediaStorage` port (D18, D77). While work is local, `LocalMediaStorage` keeps files under `MEDIA_STORAGE_DIR` (default `./storage`; a `media-data` volume in the deploy stack). Bunny Stream (videos) and object storage (files) replace it later without changes elsewhere (open item 7 in 16.6).
+- Upload and playback addresses are signed and expire: an upload address works for 24 hours, a play or open address for 3 hours. The API serves local files with range requests, so a video can be skipped through.
+
+**Rules**
+- Videos: MP4, MOV or M4V, up to 4 GB. Files: PDF, up to 100 MB. At most 20 files per lesson (`MEDIA_LIMIT_REACHED`).
+- The plan's storage (`maxStorageGb`) counts every file that is not deleted, including refused ones until they are deleted. Starting an upload that does not fit answers 409 `STORAGE_LIMIT_REACHED` with the used and allowed bytes. The billing page shows the same figure.
+- Files are sent in 8 MiB pieces with their position (`Upload-Offset`). After a dropped connection the web app asks the storage how much it holds and continues from there (up to 4 tries per piece). A piece sent at the wrong position answers 409 `UPLOAD_OFFSET_MISMATCH` with `receivedBytes`.
+- When the last piece arrives, the API checks the file by its content, not its name: a PDF must start with `%PDF-`, a video must be an ISO media file with a readable length. The length comes from the movie header, or, for fragmented MP4 (screen recorders, browsers), from the fragments. A file that fails stays in the lesson as refused, with the reason, and its bytes are removed (422 `MEDIA_INVALID_FILE`).
+- Uploading needs `content.media.upload` and an active plan; watching and opening need `content.course.view`. Uploads and deletions are audited (`content.media.upload`, `content.media.delete`).
+- Deleting a lesson, unit or course deletes its files.
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/workspace/lessons/:id/media` (opens an upload, returns its address) | `content.media.upload` |
+| POST | `/workspace/media/:id/complete` | `content.media.upload` |
+| GET | `/workspace/media/:id/url` (signed address, 3 hours) | `content.course.view` |
+| DELETE | `/workspace/media/:id` | `content.media.upload` |
+| GET | `/workspace/media/usage` | `content.media.upload` |
+| GET · PUT | `/media/local/upload/:token` (local storage only) | signed address |
+| GET | `/media/local/file/:token` (local storage only) | signed address |
+
+**Screens**
+- Lesson files panel on the outline page, under the lesson's title and description: upload buttons for a video and a PDF, each file's size, length and state, an inline player, opening a PDF in a new tab, and deleting with confirmation. Uploads show their progress and can be cancelled. The panel ends with the storage used.
+- Each lesson row shows its total video length, its number of PDF files, refused files, and an upload in progress.
+- Uploads continue while the teacher moves around the console, and the browser warns before the tab is closed during one.
+- The landing page announces "Videos and PDF files" (D75).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1202,7 +1239,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | Step | Contents | Status |
 |---|---|---|
 | M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
-| M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Pending |
+| M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Pending |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Pending |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
@@ -1221,7 +1258,7 @@ Nothing here blocks development: every external service sits behind an adapter w
 | 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |
 | 5 | DigitalOcean (Frankfurt): app platform / droplets, managed PostgreSQL + Redis, Spaces (S3 storage) | M0.7 staging | Docker Compose, local disk storage | D59 | Pending |
 | 6 | Cloudflare (DNS, CDN, firewall) | M0.7 | — | Needs item 1 | Pending |
-| 7 | Bunny Stream (video) | M1 | Fake video provider in development | D18 | Pending |
+| 7 | Bunny Stream (video) | M1 | Local disk storage behind `MediaStorage` (M1.2, see 10.9) | D18 | Pending |
 | 8 | Payment gateway with split payments | M8 | — | D3 | Pending |
 | 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
 | 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |

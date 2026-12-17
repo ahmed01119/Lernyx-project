@@ -8,6 +8,11 @@ const booleanString = z.enum(['true', 'false']).transform((value) => value === '
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // Where this instance runs. Staging runs the production build (NODE_ENV=production) but may
+    // print OTP codes to its log until real delivery is set up (section 16.3).
+    APP_ENV: z.enum(['local', 'staging', 'production']).default('local'),
+    // Release shown in /health and error reports; set by the image build (git commit).
+    APP_VERSION: z.string().default('dev'),
     PORT: z.coerce.number().int().positive().default(3000),
     // Address of the web app, used in links inside emails (invitations, …).
     APP_URL: z.url().default('http://localhost:4200'),
@@ -25,6 +30,14 @@ const envSchema = z
     DATA_ENCRYPTION_KEY: z.string().min(32),
     // `Secure` flag on auth cookies. Only false for local development over http.
     COOKIE_SECURE: booleanString.default(true),
+    // Reverse proxies in front of the API (Caddy, Cloudflare). Needed for the real client IP in
+    // rate limits and audit logs. 0 locally; each proxy hop adds one.
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+
+    // Logs: readable lines locally, one JSON object per line on servers.
+    LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
+    // Error reports (Sentry, D55). Unset or empty: reporting is off.
+    SENTRY_DSN: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
 
     // OTP delivery. `console` prints codes to the API log (development only).
     OTP_WHATSAPP_MODE: z.enum(['console', 'cloud_api']).default('console'),
@@ -53,7 +66,7 @@ const envSchema = z
       require('RESEND_API_KEY', 'OTP_EMAIL_MODE=resend');
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
     }
-    if (env.NODE_ENV === 'production') {
+    if (env.APP_ENV === 'production') {
       if (env.OTP_WHATSAPP_MODE === 'console' || env.OTP_EMAIL_MODE === 'console') {
         ctx.addIssue({
           code: 'custom',
@@ -61,6 +74,15 @@ const envSchema = z
           message: 'Console OTP delivery is not allowed in production',
         });
       }
+    }
+    if (env.APP_ENV !== 'local' && env.NODE_ENV !== 'production') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NODE_ENV'],
+        message: `Must be production when APP_ENV=${env.APP_ENV}`,
+      });
+    }
+    if (env.NODE_ENV === 'production') {
       if (!env.COOKIE_SECURE) {
         ctx.addIssue({
           code: 'custom',

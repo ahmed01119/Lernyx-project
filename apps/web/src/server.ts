@@ -7,26 +7,36 @@ import {
 import express from 'express';
 import { join } from 'node:path';
 
+// Web server for staging and production: static files, the prerendered landing page and the
+// browser app. The API runs separately; the reverse proxy sends /api to it (infra/deploy).
+
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
+app.disable('x-powered-by');
 const angularApp = new AngularNodeAppEngine();
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+// Runtime settings for the browser (src/app/core/observability/sentry.ts), so one image serves
+// every environment. `<` is escaped so the values cannot close the script.
+const runtimeConfig = JSON.stringify({
+  sentryDsn: process.env['SENTRY_DSN_WEB'] || undefined,
+  environment: process.env['APP_ENV'] ?? 'local',
+  release: process.env['APP_VERSION'] ?? 'dev',
+}).replaceAll('<', '\\u003c');
 
-/**
- * Serve static files from /browser
- */
+app.get('/app-config.js', (_req, res) => {
+  res
+    .type('application/javascript')
+    .set('Cache-Control', 'no-store')
+    .send(`window.__LX_CONFIG__ = ${runtimeConfig};\n`);
+});
+
+// Liveness for the container platform.
+app.get('/healthz', (_req, res) => {
+  res.type('text/plain').set('Cache-Control', 'no-store').send('ok');
+});
+
+// Static files (hashed bundles, fonts) are cached for a year; pages go through the handler below.
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -35,9 +45,7 @@ app.use(
   }),
 );
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
+// Everything else: the prerendered page or the browser app shell.
 app.use((req, res, next) => {
   angularApp
     .handle(req)
@@ -45,22 +53,15 @@ app.use((req, res, next) => {
     .catch(next);
 });
 
-/**
- * Start the server if this module is the main entry point, or it is ran via PM2.
- * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
- */
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = process.env['PORT'] || 4000;
   app.listen(port, (error) => {
     if (error) {
       throw error;
     }
-
-    console.log(`Node Express server listening on http://localhost:${port}`);
+    console.log(`Web server listening on port ${port}`);
   });
 }
 
-/**
- * Request handler used by the Angular CLI (for dev-server and during build) or Firebase Cloud Functions.
- */
+/** Request handler used by the Angular CLI (dev server and build). */
 export const reqHandler = createNodeRequestHandler(app);

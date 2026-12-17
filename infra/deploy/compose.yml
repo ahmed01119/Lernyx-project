@@ -1,0 +1,120 @@
+# Staging stack on one server (Docker Compose), also runnable locally to test the images:
+#   docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env up -d
+# Variables: infra/deploy/.env.example. Images: built by CI (deploy-staging workflow) or locally
+# with infra/docker/*.Dockerfile.
+name: lernyx-staging
+
+x-api-env: &api-env
+  NODE_ENV: production
+  APP_ENV: ${APP_ENV:-staging}
+  APP_VERSION: ${APP_VERSION:-dev}
+  APP_URL: ${PUBLIC_URL}
+  DATABASE_URL: postgres://edu_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
+  DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET}
+  OTP_PEPPER: ${OTP_PEPPER}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  # Caddy is the only proxy in front of the API (2 when Cloudflare is added).
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  LOG_FORMAT: json
+  SENTRY_DSN: ${SENTRY_DSN_API:-}
+  OTP_WHATSAPP_MODE: ${OTP_WHATSAPP_MODE:-console}
+  OTP_EMAIL_MODE: ${OTP_EMAIL_MODE:-console}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    image: ${WEB_IMAGE:-lernyx-web:local}
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      APP_ENV: ${APP_ENV:-staging}
+      APP_VERSION: ${APP_VERSION:-dev}
+      SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      # Host names the server-side renderer accepts (Angular SSR host check).
+      NG_ALLOWED_HOSTS: ${SITE_HOSTS:-localhost}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Applies database migrations, then exits; the API starts only after it succeeds.
+  migrate:
+    image: ${API_IMAGE:-lernyx-api:local}
+    command: ['node', 'dist/database/migrate.js']
+    environment: *api-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: ${API_IMAGE:-lernyx-api:local}
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/v1/health/ready']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-edu}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-edu} -d ${POSTGRES_DB:-edu}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  caddy-data:
+  postgres-data:
+  redis-data:

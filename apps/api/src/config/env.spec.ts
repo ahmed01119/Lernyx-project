@@ -39,8 +39,29 @@ describe('parseEnv', () => {
   });
 
   it('refuses console OTP delivery in production', () => {
-    expect(() => parseEnv({ ...base, NODE_ENV: 'production' })).toThrow(
+    expect(() => parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'production' })).toThrow(
       /not allowed in production/,
     );
+  });
+
+  it('allows console OTP delivery on staging, which runs the production build', () => {
+    const env = parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'staging' });
+    expect(env).toMatchObject({ APP_ENV: 'staging', OTP_WHATSAPP_MODE: 'console' });
+  });
+
+  it('requires the production build outside local development', () => {
+    expect(() => parseEnv({ ...base, APP_ENV: 'staging' })).toThrow(/Must be production/);
+  });
+
+  it('reads the server settings: proxies, log format, error reporting', () => {
+    const env = parseEnv({
+      ...base,
+      TRUST_PROXY: '2',
+      LOG_FORMAT: 'json',
+      SENTRY_DSN: 'https://key@o1.ingest.de.sentry.io/2',
+    });
+    expect(env).toMatchObject({ TRUST_PROXY: 2, LOG_FORMAT: 'json', APP_ENV: 'local' });
+    expect(() => parseEnv({ ...base, SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
+    expect(parseEnv({ ...base, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
   });
 });

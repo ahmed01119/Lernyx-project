@@ -3,6 +3,7 @@ export * from './i18n/locale-codes.js';
 export * from './i18n/locale.js';
 export * from './api/health.js';
 export * from './errors/error-codes.js';
+export * from './observability/redact.js';
 export * from './auth/identifier.js';
 export * from './auth/auth.schemas.js';
 export * from './workspaces/permissions.js';

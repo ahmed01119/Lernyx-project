@@ -97,6 +97,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D73 | Fixed top bar direction; auth screens | The top bar (app and auth screens) keeps the Arabic right-to-left arrangement in both languages; only its labels change. Everything below it, including the side rail and the auth form/panel split, follows the language. Tailwind `rtl:`/`ltr:` use `:dir()` so content inside a fixed frame takes its own direction. Sign-in and sign-up fit one screen without scrolling (form without a card; the side panel follows light/dark) | 2026-12-17 |
 | D74 | Logo & top-bar tools | **Logo:** the supplied «Lernyx» wordmark, recoloured to the D70 tokens: letters in the text colour, the x in the accent with a deeper accent shade on its folded stroke. **Arabic logo:** «لــيرنكــسـ» (IBM Plex Sans Arabic Bold, outlined), only the final «سـ» in the accent. The logo follows the UI language and light/dark mode; the icon is the x alone on an ink tile (favicon, app icon). Files in `docs/brand/`. **Language and theme switches:** no background until hovered; the language as a two-letter label (EN / AR), the theme as an icon | 2026-12-17 |
 | D75 | Landing page & feature announcements | Public landing page at `/` for visitors (prerendered, D48); signed-in users go to their home. It lists only features that are live, newest first, marked New for 30 days. Each feature has one entry in `apps/web/src/app/features/landing/feature-catalogue.ts` with its AR/EN copy, and the step that ships a feature adds its entry in the same change (part of that step's definition of done). No invented figures, testimonials or prices (D71) | 2026-12-17 |
+| D76 | Staging | **Staging deploys from `develop`** (every green CI run builds the images); `main` is for production later, with manual approval. Staging runs the production build with `APP_ENV=staging`, which may print OTP codes to its log until real sending is set up; `APP_ENV=production` refuses that. No domain yet (not buying now): staging can use the server IP through sslip.io with an automatic HTTPS certificate. Hosting shape (one server with Docker Compose vs managed services) is decided in M0.7b | 2026-12-17 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1099,7 +1100,7 @@ Scalability: see 11.5 and 11.8.
 ### 15.2 Source Control & CI/CD
 - Git on GitHub; trunk-based: short-lived branches → pull request → `main`.
 - CI (GitHub Actions) on every PR: lint, type-check, tests, build, dependency audit, static analysis.
-- Merge to `main` → automatic deploy to **staging**. Production deploy → manual approval.
+- Green CI on `develop` → images built and deployed to **staging** (D76). `main` → production, with manual approval.
 - Database migrations run automatically before deploy and are backward-compatible (expand → migrate → contract), so a deploy never breaks the running version.
 
 ### 15.3 Environments
@@ -1159,7 +1160,8 @@ Scalability: see 11.5 and 11.8.
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | Done 2026-12-15 (see 10.7) |
 | M0.6 | Frontend foundation: app shell (round 6: icon rail, pill nav), i18n + RTL, dark/light tokens (section 13.1), Angular CDK + `@angular/aria` + own Tailwind components (D72), auth screens, skeleton/empty/error components; no data cards (D71) | Done 2026-12-17 |
 | M0.6b | Brand and landing: Lernyx logo in AR/EN (D74), public landing page with live-feature announcements (D75) | Done 2026-12-17 |
-| M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
+| M0.7a | Deploy-ready code: Docker images (API, web SSR), production-like stack (Caddy, migrations, readiness `GET /health/ready`), JSON logs, client IP behind proxies, Sentry wired in API and web (off until a DSN is set; personal data removed), image build workflow | Done 2026-12-17 (see `infra/deploy/README.md`) |
+| M0.7b | Staging online: hosting choice, server, Sentry project (EU), deploy step in the workflow, uptime check; domain and Cloudflare when a domain is bought | DigitalOcean, Sentry accounts; domain later (D76) |
 
 M0.1–M0.5 can start before the design direction is chosen.
 
@@ -1170,7 +1172,7 @@ Nothing here blocks development: every external service sits behind an adapter w
 
 | # | Item | Needed by | Local stand-in until then | Guide / notes | Status |
 |---|---|---|---|---|---|
-| 1 | Domain name (e.g. `lernyx.app`) | Email sending, M0.7 staging | `localhost` | Check availability before buying (D61) | Pending |
+| 1 | Domain name (e.g. `lernyx.app`) | Email sending, production | `localhost`; staging uses the server IP via sslip.io (D76) | Check availability before buying (D61); postponed | Pending |
 | 2 | WhatsApp Cloud API (Meta Business, Egypt) | Real OTP messages; pilot | Codes printed in the API terminal | `docs/guides/whatsapp-setup.md` | Pending |
 | 3 | Email sending (Resend) + domain verification | Email OTP; pilot | Codes printed in the API terminal | Needs item 1 | Pending |
 | 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |

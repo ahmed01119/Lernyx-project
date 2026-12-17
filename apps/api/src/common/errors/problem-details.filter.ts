@@ -9,6 +9,7 @@ import {
 import type { ErrorCode, ProblemDetails } from '@edu/shared';
 import type { Response } from 'express';
 import { requestContext } from '../request-context/request-context.js';
+import { reportError } from '../../observability/sentry.js';
 import { AppError } from './app-error.js';
 
 const ERROR_TYPE_BASE = 'https://docs.lernyx.app/errors/';
@@ -19,6 +20,7 @@ const STATUS_CODES: Partial<Record<number, ErrorCode>> = {
   [HttpStatus.FORBIDDEN]: 'FORBIDDEN',
   [HttpStatus.NOT_FOUND]: 'NOT_FOUND',
   [HttpStatus.TOO_MANY_REQUESTS]: 'RATE_LIMITED',
+  [HttpStatus.SERVICE_UNAVAILABLE]: 'SERVICE_UNAVAILABLE',
 };
 
 function toTitle(code: string): string {
@@ -51,6 +53,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const code = STATUS_CODES[status] ?? (status >= 500 ? 'INTERNAL_ERROR' : 'VALIDATION_FAILED');
+      // 503 is an expected state (readiness); other 5xx are bugs worth a report.
+      if (status >= 500 && status !== 503) reportError(exception, traceId);
       body = {
         type: ERROR_TYPE_BASE + code.toLowerCase().replaceAll('_', '-'),
         title: toTitle(code),
@@ -63,6 +67,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       this.logger.error(exception instanceof Error ? exception.stack : String(exception), {
         traceId,
       });
+      reportError(exception, traceId);
       body = {
         type: ERROR_TYPE_BASE + 'internal-error',
         title: 'Internal error',

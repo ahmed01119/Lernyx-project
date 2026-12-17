@@ -167,6 +167,7 @@
     "FORBIDDEN": "You do not have permission for this.",
     "RATE_LIMITED": "Too many attempts. Wait a little and try again.",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "SERVICE_UNAVAILABLE": "The service is temporarily unavailable. Try again shortly.",
     "NETWORK": "Could not reach the server. Check your internet connection.",
     "AUTH_INVALID_CREDENTIALS": "The details are not correct.",
     "AUTH_IDENTIFIER_TAKEN": "This number or email is already registered.",

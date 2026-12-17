@@ -21,7 +21,7 @@ docker build -f infra/docker/web.Dockerfile -t lernyx-web:local .
 
 CI builds them on every green run on `develop` and pushes them to GHCR as
 `ghcr.io/<owner>/lernyx-api:staging` and `…/lernyx-web:staging`, plus a tag per commit
-(`.github/workflows/staging-images.yml`).
+(the `images` job in `.github/workflows/ci.yml`).
 
 The API image also runs migrations: `node dist/database/migrate.js` (the `migrate` service).
 

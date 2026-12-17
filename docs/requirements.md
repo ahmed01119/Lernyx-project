@@ -99,6 +99,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D75 | Landing page & feature announcements | Public landing page at `/` for visitors (prerendered, D48); signed-in users go to their home. It lists only features that are live, newest first, marked New for 30 days. Each feature has one entry in `apps/web/src/app/features/landing/feature-catalogue.ts` with its AR/EN copy, and the step that ships a feature adds its entry in the same change (part of that step's definition of done). No invented figures, testimonials or prices (D71) | 2026-12-17 |
 | D76 | Staging | **Staging deploys from `develop`** (every green CI run builds the images); `main` is for production later, with manual approval. Staging runs the production build with `APP_ENV=staging`, which may print OTP codes to its log until real sending is set up; `APP_ENV=production` refuses that. No domain yet (not buying now): staging can use the server IP through sslip.io with an automatic HTTPS certificate. Hosting shape (one server with Docker Compose vs managed services) is decided in M0.7b. **Postponed (2026-12-17):** work stays local until the product is complete; M0.7b, hosting and accounts come then | 2026-12-17 |
 | D77 | M1 content plan | M1 is built in six steps, each with its screens (M1.1 course structure, M1.2 video and files, M1.3 publishing and free previews, M1.4 teacher public page, M1.5 watching and progress, M1.6 books). While work is local, videos and files are stored on the local disk behind `VideoProvider` and a storage adapter, and play for real; Bunny Stream replaces the local provider later without other changes. Until purchases exist (M2), students watch only free preview lessons; staff of the workspace see everything. The optional watermark (D10) is drawn over the video in M1.5; watermarking PDFs comes with book sales in M2 | 2026-12-17 |
+| D78 | Super Admin screens | The admin API from M0.5 gets its web screens before M1.3, in six steps (A1 sign-in and dashboard, A2 teacher applications and workspaces, A3 workspace subscriptions and payments, A4 plans, A5 taxonomy, A6 audit log). They live in the same app under `/admin`. Everyone who is not a Super Admin sees "page not found" there, at the same address. A Super Admin with no active workspace lands there after sign-in; one who also runs a workspace gets an "Admin" item in the console bar. Admin screens are internal, so they get no landing-page announcement (D75 covers what teachers and students see) | 2026-12-18 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -869,7 +870,7 @@ Other endpoints:
 - Both tables are row-level secured by workspace, with the Super Admin policy.
 
 **Storage**
-- Everything goes through the `MediaStorage` port (D18, D77). While work is local, `LocalMediaStorage` keeps files under `MEDIA_STORAGE_DIR` (default `./storage`; a `media-data` volume in the deploy stack). Bunny Stream (videos) and object storage (files) replace it later without changes elsewhere (open item 7 in 16.6).
+- Everything goes through the `MediaStorage` port (D18, D77). While work is local, `LocalMediaStorage` keeps files under `MEDIA_STORAGE_DIR` (default `./storage`; a `media-data` volume in the deploy stack). Bunny Stream (videos) and object storage (files) replace it later without changes elsewhere (item 7 in 16.3).
 - Upload and playback addresses are signed and expire: an upload address works for 24 hours, a play or open address for 3 hours. The API serves local files with range requests, so a video can be skipped through.
 
 **Rules**
@@ -1244,6 +1245,16 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Pending |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
+
+### 16.6 Super Admin Screens (D78; before M1.3)
+| Step | Contents | Status |
+|---|---|---|
+| A1 | Admin area at `/admin`: code page (TOTP, 12 hours per device), dashboard with platform numbers and the newest applications | Done 2026-12-18 |
+| A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Pending |
+| A3 | A workspace's subscription: current and next, history, payments, usage; recording a payment | Pending |
+| A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Pending |
+| A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Pending |
+| A6 | Audit log: every action on the platform, with filters | Pending |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

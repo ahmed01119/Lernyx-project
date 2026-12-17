@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { AdminAccess } from '../core/admin/admin-access';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
 import { LanguageService } from '../core/i18n/language.service';
@@ -18,6 +19,8 @@ interface NavItem {
   path: string;
   /** Shown only in the workspace console, to members holding this permission. */
   permission?: Permission;
+  /** An address outside the area (e.g. the admin area from a console). */
+  href?: string;
 }
 
 /**
@@ -29,6 +32,15 @@ const NAV: NavItem[] = [
   { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
+
+/** The Super Admin area (section 10.7); sections are added as their screens are built. */
+const ADMIN_NAV: NavItem[] = [
+  { key: 'nav.adminHome', icon: 'home', path: '' },
+  { key: 'nav.account', icon: 'user', path: 'account' },
+];
+
+/** Shown to a Super Admin everywhere else. */
+const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: '/admin' };
 
 /**
  * The signed-in layout (round 6): logo, centred pill navigation with a sliding dark indicator,
@@ -78,7 +90,9 @@ const NAV: NavItem[] = [
               <bdi class="max-w-[180px] truncate text-caption font-medium" [title]="u.fullName">{{
                 u.fullName
               }}</bdi>
-              @if (workspaceName()) {
+              @if (inAdmin()) {
+                <span class="text-tag text-muted">{{ 'admin.areaName' | transloco }}</span>
+              } @else if (workspaceName()) {
                 <bdi class="max-w-[180px] truncate text-tag text-muted">{{ workspaceName() }}</bdi>
               }
             </span>
@@ -139,17 +153,26 @@ export class AppShell {
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly workspace = inject(WorkspaceContext);
+  private readonly admin = inject(AdminAccess);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
 
   /** Items for this area: workspace items need the console and their permission. */
   protected readonly items = computed(() => {
+    if (this.inAdmin()) return ADMIN_NAV;
     this.workspace.access();
     const inWorkspace = this.base().startsWith('/w/');
-    return NAV.filter(
+    const items = NAV.filter(
       (item) => !item.permission || (inWorkspace && this.workspace.can(item.permission)),
     );
+    return this.admin.isAdmin() ? [...items.slice(0, -1), ADMIN_LINK, items.at(-1)!] : items;
   });
+  protected readonly inAdmin = computed(() => this.base() === '/admin');
+
+  constructor() {
+    // Asked once per account: whether to offer the admin area in the bar.
+    void this.admin.load();
+  }
   protected readonly user = this.auth.user;
   protected readonly initial = computed(() => this.user()?.fullName.trim().charAt(0) ?? '');
   protected readonly workspaceName = computed(() => this.workspace.access()?.workspace.name ?? '');
@@ -175,7 +198,9 @@ export class AppShell {
   protected readonly activeIndex = computed(() => {
     const path = this.url().split(/[?#]/)[0];
     const rest = path.slice(this.base().length).replace(/^\//, '');
-    const index = this.items().findIndex((item) => item.path && rest.startsWith(item.path));
+    const index = this.items().findIndex(
+      (item) => !item.href && item.path && rest.startsWith(item.path),
+    );
     return index === -1 ? 0 : index;
   });
 
@@ -183,6 +208,7 @@ export class AppShell {
   protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
 
   protected link(item: NavItem): string {
+    if (item.href) return item.href;
     return item.path ? `${this.base()}/${item.path}` : this.base();
   }
 

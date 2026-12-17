@@ -1,6 +1,8 @@
 import { isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
 import {
+  adminGuard,
+  adminVerifyGuard,
   permissionGuard,
   publicHomeGuard,
   signedInGuard,
@@ -119,6 +121,34 @@ export const routes: Routes = [
       accountRoute,
     ],
   },
+  // Super Admin (section 10.7). The code page comes first: `admin` would otherwise claim it.
+  {
+    path: 'admin/verify',
+    canActivate: [signedInGuard, adminVerifyGuard],
+    loadComponent: () => import('./layout/auth-layout').then((m) => m.AuthLayout),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/admin/admin-verify.page').then((m) => m.AdminVerifyPage),
+      },
+    ],
+  },
+  {
+    path: 'admin',
+    canActivate: [signedInGuard, adminGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/admin/admin-dashboard.page').then((m) => m.AdminDashboardPage),
+      },
+      accountRoute,
+    ],
+  },
+  { path: 'not-found', component: NotFoundPage },
   ...(isDevMode()
     ? [
         {

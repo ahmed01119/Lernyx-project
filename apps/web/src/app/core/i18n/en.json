@@ -24,7 +24,9 @@
     "tools": "Quick tools",
     "home": "Home",
     "courses": "Courses",
-    "account": "Account"
+    "account": "Account",
+    "admin": "Admin",
+    "adminHome": "Home"
   },
   "auth": {
     "login": {
@@ -267,6 +269,39 @@
     "notFoundBody": "The link may have changed or the page was removed.",
     "goHome": "Go to home"
   },
+  "admin": {
+    "areaName": "Platform admin",
+    "verify": {
+      "title": "Two-step check",
+      "body": "Enter the 6-digit code shown now in your authenticator app.",
+      "code": "Verification code",
+      "submit": "Verify",
+      "lost": "Lost your phone? A new key can be issued on the server with admin:create.",
+      "back": "Back to my account"
+    },
+    "dashboard": {
+      "title": "Admin dashboard",
+      "subtitle": "An overview of the platform.",
+      "numbers": "Platform numbers",
+      "users": "Users",
+      "newThisWeek": "{{n}} new in 7 days",
+      "students": "Students",
+      "activeTeachers": "Active teachers",
+      "assistants": "Assistants",
+      "pendingTitle": "Applications awaiting review",
+      "submitted": "Submitted {{date}}",
+      "morePending": "Other applications: {{n}}",
+      "noPendingTitle": "No new applications",
+      "noPendingBody": "New teacher applications appear here as soon as they are sent.",
+      "workspacesTitle": "Teachers by status"
+    },
+    "status": {
+      "PENDING_APPROVAL": "Awaiting review",
+      "ACTIVE": "Active",
+      "SUSPENDED": "Suspended",
+      "REJECTED": "Rejected"
+    }
+  },
   "errors": {
     "VALIDATION_FAILED": "Check the details you entered.",
     "NOT_FOUND": "Not found.",
@@ -318,7 +353,9 @@
     "MEDIA_INVALID_FILE": "The file content does not match its type.",
     "UPLOAD_INCOMPLETE": "The upload did not finish.",
     "UPLOAD_OFFSET_MISMATCH": "The upload was interrupted. Try again.",
-    "UPLOAD_EXPIRED": "The upload expired. Upload the file again."
+    "UPLOAD_EXPIRED": "The upload expired. Upload the file again.",
+    "ADMIN_MFA_INVALID": "The code is wrong or was already used. Wait for the next code and try again.",
+    "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again."
   },
   "fields": {
     "REQUIRED": "This field is required.",

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import type { Permission } from '@edu/shared';
-import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
+import { type CanActivateFn, RedirectCommand, Router, type UrlTree } from '@angular/router';
+import { AdminAccess } from '../admin/admin-access';
 import { WorkspaceContext } from '../workspace/workspace-context';
 import { AuthService } from './auth.service';
 
@@ -25,11 +26,14 @@ export class Landing {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly workspaces = inject(WorkspaceContext);
+  private readonly admin = inject(AdminAccess);
 
   async url(): Promise<UrlTree> {
     const mine = await this.workspaces.mine().catch(() => []);
     const active = mine.find((w) => w.status === 'ACTIVE');
     if (active) return this.router.createUrlTree(['/w', active.slug]);
+    // A Super Admin with no console of their own opens the admin area.
+    if ((await this.admin.load()).isAdmin) return this.router.createUrlTree(['/admin']);
     // A teacher who has not applied yet has no role at all (sign-up as TEACHER does not make a student).
     const roles = this.auth.user()?.roles ?? [];
     const teacher =
@@ -69,3 +73,31 @@ export const permissionGuard =
     const slug = route.pathFromRoot.map((r) => r.paramMap.get('slug')).find(Boolean);
     return inject(Router).createUrlTree(slug ? ['/w', slug] : ['/']);
   };
+
+/**
+ * Admin pages (section 10.7). Everyone else sees "page not found" at the same address, as the API
+ * answers 404, so the area is not advertised. An admin who has not passed the code on this device
+ * goes to the code page first.
+ */
+export const adminGuard: CanActivateFn = async (_route, state) => {
+  const router = inject(Router);
+  const session = await inject(AdminAccess).load();
+  if (!session.isAdmin) return notFound(router);
+  if (!session.mfaVerified) {
+    return router.createUrlTree(['/admin/verify'], { queryParams: { next: state.url } });
+  }
+  return true;
+};
+
+/** The admin code page: only for admins, and only until the code is accepted. */
+export const adminVerifyGuard: CanActivateFn = async () => {
+  const router = inject(Router);
+  const session = await inject(AdminAccess).load(true);
+  if (!session.isAdmin) return notFound(router);
+  return session.mfaVerified ? router.createUrlTree(['/admin']) : true;
+};
+
+/** Shows the not-found page while keeping the address the user typed. */
+function notFound(router: Router): RedirectCommand {
+  return new RedirectCommand(router.parseUrl('/not-found'), { skipLocationChange: true });
+}

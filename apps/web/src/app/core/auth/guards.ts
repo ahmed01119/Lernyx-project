@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import type { Permission } from '@edu/shared';
 import { type CanActivateFn, Router, type UrlTree } from '@angular/router';
 import { WorkspaceContext } from '../workspace/workspace-context';
 import { AuthService } from './auth.service';
@@ -59,3 +60,12 @@ export const workspaceGuard: CanActivateFn = async (route) => {
   const ok = await context.open(route.paramMap.get('slug') ?? '');
   return ok || router.createUrlTree(['/']);
 };
+
+/** A workspace page that needs a permission; without it the member goes to the console home. */
+export const permissionGuard =
+  (permission: Permission): CanActivateFn =>
+  (route) => {
+    if (inject(WorkspaceContext).can(permission)) return true;
+    const slug = route.pathFromRoot.map((r) => r.paramMap.get('slug')).find(Boolean);
+    return inject(Router).createUrlTree(slug ? ['/w', slug] : ['/']);
+  };

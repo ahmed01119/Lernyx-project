@@ -12,3 +12,4 @@ export * from './admin/admin.schemas.js';
 export * from './admin/admin-workspaces.schemas.js';
 export * from './billing/billing.schemas.js';
 export * from './taxonomy/taxonomy.schemas.js';
+export * from './content/content.schemas.js';

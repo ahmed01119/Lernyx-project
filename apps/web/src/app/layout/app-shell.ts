@@ -7,6 +7,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
+import type { Permission } from '@edu/shared';
 import { Icon, type IconName } from '../shared/ui/icon';
 import { Logo, TopTools } from './top-tools';
 
@@ -15,14 +16,17 @@ interface NavItem {
   icon: IconName;
   /** Path under the area's base (empty = the area's home). */
   path: string;
+  /** Shown only in the workspace console, to members holding this permission. */
+  permission?: Permission;
 }
 
 /**
  * Sections shown in the top navigation. An item is added here only when its feature is built and
- * backed by data (D71); M0.6 has the home page and the account page.
+ * backed by data (D71).
  */
 const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
+  { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 
@@ -45,15 +49,15 @@ const NAV: NavItem[] = [
         <nav
           [attr.aria-label]="'nav.sections' | transloco"
           class="relative order-last grid w-full rounded-full bg-card p-1 shadow-card md:order-none md:w-auto md:min-w-[320px]"
-          [style.grid-template-columns]="'repeat(' + nav.length + ', minmax(0, 1fr))'"
+          [style.grid-template-columns]="'repeat(' + items().length + ', minmax(0, 1fr))'"
         >
           <span
             aria-hidden="true"
             class="absolute inset-y-1 start-1 rounded-full bg-ink transition-transform duration-[360ms] ease-lx"
-            [style.width]="'calc((100% - 8px) / ' + nav.length + ')'"
+            [style.width]="'calc((100% - 8px) / ' + items().length + ')'"
             [style.transform]="indicator()"
           ></span>
-          @for (item of nav; track item.key; let i = $index) {
+          @for (item of items(); track item.key; let i = $index) {
             <a
               [routerLink]="link(item)"
               [attr.aria-current]="i === activeIndex() ? 'page' : null"
@@ -138,7 +142,14 @@ export class AppShell {
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
 
-  protected readonly nav = NAV;
+  /** Items for this area: workspace items need the console and their permission. */
+  protected readonly items = computed(() => {
+    this.workspace.access();
+    const inWorkspace = this.base().startsWith('/w/');
+    return NAV.filter(
+      (item) => !item.permission || (inWorkspace && this.workspace.can(item.permission)),
+    );
+  });
   protected readonly user = this.auth.user;
   protected readonly initial = computed(() => this.user()?.fullName.trim().charAt(0) ?? '');
   protected readonly workspaceName = computed(() => this.workspace.access()?.workspace.name ?? '');
@@ -164,7 +175,7 @@ export class AppShell {
   protected readonly activeIndex = computed(() => {
     const path = this.url().split(/[?#]/)[0];
     const rest = path.slice(this.base().length).replace(/^\//, '');
-    const index = NAV.findIndex((item) => item.path && rest.startsWith(item.path));
+    const index = this.items().findIndex((item) => item.path && rest.startsWith(item.path));
     return index === -1 ? 0 : index;
   });
 

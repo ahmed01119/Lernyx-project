@@ -1,9 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { CourseSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
-import { EmptyState } from '../../shared/ui/states';
+import { EmptyState, SkeletonRows } from '../../shared/ui/states';
+import { CoursesApi } from '../courses/courses.api';
 
 /**
  * Workspace console home. Round 6 cards (engagement, weekly bars, follow-up, ...) arrive with the
@@ -12,7 +24,16 @@ import { EmptyState } from '../../shared/ui/states';
 @Component({
   selector: 'app-workspace-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Icon, EmptyState],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxDatePipe,
+    LxCountPipe,
+    Button,
+    Icon,
+    EmptyState,
+    SkeletonRows,
+  ],
   template: `
     @if (access(); as a) {
       <div class="flex flex-col gap-5">
@@ -53,6 +74,65 @@ import { EmptyState } from '../../shared/ui/states';
           </div>
         </div>
 
+        @if (canViewCourses) {
+          <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="m-0 text-heading font-semibold">
+                {{ 'home.coursesTitle' | transloco }}
+              </h2>
+              @if (courses()?.length) {
+                <a routerLink="courses" class="text-caption font-medium text-fg">{{
+                  'home.allCourses' | transloco
+                }}</a>
+              }
+            </div>
+            @if (courses() === null) {
+              <app-skeleton-rows [rows]="2" />
+            } @else if (courses()!.length) {
+              <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                @for (course of courses(); track course.id) {
+                  <li>
+                    <a
+                      [routerLink]="['courses', course.id]"
+                      class="flex items-center gap-3 rounded-row bg-row px-3.5 py-3 text-fg no-underline transition-colors duration-150 hover:bg-track"
+                    >
+                      <span
+                        class="flex size-9 flex-none items-center justify-center rounded-full bg-card"
+                      >
+                        <app-icon name="layers" [size]="16" />
+                      </span>
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate font-medium"
+                          ><bdi>{{ course.title }}</bdi></span
+                        >
+                        <span class="num text-caption text-muted">
+                          {{ course.unitCount | lxCount: 'courses.unitCount' }} ·
+                          {{ course.lessonCount | lxCount: 'courses.lessonCount' }}
+                        </span>
+                      </span>
+                      <span class="num hidden text-tag text-muted sm:inline">{{
+                        'courses.updated' | transloco: { date: (course.updatedAt | lxDate) }
+                      }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <app-empty-state
+                icon="layers"
+                [title]="'courses.emptyTitle' | transloco"
+                [body]="'courses.emptyBody' | transloco"
+              >
+                @if (canCreateCourses) {
+                  <a appButton variant="accent" routerLink="courses/new" class="mt-2">
+                    <app-icon name="plus" [size]="18" />{{ 'courses.first' | transloco }}
+                  </a>
+                }
+              </app-empty-state>
+            }
+          </section>
+        }
+
         <section class="rounded-card bg-card shadow-card">
           <app-empty-state
             icon="chart"
@@ -64,8 +144,22 @@ import { EmptyState } from '../../shared/ui/states';
     }
   `,
 })
-export class WorkspaceHomePage {
-  protected readonly access = inject(WorkspaceContext).access;
+export class WorkspaceHomePage implements OnInit {
+  private readonly workspace = inject(WorkspaceContext);
+  private readonly coursesApi = inject(CoursesApi);
+  protected readonly access = this.workspace.access;
+  protected readonly canViewCourses = this.workspace.can('content.course.view');
+  protected readonly canCreateCourses = this.workspace.can('content.course.create');
+  /** The three most recent courses; null while loading. */
+  protected readonly courses = signal<CourseSummary[] | null>(null);
+
+  ngOnInit(): void {
+    if (!this.canViewCourses) return;
+    this.coursesApi.list(null, 3).then(
+      (page) => this.courses.set(page.items),
+      () => this.courses.set([]),
+    );
+  }
   /** Red only when the plan needs attention (R1). */
   protected readonly planTone = computed(() => {
     const state = this.access()?.subscription.state;

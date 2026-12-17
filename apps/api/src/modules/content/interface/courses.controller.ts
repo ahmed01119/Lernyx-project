@@ -1,0 +1,150 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import {
+  courseListQuerySchema,
+  createCourseSchema,
+  createLessonSchema,
+  outlineOrderSchema,
+  unitSchema,
+  updateCourseSchema,
+  updateLessonSchema,
+  type CourseDetail,
+  type CourseList,
+  type LessonOutline,
+} from '@edu/shared';
+import { z } from 'zod';
+import {
+  RequireActivePlan,
+  RequirePermission,
+  WorkspaceRoute,
+} from '../../workspaces/interface/workspace-route.decorator.js';
+import { CoursesService } from '../application/courses.service.js';
+
+const idSchema = z.uuid('INVALID');
+
+/**
+ * Courses of the active workspace and their outline (M1.1). Viewing needs `content.course.view`;
+ * every outline change needs `content.course.edit`. Adding content is blocked once the plan is past
+ * its grace period (D26); editing and removing stay open.
+ */
+@Controller('workspace')
+@WorkspaceRoute()
+export class CoursesController {
+  constructor(private readonly courses: CoursesService) {}
+
+  @Get('courses')
+  @RequirePermission('content.course.view')
+  async list(
+    @Query({ schema: courseListQuerySchema }) query: z.output<typeof courseListQuerySchema>,
+  ): Promise<{ data: CourseList }> {
+    return { data: await this.courses.list(query) };
+  }
+
+  @Post('courses')
+  @RequirePermission('content.course.create')
+  @RequireActivePlan()
+  async create(
+    @Body({ schema: createCourseSchema }) body: z.output<typeof createCourseSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.create(body) };
+  }
+
+  @Get('courses/:id')
+  @RequirePermission('content.course.view')
+  async get(@Param('id', { schema: idSchema }) id: string): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.get(id) };
+  }
+
+  @Patch('courses/:id')
+  @RequirePermission('content.course.edit')
+  async update(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: updateCourseSchema }) body: z.output<typeof updateCourseSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.update(id, body) };
+  }
+
+  @Delete('courses/:id')
+  @RequirePermission('content.course.delete')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.courses.remove(id);
+  }
+
+  /** The whole order of units and lessons; answers 409 OUTLINE_CHANGED when out of date. */
+  @Put('courses/:id/outline')
+  @RequirePermission('content.course.edit')
+  async reorder(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: outlineOrderSchema }) body: z.output<typeof outlineOrderSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.reorder(id, body) };
+  }
+
+  // ---- Units ----
+
+  @Post('courses/:id/units')
+  @RequirePermission('content.course.edit')
+  @RequireActivePlan()
+  async addUnit(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: unitSchema }) body: z.output<typeof unitSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.addUnit(id, body.title) };
+  }
+
+  @Patch('units/:id')
+  @RequirePermission('content.course.edit')
+  async renameUnit(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: unitSchema }) body: z.output<typeof unitSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.renameUnit(id, body.title) };
+  }
+
+  @Delete('units/:id')
+  @RequirePermission('content.course.edit')
+  async removeUnit(@Param('id', { schema: idSchema }) id: string): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.removeUnit(id) };
+  }
+
+  // ---- Lessons ----
+
+  @Post('courses/:id/lessons')
+  @RequirePermission('content.course.edit')
+  @RequireActivePlan()
+  async addLesson(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: createLessonSchema }) body: z.output<typeof createLessonSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.addLesson(id, body) };
+  }
+
+  @Patch('lessons/:id')
+  @RequirePermission('content.course.edit')
+  async updateLesson(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: updateLessonSchema }) body: z.output<typeof updateLessonSchema>,
+  ): Promise<{ data: LessonOutline }> {
+    return { data: await this.courses.updateLesson(id, body) };
+  }
+
+  @Delete('lessons/:id')
+  @RequirePermission('content.course.edit')
+  async removeLesson(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.removeLesson(id) };
+  }
+}

@@ -98,6 +98,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D74 | Logo & top-bar tools | **Logo:** the supplied «Lernyx» wordmark, recoloured to the D70 tokens: letters in the text colour, the x in the accent with a deeper accent shade on its folded stroke. **Arabic logo:** «لــيرنكــسـ» (IBM Plex Sans Arabic Bold, outlined), only the final «سـ» in the accent. The logo follows the UI language and light/dark mode; the icon is the x alone on an ink tile (favicon, app icon). Files in `docs/brand/`. **Language and theme switches:** no background until hovered; the language as a two-letter label (EN / AR), the theme as an icon | 2026-12-17 |
 | D75 | Landing page & feature announcements | Public landing page at `/` for visitors (prerendered, D48); signed-in users go to their home. It lists only features that are live, newest first, marked New for 30 days. Each feature has one entry in `apps/web/src/app/features/landing/feature-catalogue.ts` with its AR/EN copy, and the step that ships a feature adds its entry in the same change (part of that step's definition of done). No invented figures, testimonials or prices (D71) | 2026-12-17 |
 | D76 | Staging | **Staging deploys from `develop`** (every green CI run builds the images); `main` is for production later, with manual approval. Staging runs the production build with `APP_ENV=staging`, which may print OTP codes to its log until real sending is set up; `APP_ENV=production` refuses that. No domain yet (not buying now): staging can use the server IP through sslip.io with an automatic HTTPS certificate. Hosting shape (one server with Docker Compose vs managed services) is decided in M0.7b. **Postponed (2026-12-17):** work stays local until the product is complete; M0.7b, hosting and accounts come then | 2026-12-17 |
+| D77 | M1 content plan | M1 is built in six steps, each with its screens (M1.1 course structure, M1.2 video and files, M1.3 publishing and free previews, M1.4 teacher public page, M1.5 watching and progress, M1.6 books). While work is local, videos and files are stored on the local disk behind `VideoProvider` and a storage adapter, and play for real; Bunny Stream replaces the local provider later without other changes. Until purchases exist (M2), students watch only free preview lessons; staff of the workspace see everything. The optional watermark (D10) is drawn over the video in M1.5; watermarking PDFs comes with book sales in M2 | 2026-12-17 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -828,6 +829,38 @@ Other endpoints:
 - Scheduled reminders before trial or subscription end (notifications module).
 - Payment gateway for teachers (Pending List).
 
+### 10.8 Implementation Notes (M1.1: course structure)
+
+**Data (migration `0006_content`)**
+- `courses`: kind (`REGULAR`, `REVISION`, C2), status (`DRAFT`, `PUBLISHED`, `ARCHIVED`; publishing arrives in M1.3), title, description, grade, subject, `version`, `created_by_user_id`, `deleted_at`.
+- `course_units` and `lessons` keep their order in `position`. A lesson also stores `course_id`, for course-wide queries.
+- All three tables are row-level secured by workspace, with the Super Admin policy. Students and public pages get their own policies in M1.3–M1.5.
+- A removed course is kept (`deleted_at`, audited). Units and lessons are deleted for real for now: nothing refers to them yet. Once watching starts (M1.5), removing a watched lesson will be revisited.
+
+**Rules**
+- A course's grade and subject must be active in the taxonomy. If the Super Admin has listed a grade's subjects, the subject must be one of them; a grade without a list accepts every subject.
+- Editing a course or a lesson sends the `version` the client read. A different version answers 409 `VERSION_CONFLICT` with `currentVersion`, and the web app shows the latest copy (section 9.5).
+- Every change to a course's outline locks the course row, so the owner and an assistant editing at once are applied one after the other.
+- Reordering sends the whole order at once (`PUT /workspace/courses/:id/outline`), which can also move lessons between units. If the list does not match the course's current units and lessons exactly, the API answers 409 `OUTLINE_CHANGED`.
+- Limits per course: 100 units, 500 lessons (`COURSE_LIMIT_REACHED`).
+- Adding a course, unit or lesson needs an active plan (D26). Editing and removing do not.
+
+**Endpoints** (inside the workspace, `X-Workspace-Id`)
+
+| Method | Path | Permission |
+|---|---|---|
+| GET · POST | `/workspace/courses` (cursor list, newest first) | `content.course.view` · `content.course.create` |
+| GET · PATCH · DELETE | `/workspace/courses/:id` (detail includes the outline) | view · edit · `content.course.delete` |
+| PUT | `/workspace/courses/:id/outline` | `content.course.edit` |
+| POST | `/workspace/courses/:id/units`, `/workspace/courses/:id/lessons` | `content.course.edit` |
+| PATCH · DELETE | `/workspace/units/:id`, `/workspace/lessons/:id` | `content.course.edit` |
+
+**Screens**
+- A "Courses" item in the console navigation, shown only with `content.course.view`.
+- Course list, new-course form, and the outline page. On the outline page, units and lessons are added, renamed, edited and deleted in place, and reordered by dragging (Angular CDK). On larger screens, arrow buttons do the same for keyboards.
+- The console home shows the three latest courses (D71). The landing page announces "Course building" (D75).
+- Counts follow Arabic plural forms (درس واحد، درسان، 3 دروس، 11 درسًا) through `lxCount`.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1164,6 +1197,16 @@ Scalability: see 11.5 and 11.8.
 | M0.7b | Staging online: hosting choice, server, Sentry project (EU), deploy step in the workflow, uptime check; domain and Cloudflare when a domain is bought | Postponed 2026-12-17: development stays local until the product is complete; then hosting is chosen (D76) |
 
 M0.1–M0.5 can start before the design direction is chosen.
+
+### 16.5 M1 Steps (D77; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
+| M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Pending |
+| M1.3 | Publishing: publish now or at a set time, free preview lessons | Pending |
+| M1.4 | Teacher public page `/t/:slug` (server-rendered) | Pending |
+| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
+| M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

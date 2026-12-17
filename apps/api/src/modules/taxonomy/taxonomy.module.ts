@@ -15,5 +15,7 @@ import {
   imports: [AdminModule, IdentityModule],
   controllers: [TaxonomyController, StudentProfileController, AdminTaxonomyController],
   providers: [TaxonomyService, TaxonomyRepository],
+  // Content checks a course's grade and subject against the taxonomy.
+  exports: [TaxonomyRepository],
 })
 export class TaxonomyModule {}

@@ -1,0 +1,360 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  COURSE_LIMITS,
+  type CourseDetail,
+  type CourseList,
+  type courseListQuerySchema,
+  type CourseSummary,
+  type createCourseSchema,
+  type createLessonSchema,
+  type LessonOutline,
+  type outlineOrderSchema,
+  type UnitOutline,
+  type updateCourseSchema,
+  type updateLessonSchema,
+} from '@edu/shared';
+import type { z } from 'zod';
+import { AppError } from '../../../common/errors/app-error.js';
+import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
+import { actingMember } from '../../workspaces/application/acting-member.js';
+import { isSameOutline, nextPosition } from '../domain/outline.js';
+import { ContentRepository } from '../infrastructure/content.repository.js';
+import type { CourseRow, LessonRow, UnitRow } from '../infrastructure/content.schema.js';
+
+type ListQuery = z.output<typeof courseListQuerySchema>;
+type CreateCourse = z.output<typeof createCourseSchema>;
+type UpdateCourse = z.output<typeof updateCourseSchema>;
+type CreateLesson = z.output<typeof createLessonSchema>;
+type UpdateLesson = z.output<typeof updateLessonSchema>;
+type OutlineOrder = z.output<typeof outlineOrderSchema>;
+
+/**
+ * Courses and their outline in the acting workspace (M1.1). Permissions are checked by the
+ * controller; this service keeps the outline consistent: edits of one course run one at a time
+ * (row lock), edits carry the version the client read, and a course has bounded size.
+ */
+@Injectable()
+export class CoursesService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly repo: ContentRepository,
+    private readonly taxonomy: TaxonomyRepository,
+    private readonly audit: AuditLogWriter,
+  ) {}
+
+  // ---- Courses ----
+
+  async list(query: ListQuery): Promise<CourseList> {
+    return this.database.transaction(async (tx) => {
+      const rows = await this.repo.listCourses(tx, { ...query, limit: query.limit + 1 });
+      const page = rows.slice(0, query.limit);
+      const counts = await this.repo.outlineCounts(
+        tx,
+        page.map((c) => c.id),
+      );
+      return {
+        items: page.map((c) => toSummary(c, counts.get(c.id)!)),
+        nextCursor: rows.length > query.limit ? page[page.length - 1].id : null,
+      };
+    });
+  }
+
+  async create(input: CreateCourse): Promise<CourseDetail> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      await this.checkGradeAndSubject(tx, input.gradeLevelId, input.subjectId);
+      const course = await this.repo.insertCourse(tx, {
+        workspaceId: actor.workspaceId,
+        kind: input.kind,
+        title: input.title,
+        description: emptyToNull(input.description),
+        gradeLevelId: input.gradeLevelId,
+        subjectId: input.subjectId,
+        createdByUserId: actor.userId,
+      });
+      await this.audit.record(tx, {
+        action: 'content.course.create',
+        entityType: 'course',
+        entityId: course.id,
+        after: { title: course.title, kind: course.kind },
+      });
+      return toDetail(course, [], []);
+    });
+  }
+
+  async get(id: string): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.repo.findCourse(tx, id);
+      if (!course) throw notFound('COURSE_NOT_FOUND');
+      return this.detail(tx, course);
+    });
+  }
+
+  async update(id: string, input: UpdateCourse): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      checkVersion(course.version, input.version);
+      const gradeLevelId = input.gradeLevelId ?? course.gradeLevelId;
+      const subjectId = input.subjectId ?? course.subjectId;
+      if (gradeLevelId !== course.gradeLevelId || subjectId !== course.subjectId) {
+        await this.checkGradeAndSubject(tx, gradeLevelId, subjectId);
+      }
+      const updated = await this.repo.updateCourse(tx, id, {
+        title: input.title,
+        kind: input.kind,
+        description: input.description === undefined ? undefined : emptyToNull(input.description),
+        gradeLevelId,
+        subjectId,
+        version: course.version + 1,
+      });
+      return this.detail(tx, updated);
+    });
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      await this.repo.softDeleteCourse(tx, id);
+      await this.audit.record(tx, {
+        action: 'content.course.delete',
+        entityType: 'course',
+        entityId: id,
+        before: { title: course.title, status: course.status },
+      });
+    });
+  }
+
+  // ---- Units ----
+
+  async addUnit(courseId: string, title: string): Promise<CourseDetail> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, courseId);
+      if ((await this.repo.countUnits(tx, courseId)) >= COURSE_LIMITS.units) {
+        throw limitReached('units', COURSE_LIMITS.units);
+      }
+      const last = await this.repo.lastUnitPosition(tx, courseId);
+      await this.repo.insertUnit(tx, {
+        workspaceId: actor.workspaceId,
+        courseId,
+        title,
+        position: nextPosition(last === null ? [] : [last]),
+      });
+      await this.repo.touchCourse(tx, courseId);
+      return this.detail(tx, course);
+    });
+  }
+
+  async renameUnit(unitId: string, title: string): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const { course } = await this.lockedUnit(tx, unitId);
+      await this.repo.renameUnit(tx, unitId, title);
+      await this.repo.touchCourse(tx, course.id);
+      return this.detail(tx, course);
+    });
+  }
+
+  /** Deletes the unit with its lessons (the web app asks for confirmation first). */
+  async removeUnit(unitId: string): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const { course, unit } = await this.lockedUnit(tx, unitId);
+      await this.repo.deleteUnit(tx, unitId);
+      await this.repo.touchCourse(tx, course.id);
+      await this.audit.record(tx, {
+        action: 'content.unit.delete',
+        entityType: 'course_unit',
+        entityId: unitId,
+        before: { courseId: course.id, title: unit.title },
+      });
+      return this.detail(tx, course);
+    });
+  }
+
+  // ---- Lessons ----
+
+  async addLesson(courseId: string, input: CreateLesson): Promise<CourseDetail> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, courseId);
+      const unit = await this.repo.findUnit(tx, input.unitId);
+      if (!unit || unit.courseId !== courseId) throw notFound('UNIT_NOT_FOUND');
+      if ((await this.repo.countLessons(tx, courseId)) >= COURSE_LIMITS.lessons) {
+        throw limitReached('lessons', COURSE_LIMITS.lessons);
+      }
+      const last = await this.repo.lastLessonPosition(tx, unit.id);
+      await this.repo.insertLesson(tx, {
+        workspaceId: actor.workspaceId,
+        courseId,
+        unitId: unit.id,
+        title: input.title,
+        position: nextPosition(last === null ? [] : [last]),
+      });
+      await this.repo.touchCourse(tx, courseId);
+      return this.detail(tx, course);
+    });
+  }
+
+  async updateLesson(lessonId: string, input: UpdateLesson): Promise<LessonOutline> {
+    return this.database.transaction(async (tx) => {
+      const { course, lesson } = await this.lockedLesson(tx, lessonId);
+      checkVersion(lesson.version, input.version);
+      const updated = await this.repo.updateLesson(tx, lessonId, {
+        title: input.title,
+        description: input.description === undefined ? undefined : emptyToNull(input.description),
+        version: lesson.version + 1,
+      });
+      await this.repo.touchCourse(tx, course.id);
+      return toLesson(updated);
+    });
+  }
+
+  async removeLesson(lessonId: string): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const { course, lesson } = await this.lockedLesson(tx, lessonId);
+      await this.repo.deleteLesson(tx, lessonId);
+      await this.repo.touchCourse(tx, course.id);
+      await this.audit.record(tx, {
+        action: 'content.lesson.delete',
+        entityType: 'lesson',
+        entityId: lessonId,
+        before: { courseId: course.id, title: lesson.title },
+      });
+      return this.detail(tx, course);
+    });
+  }
+
+  /** Applies a whole new order; refused when the client's outline is out of date. */
+  async reorder(courseId: string, order: OutlineOrder): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, courseId);
+      const units = await this.repo.listUnits(tx, courseId);
+      const lessonRows = await this.repo.listLessons(tx, courseId);
+      const current = units.map((u) => ({
+        id: u.id,
+        lessonIds: lessonRows.filter((l) => l.unitId === u.id).map((l) => l.id),
+      }));
+      if (!isSameOutline(current, order.units)) {
+        throw new AppError('OUTLINE_CHANGED', HttpStatus.CONFLICT);
+      }
+      await this.repo.orderUnits(
+        tx,
+        order.units.map((u) => u.id),
+      );
+      await this.repo.placeLessons(tx, order.units);
+      await this.repo.touchCourse(tx, courseId);
+      return this.detail(tx, course);
+    });
+  }
+
+  // ---- Helpers ----
+
+  private async detail(tx: Tx, course: CourseRow): Promise<CourseDetail> {
+    // Read again: an outline edit has just moved `updated_at`.
+    const fresh = (await this.repo.findCourse(tx, course.id)) ?? course;
+    const units = await this.repo.listUnits(tx, course.id);
+    const lessonRows = await this.repo.listLessons(tx, course.id);
+    return toDetail(fresh, units, lessonRows);
+  }
+
+  private async lockedCourse(tx: Tx, id: string): Promise<CourseRow> {
+    const course = await this.repo.lockCourse(tx, id);
+    if (!course) throw notFound('COURSE_NOT_FOUND');
+    return course;
+  }
+
+  private async lockedUnit(tx: Tx, unitId: string): Promise<{ course: CourseRow; unit: UnitRow }> {
+    const unit = await this.repo.findUnit(tx, unitId);
+    const course = unit && (await this.repo.lockCourse(tx, unit.courseId));
+    if (!unit || !course) throw notFound('UNIT_NOT_FOUND');
+    return { course, unit };
+  }
+
+  private async lockedLesson(
+    tx: Tx,
+    lessonId: string,
+  ): Promise<{ course: CourseRow; lesson: LessonRow }> {
+    const found = await this.repo.findLesson(tx, lessonId);
+    const course = found && (await this.repo.lockCourse(tx, found.courseId));
+    // Read again under the lock: the version may have moved while waiting for it.
+    const lesson = course && (await this.repo.findLesson(tx, lessonId));
+    if (!lesson || !course) throw notFound('LESSON_NOT_FOUND');
+    return { course, lesson };
+  }
+
+  private async checkGradeAndSubject(tx: Tx, gradeLevelId: string, subjectId: string) {
+    const errors: { field: string; code: string }[] = [];
+    if (!(await this.taxonomy.isActiveGrade(tx, gradeLevelId))) {
+      errors.push({ field: 'gradeLevelId', code: 'INVALID' });
+    }
+    if (
+      !(await this.taxonomy.isActiveSubject(tx, subjectId)) ||
+      !(await this.taxonomy.gradeStudies(tx, gradeLevelId, subjectId))
+    ) {
+      errors.push({ field: 'subjectId', code: 'INVALID' });
+    }
+    if (errors.length) throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, { errors });
+  }
+}
+
+function checkVersion(current: number, given: number): void {
+  if (current !== given) {
+    throw new AppError('VERSION_CONFLICT', HttpStatus.CONFLICT, {
+      extensions: { currentVersion: current },
+    });
+  }
+}
+
+function notFound(code: 'COURSE_NOT_FOUND' | 'UNIT_NOT_FOUND' | 'LESSON_NOT_FOUND'): AppError {
+  return new AppError(code, HttpStatus.NOT_FOUND);
+}
+
+function limitReached(item: 'units' | 'lessons', limit: number): AppError {
+  return new AppError('COURSE_LIMIT_REACHED', HttpStatus.CONFLICT, {
+    extensions: { item, limit },
+  });
+}
+
+function emptyToNull(text: string | undefined): string | null {
+  return text ? text : null;
+}
+
+function toSummary(c: CourseRow, counts: { units: number; lessons: number }): CourseSummary {
+  return {
+    id: c.id,
+    title: c.title,
+    kind: c.kind,
+    status: c.status,
+    gradeLevelId: c.gradeLevelId,
+    subjectId: c.subjectId,
+    unitCount: counts.units,
+    lessonCount: counts.lessons,
+    version: c.version,
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+  };
+}
+
+function toLesson(l: LessonRow): LessonOutline {
+  return {
+    id: l.id,
+    unitId: l.unitId,
+    title: l.title,
+    description: l.description,
+    version: l.version,
+  };
+}
+
+function toDetail(c: CourseRow, units: UnitRow[], lessonRows: LessonRow[]): CourseDetail {
+  const outline: UnitOutline[] = units.map((u) => ({
+    id: u.id,
+    title: u.title,
+    lessons: lessonRows.filter((l) => l.unitId === u.id).map(toLesson),
+  }));
+  return {
+    ...toSummary(c, { units: units.length, lessons: lessonRows.length }),
+    description: c.description,
+    units: outline,
+  };
+}

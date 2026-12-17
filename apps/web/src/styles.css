@@ -169,6 +169,25 @@
       background-color 150ms var(--ease-lx),
       box-shadow 200ms var(--ease-lx);
   }
+  textarea.lx-input {
+    height: auto;
+    min-height: 6rem;
+    padding-block: 0.75rem;
+    resize: vertical;
+    line-height: 1.6;
+  }
+  select.lx-input {
+    appearance: none;
+    cursor: pointer;
+    padding-inline-end: 2.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23636868' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 16px;
+    background-position: right 0.875rem center;
+  }
+  [dir='rtl'] select.lx-input {
+    background-position: left 0.875rem center;
+  }
   .lx-input::placeholder {
     color: var(--lx-muted);
   }
@@ -220,6 +239,49 @@
     background: linear-gradient(90deg, var(--lx-track) 25%, var(--lx-row) 50%, var(--lx-track) 75%);
     background-size: 200% 100%;
     animation: lx-shimmer 1.4s linear infinite;
+  }
+
+  /* Small round icon button for row actions (move, rename, delete). */
+  .lx-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--lx-muted);
+    cursor: pointer;
+    transition:
+      background-color 150ms var(--ease-lx),
+      color 150ms var(--ease-lx);
+  }
+  .lx-icon-btn:hover {
+    background: var(--lx-track);
+    color: var(--lx-text);
+  }
+  .lx-icon-btn:focus-visible {
+    outline: 2px solid var(--lx-ink);
+    outline-offset: 1px;
+  }
+  .lx-icon-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* Drag and drop (Angular CDK): the lifted copy, the gap it leaves, and the settling. */
+  .cdk-drag-preview {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+    border-radius: var(--radius-row);
+  }
+  .cdk-drag-placeholder {
+    opacity: 0.35;
+  }
+  .cdk-drag-animating,
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: transform 240ms var(--ease-lx);
   }
 
   /* Entrance: children rise one after another (--i = order). */

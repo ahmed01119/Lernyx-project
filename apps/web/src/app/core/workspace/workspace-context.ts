@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import type { WorkspaceAccess, WorkspaceSummary } from '@edu/shared';
+import type { Permission, WorkspaceAccess, WorkspaceSummary } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../api/api-error';
 
@@ -14,6 +14,11 @@ export class WorkspaceContext {
 
   readonly id = signal<string | null>(null);
   readonly access = signal<WorkspaceAccess | null>(null);
+
+  /** Whether the member holds a permission. The API checks again; this only hides what would fail. */
+  can(permission: Permission): boolean {
+    return this.access()?.permissions.includes(permission) ?? false;
+  }
 
   async mine(): Promise<WorkspaceSummary[]> {
     return (

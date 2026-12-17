@@ -57,6 +57,14 @@ export const ERROR_CODES = [
   'SUBSCRIPTION_INACTIVE',
   'TAXONOMY_ITEM_NOT_FOUND',
   'GRADE_NOT_FOUND',
+  // Content (M1)
+  'COURSE_NOT_FOUND',
+  'UNIT_NOT_FOUND',
+  'LESSON_NOT_FOUND',
+  'COURSE_LIMIT_REACHED',
+  // The item changed since the client read it (section 9.5): reload, then retry.
+  'VERSION_CONFLICT',
+  'OUTLINE_CHANGED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

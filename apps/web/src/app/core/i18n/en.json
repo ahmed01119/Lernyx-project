@@ -23,6 +23,7 @@
     "sections": "Sections",
     "tools": "Quick tools",
     "home": "Home",
+    "courses": "Courses",
     "account": "Account"
   },
   "auth": {
@@ -109,7 +110,9 @@
     "until": "until {{date}}",
     "owner": "Workspace owner",
     "staff": "Team member",
-    "role": "Your role"
+    "role": "Your role",
+    "coursesTitle": "Recent courses",
+    "allCourses": "All courses"
   },
   "account": {
     "title": "Account",
@@ -152,6 +155,71 @@
     "suspendedTitle": "Workspace suspended",
     "suspendedBody": "Contact the platform team to learn why.",
     "edit": "Edit application"
+  },
+  "courses": {
+    "title": "Courses",
+    "new": "New course",
+    "first": "Create your first course",
+    "emptyTitle": "No courses yet",
+    "emptyBody": "Create a course, split it into units and add the lessons of each unit. It stays a draft that students cannot see.",
+    "unitCount": {
+      "one": "{{n}} unit",
+      "other": "{{n}} units"
+    },
+    "lessonCount": {
+      "one": "{{n}} lesson",
+      "other": "{{n}} lessons"
+    },
+    "updated": "Updated {{date}}",
+    "more": "Show more",
+    "newTitle": "New course",
+    "newBody": "The course basics. You can change them later.",
+    "create": "Create course",
+    "editDetails": "Edit details",
+    "deleteCourse": "Delete course",
+    "deleteCourseConfirm": "Delete the course with all its units and lessons?",
+    "delete": "Delete",
+    "outline": "Course content",
+    "dragHint": "Drag units and lessons to change their order.",
+    "noUnitsTitle": "This course has no units",
+    "noUnitsBody": "Split the course into units, like the chapters of a book, then add lessons inside each unit.",
+    "addUnit": "Add unit",
+    "unitN": "Unit {{n}}",
+    "unitTitle": "Unit name",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "renameUnit": "Rename unit",
+    "deleteUnit": "Delete unit",
+    "deleteUnitConfirm": "Delete the unit and its lessons ({{n}})?",
+    "deleteEmptyUnit": "Delete this unit?",
+    "lessonTitle": "Lesson name",
+    "lessonDescription": "Short lesson description (optional)",
+    "editLesson": "Edit lesson",
+    "deleteLesson": "Delete lesson",
+    "deleteLessonConfirm": "Delete this lesson?",
+    "add": "Add",
+    "addLesson": "Add lesson",
+    "changedElsewhere": "The course was changed on another device, so the latest version is shown. Check the change and try again.",
+    "titleTooShort": "The name needs at least 2 characters.",
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "ARCHIVED": "Archived"
+    },
+    "kind": {
+      "REGULAR": "Regular course",
+      "REVISION": "Revision"
+    },
+    "form": {
+      "title": "Course name",
+      "titleHint": "For example: Physics, grade 12, first term",
+      "kind": "Course type",
+      "grade": "Grade",
+      "subject": "Subject",
+      "choose": "Choose",
+      "description": "Course description",
+      "descriptionHint": "What students will learn, and what they need before starting."
+    }
   },
   "state": {
     "errorTitle": "Could not load the data",
@@ -197,7 +265,13 @@
     "TEACHER_WORKSPACE_EXISTS": "You already have a workspace application.",
     "APPLICATION_NOT_EDITABLE": "The application cannot be edited in its current state.",
     "PLAN_LIMIT_REACHED": "You reached your plan limit.",
-    "SUBSCRIPTION_INACTIVE": "The plan is not active."
+    "SUBSCRIPTION_INACTIVE": "The plan is not active.",
+    "COURSE_NOT_FOUND": "The course does not exist or was deleted.",
+    "UNIT_NOT_FOUND": "The unit does not exist or was deleted.",
+    "LESSON_NOT_FOUND": "The lesson does not exist or was deleted.",
+    "COURSE_LIMIT_REACHED": "The course has reached its limit of units or lessons.",
+    "VERSION_CONFLICT": "This was changed on another device. Check it, then save again.",
+    "OUTLINE_CHANGED": "The course order changed on another device. Try again."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -251,6 +325,10 @@
       "interface": {
         "title": "Arabic and English, light and dark",
         "body": "The whole interface in both languages, in light or dark mode as you prefer."
+      },
+      "courses": {
+        "title": "Course building",
+        "body": "Split your course into units and lessons, reorder them by dragging, and every change is saved at once. Your team can work on the same course without losing anyone's edits."
       }
     },
     "steps": {

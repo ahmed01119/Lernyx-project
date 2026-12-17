@@ -19,6 +19,16 @@ const PATHS = {
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   chart: 'M3 3v18h18M7 15l4-4 3 3 5-6',
   language: 'M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6',
+  plus: 'M12 5v14M5 12h14',
+  // Six dots: the handle for dragging an item.
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  'chevron-up': 'M6 15l6-6 6 6',
+  'chevron-down': 'M6 9l6 6 6-6',
+  // Points to the start side in LTR; flip it in RTL with rtl:-scale-x-100.
+  'arrow-back': 'M19 12H5M11 18l-6-6 6-6',
+  layers: 'M12 3 2 8l10 5 10-5zM2 13l10 5 10-5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

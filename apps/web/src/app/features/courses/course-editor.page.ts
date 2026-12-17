@@ -1,0 +1,858 @@
+import {
+  CdkDrag,
+  type CdkDragDrop,
+  CdkDragHandle,
+  CdkDragPlaceholder,
+  CdkDropList,
+} from '@angular/cdk/drag-drop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import type { CourseDetail, LessonOutline, UnitOutline } from '@edu/shared';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { toApiError } from '../../core/api/api-error';
+import { LxCountPipe } from '../../core/i18n/count.pipe';
+import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
+import { Taxonomy } from '../../core/taxonomy/taxonomy';
+import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { Alert } from '../../shared/ui/alert';
+import { Autofocus } from '../../shared/ui/autofocus';
+import { Button } from '../../shared/ui/button';
+import { Icon } from '../../shared/ui/icon';
+import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { CourseChips } from './course-chips';
+import { CourseForm } from './course-form';
+import { CoursesApi, type CourseFields } from './courses.api';
+import { moveLesson, moveUnit, sameOrder } from './outline';
+
+type Notice = { tone: 'error' | 'success' | 'info'; key: string } | null;
+
+/** Codes after which the page reloads the course: someone else changed it meanwhile. */
+const STALE = new Set([
+  'OUTLINE_CHANGED',
+  'VERSION_CONFLICT',
+  'UNIT_NOT_FOUND',
+  'LESSON_NOT_FOUND',
+]);
+
+/**
+ * A course's outline (M1.1): units and lessons, added, renamed and deleted in place, reordered by
+ * dragging (or with the arrow buttons, for keyboards). Every change is saved at once.
+ */
+@Component({
+  selector: 'app-course-editor-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxDatePipe,
+    LxNumberPipe,
+    LxCountPipe,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDragPlaceholder,
+    Alert,
+    Autofocus,
+    Button,
+    Icon,
+    EmptyState,
+    ErrorState,
+    SkeletonRows,
+    CourseChips,
+    CourseForm,
+  ],
+  template: `
+    <div class="mx-auto flex max-w-[960px] flex-col gap-5">
+      <a
+        routerLink=".."
+        class="flex items-center gap-1.5 self-start text-caption text-muted no-underline hover:text-fg"
+      >
+        <app-icon name="arrow-back" [size]="16" class="rtl:-scale-x-100" />{{
+          'courses.title' | transloco
+        }}
+      </a>
+
+      @if (loading()) {
+        <section class="rounded-card bg-card p-5 shadow-card">
+          <app-skeleton-rows [rows]="4" />
+        </section>
+      } @else if (loadError(); as e) {
+        <section class="rounded-card bg-card shadow-card">
+          <app-error-state [messageKey]="e" (retry)="load()" />
+        </section>
+      } @else if (course(); as c) {
+        <!-- Header -->
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex min-w-0 flex-col gap-2">
+            <app-course-chips [course]="c" />
+            <h1 class="m-0 text-title font-semibold break-words">
+              <bdi>{{ c.title }}</bdi>
+            </h1>
+            <p class="m-0 text-caption text-muted">
+              {{ taxonomy.gradeName(c.gradeLevelId) }} · {{ taxonomy.subjectName(c.subjectId) }}
+              <span class="num">
+                · {{ 'courses.updated' | transloco: { date: (c.updatedAt | lxDate) } }}</span
+              >
+            </p>
+            @if (c.description && !editingDetails()) {
+              <p class="m-0 max-w-2xl text-body whitespace-pre-line">
+                <bdi>{{ c.description }}</bdi>
+              </p>
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canEdit && !editingDetails()) {
+              <button
+                appButton
+                type="button"
+                variant="outline"
+                size="sm"
+                (click)="editingDetails.set(true)"
+              >
+                <app-icon name="pencil" [size]="16" />{{ 'courses.editDetails' | transloco }}
+              </button>
+            }
+            @if (canDelete) {
+              @if (confirming() === 'course') {
+                <span class="flex items-center gap-2 rounded-full bg-accent-soft py-1 ps-3 pe-1">
+                  <span class="text-caption text-accent-text">{{
+                    'courses.deleteCourseConfirm' | transloco
+                  }}</span>
+                  <button
+                    appButton
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    [loading]="busy()"
+                    (click)="deleteCourse()"
+                  >
+                    {{ 'courses.delete' | transloco }}
+                  </button>
+                  <button
+                    appButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    (click)="confirming.set(null)"
+                  >
+                    {{ 'common.cancel' | transloco }}
+                  </button>
+                </span>
+              } @else {
+                <button
+                  appButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  (click)="confirming.set('course')"
+                >
+                  <app-icon name="trash" [size]="16" />{{ 'courses.deleteCourse' | transloco }}
+                </button>
+              }
+            }
+          </div>
+        </div>
+
+        @if (editingDetails()) {
+          <section class="rounded-card bg-card p-5 shadow-card">
+            <app-course-form
+              [initial]="detailsFields()"
+              [submitLabel]="'common.save' | transloco"
+              [cancelable]="true"
+              [save]="saveDetails"
+              (cancelled)="editingDetails.set(false)"
+            />
+          </section>
+        }
+
+        <!-- Outline -->
+        <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-col">
+              <h2 class="m-0 text-heading font-semibold">{{ 'courses.outline' | transloco }}</h2>
+              <span class="num text-caption text-muted">
+                {{ c.unitCount | lxCount: 'courses.unitCount' }} ·
+                {{ c.lessonCount | lxCount: 'courses.lessonCount' }}
+              </span>
+            </div>
+            @if (canEdit && c.units.length > 1) {
+              <span class="text-caption text-muted">{{ 'courses.dragHint' | transloco }}</span>
+            }
+          </div>
+
+          @if (notice(); as n) {
+            <app-alert [tone]="n.tone">{{ n.key | transloco }}</app-alert>
+          }
+
+          @if (!c.units.length && !addingUnit()) {
+            <app-empty-state
+              icon="layers"
+              [title]="'courses.noUnitsTitle' | transloco"
+              [body]="'courses.noUnitsBody' | transloco"
+            >
+              @if (canEdit) {
+                <button
+                  appButton
+                  type="button"
+                  variant="ink"
+                  class="mt-2"
+                  (click)="addingUnit.set(true)"
+                >
+                  <app-icon name="plus" [size]="18" />{{ 'courses.addUnit' | transloco }}
+                </button>
+              }
+            </app-empty-state>
+          }
+
+          <ol
+            cdkDropList
+            [cdkDropListData]="c.units"
+            [cdkDropListDisabled]="!canEdit || busy()"
+            cdkDropListLockAxis="y"
+            (cdkDropListDropped)="dropUnit($event)"
+            class="m-0 flex list-none flex-col gap-3 p-0"
+          >
+            @for (unit of c.units; track unit.id; let u = $index; let firstUnit = $first) {
+              <li
+                cdkDrag
+                [cdkDragData]="unit"
+                class="flex flex-col gap-2 rounded-row bg-row p-3"
+                [attr.aria-label]="('courses.unitN' | transloco: { n: u + 1 }) + ': ' + unit.title"
+              >
+                <div *cdkDragPlaceholder class="h-14 rounded-row bg-track"></div>
+                <!-- Unit header -->
+                <div class="flex items-center gap-2">
+                  @if (canEdit) {
+                    <span
+                      cdkDragHandle
+                      class="flex size-8 flex-none cursor-grab items-center justify-center rounded-full text-muted hover:bg-card active:cursor-grabbing"
+                      [attr.aria-hidden]="true"
+                    >
+                      <app-icon name="grip" [size]="18" [stroke]="2.6" />
+                    </span>
+                  }
+                  <span
+                    class="num flex-none rounded-full bg-ink px-2.5 py-0.5 text-tag font-medium text-on-ink"
+                  >
+                    {{ 'courses.unitN' | transloco: { n: (u + 1 | lxNumber) } }}
+                  </span>
+                  @if (renamingUnit() === unit.id) {
+                    <input
+                      #renameInput
+                      appAutofocus
+                      class="lx-input h-9 min-w-0 flex-1 bg-card"
+                      [value]="unit.title"
+                      maxlength="120"
+                      [attr.aria-label]="'courses.unitTitle' | transloco"
+                      (keydown.enter)="renameUnit(unit, renameInput.value)"
+                      (keydown.escape)="renamingUnit.set(null)"
+                    />
+                    <button
+                      appButton
+                      type="button"
+                      variant="ink"
+                      size="sm"
+                      [loading]="busy()"
+                      (click)="renameUnit(unit, renameInput.value)"
+                    >
+                      {{ 'common.save' | transloco }}
+                    </button>
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      (click)="renamingUnit.set(null)"
+                    >
+                      {{ 'common.cancel' | transloco }}
+                    </button>
+                  } @else {
+                    <h3 class="m-0 min-w-0 flex-1 truncate text-body font-semibold">
+                      <bdi>{{ unit.title }}</bdi>
+                    </h3>
+                    <span class="num hidden flex-none text-caption text-muted sm:inline">
+                      {{ unit.lessons.length | lxCount: 'courses.lessonCount' }}
+                    </span>
+                    @if (canEdit) {
+                      <span class="flex flex-none items-center">
+                        <button
+                          type="button"
+                          class="lx-icon-btn max-sm:hidden"
+                          [disabled]="firstUnit || busy()"
+                          [attr.aria-label]="'courses.moveUp' | transloco"
+                          [title]="'courses.moveUp' | transloco"
+                          (click)="shiftUnit(u, -1)"
+                        >
+                          <app-icon name="chevron-up" [size]="16" />
+                        </button>
+                        <button
+                          type="button"
+                          class="lx-icon-btn max-sm:hidden"
+                          [disabled]="u === c.units.length - 1 || busy()"
+                          [attr.aria-label]="'courses.moveDown' | transloco"
+                          [title]="'courses.moveDown' | transloco"
+                          (click)="shiftUnit(u, 1)"
+                        >
+                          <app-icon name="chevron-down" [size]="16" />
+                        </button>
+                        <button
+                          type="button"
+                          class="lx-icon-btn"
+                          [attr.aria-label]="'courses.renameUnit' | transloco"
+                          [title]="'courses.renameUnit' | transloco"
+                          (click)="renamingUnit.set(unit.id)"
+                        >
+                          <app-icon name="pencil" [size]="16" />
+                        </button>
+                        <button
+                          type="button"
+                          class="lx-icon-btn"
+                          [attr.aria-label]="'courses.deleteUnit' | transloco"
+                          [title]="'courses.deleteUnit' | transloco"
+                          (click)="confirming.set('unit:' + unit.id)"
+                        >
+                          <app-icon name="trash" [size]="16" />
+                        </button>
+                      </span>
+                    }
+                  }
+                </div>
+
+                @if (confirming() === 'unit:' + unit.id) {
+                  <div
+                    class="flex flex-wrap items-center gap-2 rounded-row bg-accent-soft px-3 py-2"
+                  >
+                    <span class="flex-1 text-caption text-accent-text">{{
+                      (unit.lessons.length
+                        ? 'courses.deleteUnitConfirm'
+                        : 'courses.deleteEmptyUnit'
+                      ) | transloco: { n: unit.lessons.length }
+                    }}</span>
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      [loading]="busy()"
+                      (click)="deleteUnit(unit)"
+                    >
+                      {{ 'courses.delete' | transloco }}
+                    </button>
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      (click)="confirming.set(null)"
+                    >
+                      {{ 'common.cancel' | transloco }}
+                    </button>
+                  </div>
+                }
+
+                <!-- Lessons -->
+                <ol
+                  cdkDropList
+                  [id]="'lessons-' + unit.id"
+                  [cdkDropListData]="unit"
+                  [cdkDropListConnectedTo]="lessonListIds()"
+                  [cdkDropListDisabled]="!canEdit || busy()"
+                  (cdkDropListDropped)="dropLesson($event)"
+                  class="m-0 flex min-h-2 list-none flex-col gap-1.5 p-0"
+                >
+                  @for (
+                    lesson of unit.lessons;
+                    track lesson.id;
+                    let l = $index;
+                    let firstLesson = $first;
+                    let lastLesson = $last
+                  ) {
+                    <li cdkDrag [cdkDragData]="lesson" class="rounded-row bg-card">
+                      <div *cdkDragPlaceholder class="h-11 rounded-row bg-track"></div>
+                      @if (editingLesson() === lesson.id) {
+                        <div class="flex flex-col gap-2 p-3">
+                          <input
+                            #lessonTitle
+                            appAutofocus
+                            class="lx-input"
+                            [value]="lesson.title"
+                            maxlength="120"
+                            [attr.aria-label]="'courses.lessonTitle' | transloco"
+                            (keydown.escape)="editingLesson.set(null)"
+                          />
+                          <textarea
+                            #lessonDescription
+                            class="lx-input"
+                            rows="3"
+                            maxlength="2000"
+                            [value]="lesson.description ?? ''"
+                            [placeholder]="'courses.lessonDescription' | transloco"
+                            [attr.aria-label]="'courses.lessonDescription' | transloco"
+                          ></textarea>
+                          <div class="flex gap-2">
+                            <button
+                              appButton
+                              type="button"
+                              variant="ink"
+                              size="sm"
+                              [loading]="busy()"
+                              (click)="
+                                saveLesson(lesson, lessonTitle.value, lessonDescription.value)
+                              "
+                            >
+                              {{ 'common.save' | transloco }}
+                            </button>
+                            <button
+                              appButton
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              (click)="editingLesson.set(null)"
+                            >
+                              {{ 'common.cancel' | transloco }}
+                            </button>
+                          </div>
+                        </div>
+                      } @else {
+                        <div class="flex items-center gap-2 py-1.5 ps-2 pe-1.5">
+                          @if (canEdit) {
+                            <span
+                              cdkDragHandle
+                              class="flex size-7 flex-none cursor-grab items-center justify-center rounded-full text-muted hover:bg-row active:cursor-grabbing"
+                              [attr.aria-hidden]="true"
+                            >
+                              <app-icon name="grip" [size]="16" [stroke]="2.6" />
+                            </span>
+                          }
+                          <span class="num w-9 flex-none text-caption text-muted"
+                            >{{ u + 1 | lxNumber }}.{{ l + 1 | lxNumber }}</span
+                          >
+                          <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="truncate text-body"
+                              ><bdi>{{ lesson.title }}</bdi></span
+                            >
+                            @if (lesson.description) {
+                              <span class="truncate text-caption text-muted"
+                                ><bdi>{{ lesson.description }}</bdi></span
+                              >
+                            }
+                          </span>
+                          @if (canEdit) {
+                            <span class="flex flex-none items-center">
+                              <button
+                                type="button"
+                                class="lx-icon-btn max-sm:hidden"
+                                [disabled]="firstLesson || busy()"
+                                [attr.aria-label]="'courses.moveUp' | transloco"
+                                [title]="'courses.moveUp' | transloco"
+                                (click)="shiftLesson(unit, l, -1)"
+                              >
+                                <app-icon name="chevron-up" [size]="16" />
+                              </button>
+                              <button
+                                type="button"
+                                class="lx-icon-btn max-sm:hidden"
+                                [disabled]="lastLesson || busy()"
+                                [attr.aria-label]="'courses.moveDown' | transloco"
+                                [title]="'courses.moveDown' | transloco"
+                                (click)="shiftLesson(unit, l, 1)"
+                              >
+                                <app-icon name="chevron-down" [size]="16" />
+                              </button>
+                              <button
+                                type="button"
+                                class="lx-icon-btn"
+                                [attr.aria-label]="'courses.editLesson' | transloco"
+                                [title]="'courses.editLesson' | transloco"
+                                (click)="editingLesson.set(lesson.id)"
+                              >
+                                <app-icon name="pencil" [size]="16" />
+                              </button>
+                              <button
+                                type="button"
+                                class="lx-icon-btn"
+                                [attr.aria-label]="'courses.deleteLesson' | transloco"
+                                [title]="'courses.deleteLesson' | transloco"
+                                (click)="confirming.set('lesson:' + lesson.id)"
+                              >
+                                <app-icon name="trash" [size]="16" />
+                              </button>
+                            </span>
+                          }
+                        </div>
+                        @if (confirming() === 'lesson:' + lesson.id) {
+                          <div
+                            class="flex flex-wrap items-center gap-2 rounded-b-row bg-accent-soft px-3 py-2"
+                          >
+                            <span class="flex-1 text-caption text-accent-text">{{
+                              'courses.deleteLessonConfirm' | transloco
+                            }}</span>
+                            <button
+                              appButton
+                              type="button"
+                              variant="accent"
+                              size="sm"
+                              [loading]="busy()"
+                              (click)="deleteLesson(lesson)"
+                            >
+                              {{ 'courses.delete' | transloco }}
+                            </button>
+                            <button
+                              appButton
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              (click)="confirming.set(null)"
+                            >
+                              {{ 'common.cancel' | transloco }}
+                            </button>
+                          </div>
+                        }
+                      }
+                    </li>
+                  }
+                </ol>
+
+                @if (canEdit) {
+                  @if (addingLessonTo() === unit.id) {
+                    <div class="flex flex-wrap items-center gap-2">
+                      <input
+                        #newLesson
+                        appAutofocus
+                        class="lx-input h-9 min-w-0 flex-1 bg-card"
+                        maxlength="120"
+                        [placeholder]="'courses.lessonTitle' | transloco"
+                        [attr.aria-label]="'courses.lessonTitle' | transloco"
+                        (keydown.enter)="addLesson(unit, newLesson)"
+                        (keydown.escape)="addingLessonTo.set(null)"
+                      />
+                      <button
+                        appButton
+                        type="button"
+                        variant="ink"
+                        size="sm"
+                        [loading]="busy()"
+                        (click)="addLesson(unit, newLesson)"
+                      >
+                        {{ 'courses.add' | transloco }}
+                      </button>
+                      <button
+                        appButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        (click)="addingLessonTo.set(null)"
+                      >
+                        {{ 'common.cancel' | transloco }}
+                      </button>
+                    </div>
+                  } @else {
+                    <button
+                      type="button"
+                      class="flex items-center gap-1.5 self-start rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-card hover:text-fg"
+                      (click)="addingLessonTo.set(unit.id)"
+                    >
+                      <app-icon name="plus" [size]="14" [stroke]="2.2" />{{
+                        'courses.addLesson' | transloco
+                      }}
+                    </button>
+                  }
+                }
+              </li>
+            }
+          </ol>
+
+          @if (canEdit && (c.units.length || addingUnit())) {
+            @if (addingUnit()) {
+              <div class="flex flex-wrap items-center gap-2 rounded-row bg-row p-3">
+                <input
+                  #newUnit
+                  appAutofocus
+                  class="lx-input h-9 min-w-0 flex-1 bg-card"
+                  maxlength="120"
+                  [placeholder]="'courses.unitTitle' | transloco"
+                  [attr.aria-label]="'courses.unitTitle' | transloco"
+                  (keydown.enter)="addUnit(newUnit)"
+                  (keydown.escape)="addingUnit.set(false)"
+                />
+                <button
+                  appButton
+                  type="button"
+                  variant="ink"
+                  size="sm"
+                  [loading]="busy()"
+                  (click)="addUnit(newUnit)"
+                >
+                  {{ 'courses.add' | transloco }}
+                </button>
+                <button
+                  appButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  (click)="addingUnit.set(false)"
+                >
+                  {{ 'common.cancel' | transloco }}
+                </button>
+              </div>
+            } @else {
+              <button
+                appButton
+                type="button"
+                variant="outline"
+                class="self-start"
+                (click)="addingUnit.set(true)"
+              >
+                <app-icon name="plus" [size]="18" />{{ 'courses.addUnit' | transloco }}
+              </button>
+            }
+          }
+        </section>
+      }
+    </div>
+  `,
+})
+export class CourseEditorPage implements OnInit {
+  private readonly api = inject(CoursesApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly workspace = inject(WorkspaceContext);
+  protected readonly taxonomy = inject(Taxonomy);
+
+  /** Route parameter (component input binding). */
+  readonly courseId = input.required<string>();
+
+  protected readonly canEdit = this.workspace.can('content.course.edit');
+  protected readonly canDelete = this.workspace.can('content.course.delete');
+
+  protected readonly course = signal<CourseDetail | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly notice = signal<Notice>(null);
+
+  protected readonly editingDetails = signal(false);
+  protected readonly addingUnit = signal(false);
+  protected readonly addingLessonTo = signal<string | null>(null);
+  protected readonly renamingUnit = signal<string | null>(null);
+  protected readonly editingLesson = signal<string | null>(null);
+  /** What waits for a delete confirmation: 'course', 'unit:<id>' or 'lesson:<id>'. */
+  protected readonly confirming = signal<string | null>(null);
+
+  protected readonly detailsFields = computed<Partial<CourseFields> | null>(() => {
+    const c = this.course();
+    return c
+      ? {
+          title: c.title,
+          kind: c.kind,
+          gradeLevelId: c.gradeLevelId,
+          subjectId: c.subjectId,
+          description: c.description ?? '',
+        }
+      : null;
+  });
+
+  protected readonly lessonListIds = computed(() =>
+    (this.course()?.units ?? []).map((u) => `lessons-${u.id}`),
+  );
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.loading.set(true);
+    this.loadError.set(null);
+    try {
+      const [course] = await Promise.all([this.api.get(this.courseId()), this.taxonomy.load()]);
+      this.course.set(course);
+    } catch (e) {
+      this.loadError.set(toApiError(e).messageKey);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected readonly saveDetails = async (fields: CourseFields): Promise<void> => {
+    const current = this.course()!;
+    try {
+      this.course.set(await this.api.update(current.id, current.version, fields));
+      this.editingDetails.set(false);
+      this.notice.set(null);
+    } catch (e) {
+      // Take the other change's version, so saving again applies this form over it.
+      if (toApiError(e).code === 'VERSION_CONFLICT') await this.refresh();
+      throw e;
+    }
+  };
+
+  protected async deleteCourse(): Promise<void> {
+    await this.run(async () => {
+      await this.api.remove(this.course()!.id);
+      await this.router.navigate(['..'], { relativeTo: this.route, replaceUrl: true });
+    });
+  }
+
+  // ---- Units ----
+
+  protected async addUnit(field: HTMLInputElement): Promise<void> {
+    const title = field.value.trim();
+    if (!this.validTitle(title)) return;
+    await this.run(async () => {
+      this.course.set(await this.api.addUnit(this.course()!.id, title));
+      field.value = '';
+      field.focus();
+    });
+  }
+
+  protected async renameUnit(unit: UnitOutline, value: string): Promise<void> {
+    const title = value.trim();
+    if (title === unit.title) {
+      this.renamingUnit.set(null);
+      return;
+    }
+    if (!this.validTitle(title)) return;
+    await this.run(async () => {
+      this.course.set(await this.api.renameUnit(unit.id, title));
+      this.renamingUnit.set(null);
+    });
+  }
+
+  protected async deleteUnit(unit: UnitOutline): Promise<void> {
+    await this.run(async () => {
+      this.course.set(await this.api.removeUnit(unit.id));
+      this.confirming.set(null);
+    });
+  }
+
+  protected shiftUnit(index: number, delta: number): void {
+    void this.reorder(moveUnit(this.course()!.units, index, index + delta));
+  }
+
+  protected dropUnit(event: CdkDragDrop<UnitOutline[]>): void {
+    void this.reorder(moveUnit(this.course()!.units, event.previousIndex, event.currentIndex));
+  }
+
+  // ---- Lessons ----
+
+  protected async addLesson(unit: UnitOutline, field: HTMLInputElement): Promise<void> {
+    const title = field.value.trim();
+    if (!this.validTitle(title)) return;
+    await this.run(async () => {
+      this.course.set(await this.api.addLesson(this.course()!.id, unit.id, title));
+      field.value = '';
+      field.focus();
+    });
+  }
+
+  protected async saveLesson(
+    lesson: LessonOutline,
+    titleValue: string,
+    descriptionValue: string,
+  ): Promise<void> {
+    const title = titleValue.trim();
+    const description = descriptionValue.trim();
+    if (!this.validTitle(title)) return;
+    await this.run(async () => {
+      const updated = await this.api.updateLesson(lesson.id, lesson.version, {
+        title,
+        description,
+      });
+      this.course.update((c) =>
+        c
+          ? {
+              ...c,
+              units: c.units.map((u) => ({
+                ...u,
+                lessons: u.lessons.map((l) => (l.id === updated.id ? updated : l)),
+              })),
+            }
+          : c,
+      );
+      this.editingLesson.set(null);
+    });
+  }
+
+  protected async deleteLesson(lesson: LessonOutline): Promise<void> {
+    await this.run(async () => {
+      this.course.set(await this.api.removeLesson(lesson.id));
+      this.confirming.set(null);
+    });
+  }
+
+  protected shiftLesson(unit: UnitOutline, index: number, delta: number): void {
+    void this.reorder(
+      moveLesson(
+        this.course()!.units,
+        { unitId: unit.id, index },
+        { unitId: unit.id, index: index + delta },
+      ),
+    );
+  }
+
+  protected dropLesson(event: CdkDragDrop<UnitOutline>): void {
+    void this.reorder(
+      moveLesson(
+        this.course()!.units,
+        { unitId: event.previousContainer.data.id, index: event.previousIndex },
+        { unitId: event.container.data.id, index: event.currentIndex },
+      ),
+    );
+  }
+
+  // ---- Helpers ----
+
+  /** Shows the new order at once, then saves it; puts the old one back if saving fails. */
+  private async reorder(units: UnitOutline[]): Promise<void> {
+    const before = this.course()!;
+    if (sameOrder(units, before.units)) return;
+    this.course.set({ ...before, units });
+    await this.run(
+      async () => this.course.set(await this.api.reorder(before.id, units)),
+      () => this.course.set(before),
+    );
+  }
+
+  private async run(action: () => Promise<void>, undo?: () => void): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.notice.set(null);
+    try {
+      await action();
+    } catch (e) {
+      undo?.();
+      const error = toApiError(e);
+      if (STALE.has(error.code)) {
+        await this.refresh();
+        this.notice.set({ tone: 'info', key: 'courses.changedElsewhere' });
+      } else {
+        this.notice.set({ tone: 'error', key: error.messageKey });
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Reloads the course without the loading skeleton. */
+  private async refresh(): Promise<void> {
+    try {
+      this.course.set(await this.api.get(this.courseId()));
+    } catch {
+      // Keep what is shown; the next action reports the problem.
+    }
+  }
+
+  private validTitle(title: string): boolean {
+    if (title.length >= 2) return true;
+    this.notice.set({ tone: 'error', key: 'courses.titleTooShort' });
+    return false;
+  }
+}

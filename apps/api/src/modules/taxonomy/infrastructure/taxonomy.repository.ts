@@ -119,4 +119,24 @@ export class TaxonomyRepository {
       .where(eq(gradeLevels.id, id));
     return row?.active === true;
   }
+
+  async isActiveSubject(tx: Tx, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ active: subjects.isActive })
+      .from(subjects)
+      .where(eq(subjects.id, id));
+    return row?.active === true;
+  }
+
+  /**
+   * Whether a grade studies a subject. A grade whose subject list the Super Admin has not filled
+   * in yet accepts every subject.
+   */
+  async gradeStudies(tx: Tx, gradeLevelId: string, subjectId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ subjectId: gradeSubjects.subjectId })
+      .from(gradeSubjects)
+      .where(eq(gradeSubjects.gradeLevelId, gradeLevelId));
+    return rows.length === 0 || rows.some((r) => r.subjectId === subjectId);
+  }
 }

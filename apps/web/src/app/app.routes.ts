@@ -1,6 +1,12 @@
 import { isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
-import { publicHomeGuard, signedInGuard, signedOutGuard, workspaceGuard } from './core/auth/guards';
+import {
+  permissionGuard,
+  publicHomeGuard,
+  signedInGuard,
+  signedOutGuard,
+  workspaceGuard,
+} from './core/auth/guards';
 import { NotFoundPage } from './features/misc/not-found.page';
 
 const accountRoute = {
@@ -86,6 +92,29 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         loadComponent: () => import('./features/home/home.pages').then((m) => m.WorkspaceHomePage),
+      },
+      {
+        path: 'courses',
+        canActivate: [permissionGuard('content.course.view')],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./features/courses/courses.page').then((m) => m.CoursesPage),
+          },
+          {
+            path: 'new',
+            canActivate: [permissionGuard('content.course.create')],
+            loadComponent: () =>
+              import('./features/courses/course-new.page').then((m) => m.CourseNewPage),
+          },
+          {
+            path: ':courseId',
+            loadComponent: () =>
+              import('./features/courses/course-editor.page').then((m) => m.CourseEditorPage),
+          },
+        ],
       },
       accountRoute,
     ],

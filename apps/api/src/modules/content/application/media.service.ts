@@ -219,7 +219,7 @@ function contentTypeOf(kind: MediaAssetRow['kind'], fileName: string): string {
   return fileName.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4';
 }
 
-function stored(asset: MediaAssetRow): StoredFile {
+export function stored(asset: MediaAssetRow): StoredFile {
   return {
     ref: asset.providerRef,
     sizeBytes: asset.sizeBytes,

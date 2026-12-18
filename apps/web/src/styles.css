@@ -272,6 +272,57 @@
   }
 
   /* A contact link on public pages (WhatsApp, social networks): a pill with an icon. */
+  /* Lesson video player (M1.5a): round buttons and thin sliders over the video. */
+  .lx-player-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .lx-player-btn:hover {
+    background: rgb(255 255 255 / 0.15);
+  }
+  .lx-player-btn:focus-visible {
+    outline: 2px solid white;
+  }
+  .lx-seek {
+    height: 1rem;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .lx-seek::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--lx-fill, 0%), rgb(255 255 255 / 0.3) 0);
+  }
+  .lx-seek::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(to right, white var(--lx-fill, 0%), rgb(255 255 255 / 0.3) 0);
+  }
+  .lx-seek::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 999px;
+    background: white;
+  }
+  .lx-seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 999px;
+    background: white;
+  }
   .lx-pill-link {
     display: inline-flex;
     align-items: center;

@@ -80,6 +80,9 @@ export const ERROR_CODES = [
   // Public page (M1.4): the photo is not a JPEG, PNG or WebP picture, or is too large.
   'PHOTO_INVALID',
   'PHOTO_TOO_LARGE',
+  // Watching (M1.5): the lesson is for subscribers only, or a lesson without videos was asked to play.
+  'LESSON_LOCKED',
+  'LESSON_HAS_VIDEO',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -62,6 +62,12 @@ export const routes: Routes = [
     path: 't/:slug/c/:courseId',
     loadComponent: () => import('./features/public/course.page').then((m) => m.PublicCoursePage),
   },
+  // Watching a lesson (M1.5a): signed in, even for free lessons.
+  {
+    path: 't/:slug/c/:courseId/l/:lessonId',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./features/learn/lesson.page').then((m) => m.LessonPage),
+  },
   // Student area.
   {
     path: 'learn',

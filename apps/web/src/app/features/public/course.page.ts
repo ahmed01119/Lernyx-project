@@ -25,7 +25,7 @@ import { nameIn, whatsappWith } from './public-text';
 /**
  * A live course's public page, /t/:slug/c/:courseId (M1.4b): what it covers, its units and the
  * lessons that show now, free ones marked. Until purchases arrive (M2), students ask the teacher
- * on WhatsApp; watching free lessons comes with M1.5.
+ * on WhatsApp; free lessons open in the lesson page (M1.5a).
  */
 @Component({
   selector: 'app-public-course-page',
@@ -141,13 +141,15 @@ import { nameIn, whatsappWith } from './public-text';
                             ><bdi>{{ lesson.title }}</bdi></span
                           >
                           @if (lesson.isFreePreview) {
-                            <span
-                              class="flex flex-none items-center gap-1 rounded-full bg-positive-soft px-2 py-0.5 text-tag font-medium text-positive"
+                            <!-- Free lessons open for any signed-in student (M1.5a). -->
+                            <a
+                              [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', lesson.id]"
+                              class="flex flex-none items-center gap-1 rounded-full bg-positive-soft px-2.5 py-1 text-tag font-medium text-positive no-underline hover:brightness-95"
                             >
-                              <app-icon name="unlock" [size]="12" />{{
-                                'courses.release.chip.free' | transloco
+                              <app-icon name="play" [size]="12" />{{
+                                'publicPages.watchFree' | transloco
                               }}
-                            </span>
+                            </a>
                           } @else {
                             <app-icon
                               name="lock"

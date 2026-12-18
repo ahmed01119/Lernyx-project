@@ -1,0 +1,331 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  COMPLETE_RATIO,
+  type FileLink,
+  type Heartbeat,
+  type HeartbeatResult,
+  isLessonReleased,
+  type LearnLesson,
+  type LearnLessonItem,
+  markPieces,
+  MAX_PLAYBACK_RATE,
+  percentOf,
+  type PlayTicket,
+  rangesLength,
+  watchedSeconds,
+} from '@edu/shared';
+import { AppError } from '../../../common/errors/app-error.js';
+import { requestContext } from '../../../common/request-context/request-context.js';
+import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
+import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
+import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
+import { ContentRepository } from '../infrastructure/content.repository.js';
+import { LearningRepository } from '../infrastructure/learning.repository.js';
+import type { MediaAssetRow } from '../infrastructure/media.schema.js';
+import { MediaRepository } from '../infrastructure/media.repository.js';
+import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
+import { stored } from './media.service.js';
+
+/** Same life as other play addresses (M1.2). */
+const FILE_URL_TTL_SECONDS = 3 * 3600;
+/** Slack for network delays between two reports. */
+const REPORT_SLACK_SECONDS = 5;
+/** Below this, or this close to the end, a video starts from the beginning. */
+const RESUME_MARGIN_SECONDS = 5;
+
+const PLAYS: RateLimit = { name: 'learn-play-user', limit: 30, windowSeconds: 60 };
+const REPORTS: RateLimit = { name: 'learn-report-user', limit: 40, windowSeconds: 60 };
+
+interface Scope {
+  workspace: { id: string; name: string; slug: string };
+  userId: string;
+  /** On the teacher's team: sees every lesson, and watching is not counted. */
+  staff: boolean;
+}
+
+/**
+ * Watching lessons (M1.5a). Students open free lessons of live courses until purchases arrive
+ * (M2, D77); the teacher's team opens any lesson as a preview. Progress counts the pieces of
+ * video actually watched; reports cannot claim more than the time passed allows at 2× speed.
+ */
+@Injectable()
+export class LearningService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly content: ContentRepository,
+    private readonly media: MediaRepository,
+    private readonly learning: LearningRepository,
+    private readonly access: WorkspaceAccessService,
+    private readonly limiter: RateLimiter,
+    @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+  ) {}
+
+  async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
+    const scope = await this.scope(slug);
+    return this.inScope(scope, async (tx) => {
+      const { course, lesson } = await this.viewable(tx, scope, lessonId);
+      const units = await this.content.listUnits(tx, course.id);
+      const allLessons = await this.content.listLessons(tx, course.id);
+      const shown = scope.staff
+        ? allLessons
+        : allLessons.filter((l) => isLessonReleased(course, l));
+      const progress = new Map(
+        (
+          await this.learning.lessonProgress(
+            tx,
+            scope.userId,
+            shown.map((l) => l.id),
+          )
+        ).map((p) => [p.lessonId, p]),
+      );
+      const item = (l: LessonRow): LearnLessonItem => ({
+        id: l.id,
+        title: l.title,
+        isFreePreview: l.isFreePreview,
+        canWatch: scope.staff || l.isFreePreview,
+        percent: progress.get(l.id)?.percent ?? 0,
+        completed: !!progress.get(l.id)?.completedAt,
+      });
+      const outline = units
+        .map((u) => ({
+          id: u.id,
+          title: u.title,
+          lessons: shown.filter((l) => l.unitId === u.id).map(item),
+        }))
+        .filter((u) => u.lessons.length);
+      const watchable = outline.flatMap((u) => u.lessons).filter((l) => l.canWatch);
+      const at = watchable.findIndex((l) => l.id === lesson.id);
+
+      const files = (await this.media.forLessons(tx, [lesson.id]))
+        .map((m) => m.asset)
+        .filter((a) => a.status === 'READY');
+      const videos = files.filter((a) => a.kind === 'VIDEO');
+      const videoProgress = new Map(
+        (
+          await this.learning.mediaProgress(
+            tx,
+            scope.userId,
+            videos.map((v) => v.id),
+          )
+        ).map((p) => [p.mediaAssetId, p]),
+      );
+      const own = progress.get(lesson.id);
+      return {
+        course: {
+          id: course.id,
+          title: course.title,
+          teacher: { slug: scope.workspace.slug, name: scope.workspace.name },
+        },
+        lesson: {
+          id: lesson.id,
+          title: lesson.title,
+          description: lesson.description,
+          unitTitle: units.find((u) => u.id === lesson.unitId)?.title ?? '',
+          percent: own?.percent ?? 0,
+          completed: !!own?.completedAt,
+        },
+        videos: videos.map((v) => ({
+          id: v.id,
+          fileName: v.fileName,
+          durationSeconds: v.durationSeconds ?? 0,
+          percent: percentOf(videoProgress.get(v.id)?.watchedSeconds ?? 0, v.durationSeconds ?? 0),
+          positionSeconds: videoProgress.get(v.id)?.positionSeconds ?? 0,
+        })),
+        documents: files
+          .filter((a) => a.kind === 'DOCUMENT')
+          .map((d) => ({ id: d.id, fileName: d.fileName, sizeBytes: d.sizeBytes })),
+        outline,
+        previousId: at > 0 ? watchable[at - 1].id : null,
+        nextId: at >= 0 && at < watchable.length - 1 ? watchable[at + 1].id : null,
+        preview: scope.staff,
+      };
+    });
+  }
+
+  /** Opens a video: a signed address and a watch session for the reports. */
+  async play(slug: string, mediaId: string): Promise<PlayTicket> {
+    const scope = await this.scope(slug);
+    await this.limiter.hit(PLAYS, scope.userId);
+    return this.inScope(scope, async (tx) => {
+      const { asset, lessonId } = await this.file(tx, scope, mediaId, 'VIDEO');
+      const context = requestContext.get();
+      const session = await this.learning.insertSession(tx, {
+        workspaceId: scope.workspace.id,
+        userId: scope.userId,
+        mediaAssetId: asset.id,
+        lessonId,
+        authSessionId: context?.sessionId ?? null,
+        ip: context?.ip ?? null,
+        userAgent: context?.userAgent?.slice(0, 300) ?? null,
+        isStaff: scope.staff,
+      });
+      const duration = asset.durationSeconds ?? 0;
+      const [progress] = await this.learning.mediaProgress(tx, scope.userId, [asset.id]);
+      const position = progress?.positionSeconds ?? 0;
+      return {
+        url: await this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS),
+        sessionId: session.id,
+        durationSeconds: duration,
+        resumeAt:
+          position >= RESUME_MARGIN_SECONDS && position < duration - RESUME_MARGIN_SECONDS
+            ? position
+            : 0,
+      };
+    });
+  }
+
+  async documentUrl(slug: string, mediaId: string): Promise<FileLink> {
+    const scope = await this.scope(slug);
+    await this.limiter.hit(PLAYS, scope.userId);
+    return this.inScope(scope, async (tx) => {
+      const { asset } = await this.file(tx, scope, mediaId, 'DOCUMENT');
+      return { url: await this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS) };
+    });
+  }
+
+  /** A report from the player: what was played since the last one, and where it is now. */
+  async heartbeat(slug: string, sessionId: string, input: Heartbeat): Promise<HeartbeatResult> {
+    const scope = await this.scope(slug);
+    await this.limiter.hit(REPORTS, scope.userId);
+    return this.inScope(scope, async (tx) => {
+      const session = await this.learning.lockSession(tx, sessionId, scope.userId);
+      if (!session || !session.lessonId) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+      const asset = await this.media.findAsset(tx, session.mediaAssetId);
+      if (!asset) throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const duration = asset.durationSeconds ?? 0;
+      const ranges = input.ranges;
+      const claimed = rangesLength(
+        ranges.map(([s, e]) => [Math.min(s, duration), Math.min(e, duration)]),
+      );
+      const elapsed = (Date.now() - session.lastSeenAt.getTime()) / 1000;
+      // More than the time passed allows: the stretch is not counted (the position still is).
+      const accepted = claimed <= elapsed * MAX_PLAYBACK_RATE + REPORT_SLACK_SECONDS;
+      await this.learning.touchSession(
+        tx,
+        session.id,
+        accepted ? Math.min(claimed, elapsed + REPORT_SLACK_SECONDS) : 0,
+      );
+      if (session.isStaff) return { videoPercent: 0, lessonPercent: 0, lessonCompleted: false };
+
+      const [before] = await this.learning.mediaProgress(tx, scope.userId, [asset.id]);
+      const pieces = markPieces(before?.watchedPieces ?? '', accepted ? ranges : [], duration);
+      const watched = watchedSeconds(pieces, duration);
+      await this.learning.saveMediaProgress(tx, {
+        userId: scope.userId,
+        mediaAssetId: asset.id,
+        workspaceId: scope.workspace.id,
+        lessonId: session.lessonId,
+        watchedPieces: pieces,
+        watchedSeconds: watched,
+        positionSeconds: Math.round(Math.min(input.positionSeconds, duration)),
+      });
+      const lesson = await this.lessonTotals(tx, scope, session.lessonId, asset.id);
+      return { videoPercent: percentOf(watched, duration), ...lesson };
+    });
+  }
+
+  /** "I finished this lesson", for a lesson with files and no video. */
+  async complete(slug: string, lessonId: string): Promise<HeartbeatResult> {
+    const scope = await this.scope(slug);
+    return this.inScope(scope, async (tx) => {
+      const { course, lesson } = await this.viewable(tx, scope, lessonId);
+      const files = await this.media.forLessons(tx, [lesson.id]);
+      if (files.some((f) => f.asset.kind === 'VIDEO' && f.asset.status === 'READY')) {
+        throw new AppError('LESSON_HAS_VIDEO', HttpStatus.CONFLICT);
+      }
+      if (scope.staff) return { videoPercent: 0, lessonPercent: 100, lessonCompleted: true };
+      await this.learning.saveLessonProgress(tx, {
+        userId: scope.userId,
+        lessonId: lesson.id,
+        workspaceId: scope.workspace.id,
+        courseId: course.id,
+        percent: 100,
+        lastMediaId: null,
+        completedAt: new Date(),
+      });
+      return { videoPercent: 0, lessonPercent: 100, lessonCompleted: true };
+    });
+  }
+
+  // ---- Helpers ----
+
+  /** Recounts a lesson from its videos' progress and saves it. */
+  private async lessonTotals(tx: Tx, scope: Scope, lessonId: string, lastMediaId: string) {
+    const lesson = (await this.content.findLesson(tx, lessonId))!;
+    const videos = (await this.media.forLessons(tx, [lessonId]))
+      .map((m) => m.asset)
+      .filter((a) => a.kind === 'VIDEO' && a.status === 'READY');
+    const progress = await this.learning.mediaProgress(
+      tx,
+      scope.userId,
+      videos.map((v) => v.id),
+    );
+    const total = videos.reduce((sum, v) => sum + (v.durationSeconds ?? 0), 0);
+    const watched = progress.reduce((sum, p) => sum + p.watchedSeconds, 0);
+    const percent = percentOf(watched, total);
+    const done = total > 0 && watched >= total * COMPLETE_RATIO;
+    const saved = await this.learning.saveLessonProgress(tx, {
+      userId: scope.userId,
+      lessonId,
+      workspaceId: scope.workspace.id,
+      courseId: lesson.courseId,
+      percent,
+      lastMediaId,
+      completedAt: done ? new Date() : null,
+    });
+    return { lessonPercent: saved.percent, lessonCompleted: !!saved.completedAt };
+  }
+
+  /** A lesson the viewer may open: staff any; students a free, released lesson of a live course. */
+  private async viewable(
+    tx: Tx,
+    scope: Scope,
+    lessonId: string,
+  ): Promise<{ course: CourseRow; lesson: LessonRow }> {
+    const lesson = await this.content.findLesson(tx, lessonId);
+    const course = lesson && (await this.content.findCourse(tx, lesson.courseId));
+    if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
+    if (scope.staff) return { course, lesson };
+    // Not shown to students at all: as if it did not exist.
+    if (!isLessonReleased(course, lesson))
+      throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
+    if (!lesson.isFreePreview) {
+      throw new AppError('LESSON_LOCKED', HttpStatus.FORBIDDEN, {
+        extensions: { courseId: course.id },
+      });
+    }
+    return { course, lesson };
+  }
+
+  private async file(
+    tx: Tx,
+    scope: Scope,
+    mediaId: string,
+    kind: 'VIDEO' | 'DOCUMENT',
+  ): Promise<{ asset: MediaAssetRow; lessonId: string }> {
+    const asset = await this.media.findAsset(tx, mediaId);
+    const link = asset && (await this.media.lessonOf(tx, asset.id));
+    if (!asset || !link || asset.kind !== kind)
+      throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+    await this.viewable(tx, scope, link.lessonId);
+    if (asset.status !== 'READY') throw new AppError('MEDIA_NOT_READY', HttpStatus.CONFLICT);
+    return { asset, lessonId: link.lessonId };
+  }
+
+  private async scope(slug: string): Promise<Scope> {
+    const userId = currentUserId();
+    const workspace = await this.database.transaction(
+      (tx) => this.learning.activeWorkspace(tx, slug),
+      {},
+    );
+    if (!workspace) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+    const access = await this.access.resolve(workspace.id, userId);
+    return { workspace, userId, staff: !!access?.permissions.includes('content.course.view') };
+  }
+
+  private inScope<T>(scope: Scope, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.database.transaction(fn, { workspaceId: scope.workspace.id, userId: scope.userId });
+  }
+}

@@ -542,6 +542,16 @@ const STALE = new Set([
                               }
                             </span>
                           }
+                          <!-- Preview as students see it; the team's watching is not counted (M1.5a). -->
+                          <a
+                            class="lx-icon-btn flex-none"
+                            target="_blank"
+                            [routerLink]="['/t', workspaceSlug, 'c', courseId(), 'l', lesson.id]"
+                            [attr.aria-label]="'courses.previewLesson' | transloco"
+                            [title]="'courses.previewLesson' | transloco"
+                          >
+                            <app-icon name="play" [size]="15" />
+                          </a>
                           @if (canEdit) {
                             <span class="flex flex-none items-center">
                               <button
@@ -727,6 +737,9 @@ export class CourseEditorPage implements OnInit {
   /** Route parameter (component input binding). */
   readonly courseId = input.required<string>();
 
+  /** The teacher's address, for the lesson preview links. */
+  protected readonly workspaceSlug =
+    this.route.pathFromRoot.map((r) => r.snapshot.paramMap.get('slug')).find(Boolean) ?? '';
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canDelete = this.workspace.can('content.course.delete');
   protected readonly canUpload = this.workspace.can('content.media.upload');

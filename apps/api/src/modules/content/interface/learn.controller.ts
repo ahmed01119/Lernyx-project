@@ -1,0 +1,71 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  type FileLink,
+  heartbeatSchema,
+  type HeartbeatResult,
+  type LearnLesson,
+  type PlayTicket,
+} from '@edu/shared';
+import { z } from 'zod';
+import { LearningService } from '../application/learning.service.js';
+
+const slugSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9-]+$/i, 'INVALID');
+const idSchema = z.uuid('INVALID');
+
+/**
+ * Watching a teacher's lessons (M1.5a), for any signed-in user: students see free lessons of live
+ * courses; the teacher's team sees every lesson as a preview. No workspace header: the teacher's
+ * address names the workspace.
+ */
+@Controller('learn/t/:slug')
+export class LearnController {
+  constructor(private readonly learning: LearningService) {}
+
+  @Get('lessons/:id')
+  async lesson(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: LearnLesson }> {
+    return { data: await this.learning.lesson(slug, id) };
+  }
+
+  @Post('lessons/:id/complete')
+  @HttpCode(HttpStatus.OK)
+  async complete(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: HeartbeatResult }> {
+    return { data: await this.learning.complete(slug, id) };
+  }
+
+  @Post('media/:id/play')
+  @HttpCode(HttpStatus.OK)
+  async play(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: PlayTicket }> {
+    return { data: await this.learning.play(slug, id) };
+  }
+
+  @Get('media/:id/url')
+  async documentUrl(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: FileLink }> {
+    return { data: await this.learning.documentUrl(slug, id) };
+  }
+
+  @Post('sessions/:id/heartbeat')
+  @HttpCode(HttpStatus.OK)
+  async heartbeat(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: heartbeatSchema }) body: z.output<typeof heartbeatSchema>,
+  ): Promise<{ data: HeartbeatResult }> {
+    return { data: await this.learning.heartbeat(slug, id, body) };
+  }
+}

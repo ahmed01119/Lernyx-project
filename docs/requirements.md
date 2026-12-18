@@ -964,7 +964,7 @@ Ratings: decided in D80 (they come with purchases in M2).
 
 **What shows**
 - `/t/:slug`: the teacher's photo, name, headline, bio, the subjects and grades of their live courses, a WhatsApp button (a first message already typed) and their links, then their live courses as cards (kind, free lesson count, grade and subject, unit and lesson counts).
-- `/t/:slug/c/:courseId`: the course's grade, subject, description and counts, its units and the lessons that show now (free ones marked, the rest locked), and a card with the teacher and "Ask about joining" on WhatsApp, with the course name in the message. Watching free lessons comes in M1.5; buying in M2.
+- `/t/:slug/c/:courseId`: the course's grade, subject, description and counts, its units and the lessons that show now (free ones marked, the rest locked), and a card with the teacher and "Ask about joining" on WhatsApp, with the course name in the message. Free lessons link to the lesson page (M1.5a); buying comes in M2.
 - Only **active** workspaces have a page; others answer 404 like an unknown address. Only **live** courses show (published and their time has come; drafts, scheduled and archived courses do not). Inside a course, hidden lessons and lessons whose time has not come are left out, and so is a unit with nothing to show. Counts count only what shows.
 - No private data leaves: no emails, owner, plan or anything about drafts.
 
@@ -979,6 +979,29 @@ Ratings: decided in D80 (they come with purchases in M2).
 **Screens**
 - The settings page gains "Open my page", "Copy link" and "Send on WhatsApp".
 - The landing page announces "Your public page" (D75).
+
+### 10.13 Implementation Notes (M1.5a: watching and progress)
+
+M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch log; **M1.5b** adds the optional watermark (D10), per-lesson watch counts in the editor, a warning before deleting a watched lesson, and "continue where you stopped" on the student home.
+
+**Who watches what**
+- Watching needs a signed-in account, even for a free lesson. A student opens free lessons of live courses (released, not hidden); a locked lesson answers `LESSON_LOCKED` (403) and a lesson that does not show answers 404. Purchases open the rest in M2 (D77).
+- The teacher's team (anyone with `content.course.view` in the workspace) opens every lesson as a **preview**: a banner says so, and nothing they watch counts toward progress. Their sessions are still logged, marked as staff.
+- The course editor has a preview link on each lesson; the public course page links each free lesson ("Watch free").
+
+**Progress (approved: completion at 90% actually watched)**
+- A video is cut into 5-second pieces. The player reports the stretches that really played every 15 seconds, on pause, at the end and when the page closes. A piece counts once it was half covered; watching a part again adds nothing, and a jump (seek) adds nothing.
+- A report cannot claim more than the time since the last one allows at 2× (the fastest speed) plus 5 seconds; a larger claim is not counted (the position still is).
+- A lesson's percent is the watched time of its ready videos over their total length. It is done at 90% and stays done. A lesson with files and no video is finished with "I finished this lesson"; one with a video cannot be (`LESSON_HAS_VIDEO`, 409).
+- The player offers to continue from the last position when it is at least 5 seconds in and more than 5 seconds before the end.
+
+**Server**
+- `learn/t/:slug/...`: `GET lessons/:id`, `POST lessons/:id/complete`, `POST media/:id/play` (a signed file address for 3 hours and a watch session), `GET media/:id/url` (a file), `POST sessions/:id/heartbeat`. Limits per user: 30 plays and 40 reports a minute.
+- Tables (migration 0010): `media_progress` (pieces, watched seconds, position per user and video), `lesson_progress` (percent, done time, last video), `watch_sessions` (user, video, sign-in session, address, browser, staff flag, watched seconds, start and last report). All row-level secured by workspace; deleting a lesson removes its progress.
+
+**Player**
+- Own controls (no download menu or picture-in-picture): play, back 10 seconds, sound, speeds 0.75× to 2×, full screen; keys Space/K, arrows (±10 s), M, F. The lesson page has the course outline with ticks, files, and previous/next among the lessons the viewer can open. Rendered in the browser (it needs the session).
+- The landing page announces "Watch lessons and track progress" (D75).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1324,7 +1347,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
-| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
+| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | M1.5a done 2026-12-18 (see 10.13); M1.5b pending |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
 
 ### 16.6 Super Admin Screens (D78; before M1.3)

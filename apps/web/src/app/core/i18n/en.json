@@ -284,7 +284,8 @@
     "freeLessonCount": {
       "one": "1 free lesson",
       "other": "{{n}} free lessons"
-    }
+    },
+    "previewLesson": "Preview the lesson"
   },
   "media": {
     "title": "Lesson files",
@@ -763,7 +764,9 @@
     "COURSE_EMPTY": "Add at least one lesson before publishing the course.",
     "COURSE_STATUS_CONFLICT": "The course’s state changed elsewhere. The page now shows the current state.",
     "PHOTO_INVALID": "This file is not a JPG, PNG or WebP picture.",
-    "PHOTO_TOO_LARGE": "The cropped photo is too large. Try another picture."
+    "PHOTO_TOO_LARGE": "The cropped photo is too large. Try another picture.",
+    "LESSON_LOCKED": "This lesson is for subscribers.",
+    "LESSON_HAS_VIDEO": "This lesson has a video; it is finished by watching it."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -839,6 +842,10 @@
       "publicPage": {
         "title": "Your public page",
         "body": "A page in your name with your photo, a short bio and your published courses. Students open it from one link and message you on WhatsApp with the course name already typed."
+      },
+      "watching": {
+        "title": "Watch lessons and track progress",
+        "body": "Students watch free lessons in a player that remembers where they stopped, and a lesson counts as finished only after 90% of it was really watched."
       }
     },
     "steps": {
@@ -923,6 +930,36 @@
     "joinHello": "Hello, I would like to join the course “{{title}}”.",
     "locked": "For subscribers",
     "noLessonsYet": "This course has no published lessons yet.",
-    "metaFallback": "{{name}}’s courses on Lernyx"
+    "metaFallback": "{{name}}’s courses on Lernyx",
+    "watchFree": "Watch free"
+  },
+  "learn": {
+    "play": "Play",
+    "pause": "Pause",
+    "back10": "Back 10 seconds",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "volume": "Volume",
+    "seek": "Video position",
+    "speed": "Speed",
+    "fullscreen": "Full screen",
+    "resumeQuestion": "You watched part of this video before.",
+    "resumeFrom": "Continue from {{time}}",
+    "fromStart": "Start over",
+    "videoError": "The video stopped. Try again to continue from the same point.",
+    "previewNote": "Preview: you are on the teacher's team, so your watching is not counted.",
+    "partN": "Part {{n}}",
+    "done": "Finished",
+    "finish": "I finished this lesson",
+    "files": "Lesson files",
+    "open": "Open",
+    "empty": "No content has been added to this lesson yet.",
+    "previous": "Previous lesson",
+    "next": "Next lesson",
+    "toCourse": "Back to the course",
+    "locked": "This lesson is for subscribers",
+    "lockedBody": "Free lessons can be watched now. Ask the teacher how to join the course.",
+    "missing": "Lesson not found",
+    "missingBody": "The lesson may have been removed or is not shown yet."
   }
 }

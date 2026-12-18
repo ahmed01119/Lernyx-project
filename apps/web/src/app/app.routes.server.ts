@@ -6,6 +6,8 @@ import { RenderMode, type ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Prerender },
   // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
+  // Watching a lesson (M1.5a) needs the session, so it renders in the browser.
+  { path: 't/:slug/c/:courseId/l/:lessonId', renderMode: RenderMode.Client },
   { path: 't/**', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

@@ -102,6 +102,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D78 | Super Admin screens | The admin API from M0.5 gets its web screens before M1.3, in six steps (A1 sign-in and dashboard, A2 teacher applications and workspaces, A3 workspace subscriptions and payments, A4 plans, A5 taxonomy, A6 audit log). They live in the same app under `/admin`. Everyone who is not a Super Admin sees "page not found" there, at the same address. A Super Admin with no active workspace lands there after sign-in; one who also runs a workspace gets an "Admin" item in the console bar. Admin screens are internal, so they get no landing-page announcement (D75 covers what teachers and students see) | 2026-12-18 |
 | D79 | Teacher-attracting ideas go into the future plan | Seven ideas aimed at what teachers pay for (more income, less work, protected content) are recorded in 16.7 as future work. None is scheduled yet; each gets its own decision and milestone before it is built. We have not researched the market, so none is claimed as unique | 2026-12-18 |
 | D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
+| D81 | M2 sales plan | M2 is built in four steps, each with its screens: **M2.1** prices, access terms and access grants (manual grants, lessons open for holders, students list, plan student limit); **M2.2** access codes; **M2.3** manual-transfer receipts; **M2.4** the student's "my courses and books" page, the book reader with a PDF watermark, ratings (D80) and an optional one-stream-at-a-time setting (SEC1). Every way of paying ends in one access grant (D38). Access terms per course or book: until a day, a number of days from buying, or always; new prices default to the end of the current academic year. Uploading a receipt needs a signed-in student. The monthly student subscription (D32) is deferred until after M2. Refunds are handled by the teacher by hand (revoke access); coupons, instalments and online payment come in M8 | 2026-12-19 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1063,6 +1064,23 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Page counts use proper Arabic plural forms ("3 صفحات", "صفحتان") in the console and on the public pages.
 - The landing page announces "Teachers' books on their page" (D75).
 
+### 10.17 Implementation Notes (M2.1a: prices and access terms)
+
+**Products**
+- New `commerce` module. A course or a book offered for sale is a row in `products` (one per course or book): price in piasters (1 to 100,000 pounds), and access terms.
+- Access terms (D29, D81): `UNTIL_DATE` (a day on Egypt's calendar, not in the past when set), `DAYS` (1 to 1095, counted from buying) or `FOREVER`.
+- Removing a price keeps the row with `on_sale` false, so sales made at it keep pointing at it; setting a price again puts it back on sale. Changes use the version read (section 9.5).
+- A price may be set while the course or book is a draft. Courses and books are soft-deleted, so a priced one is never removed from under its price.
+
+**API**
+- `GET|PUT|DELETE /workspace/courses/:id/price` and `/workspace/books/:id/price`. Reading needs the course or book view permission; setting or removing needs `commerce.price.edit`; setting also needs an active plan (D26). DELETE takes `?version=`.
+- Audited as `commerce.price.set` and `commerce.price.remove`. Changes drop the public page cache.
+
+**Screens**
+- A "Price and access" card in the course and book editors: price in whole pounds, and the access period as a three-way choice. "Until a day" starts at the end of the current academic year.
+- The public pages show the price on course and book cards, and the price with its access terms on course and book pages. A price whose last day has passed is not shown.
+- Not yet announced on the landing page: buying arrives with access codes and receipts (M2.2, M2.3).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1433,6 +1451,14 @@ work it reuses.
 | F5 | Grade paper exams with the phone camera | An assistant photographs bubble sheets; marks go to each student's record | M3 exams, M5 centers |
 | F6 | Free move-in | We move the teacher's students and videos from YouTube, Drive or an old platform. It can start as a manual service for early teachers, with no code | Excel import (M5), media uploads (M1.2) |
 | F7 | Data-saver mode for students | Lower quality or audio only for explanation lessons, to save mobile data | Video provider (M1.5) |
+
+### 16.8 M2 Steps (D81; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | M2.1a done 2026-12-19 (see 10.17) |
+| M2.2 | Access codes: batches, export and print, redeeming, lockout | Pending |
+| M2.3 | Manual-transfer receipts: payment accounts, upload, review queue, duplicate checks | Pending |
+| M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

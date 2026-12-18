@@ -18,6 +18,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
+import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -41,6 +42,8 @@ import { nameIn, whatsappWith } from './public-text';
     SkeletonRows,
     PublicFrame,
     BookCover,
+    LxMoneyPipe,
+    LxAccessPipe,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -197,6 +200,14 @@ import { nameIn, whatsappWith } from './public-text';
                 }
               </span>
             </a>
+            @if (c.price; as price) {
+              <div class="flex flex-col gap-0.5 border-t border-line pt-4">
+                <strong class="num text-title font-semibold">{{
+                  price.pricePiasters | lxMoney
+                }}</strong>
+                <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
+              </div>
+            }
             @if (c.teacher.whatsapp) {
               <div class="flex flex-col gap-2 border-t border-line pt-4">
                 <a

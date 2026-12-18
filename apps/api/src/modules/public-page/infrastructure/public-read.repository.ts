@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull, lte, min, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { products } from '../../commerce/infrastructure/commerce.schema.js';
 import { bookCourses, books } from '../../content/infrastructure/book.schema.js';
 import { courses, courseUnits, lessons } from '../../content/infrastructure/content.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
@@ -44,10 +45,15 @@ export class PublicReadRepository {
         gradeEn: gradeLevels.nameEn,
         subjectAr: subjects.nameAr,
         subjectEn: subjects.nameEn,
+        pricePiasters: products.pricePiasters,
+        accessKind: products.accessKind,
+        accessUntil: products.accessUntil,
+        accessDays: products.accessDays,
       })
       .from(courses)
       .innerJoin(gradeLevels, eq(gradeLevels.id, courses.gradeLevelId))
       .innerJoin(subjects, eq(subjects.id, courses.subjectId))
+      .leftJoin(products, and(eq(products.courseId, courses.id), eq(products.onSale, true)))
       .where(
         and(
           eq(courses.status, 'PUBLISHED'),
@@ -105,10 +111,15 @@ export class PublicReadRepository {
         gradeEn: gradeLevels.nameEn,
         subjectAr: subjects.nameAr,
         subjectEn: subjects.nameEn,
+        pricePiasters: products.pricePiasters,
+        accessKind: products.accessKind,
+        accessUntil: products.accessUntil,
+        accessDays: products.accessDays,
       })
       .from(books)
       .innerJoin(gradeLevels, eq(gradeLevels.id, books.gradeLevelId))
       .innerJoin(subjects, eq(subjects.id, books.subjectId))
+      .leftJoin(products, and(eq(products.bookId, books.id), eq(products.onSale, true)))
       .where(
         and(
           eq(books.status, 'PUBLISHED'),

@@ -72,6 +72,11 @@ export class Taxonomy {
       .map((s) => ({ id: s.id, name: this.name(s) }));
   }
 
+  /** Last day of the current academic year (YYYY-MM-DD), the usual end of a course's access. */
+  readonly currentYearEnd = computed(
+    () => this.tree()?.academicYears.find((y) => y.isCurrent)?.endsOn ?? null,
+  );
+
   gradeName(id: string): string {
     return this.grades().find((g) => g.id === id)?.name ?? '';
   }

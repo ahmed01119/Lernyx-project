@@ -29,6 +29,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CourseForm } from '../courses/course-form';
 import type { CourseFields } from '../courses/courses.api';
 import { CoursesApi } from '../courses/courses.api';
+import { PriceCard } from '../commerce/price-card';
 import { UploadQueue } from '../courses/upload-queue';
 import { PhotoCropper } from '../public-page/photo-cropper';
 import { BookCover } from './book-cover';
@@ -51,6 +52,7 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     }
   `,
   imports: [
+    PriceCard,
     RouterLink,
     TranslocoPipe,
     LxCountPipe,
@@ -281,6 +283,9 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
           }
         </section>
 
+        <!-- Price and access (M2.1) -->
+        <app-price-card [owner]="{ kind: 'books', id: b.id }" [canEdit]="canPrice" />
+
         <!-- The PDF -->
         <section class="flex flex-col gap-3 rounded-card bg-card p-6 shadow-card">
           <div class="flex flex-col gap-1">
@@ -491,6 +496,7 @@ export class BookEditorPage implements OnInit {
   protected readonly queue = inject(UploadQueue);
   protected readonly taxonomy = inject(Taxonomy);
   protected readonly canManage = inject(WorkspaceContext).can('content.book.manage');
+  protected readonly canPrice = inject(WorkspaceContext).can('commerce.price.edit');
 
   /** Route parameter. */
   readonly bookId = input.required<string>();

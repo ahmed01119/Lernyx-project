@@ -18,6 +18,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
+import { LxMoneyPipe } from '../commerce/price-text';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -41,6 +42,7 @@ import { nameIn, whatsappWith } from './public-text';
     SkeletonRows,
     PublicFrame,
     BookCover,
+    LxMoneyPipe,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -189,9 +191,16 @@ import { nameIn, whatsappWith } from './public-text';
                     <span class="text-caption text-muted"
                       >{{ name(c.grade) }} · {{ name(c.subject) }}</span
                     >
-                    <span class="num mt-auto text-caption text-muted">
-                      {{ c.unitCount | lxCount: 'courses.unitCount' }} ·
-                      {{ c.lessonCount | lxCount: 'courses.lessonCount' }}
+                    <span class="mt-auto flex flex-wrap items-baseline justify-between gap-2">
+                      <span class="num text-caption text-muted">
+                        {{ c.unitCount | lxCount: 'courses.unitCount' }} ·
+                        {{ c.lessonCount | lxCount: 'courses.lessonCount' }}
+                      </span>
+                      @if (c.price) {
+                        <strong class="num text-body font-semibold">{{
+                          c.price.pricePiasters | lxMoney
+                        }}</strong>
+                      }
                     </span>
                   </a>
                 </li>
@@ -237,9 +246,14 @@ import { nameIn, whatsappWith } from './public-text';
                     <strong class="line-clamp-2 text-caption font-semibold break-words"
                       ><bdi>{{ b.title }}</bdi></strong
                     >
-                    <span class="mt-auto text-tag text-muted"
+                    <span class="text-tag text-muted"
                       >{{ name(b.grade) }} · {{ name(b.subject) }}</span
                     >
+                    @if (b.price) {
+                      <strong class="num mt-auto text-caption font-semibold">{{
+                        b.price.pricePiasters | lxMoney
+                      }}</strong>
+                    }
                   </a>
                 </li>
               }

@@ -1,11 +1,14 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+  type AccessTerms,
+  cairoToday,
   isLessonReleased,
   type LocalizedName,
   type PublicBook,
   type PublicBookCard,
   type PublicCourse,
   type PublicCourseCard,
+  type PublicPrice,
   type PublicTeacher,
   type PublicTeacherSummary,
 } from '@edu/shared';
@@ -151,6 +154,7 @@ export class PublicReadService {
       samplePages: b.sampleAssetId ? b.samplePages : 0,
       alsoPrinted: b.alsoPrinted,
       publishedAt: b.publishedAt!.toISOString(),
+      price: publicPrice(b),
     };
   }
 
@@ -208,7 +212,34 @@ function card(c: LiveCourse, unitCount: number, shown: LessonRow[]): PublicCours
     lessonCount: shown.length,
     freeLessonCount: shown.filter((l) => l.isFreePreview).length,
     publishedAt: c.publishAt!.toISOString(),
+    price: publicPrice(c),
   };
+}
+
+interface PriceColumns {
+  pricePiasters: number | null;
+  accessKind: AccessTerms['kind'] | null;
+  accessUntil: string | null;
+  accessDays: number | null;
+}
+
+/**
+ * The price visitors see (M2.1), or null when not for sale. A price whose access ends on a day
+ * already past is not shown: nobody could buy it.
+ */
+function publicPrice(row: PriceColumns): PublicPrice | null {
+  if (row.pricePiasters === null || row.accessKind === null) return null;
+  if (row.accessKind === 'UNTIL_DATE') {
+    if (!row.accessUntil || row.accessUntil < cairoToday()) return null;
+    return {
+      pricePiasters: row.pricePiasters,
+      access: { kind: 'UNTIL_DATE', until: row.accessUntil },
+    };
+  }
+  if (row.accessKind === 'DAYS') {
+    return { pricePiasters: row.pricePiasters, access: { kind: 'DAYS', days: row.accessDays! } };
+  }
+  return { pricePiasters: row.pricePiasters, access: { kind: 'FOREVER' } };
 }
 
 function distinct(names: LocalizedName[]): LocalizedName[] {

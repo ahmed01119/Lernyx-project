@@ -90,6 +90,8 @@ export const ERROR_CODES = [
   'BOOK_FILE_ENCRYPTED',
   'BOOK_STATUS_CONFLICT',
   'BOOKS_LIMIT_REACHED',
+  // Sales (M2)
+  'PRICE_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

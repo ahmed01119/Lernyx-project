@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { normalizeEgyptianMobile } from '../auth/identifier.js';
+import type { PublicPrice } from '../commerce/pricing.schemas.js';
 
 // A teacher's public page (M1.4): what the teacher writes about themselves and how students reach
 // them. Shown at /t/:slug to anyone, without signing in.
@@ -143,6 +144,8 @@ export interface PublicCourseCard {
   lessonCount: number;
   freeLessonCount: number;
   publishedAt: string;
+  /** Null when the course is not for sale (M2.1). */
+  price: PublicPrice | null;
 }
 
 export interface PublicTeacherSummary {
@@ -199,6 +202,8 @@ export interface PublicBookCard {
   samplePages: number;
   alsoPrinted: boolean;
   publishedAt: string;
+  /** Null when the book is not for sale (M2.1). */
+  price: PublicPrice | null;
 }
 
 /** A book's page, /t/:slug/b/:bookId. The sample opens through its own address. */

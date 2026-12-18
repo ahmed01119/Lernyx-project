@@ -1,0 +1,70 @@
+import { Injectable } from '@nestjs/common';
+import { and, eq, isNull } from 'drizzle-orm';
+import type { Tx } from '../../../database/database.service.js';
+import { books } from '../../content/infrastructure/book.schema.js';
+import { courses } from '../../content/infrastructure/content.schema.js';
+import { type ProductRow, products } from './commerce.schema.js';
+
+/** What a price belongs to. */
+export type PriceTarget = { kind: 'COURSE'; id: string } | { kind: 'BOOK'; id: string };
+
+export type ProductFields = Pick<
+  ProductRow,
+  'pricePiasters' | 'accessKind' | 'accessUntil' | 'accessDays' | 'onSale'
+>;
+
+/** Products (M2.1). Every query runs in a transaction scoped to the workspace (RLS). */
+@Injectable()
+export class ProductRepository {
+  /** Whether the course or book exists in this workspace (removed ones do not). */
+  async targetExists(tx: Tx, target: PriceTarget): Promise<boolean> {
+    const table = target.kind === 'COURSE' ? courses : books;
+    const [row] = await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.id, target.id), isNull(table.deletedAt)));
+    return !!row;
+  }
+
+  async find(tx: Tx, target: PriceTarget, lock = false): Promise<ProductRow | undefined> {
+    const query = tx.select().from(products).where(this.of(target));
+    const [row] = lock ? await query.for('update') : await query;
+    return row;
+  }
+
+  async insert(
+    tx: Tx,
+    values: ProductFields & {
+      workspaceId: string;
+      createdByUserId: string;
+      target: PriceTarget;
+    },
+  ): Promise<ProductRow> {
+    const { target, ...fields } = values;
+    const [row] = await tx
+      .insert(products)
+      .values({
+        ...fields,
+        kind: target.kind,
+        courseId: target.kind === 'COURSE' ? target.id : null,
+        bookId: target.kind === 'BOOK' ? target.id : null,
+      })
+      .returning();
+    return row;
+  }
+
+  async update(
+    tx: Tx,
+    id: string,
+    fields: ProductFields & { version: number },
+  ): Promise<ProductRow> {
+    const [row] = await tx.update(products).set(fields).where(eq(products.id, id)).returning();
+    return row;
+  }
+
+  private of(target: PriceTarget) {
+    return target.kind === 'COURSE'
+      ? eq(products.courseId, target.id)
+      : eq(products.bookId, target.id);
+  }
+}

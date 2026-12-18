@@ -718,7 +718,9 @@
         "content_book_publish": "Published a book",
         "content_book_unpublish": "Put a book back to draft",
         "content_book_archive": "Archived a book",
-        "content_book_delete": "Deleted a book"
+        "content_book_delete": "Deleted a book",
+        "commerce_price_set": "Set a price",
+        "commerce_price_remove": "Stopped selling an item"
       }
     }
   },
@@ -790,7 +792,8 @@
     "BOOK_FILE_INVALID": "The file's pages could not be read. Check that it is a sound PDF and try again.",
     "BOOK_FILE_ENCRYPTED": "The file is password-protected. Save a copy without protection and upload it.",
     "BOOK_STATUS_CONFLICT": "The book's state changed. Refresh the page.",
-    "BOOKS_LIMIT_REACHED": "You reached the most books allowed."
+    "BOOKS_LIMIT_REACHED": "You reached the most books allowed.",
+    "PRICE_NOT_FOUND": "There is no price on sale to stop. Refresh the page."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -811,7 +814,11 @@
     "CODE_TAKEN": "This code is already in use.",
     "YEAR_TAKEN": "This year already exists.",
     "TOO_LATE": "More than a year away.",
-    "INVALID_LINK": "This is not a link to a page on this site."
+    "INVALID_LINK": "This is not a link to a page on this site.",
+    "TOO_LOW": "The value is below the minimum.",
+    "TOO_HIGH": "The value is above the maximum.",
+    "TOO_MANY": "The number is above the maximum.",
+    "PAST": "Choose a day that has not passed."
   },
   "landing": {
     "nav": {
@@ -1094,6 +1101,43 @@
     "pageCount": {
       "one": "1 page",
       "other": "{{n}} pages"
+    }
+  },
+  "pricing": {
+    "title": "Price and access",
+    "hint": {
+      "courses": "The price shows on your public page while the course is published.",
+      "books": "The price shows on your public page while the book is published."
+    },
+    "notForSale": "Not for sale yet. Set its price and how long buyers keep access.",
+    "offSale": "Sales are stopped. The last price was {{price}}.",
+    "setPrice": "Set the price",
+    "sellAgain": "Put it on sale again",
+    "edit": "Edit",
+    "remove": "Stop selling",
+    "removeConfirm": "The price leaves your page; buyers keep their access.",
+    "priceLabel": "Price in pounds",
+    "priceHint": "1 to 100,000 pounds, whole pounds only.",
+    "accessLabel": "Access period",
+    "kind": {
+      "UNTIL_DATE": "Until a day",
+      "DAYS": "A number of days",
+      "FOREVER": "Always"
+    },
+    "untilLabel": "Last day of access",
+    "untilHint": "Everyone who bought keeps access until the end of this day.",
+    "daysLabel": "Number of days",
+    "daysHint": "Counted from the day of purchase, up to 1095 days.",
+    "foreverHint": "Buyers keep access with no end date.",
+    "money": "EGP {{amount}}",
+    "access": {
+      "UNTIL_DATE": "Access until {{date}}",
+      "DAYS": "Access for {{days}} from purchase",
+      "FOREVER": "Lifetime access"
+    },
+    "dayCount": {
+      "one": "1 day",
+      "other": "{{n}} days"
     }
   }
 }

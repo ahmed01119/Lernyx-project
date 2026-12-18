@@ -14,6 +14,7 @@ import { ContentModule } from './modules/content/content.module.js';
 import { PublicPageModule } from './modules/public-page/public-page.module.js';
 import { MediaUsageModule } from './modules/content/media-usage.module.js';
 import { MailModule } from './common/mail/mail.module.js';
+import { CommerceModule } from './modules/commerce/commerce.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
 @Module({
@@ -32,6 +33,7 @@ import { MailModule } from './common/mail/mail.module.js';
     MediaUsageModule,
     ContentModule,
     PublicPageModule,
+    CommerceModule,
     HealthModule,
   ],
 })

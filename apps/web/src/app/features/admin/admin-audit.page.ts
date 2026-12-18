@@ -56,6 +56,8 @@ const KNOWN = new Set([
   'content.book.unpublish',
   'content.book.archive',
   'content.book.delete',
+  'commerce.price.set',
+  'commerce.price.remove',
   'content.media.upload',
   'content.media.delete',
   'plan.create',

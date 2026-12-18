@@ -30,7 +30,8 @@
     "adminWorkspaces": "Teachers",
     "adminPlans": "Plans",
     "adminTaxonomy": "Curriculum",
-    "adminAudit": "Audit log"
+    "adminAudit": "Audit log",
+    "publicPage": "Public page"
   },
   "auth": {
     "login": {
@@ -692,7 +693,9 @@
         "content_course_publish": "Published or scheduled a course",
         "content_course_unpublish": "Moved a course back to draft",
         "content_course_archive": "Archived a course",
-        "content_lesson_release": "Changed when a lesson shows"
+        "content_lesson_release": "Changed when a lesson shows",
+        "workspace_public_page_update": "Edited the public page",
+        "workspace_public_page_photo": "Changed the public page photo"
       }
     }
   },
@@ -754,7 +757,9 @@
     "PLAN_NOT_FOUND": "The plan was not found.",
     "TAXONOMY_ITEM_NOT_FOUND": "The item was not found.",
     "COURSE_EMPTY": "Add at least one lesson before publishing the course.",
-    "COURSE_STATUS_CONFLICT": "The course’s state changed elsewhere. The page now shows the current state."
+    "COURSE_STATUS_CONFLICT": "The course’s state changed elsewhere. The page now shows the current state.",
+    "PHOTO_INVALID": "This file is not a JPG, PNG or WebP picture.",
+    "PHOTO_TOO_LARGE": "The cropped photo is too large. Try another picture."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -774,7 +779,8 @@
     "FILE_TOO_LARGE": "The file is larger than allowed.",
     "CODE_TAKEN": "This code is already in use.",
     "YEAR_TAKEN": "This year already exists.",
-    "TOO_LATE": "More than a year away."
+    "TOO_LATE": "More than a year away.",
+    "INVALID_LINK": "This is not a link to a page on this site."
   },
   "landing": {
     "nav": {
@@ -842,5 +848,43 @@
         "body": "Students go straight to their page; teachers apply for a workspace."
       }
     }
+  },
+  "publicPage": {
+    "title": "My public page",
+    "subtitle": "What you write here is shown to anyone who opens your page, without signing in.",
+    "photo": {
+      "title": "Photo",
+      "pick": "Choose a photo",
+      "change": "Change photo",
+      "remove": "Remove photo",
+      "hint": "JPG, PNG or WebP, up to 5 MB. Shown in a circle.",
+      "frame": "The photo in its frame. Drag it or use the arrow keys to move it.",
+      "cropHint": "Drag the photo to choose what shows, and zoom with the slider.",
+      "zoom": "Zoom",
+      "save": "Save photo",
+      "wrongType": "Choose a JPG, PNG or WebP picture.",
+      "tooBig": "The picture is over 5 MB. Choose a smaller one.",
+      "unreadable": "This picture could not be opened. Try another one."
+    },
+    "about": "About you",
+    "headline": "Headline",
+    "headlineHint": "Shown under your name",
+    "headlinePlaceholder": "e.g. Physics teacher for Thanaweya Amma",
+    "bio": "Bio",
+    "bioPlaceholder": "Your experience, how you teach, and what makes your courses different.",
+    "contact": "Contact",
+    "contactHint": "Students see only what you fill in. Leave a field empty to hide it.",
+    "whatsapp": "WhatsApp number",
+    "whatsappHint": "An Egyptian mobile number. Students open a chat with you directly.",
+    "networks": {
+      "whatsapp": "WhatsApp",
+      "facebook": "Facebook",
+      "youtube": "YouTube",
+      "tiktok": "TikTok",
+      "telegram": "Telegram"
+    },
+    "preview": "How the top of your page looks",
+    "address": "Your page address",
+    "count": "{{n}} of {{max}}"
   }
 }

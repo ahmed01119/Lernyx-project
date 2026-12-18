@@ -43,6 +43,8 @@ const KNOWN = new Set([
   'content.course.unpublish',
   'content.course.archive',
   'content.lesson.release',
+  'workspace.public_page.update',
+  'workspace.public_page.photo',
   'content.unit.delete',
   'content.lesson.delete',
   'content.media.upload',

@@ -30,6 +30,12 @@ interface NavItem {
 const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
   { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
+  {
+    key: 'nav.publicPage',
+    icon: 'globe',
+    path: 'public-page',
+    permission: 'workspace.public_page.edit',
+  },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 

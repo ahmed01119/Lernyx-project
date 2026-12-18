@@ -1,0 +1,124 @@
+import { z } from 'zod';
+import { normalizeEgyptianMobile } from '../auth/identifier.js';
+
+// A teacher's public page (M1.4): what the teacher writes about themselves and how students reach
+// them. Shown at /t/:slug to anyone, without signing in.
+
+export const HEADLINE_MAX = 80;
+export const BIO_MAX = 600;
+/** The photo is cropped square in the browser and sent at this size. */
+export const PHOTO_SIZE_PX = 512;
+/** Limit for the cropped photo the browser sends (the original may be larger, up to 5 MB). */
+export const PHOTO_MAX_BYTES = 1024 * 1024;
+/** Limit for the original picture the teacher picks, before it is cropped. */
+export const PHOTO_SOURCE_MAX_BYTES = 5 * 1024 * 1024;
+export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type PhotoType = (typeof PHOTO_TYPES)[number];
+
+export const SOCIAL_NETWORKS = ['facebook', 'youtube', 'tiktok', 'telegram'] as const;
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number];
+export type SocialLinks = Record<SocialNetwork, string | null>;
+
+// Addresses each network uses, with and without "www." / "m.".
+const HOSTS: Record<SocialNetwork, readonly string[]> = {
+  facebook: ['facebook.com', 'fb.com', 'fb.me'],
+  youtube: ['youtube.com', 'youtu.be'],
+  tiktok: ['tiktok.com'],
+  telegram: ['t.me', 'telegram.me'],
+};
+
+/**
+ * A link to the teacher's page on a network, cleaned up (https, no "www."), or null when the text
+ * is not a link to that network. Typing "facebook.com/mr.hany" without https works.
+ */
+export function normalizeSocialLink(network: SocialNetwork, input: string): string | null {
+  const text = input.trim();
+  if (!text || /\s/.test(text)) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (url.username || url.password || url.port) return null;
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mobile|vm)\./, '');
+  if (!HOSTS[network].includes(host)) return null;
+  // The bare site is not the teacher's page.
+  if (url.pathname.replace(/\/+$/, '') === '' && !url.search) return null;
+  const out = `https://${host}${url.pathname}${url.search}`;
+  return out.length <= 300 ? out : null;
+}
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, 'TOO_LONG')
+    .transform((v) => v || null);
+
+const socialLink = (network: SocialNetwork) =>
+  z
+    .string()
+    .trim()
+    .max(300, 'TOO_LONG')
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const link = normalizeSocialLink(network, v);
+      if (!link) ctx.addIssue({ code: 'custom', message: 'INVALID_LINK' });
+      return link;
+    });
+
+/** Saving the page's text and contacts. Empty fields are stored as nothing. */
+export const publicPageSchema = z.object({
+  version: z.number().int().min(1),
+  headline: optionalText(HEADLINE_MAX),
+  bio: optionalText(BIO_MAX),
+  whatsapp: z
+    .string()
+    .trim()
+    .max(30, 'INVALID_PHONE')
+    .transform((v, ctx) => {
+      if (!v) return null;
+      const phone = normalizeEgyptianMobile(v);
+      if (!phone) ctx.addIssue({ code: 'custom', message: 'INVALID_PHONE' });
+      return phone;
+    }),
+  links: z.object({
+    facebook: socialLink('facebook'),
+    youtube: socialLink('youtube'),
+    tiktok: socialLink('tiktok'),
+    telegram: socialLink('telegram'),
+  }),
+});
+export type PublicPageInput = z.input<typeof publicPageSchema>;
+
+/** The page as its teacher edits it. */
+export interface PublicPageSettings {
+  slug: string;
+  name: string;
+  headline: string | null;
+  bio: string | null;
+  /** E.164 (+2010…). */
+  whatsapp: string | null;
+  links: SocialLinks;
+  photoUrl: string | null;
+  version: number;
+  updatedAt: string | null;
+}
+
+/** Finds the picture type from its first bytes, not its name or declared type. */
+export function detectPhotoType(head: Uint8Array): PhotoType | null {
+  const at = (i: number) => head[i];
+  if (head.length >= 3 && at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'image/jpeg';
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (head.length >= 8 && png.every((b, i) => at(i) === b)) return 'image/png';
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/** wa.me address for a stored number (digits only, no plus). */
+export function whatsappUrl(e164: string): string {
+  return `https://wa.me/${e164.replace(/\D/g, '')}`;
+}

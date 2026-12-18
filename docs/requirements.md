@@ -931,6 +931,34 @@ Other endpoints:
 - A lesson being edited cannot be dragged, so clicks inside its panel are not taken as the start of a drag.
 - The audit log names the four new actions. The landing page announces "Publish on schedule" (D75).
 
+### 10.11 Implementation Notes (M1.4a: public page settings)
+
+M1.4 comes in two parts: **M1.4a** (done) lets the teacher fill in the page; **M1.4b** shows it at `/t/:slug`, server-rendered, with a page per course (course address by id), a WhatsApp "contact the teacher" button until purchases arrive in M2, and the landing-page announcement (D75).
+
+**Data (migration `0009_public_page`, module `public-page`)**
+- `workspace_profiles`: one row per workspace, made on the first save. Headline (up to 80 characters), bio (up to 600), photo key, WhatsApp number (E.164, Egyptian mobiles), Facebook, YouTube, TikTok and Telegram addresses, `version`. Row-level secured by workspace, with the Super Admin policy; a check repeats the length and number rules.
+- Empty fields are stored as nothing and are not shown on the page.
+
+**Rules**
+- Links are checked against each network's addresses (for example `facebook.com`, `fb.com`; `youtube.com`, `youtu.be`; `tiktok.com`; `t.me`) and stored cleaned: `https`, no `www.`. A bare site, another site or a link with a user name is refused with `INVALID_LINK`. Numbers typed with Arabic digits or spaces are accepted.
+- The photo is cropped square in the browser (drag and zoom, or arrow keys) and sent as a 512 px WebP, or JPEG where the browser cannot write WebP. The picked picture may be JPG, PNG or WebP up to 5 MB; the API accepts at most 1 MB and checks the type from the first bytes (`PHOTO_INVALID`, `PHOTO_TOO_LARGE`). Bodies up to 8 MB are read to the end before refusing, so the browser gets the error instead of a cut connection.
+- Pictures are kept by the `PhotoStorage` port, local disk for now (`<MEDIA_STORAGE_DIR>/public`), and served without a session at `/public/photos/:workspace/:file`. Every change gets a new address, so it is cached for a year (`immutable`); the old picture is deleted after the change is saved. The photo is not counted against the plan's storage.
+- Saving checks the page's `version` (409 `VERSION_CONFLICT`). A photo change also moves the version, and the screen follows it, so saving text after a photo works.
+- Needs `workspace.public_page.edit`. Changes are audited (`workspace.public_page.update`, `workspace.public_page.photo`).
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| GET · PUT | `/workspace/public-page` (`{ version, headline, bio, whatsapp, links }`) | `workspace.public_page.edit` |
+| PUT · DELETE | `/workspace/public-page/photo` (PUT body: the picture, `image/webp`, `image/jpeg` or `image/png`) | `workspace.public_page.edit` |
+| GET | `/public/photos/:workspaceId/:file` | public |
+
+**Screens**
+- "My public page" in the console navigation (`/w/:slug/public-page`): photo with crop, headline and bio with character counts, WhatsApp number and the four links, then Save. Beside it (below it on phones), a preview of the top of the page built from what is typed, and the page address.
+
+**Open question:** ratings on the public page need a decision first (see the M1.4 message of 2026-12-18): only students who bought or watched could rate, which needs M2 / M1.5.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1274,7 +1302,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
 | M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
-| M1.4 | Teacher public page `/t/:slug` (server-rendered) | Pending |
+| M1.4 | Teacher public page `/t/:slug` (server-rendered) | In progress: M1.4a settings done 2026-12-18 (see 10.11); M1.4b public pages next |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
 

@@ -1,0 +1,26 @@
+import { integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { timestamps } from '../../../database/columns.js';
+import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+
+// A teacher's public page (M1.4, section 6 "Public page"): what the teacher writes about
+// themselves, the photo and the contacts. One row per workspace, made on the first save.
+
+export const workspaceProfiles = pgTable('workspace_profiles', {
+  workspaceId: uuid()
+    .primaryKey()
+    .references(() => workspaces.id, { onDelete: 'restrict' }),
+  headline: text(),
+  bio: text(),
+  // Key of the photo in the photo storage; a new key on every change, so caches never go stale.
+  photoRef: text(),
+  // E.164 (+2010…).
+  whatsapp: text(),
+  facebookUrl: text(),
+  youtubeUrl: text(),
+  tiktokUrl: text(),
+  telegramUrl: text(),
+  version: integer().notNull().default(1),
+  ...timestamps,
+});
+
+export type WorkspaceProfileRow = typeof workspaceProfiles.$inferSelect;

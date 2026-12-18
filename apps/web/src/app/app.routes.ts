@@ -118,6 +118,14 @@ export const routes: Routes = [
           },
         ],
       },
+      {
+        path: 'public-page',
+        canActivate: [permissionGuard('workspace.public_page.edit')],
+        loadComponent: () =>
+          import('./features/public-page/public-page-settings.page').then(
+            (m) => m.PublicPageSettingsPage,
+          ),
+      },
       accountRoute,
     ],
   },

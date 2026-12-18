@@ -77,6 +77,9 @@ export const ERROR_CODES = [
   'UPLOAD_INCOMPLETE',
   'UPLOAD_OFFSET_MISMATCH',
   'UPLOAD_EXPIRED',
+  // Public page (M1.4): the photo is not a JPEG, PNG or WebP picture, or is too large.
+  'PHOTO_INVALID',
+  'PHOTO_TOO_LARGE',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -99,6 +102,8 @@ export const FIELD_ERROR_CODES = [
   'SLUG_RESERVED',
   'FILE_TYPE_NOT_ALLOWED',
   'FILE_TOO_LARGE',
+  // Not a link to the named social network (public page, M1.4).
+  'INVALID_LINK',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

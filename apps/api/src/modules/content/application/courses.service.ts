@@ -1,6 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   COURSE_LIMITS,
+  courseState,
+  MAX_SCHEDULE_DAYS,
+  type courseVersionSchema,
+  type lessonReleaseSchema,
+  type publishCourseSchema,
   type CourseDetail,
   type CourseList,
   type courseListQuerySchema,
@@ -31,6 +36,9 @@ type UpdateCourse = z.output<typeof updateCourseSchema>;
 type CreateLesson = z.output<typeof createLessonSchema>;
 type UpdateLesson = z.output<typeof updateLessonSchema>;
 type OutlineOrder = z.output<typeof outlineOrderSchema>;
+type PublishCourse = z.output<typeof publishCourseSchema>;
+type CourseVersion = z.output<typeof courseVersionSchema>;
+type LessonRelease = z.output<typeof lessonReleaseSchema>;
 
 /**
  * Courses and their outline in the acting workspace (M1.1). Permissions are checked by the
@@ -131,6 +139,119 @@ export class CoursesService {
       return released;
     });
     await this.media.removeBytes(refs);
+  }
+
+  // ---- Publishing (M1.3) ----
+
+  /**
+   * Publishes a draft now or at a set time, re-schedules a course that is not live yet, or brings
+   * an archived course back. A live course is not re-scheduled: that would hide it again.
+   */
+  async publish(id: string, input: PublishCourse): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      checkVersion(course.version, input.version);
+      const now = new Date();
+      const state = courseState(course, now);
+      if (state === 'PUBLISHED') throw statusConflict(state);
+      if ((await this.repo.countLessons(tx, id)) === 0) {
+        throw new AppError('COURSE_EMPTY', HttpStatus.CONFLICT);
+      }
+      const publishAt = scheduleTime(input.publishAt, now, 'publishAt');
+      const updated = await this.repo.updateCourse(tx, id, {
+        status: 'PUBLISHED',
+        publishAt,
+        version: course.version + 1,
+      });
+      await this.audit.record(tx, {
+        action: 'content.course.publish',
+        entityType: 'course',
+        entityId: id,
+        before: { status: course.status, publishAt: course.publishAt?.toISOString() ?? null },
+        after: { status: 'PUBLISHED', publishAt: publishAt.toISOString() },
+      });
+      return this.detail(tx, updated);
+    });
+  }
+
+  /** Back to draft: students no longer see it. (From M2, a course someone bought is archived.) */
+  async unpublish(id: string, input: CourseVersion): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      checkVersion(course.version, input.version);
+      if (course.status !== 'PUBLISHED') throw statusConflict(courseState(course));
+      const updated = await this.repo.updateCourse(tx, id, {
+        status: 'DRAFT',
+        publishAt: null,
+        version: course.version + 1,
+      });
+      await this.audit.record(tx, {
+        action: 'content.course.unpublish',
+        entityType: 'course',
+        entityId: id,
+        before: { status: course.status, publishAt: course.publishAt?.toISOString() ?? null },
+        after: { status: 'DRAFT' },
+      });
+      return this.detail(tx, updated);
+    });
+  }
+
+  /** Closes a live course to new buyers; those who have it keep it. */
+  async archive(id: string, input: CourseVersion): Promise<CourseDetail> {
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      checkVersion(course.version, input.version);
+      const state = courseState(course);
+      if (state !== 'PUBLISHED') throw statusConflict(state);
+      const updated = await this.repo.updateCourse(tx, id, {
+        status: 'ARCHIVED',
+        version: course.version + 1,
+      });
+      await this.audit.record(tx, {
+        action: 'content.course.archive',
+        entityType: 'course',
+        entityId: id,
+        before: { status: course.status },
+        after: { status: 'ARCHIVED' },
+      });
+      return this.detail(tx, updated);
+    });
+  }
+
+  /** When a lesson shows to students, and whether it is a free preview. */
+  async releaseLesson(lessonId: string, input: LessonRelease): Promise<LessonOutline> {
+    return this.database.transaction(async (tx) => {
+      const { course, lesson } = await this.lockedLesson(tx, lessonId);
+      checkVersion(lesson.version, input.version);
+      const releaseAt =
+        input.visibility === 'SCHEDULED'
+          ? scheduleTime(input.releaseAt, new Date(), 'releaseAt', true)
+          : null;
+      const updated = await this.repo.updateLesson(tx, lessonId, {
+        visibility: input.visibility,
+        releaseAt,
+        isFreePreview: input.isFreePreview,
+        version: lesson.version + 1,
+      });
+      await this.repo.touchCourse(tx, course.id);
+      await this.audit.record(tx, {
+        action: 'content.lesson.release',
+        entityType: 'lesson',
+        entityId: lessonId,
+        before: {
+          visibility: lesson.visibility,
+          releaseAt: lesson.releaseAt?.toISOString() ?? null,
+          isFreePreview: lesson.isFreePreview,
+        },
+        after: {
+          visibility: updated.visibility,
+          releaseAt: updated.releaseAt?.toISOString() ?? null,
+          isFreePreview: updated.isFreePreview,
+        },
+      });
+      const media = await this.media.forLessons(tx, [lessonId]);
+      return toLesson(updated, media.get(lessonId) ?? []);
+    });
   }
 
   // ---- Units ----
@@ -327,6 +448,26 @@ function checkVersion(current: number, given: number): void {
   }
 }
 
+/**
+ * The time something goes live. Absent or past means now (a course); a lesson keeps a past time
+ * as given (it simply shows already). Never more than MAX_SCHEDULE_DAYS ahead.
+ */
+function scheduleTime(given: string | undefined, now: Date, field: string, keepPast = false): Date {
+  const at = given ? new Date(given) : now;
+  if (at.getTime() > now.getTime() + MAX_SCHEDULE_DAYS * 86_400_000) {
+    throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+      errors: [{ field, code: 'TOO_LATE' }],
+    });
+  }
+  return at < now && !keepPast ? now : at;
+}
+
+function statusConflict(currentState: string): AppError {
+  return new AppError('COURSE_STATUS_CONFLICT', HttpStatus.CONFLICT, {
+    extensions: { currentState },
+  });
+}
+
 function notFound(code: 'COURSE_NOT_FOUND' | 'UNIT_NOT_FOUND' | 'LESSON_NOT_FOUND'): AppError {
   return new AppError(code, HttpStatus.NOT_FOUND);
 }
@@ -347,6 +488,7 @@ function toSummary(c: CourseRow, counts: { units: number; lessons: number }): Co
     title: c.title,
     kind: c.kind,
     status: c.status,
+    publishAt: c.publishAt?.toISOString() ?? null,
     gradeLevelId: c.gradeLevelId,
     subjectId: c.subjectId,
     unitCount: counts.units,
@@ -363,6 +505,9 @@ function toLesson(l: LessonRow, media: MediaSummary[]): LessonOutline {
     unitId: l.unitId,
     title: l.title,
     description: l.description,
+    visibility: l.visibility,
+    releaseAt: l.releaseAt?.toISOString() ?? null,
+    isFreePreview: l.isFreePreview,
     version: l.version,
     media,
   };

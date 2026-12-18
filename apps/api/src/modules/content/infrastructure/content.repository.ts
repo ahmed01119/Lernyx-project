@@ -80,7 +80,17 @@ export class ContentRepository {
     tx: Tx,
     id: string,
     data: Partial<
-      Pick<CourseRow, 'kind' | 'title' | 'description' | 'gradeLevelId' | 'subjectId' | 'version'>
+      Pick<
+        CourseRow,
+        | 'kind'
+        | 'title'
+        | 'description'
+        | 'gradeLevelId'
+        | 'subjectId'
+        | 'status'
+        | 'publishAt'
+        | 'version'
+      >
     >,
   ): Promise<CourseRow> {
     const [row] = await tx.update(courses).set(data).where(eq(courses.id, id)).returning();
@@ -228,7 +238,12 @@ export class ContentRepository {
   async updateLesson(
     tx: Tx,
     id: string,
-    data: Partial<Pick<LessonRow, 'title' | 'description' | 'version'>>,
+    data: Partial<
+      Pick<
+        LessonRow,
+        'title' | 'description' | 'visibility' | 'releaseAt' | 'isFreePreview' | 'version'
+      >
+    >,
   ): Promise<LessonRow> {
     const [row] = await tx.update(lessons).set(data).where(eq(lessons.id, id)).returning();
     return row;

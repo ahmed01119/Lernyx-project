@@ -1,15 +1,16 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
-// Content (section 8.2, M1, D77): course → unit → lesson. Step M1.1 holds the structure; media,
-// publishing and progress add their columns and tables in later steps.
+// Content (section 8.2, M1, D77): course → unit → lesson. M1.1 holds the structure, M1.2 media,
+// M1.3 publishing (when a course goes live, when each lesson shows, free previews).
 
 export const courseKind = pgEnum('course_kind', ['REGULAR', 'REVISION']);
 export const courseStatus = pgEnum('course_status', ['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+export const lessonVisibility = pgEnum('lesson_visibility', ['WITH_COURSE', 'SCHEDULED', 'HIDDEN']);
 
 /** A course of one workspace. Removed courses are kept (`deleted_at`) for the audit trail. */
 export const courses = pgTable(
@@ -19,6 +20,8 @@ export const courses = pgTable(
     workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
     kind: courseKind().notNull().default('REGULAR'),
     status: courseStatus().notNull().default('DRAFT'),
+    // When it goes (or went) live. Set on publishing; a future time means "scheduled".
+    publishAt: timestamptz(),
     title: text().notNull(),
     description: text(),
     gradeLevelId: uuid()
@@ -43,6 +46,7 @@ export const courses = pgTable(
     index().on(t.gradeLevelId),
     index().on(t.subjectId),
     index().on(t.createdByUserId),
+    check('courses_publish_at', sql`(${t.status} = 'DRAFT') = (${t.publishAt} is null)`),
   ],
 );
 
@@ -77,10 +81,23 @@ export const lessons = pgTable(
     title: text().notNull(),
     description: text(),
     position: integer().notNull(),
+    // Shown with the course, from `release_at`, or not yet (M1.3).
+    visibility: lessonVisibility().notNull().default('WITH_COURSE'),
+    releaseAt: timestamptz(),
+    // Anyone may watch it before buying.
+    isFreePreview: boolean().notNull().default(false),
     version: integer().notNull().default(1),
     ...timestamps,
   },
-  (t) => [index().on(t.unitId, t.position), index().on(t.courseId), index().on(t.workspaceId)],
+  (t) => [
+    index().on(t.unitId, t.position),
+    index().on(t.courseId),
+    index().on(t.workspaceId),
+    check(
+      'lessons_release_at',
+      sql`(${t.visibility} = 'SCHEDULED') = (${t.releaseAt} is not null)`,
+    ),
+  ],
 );
 
 export type CourseRow = typeof courses.$inferSelect;

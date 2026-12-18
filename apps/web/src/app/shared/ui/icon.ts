@@ -35,6 +35,10 @@ const PATHS = {
   play: 'M7 4.5v15l12-7.5z',
   close: 'M6 6l12 12M18 6 6 18',
   'external-link': 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
+  'eye-off':
+    'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c5 0 9 5 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C4.3 8 2.7 10.4 2 12c1 2 5 7 10 7 1.8 0 3.4-.6 4.8-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2',
 } as const;
 
 export type IconName = keyof typeof PATHS;

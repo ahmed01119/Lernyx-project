@@ -24,7 +24,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "test:integration": "vitest run --config ./vitest.config.integration.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "nest build && node dist/database/migrate.js",
+    "db:migrate": "tsc -p tsconfig.build.json --outDir dist-cli && node dist-cli/database/migrate.js",
     "admin:create": "tsc -p tsconfig.build.json --outDir dist-cli && node dist-cli/cli/admin-create.js"
   },
   "dependencies": {

@@ -1,14 +1,23 @@
 import { z } from 'zod';
 import type { MediaSummary } from './media.schemas.js';
 
-// Content contracts (M1): courses, units and lessons (D77). Step M1.1 covers the structure only;
-// media, publishing and watching add their fields in later steps.
+// Content contracts (M1): courses, units and lessons (D77). M1.1 structure, M1.2 media,
+// M1.3 publishing; watching adds its fields in M1.5.
 
 export const COURSE_KINDS = ['REGULAR', 'REVISION'] as const;
 export type CourseKind = (typeof COURSE_KINDS)[number];
 
 export const COURSE_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
 export type CourseStatus = (typeof COURSE_STATUSES)[number];
+
+/** What the console shows: a published course whose time has not come is "scheduled". */
+export type CourseState = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
+
+export const LESSON_VISIBILITIES = ['WITH_COURSE', 'SCHEDULED', 'HIDDEN'] as const;
+export type LessonVisibility = (typeof LESSON_VISIBILITIES)[number];
+
+/** How far ahead a course or lesson may be scheduled. */
+export const MAX_SCHEDULE_DAYS = 365;
 
 /** Upper bounds that keep one course's outline small enough to load and reorder in one go. */
 export const COURSE_LIMITS = {
@@ -46,6 +55,33 @@ export const courseListQuerySchema = z.object({
 
 export const unitSchema = z.object({ title });
 
+const when = z.iso.datetime({ offset: true, error: 'INVALID' });
+
+/**
+ * Publish now (no `publishAt`, or a time already past) or at a set time (M1.3). Also re-schedules
+ * a course that is not live yet, and brings an archived course back.
+ */
+export const publishCourseSchema = z.object({
+  version: z.number().int().min(1),
+  publishAt: when.optional(),
+});
+
+/** Back to draft, or archived (closed to new buyers). */
+export const courseVersionSchema = z.object({ version: z.number().int().min(1) });
+
+/** When a lesson shows to students, and whether anyone may watch it before buying. */
+export const lessonReleaseSchema = z
+  .object({
+    version: z.number().int().min(1),
+    visibility: z.enum(LESSON_VISIBILITIES, 'INVALID'),
+    releaseAt: when.optional(),
+    isFreePreview: z.boolean(),
+  })
+  .refine((v) => (v.visibility === 'SCHEDULED') === (v.releaseAt !== undefined), {
+    path: ['releaseAt'],
+    message: 'REQUIRED',
+  });
+
 export const createLessonSchema = z.object({
   unitId: id,
   title,
@@ -79,6 +115,8 @@ export interface CourseSummary {
   title: string;
   kind: CourseKind;
   status: CourseStatus;
+  /** When it goes (or went) live; null for a draft. */
+  publishAt: string | null;
   gradeLevelId: string;
   subjectId: string;
   unitCount: number;
@@ -93,6 +131,10 @@ export interface LessonOutline {
   unitId: string;
   title: string;
   description: string | null;
+  visibility: LessonVisibility;
+  /** Set when `visibility` is SCHEDULED. */
+  releaseAt: string | null;
+  isFreePreview: boolean;
   version: number;
   /** Videos and files, in order (M1.2). */
   media: MediaSummary[];
@@ -112,4 +154,33 @@ export interface CourseDetail extends CourseSummary {
 export interface CourseList {
   items: CourseSummary[];
   nextCursor: string | null;
+}
+
+// ---- Publishing rules (M1.3), shared by the API and the apps ----
+
+export function courseState(
+  course: { status: CourseStatus; publishAt: string | Date | null },
+  now: Date = new Date(),
+): CourseState {
+  if (course.status !== 'PUBLISHED') return course.status;
+  return course.publishAt && new Date(course.publishAt) > now ? 'SCHEDULED' : 'PUBLISHED';
+}
+
+/**
+ * Whether students see a lesson: its course is live (published and its time has come; archived
+ * courses stay open to those who bought them) and the lesson itself is not hidden or still waiting.
+ * Staff of the workspace see every lesson.
+ */
+export function isLessonReleased(
+  course: { status: CourseStatus; publishAt: string | Date | null },
+  lesson: { visibility: LessonVisibility; releaseAt: string | Date | null },
+  now: Date = new Date(),
+): boolean {
+  const state = courseState(course, now);
+  if (state !== 'PUBLISHED' && state !== 'ARCHIVED') return false;
+  if (lesson.visibility === 'HIDDEN') return false;
+  if (lesson.visibility === 'SCHEDULED') {
+    return !!lesson.releaseAt && new Date(lesson.releaseAt) <= now;
+  }
+  return true;
 }

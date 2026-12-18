@@ -348,6 +348,122 @@ describe('content: courses', () => {
     await http.delete(`/api/v1/workspace/courses/${course.id}`).set(viewer).expect(403);
   });
 
+  // ---- Publishing (M1.3) ----
+
+  it('publishes now or later, refuses an empty course, and moves between states', async () => {
+    const { headers } = await teacherWorkspace();
+    const empty = await createCourse(headers, 'Empty course');
+    const refused = await http
+      .post(`/api/v1/workspace/courses/${empty.id}/publish`)
+      .set(headers)
+      .send({ version: empty.version })
+      .expect(409);
+    expect(refused.body.code).toBe('COURSE_EMPTY');
+
+    const { course, lessonId } = await lessonIn(headers);
+    const base = `/api/v1/workspace/courses/${course.id}`;
+    const later = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const scheduled = (
+      await http
+        .post(`${base}/publish`)
+        .set(headers)
+        .send({ version: 1, publishAt: later })
+        .expect(200)
+    ).body.data as CourseDetail;
+    expect(scheduled).toMatchObject({ status: 'PUBLISHED', version: 2 });
+    expect(Date.parse(scheduled.publishAt!)).toBe(Date.parse(later));
+
+    // Not live yet: it can be moved to now; once live it cannot be "published" again.
+    const live = (await http.post(`${base}/publish`).set(headers).send({ version: 2 }).expect(200))
+      .body.data as CourseDetail;
+    expect(Date.parse(live.publishAt!)).toBeLessThanOrEqual(Date.now());
+    const again = await http.post(`${base}/publish`).set(headers).send({ version: 3 }).expect(409);
+    expect(again.body).toMatchObject({ code: 'COURSE_STATUS_CONFLICT', currentState: 'PUBLISHED' });
+
+    const tooFar = new Date(Date.now() + 400 * 86_400_000).toISOString();
+    await http.post(`${base}/unpublish`).set(headers).send({ version: 3 }).expect(200);
+    const far = await http
+      .post(`${base}/publish`)
+      .set(headers)
+      .send({ version: 4, publishAt: tooFar })
+      .expect(400);
+    expect(far.body.errors).toContainEqual({ field: 'publishAt', code: 'TOO_LATE' });
+
+    await http.post(`${base}/publish`).set(headers).send({ version: 4 }).expect(200);
+    const archived = (
+      await http.post(`${base}/archive`).set(headers).send({ version: 5 }).expect(200)
+    ).body.data as CourseDetail;
+    expect(archived.status).toBe('ARCHIVED');
+    // An old version is refused like any other edit.
+    await http.post(`${base}/unpublish`).set(headers).send({ version: 5 }).expect(409);
+
+    // A lesson: scheduled, then hidden, and a free preview.
+    const lessonUrl = `/api/v1/workspace/lessons/${lessonId}/release`;
+    const missing = await http
+      .put(lessonUrl)
+      .set(headers)
+      .send({ version: 1, visibility: 'SCHEDULED', isFreePreview: false })
+      .expect(400);
+    expect(missing.body.errors).toContainEqual({ field: 'releaseAt', code: 'REQUIRED' });
+    const lesson = (
+      await http
+        .put(lessonUrl)
+        .set(headers)
+        .send({ version: 1, visibility: 'SCHEDULED', releaseAt: later, isFreePreview: true })
+        .expect(200)
+    ).body.data;
+    expect(lesson).toMatchObject({ visibility: 'SCHEDULED', isFreePreview: true, version: 2 });
+    const hidden = (
+      await http
+        .put(lessonUrl)
+        .set(headers)
+        .send({ version: 2, visibility: 'HIDDEN', isFreePreview: false })
+        .expect(200)
+    ).body.data;
+    expect(hidden).toMatchObject({ visibility: 'HIDDEN', releaseAt: null });
+
+    const audit = await owner.pool.query(
+      `select action from audit_logs where entity_id = any($1) and action like 'content.%' order by occurred_at, id`,
+      [[course.id, lessonId]],
+    );
+    expect(audit.rows.map((r: { action: string }) => r.action)).toEqual([
+      'content.course.create',
+      'content.course.publish',
+      'content.course.publish',
+      'content.course.unpublish',
+      'content.course.publish',
+      'content.course.archive',
+      'content.lesson.release',
+      'content.lesson.release',
+    ]);
+  });
+
+  it('needs the publish permission to publish', async () => {
+    const { headers, workspaceId } = await teacherWorkspace();
+    const { course } = await lessonIn(headers);
+    const assistant = await signUp('STUDENT');
+    await http
+      .post('/api/v1/workspace/invitations')
+      .set(headers)
+      .send({
+        email: assistant.email,
+        roleIds: [],
+        extraPermissions: ['content.course.view', 'content.course.edit'],
+      })
+      .expect(201);
+    const invitations = await http.get('/api/v1/me/invitations').set(as(assistant.token));
+    await http
+      .post(`/api/v1/me/invitations/${(invitations.body.data as { id: string }[])[0].id}/accept`)
+      .set(as(assistant.token))
+      .expect(200);
+    const denied = await http
+      .post(`/api/v1/workspace/courses/${course.id}/publish`)
+      .set(as(assistant.token, workspaceId))
+      .send({ version: 1 })
+      .expect(403);
+    expect(denied.body).toMatchObject({ missing: ['content.lesson.publish'] });
+  });
+
   // ---- Lesson media (M1.2) ----
 
   const pdf = (size: number) => {

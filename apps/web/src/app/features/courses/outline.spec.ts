@@ -7,6 +7,9 @@ const lesson = (id: string, unitId: string) => ({
   title: id,
   description: null,
   version: 1,
+  visibility: 'WITH_COURSE' as const,
+  releaseAt: null,
+  isFreePreview: false,
   media: [],
 });
 

@@ -13,6 +13,9 @@ import {
 } from '@nestjs/common';
 import {
   courseListQuerySchema,
+  courseVersionSchema,
+  lessonReleaseSchema,
+  publishCourseSchema,
   createCourseSchema,
   createLessonSchema,
   outlineOrderSchema,
@@ -90,6 +93,49 @@ export class CoursesController {
     @Body({ schema: outlineOrderSchema }) body: z.output<typeof outlineOrderSchema>,
   ): Promise<{ data: CourseDetail }> {
     return { data: await this.courses.reorder(id, body) };
+  }
+
+  // ---- Publishing (M1.3): `content.lesson.publish` ----
+
+  /** Now or at `publishAt`. Going live is selling, so it needs a plan in force (D26). */
+  @Post('courses/:id/publish')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('content.lesson.publish')
+  @RequireActivePlan()
+  async publish(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: publishCourseSchema }) body: z.output<typeof publishCourseSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.publish(id, body) };
+  }
+
+  @Post('courses/:id/unpublish')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('content.lesson.publish')
+  async unpublish(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: courseVersionSchema }) body: z.output<typeof courseVersionSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.unpublish(id, body) };
+  }
+
+  @Post('courses/:id/archive')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('content.lesson.publish')
+  async archive(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: courseVersionSchema }) body: z.output<typeof courseVersionSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.archive(id, body) };
+  }
+
+  @Put('lessons/:id/release')
+  @RequirePermission('content.lesson.publish')
+  async releaseLesson(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: lessonReleaseSchema }) body: z.output<typeof lessonReleaseSchema>,
+  ): Promise<{ data: LessonOutline }> {
+    return { data: await this.courses.releaseLesson(id, body) };
   }
 
   // ---- Units ----

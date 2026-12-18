@@ -19,6 +19,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { CourseDetail, LessonOutline, MediaSummary, UnitOutline } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxDurationPipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
@@ -30,8 +31,10 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CourseChips } from './course-chips';
 import { CourseForm } from './course-form';
+import { CoursePublish } from './course-publish';
 import { CoursesApi, type CourseFields } from './courses.api';
 import { LessonMedia } from './lesson-media';
+import { LessonRelease } from './lesson-release';
 import { moveLesson, moveUnit, sameOrder } from './outline';
 import { UploadQueue } from './upload-queue';
 
@@ -72,7 +75,9 @@ const STALE = new Set([
     SkeletonRows,
     CourseChips,
     CourseForm,
+    CoursePublish,
     LessonMedia,
+    LessonRelease,
   ],
   template: `
     <div class="mx-auto flex max-w-[960px] flex-col gap-5">
@@ -177,6 +182,13 @@ const STALE = new Set([
             />
           </section>
         }
+
+        <app-course-publish
+          [course]="c"
+          [canPublish]="canPublish"
+          (changed)="course.set($event)"
+          (stale)="refresh()"
+        />
 
         <!-- Outline -->
         <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
@@ -380,7 +392,12 @@ const STALE = new Set([
                     let firstLesson = $first;
                     let lastLesson = $last
                   ) {
-                    <li cdkDrag [cdkDragData]="lesson" class="rounded-row bg-card">
+                    <li
+                      cdkDrag
+                      [cdkDragData]="lesson"
+                      [cdkDragDisabled]="editingLesson() === lesson.id"
+                      class="rounded-row bg-card"
+                    >
                       <div *cdkDragPlaceholder class="h-11 rounded-row bg-track"></div>
                       @if (editingLesson() === lesson.id) {
                         <div class="flex flex-col gap-2 p-3">
@@ -430,6 +447,13 @@ const STALE = new Set([
                             [canUpload]="canUpload"
                             (mediaChange)="setLessonMedia(lesson.id, $event)"
                           />
+                          @if (canPublish) {
+                            <app-lesson-release
+                              [lesson]="lesson"
+                              (released)="replaceLesson($event)"
+                              (stale)="refresh()"
+                            />
+                          }
                         </div>
                       } @else {
                         <div class="flex items-center gap-2 py-1.5 ps-2 pe-1.5">
@@ -455,6 +479,37 @@ const STALE = new Set([
                               >
                             }
                           </span>
+                          @if (lesson.isFreePreview) {
+                            <span
+                              class="flex flex-none items-center gap-1 rounded-full bg-positive-soft px-2 py-0.5 text-tag font-medium text-positive"
+                            >
+                              <app-icon name="unlock" [size]="12" /><span class="max-sm:sr-only">{{
+                                'courses.release.chip.free' | transloco
+                              }}</span>
+                            </span>
+                          }
+                          @if (lesson.visibility === 'HIDDEN') {
+                            <span
+                              class="flex flex-none items-center gap-1 rounded-full bg-row px-2 py-0.5 text-tag font-medium text-muted"
+                            >
+                              <app-icon name="eye-off" [size]="12" /><span class="max-sm:sr-only">{{
+                                'courses.release.chip.hidden' | transloco
+                              }}</span>
+                            </span>
+                          } @else if (waiting(lesson)) {
+                            <span
+                              class="num flex flex-none items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
+                              [title]="lesson.releaseAt | lxDate: when"
+                            >
+                              <app-icon name="calendar" [size]="12" /><span
+                                class="max-sm:sr-only"
+                                >{{
+                                  'courses.release.chip.on'
+                                    | transloco: { date: (lesson.releaseAt | lxDate: shortWhen) }
+                                }}</span
+                              >
+                            </span>
+                          }
                           @if (mediaStats(lesson); as m) {
                             <span
                               class="num hidden flex-none items-center gap-3 text-tag text-muted sm:flex"
@@ -675,6 +730,13 @@ export class CourseEditorPage implements OnInit {
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canDelete = this.workspace.can('content.course.delete');
   protected readonly canUpload = this.workspace.can('content.media.upload');
+  protected readonly canPublish = this.workspace.can('content.lesson.publish');
+  protected readonly when = CAIRO_DATE_TIME;
+  protected readonly shortWhen: Intl.DateTimeFormatOptions = {
+    timeZone: CAIRO_DATE_TIME.timeZone,
+    day: 'numeric',
+    month: 'short',
+  };
   private readonly queue = inject(UploadQueue);
 
   protected readonly course = signal<CourseDetail | null>(null);
@@ -719,6 +781,29 @@ export class CourseEditorPage implements OnInit {
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  /** A lesson set to its own time that has not come yet. */
+  protected waiting(lesson: LessonOutline): boolean {
+    return (
+      lesson.visibility === 'SCHEDULED' &&
+      !!lesson.releaseAt &&
+      Date.parse(lesson.releaseAt) > Date.now()
+    );
+  }
+
+  protected replaceLesson(updated: LessonOutline): void {
+    this.course.update((c) =>
+      c
+        ? {
+            ...c,
+            units: c.units.map((u) => ({
+              ...u,
+              lessons: u.lessons.map((l) => (l.id === updated.id ? updated : l)),
+            })),
+          }
+        : c,
+    );
   }
 
   /** Small summary next to a lesson's name; null when there is nothing to show. */
@@ -846,17 +931,7 @@ export class CourseEditorPage implements OnInit {
         title,
         description,
       });
-      this.course.update((c) =>
-        c
-          ? {
-              ...c,
-              units: c.units.map((u) => ({
-                ...u,
-                lessons: u.lessons.map((l) => (l.id === updated.id ? updated : l)),
-              })),
-            }
-          : c,
-      );
+      this.replaceLesson(updated);
       this.editingLesson.set(null);
     });
   }
@@ -922,7 +997,7 @@ export class CourseEditorPage implements OnInit {
   }
 
   /** Reloads the course without the loading skeleton. */
-  private async refresh(): Promise<void> {
+  protected async refresh(): Promise<void> {
     try {
       this.course.set(await this.api.get(this.courseId()));
     } catch {

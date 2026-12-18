@@ -57,6 +57,13 @@
       "when": 1797531091968,
       "tag": "0007_media",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797613018696,
+      "tag": "0008_publishing",
+      "breakpoints": true
     }
   ]
 }

@@ -65,6 +65,8 @@ export const ERROR_CODES = [
   // The item changed since the client read it (section 9.5): reload, then retry.
   'VERSION_CONFLICT',
   'OUTLINE_CHANGED',
+  'COURSE_EMPTY',
+  'COURSE_STATUS_CONFLICT',
   // Lesson media (M1.2)
   'MEDIA_NOT_FOUND',
   'MEDIA_NOT_READY',

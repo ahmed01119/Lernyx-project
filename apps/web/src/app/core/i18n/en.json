@@ -212,7 +212,8 @@
     "status": {
       "DRAFT": "Draft",
       "PUBLISHED": "Published",
-      "ARCHIVED": "Archived"
+      "ARCHIVED": "Archived",
+      "SCHEDULED": "Scheduled"
     },
     "kind": {
       "REGULAR": "Regular course",
@@ -227,6 +228,57 @@
       "choose": "Choose",
       "description": "Course description",
       "descriptionHint": "What students will learn, and what they need before starting."
+    },
+    "bareLessons": {
+      "one": "1 lesson has no video or file yet and will look empty to students.",
+      "other": "{{n}} lessons have no video or file yet and will look empty to students."
+    },
+    "publish": {
+      "title": "Publishing",
+      "state": {
+        "DRAFT": "Draft: students can’t see it until you publish.",
+        "ARCHIVED": "Archived: hidden from new students, still open to those who have it."
+      },
+      "scheduledAt": "Goes live {{date}}, Egypt time.",
+      "liveSince": "Live since {{date}}.",
+      "now": "Publish now",
+      "later": "Publish later",
+      "move": "Change time",
+      "cancelSchedule": "Cancel schedule",
+      "toDraft": "Back to draft",
+      "archive": "Archive",
+      "restore": "Publish again",
+      "empty": "Add at least one lesson before publishing.",
+      "when": "Publish on",
+      "cairoHint": "Egypt time.",
+      "confirmSchedule": "Set time",
+      "pastTime": "Pick a time that hasn’t passed yet.",
+      "tooLate": "That’s more than a year away. Pick a closer time.",
+      "confirm": {
+        "unpublish": "The course goes back to draft and disappears for students until you publish it again.",
+        "archive": "New students won’t see the course; those who have it keep it. You can publish it again any time."
+      }
+    },
+    "release": {
+      "title": "When students see this lesson",
+      "visibility": {
+        "WITH_COURSE": "With the course",
+        "SCHEDULED": "At a time",
+        "HIDDEN": "Hidden"
+      },
+      "when": "Shows on",
+      "hint": {
+        "WITH_COURSE": "Shows when the course is published.",
+        "HIDDEN": "Students won’t see it until you change this."
+      },
+      "free": "Free lesson",
+      "freeHint": "Any student can watch it before buying the course.",
+      "save": "Save visibility",
+      "chip": {
+        "free": "Free",
+        "hidden": "Hidden",
+        "on": "Shows {{date}}"
+      }
     }
   },
   "media": {
@@ -636,7 +688,11 @@
         "workspace_member_update_access": "Changed an assistant's access",
         "workspace_role_create": "Created a role",
         "workspace_role_update": "Edited a role",
-        "workspace_role_delete": "Deleted a role"
+        "workspace_role_delete": "Deleted a role",
+        "content_course_publish": "Published or scheduled a course",
+        "content_course_unpublish": "Moved a course back to draft",
+        "content_course_archive": "Archived a course",
+        "content_lesson_release": "Changed when a lesson shows"
       }
     }
   },
@@ -696,7 +752,9 @@
     "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again.",
     "WORKSPACE_STATUS_CONFLICT": "The workspace status changed before this action. This is its status now.",
     "PLAN_NOT_FOUND": "The plan was not found.",
-    "TAXONOMY_ITEM_NOT_FOUND": "The item was not found."
+    "TAXONOMY_ITEM_NOT_FOUND": "The item was not found.",
+    "COURSE_EMPTY": "Add at least one lesson before publishing the course.",
+    "COURSE_STATUS_CONFLICT": "The course’s state changed elsewhere. The page now shows the current state."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -715,7 +773,8 @@
     "FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
     "FILE_TOO_LARGE": "The file is larger than allowed.",
     "CODE_TAKEN": "This code is already in use.",
-    "YEAR_TAKEN": "This year already exists."
+    "YEAR_TAKEN": "This year already exists.",
+    "TOO_LATE": "More than a year away."
   },
   "landing": {
     "nav": {
@@ -762,6 +821,10 @@
       "media": {
         "title": "Videos and PDF files",
         "body": "Upload the lesson video and study files, even on a weak connection: an interrupted upload continues where it stopped. Every file is checked before it appears, and you see how much storage your plan has left."
+      },
+      "publishing": {
+        "title": "Publish on schedule",
+        "body": "Publish a course now or set a time in Egypt’s clock, choose when each lesson shows, or make one free so students can try before they buy."
       }
     },
     "steps": {

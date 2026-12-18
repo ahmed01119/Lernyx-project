@@ -1,6 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { CourseDetail, CourseKind, CourseList, LessonOutline, UnitOutline } from '@edu/shared';
+import type {
+  CourseDetail,
+  CourseKind,
+  CourseList,
+  LessonOutline,
+  LessonVisibility,
+  UnitOutline,
+} from '@edu/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -93,6 +100,43 @@ export class CoursesApi {
 
   removeLesson(lessonId: string): Promise<CourseDetail> {
     return this.data(this.http.delete<{ data: CourseDetail }>(`${this.base}/lessons/${lessonId}`));
+  }
+
+  // ---- Publishing (M1.3) ----
+
+  /** Now, or at `publishAt` (an ISO instant). */
+  publish(id: string, version: number, publishAt?: string): Promise<CourseDetail> {
+    return this.data(
+      this.http.post<{ data: CourseDetail }>(`${this.base}/courses/${id}/publish`, {
+        version,
+        ...(publishAt ? { publishAt } : {}),
+      }),
+    );
+  }
+
+  unpublish(id: string, version: number): Promise<CourseDetail> {
+    return this.data(
+      this.http.post<{ data: CourseDetail }>(`${this.base}/courses/${id}/unpublish`, { version }),
+    );
+  }
+
+  archive(id: string, version: number): Promise<CourseDetail> {
+    return this.data(
+      this.http.post<{ data: CourseDetail }>(`${this.base}/courses/${id}/archive`, { version }),
+    );
+  }
+
+  releaseLesson(
+    lessonId: string,
+    version: number,
+    release: { visibility: LessonVisibility; releaseAt?: string; isFreePreview: boolean },
+  ): Promise<LessonOutline> {
+    return this.data(
+      this.http.put<{ data: LessonOutline }>(`${this.base}/lessons/${lessonId}/release`, {
+        ...release,
+        version,
+      }),
+    );
   }
 
   private async data<T>(request: Observable<{ data: T }>): Promise<T> {

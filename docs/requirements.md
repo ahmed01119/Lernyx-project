@@ -835,7 +835,7 @@ Other endpoints:
 ### 10.8 Implementation Notes (M1.1: course structure)
 
 **Data (migration `0006_content`)**
-- `courses`: kind (`REGULAR`, `REVISION`, C2), status (`DRAFT`, `PUBLISHED`, `ARCHIVED`; publishing arrives in M1.3), title, description, grade, subject, `version`, `created_by_user_id`, `deleted_at`.
+- `courses`: kind (`REGULAR`, `REVISION`, C2), status (`DRAFT`, `PUBLISHED`, `ARCHIVED`; publishing in M1.3, see 10.10), title, description, grade, subject, `version`, `created_by_user_id`, `deleted_at`.
 - `course_units` and `lessons` keep their order in `position`. A lesson also stores `course_id`, for course-wide queries.
 - All three tables are row-level secured by workspace, with the Super Admin policy. Students and public pages get their own policies in M1.3–M1.5.
 - A removed course is kept (`deleted_at`, audited). Units and lessons are deleted for real for now: nothing refers to them yet. Once watching starts (M1.5), removing a watched lesson will be revisited.
@@ -900,6 +900,36 @@ Other endpoints:
 - Each lesson row shows its total video length, its number of PDF files, refused files, and an upload in progress.
 - Uploads continue while the teacher moves around the console, and the browser warns before the tab is closed during one.
 - The landing page announces "Videos and PDF files" (D75).
+
+### 10.10 Implementation Notes (M1.3: publishing and free previews)
+
+**Data (migration `0008_publishing`)**
+- `courses.publish_at`: when a published course goes live. A check keeps it empty exactly while the course is a draft. A published course whose time is still ahead shows as **scheduled**; nothing runs at that time, because the state is worked out whenever the course is read (`courseState` in `@edu/shared`).
+- `lessons.visibility` (`WITH_COURSE`, `SCHEDULED`, `HIDDEN`; default `WITH_COURSE`), `lessons.release_at` (set exactly when the lesson is `SCHEDULED`), `lessons.is_free_preview`. `isLessonReleased` in `@edu/shared` says whether a lesson shows: with the course, once its own time has passed, or never while hidden. An archived course still counts as released for those who have it.
+- Times are stored in UTC and typed and shown on Egypt's clock (`Africa/Cairo`, summer time included), wherever the teacher's device is set.
+
+**Rules**
+- Publish now, or at a time up to 365 days ahead (`MAX_SCHEDULE_DAYS`). A time already passed means now; further than a year answers `VALIDATION_FAILED` with `publishAt: TOO_LATE`.
+- A course needs at least one lesson to be published (409 `COURSE_EMPTY`). Lessons without a ready video or file are only a warning on the screen.
+- Moves: draft → published or scheduled; scheduled → publish now, a new time, or back to draft; published → back to draft or archived; archived → published again. Any other move answers 409 `COURSE_STATUS_CONFLICT` with `currentState`. Every move checks the course's `version`.
+- **For M2:** once a course has purchases it cannot go back to draft, only be archived, so buyers keep it.
+- A lesson's time may be in the past (it simply shows). A lesson can be free to watch before buying; until M2 students watch only free lessons (D77).
+- Publishing moves and lesson settings need `content.lesson.publish`; publishing also needs an active plan. They are audited (`content.course.publish`, `content.course.unpublish`, `content.course.archive`, `content.lesson.release`).
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/workspace/courses/:id/publish` (`{ version, publishAt? }`) | `content.lesson.publish` + active plan |
+| POST | `/workspace/courses/:id/unpublish`, `/workspace/courses/:id/archive` (`{ version }`) | `content.lesson.publish` |
+| PUT | `/workspace/lessons/:id/release` (`{ version, visibility, releaseAt?, isFreePreview }`) | `content.lesson.publish` |
+
+**Screens**
+- A "Publishing" card on the course page shows the state in words (draft, goes live at a time, live since a time, archived) and the moves the state allows: publish now, publish at a time (date and time on Egypt's clock, tomorrow 19:00 to start with), change the time, cancel the schedule, back to draft, archive, publish again. Going back to draft and archiving ask first. The card warns when the course has no lessons, or when some lessons have no video or file yet.
+- The course chip shows draft, scheduled, published or archived, on the course page and in the list.
+- In a lesson's edit panel: when it shows (with the course, at a time, hidden) and whether it is free. Lesson rows show small chips: free, hidden, shows on a date (icons only on phones).
+- A lesson being edited cannot be dragged, so clicks inside its panel are not taken as the start of a drag.
+- The audit log names the four new actions. The landing page announces "Publish on schedule" (D75).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1243,7 +1273,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 |---|---|---|
 | M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
 | M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
-| M1.3 | Publishing: publish now or at a set time, free preview lessons | Pending |
+| M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Pending |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |

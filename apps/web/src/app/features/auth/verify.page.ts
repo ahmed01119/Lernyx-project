@@ -66,7 +66,9 @@ const RESEND_WINDOW_S = 60;
         @if (state.error(); as error) {
           <app-alert>{{ error.messageKey | transloco }}</app-alert>
         }
-        @if (resent()) {
+        @if (expired()) {
+          <app-alert>{{ 'auth.verify.expired' | transloco }}</app-alert>
+        } @else if (resent()) {
           <app-alert tone="success">{{ 'auth.verify.resent' | transloco }}</app-alert>
         }
 
@@ -92,10 +94,15 @@ const RESEND_WINDOW_S = 60;
           >
             {{ 'auth.verify.submit' | transloco }}
           </button>
+          @if (!expired()) {
+            <p class="num m-0 -mt-2 text-center text-caption text-muted" aria-live="off">
+              {{ 'auth.verify.validFor' | transloco: { time: validFor() } }}
+            </p>
+          }
         </form>
 
         <div class="lx-rise flex items-center justify-between gap-3 text-caption" style="--i: 4">
-          @if (secondsLeft() > 0) {
+          @if (secondsLeft() > 0 && !expired()) {
             <span class="flex items-center gap-2 text-muted">
               <svg width="18" height="18" viewBox="0 0 20 20" class="-rotate-90" aria-hidden="true">
                 <circle
@@ -176,6 +183,17 @@ export class VerifyPage {
     return at ? Math.max(0, Math.ceil((Date.parse(at) - this.now()) / 1000)) : 0;
   });
 
+  /** Seconds until the code stops working (5 minutes from when it was sent). */
+  private readonly secondsValid = computed(() => {
+    const at = this.pending()?.challenge.expiresAt;
+    return at ? Math.max(0, Math.ceil((Date.parse(at) - this.now()) / 1000)) : 0;
+  });
+  protected readonly expired = computed(() => !!this.pending() && this.secondsValid() === 0);
+  protected readonly validFor = computed(() => {
+    const s = this.secondsValid();
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  });
+
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
@@ -187,6 +205,11 @@ export class VerifyPage {
 
   protected async submit(): Promise<void> {
     if (this.form.controls.code.value.length !== 6 || this.state.busy()) return;
+    // An old code would only come back as expired; the page already says so.
+    if (this.expired()) {
+      this.form.controls.code.setValue('', { emitEvent: false });
+      return;
+    }
     this.resent.set(false);
     const ok = await this.state.submit(() => this.auth.verify(this.form.controls.code.value));
     if (!ok) {

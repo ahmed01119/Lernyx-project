@@ -764,7 +764,7 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 ### 10.7 Implementation Notes (M0.5)
 
 **Super Admin (D51 AU3, D68)**
-- Created only from the command line: `pnpm admin:create <email>`. The account must already exist with a verified email.
+- Created only from the command line: `pnpm admin:create <email>`. The account must already exist with a verified email. The command builds into `apps/api/dist-cli`, so a running API (`dist`) is not disturbed.
   - The command prints a new TOTP key for an authenticator app. Running it again replaces the key (lost phone).
   - No endpoint can grant admin rights.
 - The key is stored encrypted (AES-256-GCM) with `DATA_ENCRYPTION_KEY`. Never change that variable once data exists.

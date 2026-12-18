@@ -25,7 +25,7 @@
     "test:integration": "vitest run --config ./vitest.config.integration.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "nest build && node dist/database/migrate.js",
-    "admin:create": "nest build && node dist/cli/admin-create.js"
+    "admin:create": "tsc -p tsconfig.build.json --outDir dist-cli && node dist-cli/cli/admin-create.js"
   },
   "dependencies": {
     "@edu/shared": "workspace:*",

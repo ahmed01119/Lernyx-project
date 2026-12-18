@@ -28,7 +28,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
     SkeletonRows,
   ],
   template: `
-    <div class="mx-auto flex max-w-[1100px] flex-col gap-5 p-6">
+    <div class="mx-auto flex max-w-275 flex-col gap-5 p-6">
       <div class="flex flex-wrap items-center gap-3">
         <h1 class="m-0 text-title font-semibold">UI check</h1>
         <button appButton variant="outline" size="sm" (click)="language.toggle()">AR / EN</button>

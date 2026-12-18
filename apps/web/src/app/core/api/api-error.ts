@@ -38,6 +38,10 @@ export function toApiError(error: unknown): ApiError {
     if (isProblem(error.error)) {
       return new ApiError(error.error.code, error.status, error.error.errors ?? []);
     }
+    // No API answer at all (a proxy says the server is down or restarting): ask to retry shortly.
+    if ([502, 503, 504].includes(error.status)) {
+      return new ApiError('SERVICE_UNAVAILABLE', error.status);
+    }
     return new ApiError(error.status >= 500 ? 'INTERNAL_ERROR' : 'VALIDATION_FAILED', error.status);
   }
   return new ApiError('INTERNAL_ERROR', 0);

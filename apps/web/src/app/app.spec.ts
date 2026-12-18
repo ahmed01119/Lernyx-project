@@ -32,9 +32,12 @@ describe('toApiError', () => {
     expect(error.messageKey).toBe('errors.VALIDATION_FAILED');
   });
 
-  it('maps a failed connection to NETWORK and unknown failures to INTERNAL_ERROR', () => {
+  it('maps a failed connection to NETWORK, a down server to SERVICE_UNAVAILABLE, others to INTERNAL_ERROR', () => {
     expect(toApiError(new HttpErrorResponse({ status: 0 })).code).toBe('NETWORK');
     expect(toApiError(new HttpErrorResponse({ status: 502, error: 'Bad gateway' })).code).toBe(
+      'SERVICE_UNAVAILABLE',
+    );
+    expect(toApiError(new HttpErrorResponse({ status: 500, error: 'boom' })).code).toBe(
       'INTERNAL_ERROR',
     );
     expect(toApiError(new Error('boom'))).toBeInstanceOf(ApiError);

@@ -77,7 +77,9 @@
       "resendIn": "You can ask for a new code in {{seconds}} s",
       "resent": "We sent a new code.",
       "useAnother": "Use another account",
-      "noChallenge": "This step has ended. Please start again."
+      "noChallenge": "This step has ended. Please start again.",
+      "validFor": "The code works for {{time}}",
+      "expired": "This code has expired. Ask for a new one."
     },
     "forgot": {
       "title": "Reset your password",

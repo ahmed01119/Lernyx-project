@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 dist/
+# The admin command builds here so a running API (dist) keeps working.
+dist-cli/
 out-tsc/
 .angular/
 coverage/

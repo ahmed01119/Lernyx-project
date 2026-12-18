@@ -7,7 +7,13 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/dist-cli/**', '**/coverage/**', '**/.angular/**', '**/node_modules/**'],
+    ignores: [
+      '**/dist/**',
+      '**/dist-cli/**',
+      '**/coverage/**',
+      '**/.angular/**',
+      '**/node_modules/**',
+    ],
   },
 
   // TypeScript everywhere, with type information for promise and safety rules.

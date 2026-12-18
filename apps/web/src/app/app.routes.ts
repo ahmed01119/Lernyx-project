@@ -134,6 +134,27 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'books',
+        canActivate: [permissionGuard('content.book.view')],
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/books/books.page').then((m) => m.BooksPage),
+          },
+          {
+            path: 'new',
+            canActivate: [permissionGuard('content.book.manage')],
+            loadComponent: () =>
+              import('./features/books/book-new.page').then((m) => m.BookNewPage),
+          },
+          {
+            path: ':bookId',
+            loadComponent: () =>
+              import('./features/books/book-editor.page').then((m) => m.BookEditorPage),
+          },
+        ],
+      },
+      {
         path: 'public-page',
         canActivate: [permissionGuard('workspace.public_page.edit')],
         loadComponent: () =>

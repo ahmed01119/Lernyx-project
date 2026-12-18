@@ -27,7 +27,7 @@ const maxLength =
 
 /**
  * Course details: title, kind, grade, subject and description. Used to create a course and to edit
- * one; `save` runs the API call and the form shows its field errors.
+ * one, and for a book's details (without the kind); `save` runs the API call and the form shows its field errors.
  */
 @Component({
   selector: 'app-course-form',
@@ -47,8 +47,8 @@ const maxLength =
 
       <app-field
         for="course-title"
-        [label]="'courses.form.title' | transloco"
-        [hint]="'courses.form.titleHint' | transloco"
+        [label]="labels() + '.form.title' | transloco"
+        [hint]="labels() + '.form.titleHint' | transloco"
         [error]="state.field('title')"
       >
         <input
@@ -60,16 +60,18 @@ const maxLength =
         />
       </app-field>
 
-      <div class="flex flex-col gap-1.5">
-        <span class="text-caption font-medium">{{ 'courses.form.kind' | transloco }}</span>
-        <app-segmented
-          class="max-w-[320px]"
-          [options]="kinds()"
-          [label]="'courses.form.kind' | transloco"
-          [value]="kind()"
-          (valueChange)="form.controls.kind.setValue($event)"
-        />
-      </div>
+      @if (showKind()) {
+        <div class="flex flex-col gap-1.5">
+          <span class="text-caption font-medium">{{ 'courses.form.kind' | transloco }}</span>
+          <app-segmented
+            class="max-w-[320px]"
+            [options]="kinds()"
+            [label]="'courses.form.kind' | transloco"
+            [value]="kind()"
+            (valueChange)="form.controls.kind.setValue($event)"
+          />
+        </div>
+      }
 
       <div class="grid gap-4 sm:grid-cols-2">
         <app-field
@@ -115,9 +117,9 @@ const maxLength =
 
       <app-field
         for="course-description"
-        [label]="'courses.form.description' | transloco"
+        [label]="labels() + '.form.description' | transloco"
         [optional]="true"
-        [hint]="'courses.form.descriptionHint' | transloco"
+        [hint]="labels() + '.form.descriptionHint' | transloco"
         [error]="state.field('description')"
       >
         <textarea
@@ -152,6 +154,10 @@ export class CourseForm implements OnInit {
   readonly initial = input<Partial<CourseFields> | null>(null);
   readonly submitLabel = input.required<string>();
   readonly cancelable = input(false);
+  /** Books (M1.6) share this form without the course kind. */
+  readonly showKind = input(true);
+  /** Where the title and description labels come from: `courses.form` or `books.form`. */
+  readonly labels = input<'courses' | 'books'>('courses');
   /** The API call; errors it throws are shown on the form. */
   readonly save = input.required<(fields: CourseFields) => Promise<unknown>>();
   readonly cancelled = output();

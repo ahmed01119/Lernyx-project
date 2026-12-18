@@ -32,7 +32,8 @@
     "adminTaxonomy": "Curriculum",
     "adminAudit": "Audit log",
     "publicPage": "Public page",
-    "settings": "Settings"
+    "settings": "Settings",
+    "books": "Books"
   },
   "auth": {
     "login": {
@@ -709,7 +710,15 @@
         "content_lesson_release": "Changed when a lesson shows",
         "workspace_public_page_update": "Edited the public page",
         "workspace_public_page_photo": "Changed the public page photo",
-        "workspace_settings_video": "Changed the video watermark"
+        "workspace_settings_video": "Changed the video watermark",
+        "content_book_create": "Created a book",
+        "content_book_update": "Edited a book",
+        "content_book_file": "Uploaded a book's file",
+        "content_book_cover": "Changed a book's cover",
+        "content_book_publish": "Published a book",
+        "content_book_unpublish": "Put a book back to draft",
+        "content_book_archive": "Archived a book",
+        "content_book_delete": "Deleted a book"
       }
     }
   },
@@ -775,7 +784,13 @@
     "PHOTO_INVALID": "This file is not a JPG, PNG or WebP picture.",
     "PHOTO_TOO_LARGE": "The cropped photo is too large. Try another picture.",
     "LESSON_LOCKED": "This lesson is for subscribers.",
-    "LESSON_HAS_VIDEO": "This lesson has a video; it is finished by watching it."
+    "LESSON_HAS_VIDEO": "This lesson has a video; it is finished by watching it.",
+    "BOOK_NOT_FOUND": "The book does not exist or was deleted.",
+    "BOOK_NO_FILE": "Upload the book's file before publishing it.",
+    "BOOK_FILE_INVALID": "The file's pages could not be read. Check that it is a sound PDF and try again.",
+    "BOOK_FILE_ENCRYPTED": "The file is password-protected. Save a copy without protection and upload it.",
+    "BOOK_STATUS_CONFLICT": "The book's state changed. Refresh the page.",
+    "BOOKS_LIMIT_REACHED": "You reached the most books allowed."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -987,6 +1002,69 @@
       "watermarkHint": "The student's name and the last 4 digits of their number show faintly and move every 20 seconds. Your team sees it in previews too.",
       "previewOn": "What a student sees (the number is an example).",
       "previewOff": "The mark is off: nothing shows over the video."
+    }
+  },
+  "books": {
+    "title": "Books",
+    "new": "New book",
+    "first": "Add your first book",
+    "emptyTitle": "No books yet",
+    "emptyBody": "Add your books and notes as PDFs, and show some pages for free on your page.",
+    "newTitle": "New book",
+    "newBody": "Fill in the book's details, then upload its PDF and cover.",
+    "create": "Create the book",
+    "form": {
+      "title": "Book title",
+      "titleHint": "For example: Physics notes, term one",
+      "description": "Description",
+      "descriptionHint": "What the book holds and who it is for."
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "ARCHIVED": "Archived"
+    },
+    "pages": "{{n}} pages",
+    "noFile": "No file yet",
+    "editDetails": "Edit details",
+    "delete": "Delete the book",
+    "deleteConfirm": "Delete this book and its files?",
+    "publishing": "Publishing",
+    "publish": "Publish now",
+    "unpublish": "Back to draft",
+    "archive": "Archive",
+    "publishedSince": "Published since {{date}}, shown on your public page.",
+    "archivedNote": "Archived: not shown on your page.",
+    "draftNote": "Draft: only your team sees it.",
+    "needsFile": "Upload the book's file to publish it.",
+    "cover": {
+      "add": "Add a cover",
+      "change": "Change the cover",
+      "remove": "Remove",
+      "frame": "The cover inside the frame. Drag it or use the arrow keys to move it."
+    },
+    "file": {
+      "title": "The book's file",
+      "hint": "A PDF up to 100 MB. It counts toward your plan's storage; students never get the full file.",
+      "add": "Upload a PDF",
+      "replace": "Replace the file",
+      "open": "Open the book",
+      "reading": "Reading the file's pages…"
+    },
+    "showing": "On your page",
+    "sample": {
+      "label": "Free pages",
+      "hint": "0 to 20 pages from the start of the book, for any visitor. Cut from the file automatically.",
+      "open": "Open the sample ({{n}} pages)"
+    },
+    "printed": {
+      "label": "Also available printed",
+      "hint": "Shown on the book's page only; orders and delivery are handled with you directly."
+    },
+    "courses": {
+      "label": "Courses it goes with",
+      "hint": "The book shows on each course you pick as \"the course's book\".",
+      "none": "No courses yet."
     }
   }
 }

@@ -14,5 +14,6 @@ export * from './billing/billing.schemas.js';
 export * from './taxonomy/taxonomy.schemas.js';
 export * from './content/content.schemas.js';
 export * from './content/media.schemas.js';
+export * from './content/book.schemas.js';
 export * from './public-page/public-page.schemas.js';
 export * from './learning/learning.schemas.js';

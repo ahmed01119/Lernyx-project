@@ -1,14 +1,30 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
-import { MEDIA_RULES, type MediaKind, mediaKindOf, type MediaSummary } from '@edu/shared';
+import {
+  MEDIA_RULES,
+  type MediaKind,
+  mediaKindOf,
+  type MediaSummary,
+  type UploadTicket,
+} from '@edu/shared';
 import { Subject } from 'rxjs';
 import { toApiError } from '../../core/api/api-error';
 import { MediaApi } from './media.api';
 
 export type UploadState = 'uploading' | 'checking' | 'done' | 'failed' | 'cancelled';
 
+/**
+ * Where an upload is opened and finished. Lesson files use the media endpoints; a book's PDF
+ * (M1.6) its own, with `lessonId` set to `book:<id>` so pages find their uploads.
+ */
+export interface UploadEnds {
+  start(file: File): Promise<UploadTicket>;
+  complete(mediaId: string): Promise<unknown>;
+}
+
 export interface Upload {
   key: number;
+  /** The lesson, or `book:<id>` for a book's PDF. */
   lessonId: string;
   kind: MediaKind;
   fileName: string;
@@ -34,6 +50,7 @@ export class UploadQueue {
   private nextKey = 1;
   /** Uploads not yet finished; `abort` stops the chunk in flight. */
   private readonly running = new Map<number, { mediaId?: string; abort?: () => void }>();
+  private readonly ends = new Map<number, UploadEnds>();
 
   readonly uploads = signal<Upload[]>([]);
   readonly active = computed(() =>
@@ -62,7 +79,7 @@ export class UploadQueue {
     return null;
   }
 
-  add(lessonId: string, kind: MediaKind, file: File): void {
+  add(lessonId: string, kind: MediaKind, file: File, ends?: UploadEnds): void {
     const upload: Upload = {
       key: this.nextKey++,
       lessonId,
@@ -75,6 +92,7 @@ export class UploadQueue {
     };
     this.uploads.update((list) => [...list, upload]);
     this.running.set(upload.key, {});
+    if (ends) this.ends.set(upload.key, ends);
     void this.run(upload.key, file);
   }
 
@@ -88,13 +106,17 @@ export class UploadQueue {
   }
 
   dismiss(key: number): void {
+    this.ends.delete(key);
     this.uploads.update((list) => list.filter((u) => u.key !== key));
   }
 
   private async run(key: number, file: File): Promise<void> {
     const upload = this.uploads().find((u) => u.key === key)!;
+    const ends = this.ends.get(key);
     try {
-      const ticket = await this.api.start(upload.lessonId, upload.kind, file);
+      const ticket = ends
+        ? await ends.start(file)
+        : await this.api.start(upload.lessonId, upload.kind, file);
       const run = this.running.get(key);
       if (!run) {
         // Cancelled while the upload was being opened.
@@ -110,7 +132,9 @@ export class UploadQueue {
       }
       if (!this.running.has(key)) return;
       this.patch(key, { state: 'checking', sentBytes: file.size });
-      const media = await this.api.complete(ticket.media.id);
+      let media: MediaSummary = ticket.media;
+      if (ends) await ends.complete(ticket.media.id);
+      else media = await this.api.complete(ticket.media.id);
       this.running.delete(key);
       this.patch(key, { state: 'done' });
       this.finished.next({ lessonId: upload.lessonId, media });

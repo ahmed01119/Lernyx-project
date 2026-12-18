@@ -1020,6 +1020,30 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The student home shows these as cards ("Continue" or "Start"); with nothing watched it keeps the empty state.
 - The landing page announces "A watermark on videos" (D75).
 
+### 10.15 Implementation Notes (M1.6a: books for teachers)
+
+**What a book is**
+- A PDF with a title, grade, subject, description, an optional cover, a number of free sample pages (0 to 20), an "also available printed" mark, and up to 20 linked courses (shown later on each course page as "the course's book").
+- States: draft, published, archived. Publishing needs the file; archiving hides it from the public page and keeps it for the team. Deleting is soft and gives back the storage.
+- A workspace holds up to 200 books. Book files count toward the plan's storage, as lesson files do (M1.2).
+
+**Permissions**
+- `content.book.view` (new) to see books in the console; the existing `content.book.manage` for every change. Roles and members that already had `manage` were given `view` in migration 0012.
+
+**The file and the sample**
+- The PDF is uploaded through the same upload queue as lesson files (the book is the owner). On completion the server reads it (`pdf-lib`): an unreadable or empty file is refused, and so is a password-protected one, each with its own message; the upload is removed.
+- The server counts the pages and cuts the first N pages into a separate sample file. Changing N cuts a new sample. Students never get the full file; the team opens it through a short-lived link.
+- Reading for students (sample without sign-in, the full book after purchase) uses the browser's PDF viewer for now; a custom reader, a watermark on the PDF and download prevention come with book sales (M2).
+
+**Cover**
+- Picked and cropped in the browser to 3:4 (600 by 800 pixels), stored like the public page photo.
+
+**Screens**
+- "Books" in the console menu: a grid of covers; a new-book form (the course form with book labels); the book editor with cover, details, publishing, the file, and "On your page" (sample pages, printed mark, linked courses).
+- Audited: `content.book.create`, `.update`, `.file`, `.cover`, `.publish`, `.unpublish`, `.archive`, `.delete`.
+- Publishing a book at a set time (as courses, M1.3) is not part of this step.
+- The public showing of books and the landing page item come in M1.6b.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1365,7 +1389,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Done 2026-12-18 (see 10.13, 10.14) |
-| M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
+| M1.6 | Books: PDF books with cover (selling them is M2) | M1.6a done 2026-12-18 (see 10.15); M1.6b pending |
 
 ### 16.6 Super Admin Screens (D78; before M1.3)
 | Step | Contents | Status |

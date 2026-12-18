@@ -25,6 +25,7 @@ export const PERMISSION_GROUPS = {
     'content.course.delete',
     'content.lesson.publish',
     'content.media.upload',
+    'content.book.view',
     'content.book.manage',
   ],
   commerce: [
@@ -133,6 +134,7 @@ export const PRESET_ROLES = {
     'content.course.edit',
     'content.lesson.publish',
     'content.media.upload',
+    'content.book.view',
     'content.book.manage',
   ],
   STUDENT_AFFAIRS: [

@@ -16,6 +16,7 @@ import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { matchesKind, videoDurationSeconds } from '../domain/file-format.js';
+import { BookRepository } from '../infrastructure/book.repository.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
@@ -40,6 +41,7 @@ export class MediaService {
     private readonly media: MediaRepository,
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
+    private readonly books: BookRepository,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
@@ -52,12 +54,7 @@ export class MediaService {
           extensions: { limit: MEDIA_PER_LESSON },
         });
       }
-      const usage = await this.usageIn(tx, actor.workspaceId);
-      if (usage.usedBytes + input.sizeBytes > usage.limitBytes) {
-        throw new AppError('STORAGE_LIMIT_REACHED', HttpStatus.CONFLICT, {
-          extensions: { ...usage },
-        });
-      }
+      await this.checkRoom(tx, actor.workspaceId, input.sizeBytes);
       const row = await this.media.insertAsset(tx, {
         workspaceId: actor.workspaceId,
         kind: input.kind,
@@ -87,6 +84,10 @@ export class MediaService {
     const outcome = await this.database.transaction<{ media: MediaSummary } | { refused: string }>(
       async (tx) => {
         const asset = await this.found(tx, mediaId);
+        // A book's file is finished by the book (its pages are read and cut there).
+        if (!(await this.media.lessonOf(tx, mediaId))) {
+          throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+        }
         if (asset.status !== 'UPLOADING') return { media: toMediaSummary(asset) };
         const received = await this.storage.storedBytes(asset.providerRef);
         if (received < asset.sizeBytes) {
@@ -132,6 +133,12 @@ export class MediaService {
       const asset = await this.found(tx, mediaId);
       const link = await this.media.lessonOf(tx, mediaId);
       if (link) await this.content.lockCourse(tx, link.courseId);
+      else {
+        // Not a lesson's: only a book's upload in progress may go this way (a cancelled upload).
+        const book = await this.books.byUpload(tx, mediaId);
+        if (!book) throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+        await this.books.update(tx, book.id, { uploadAssetId: null });
+      }
       const released = await this.media.release(tx, [asset.id]);
       await this.audit.record(tx, {
         action: 'content.media.delete',
@@ -156,6 +163,88 @@ export class MediaService {
   async usage(): Promise<StorageUsage> {
     const { workspaceId } = actingMember();
     return this.database.transaction((tx) => this.usageIn(tx, workspaceId));
+  }
+
+  /**
+   * Opens an upload that belongs to no lesson (a book's PDF, M1.6), within the plan's storage, in
+   * the caller's transaction. Pass the row to `ticketFor` after the commit.
+   */
+  async newUpload(
+    tx: Tx,
+    input: { kind: MediaAssetRow['kind']; fileName: string; sizeBytes: number },
+  ): Promise<MediaAssetRow> {
+    const actor = actingMember();
+    await this.checkRoom(tx, actor.workspaceId, input.sizeBytes);
+    return this.media.insertAsset(tx, {
+      workspaceId: actor.workspaceId,
+      kind: input.kind,
+      provider: this.storage.provider,
+      providerRef: this.storage.newRef(actor.workspaceId),
+      fileName: input.fileName,
+      contentType: contentTypeOf(input.kind, input.fileName),
+      sizeBytes: input.sizeBytes,
+      createdByUserId: actor.userId,
+    });
+  }
+
+  /** Stores bytes made on the server (a book's sample) as a ready file of the workspace. */
+  async storeMade(
+    tx: Tx,
+    input: { fileName: string; bytes: Uint8Array },
+  ): Promise<{ asset: MediaAssetRow; write: () => Promise<void> }> {
+    const actor = actingMember();
+    const ref = this.storage.newRef(actor.workspaceId);
+    const row = await this.media.insertAsset(tx, {
+      workspaceId: actor.workspaceId,
+      kind: 'DOCUMENT',
+      provider: this.storage.provider,
+      providerRef: ref,
+      fileName: input.fileName,
+      contentType: 'application/pdf',
+      sizeBytes: input.bytes.length,
+      createdByUserId: actor.userId,
+    });
+    const asset = await this.media.updateAsset(tx, row.id, {
+      status: 'READY',
+      readyAt: new Date(),
+    });
+    return { asset, write: () => this.storage.write(ref, input.bytes) };
+  }
+
+  async ticketFor(asset: MediaAssetRow): Promise<UploadTicket> {
+    return {
+      media: toMediaSummary(asset),
+      uploadUrl: await this.storage.uploadUrl(stored(asset)),
+      chunkBytes: UPLOAD_CHUNK_BYTES,
+    };
+  }
+
+  /** Every byte of an uploaded file, once all of it arrived (null before). */
+  async uploadedBytes(asset: MediaAssetRow): Promise<Uint8Array | null> {
+    const received = await this.storage.storedBytes(asset.providerRef);
+    if (received !== asset.sizeBytes) return null;
+    return this.storage.reader(asset.providerRef)(0, received);
+  }
+
+  /** A short-lived address to open a file. */
+  async fileUrl(asset: MediaAssetRow): Promise<string> {
+    return this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS);
+  }
+
+  /** Marks files as removed in the caller's transaction; returns their keys for `removeBytes`. */
+  async releaseAssets(tx: Tx, ids: (string | null)[]): Promise<string[]> {
+    return this.media.release(
+      tx,
+      ids.filter((id): id is string => !!id),
+    );
+  }
+
+  async markReady(tx: Tx, id: string): Promise<MediaAssetRow> {
+    return this.media.updateAsset(tx, id, { status: 'READY', readyAt: new Date() });
+  }
+
+  async asset(tx: Tx, id: string | null): Promise<MediaAssetRow | undefined> {
+    return id ? this.media.findAsset(tx, id) : undefined;
   }
 
   /**
@@ -198,6 +287,15 @@ export class MediaService {
       usedBytes: await this.media.usedBytes(tx, workspaceId),
       limitBytes: plan.limits.maxStorageGb * GiB,
     };
+  }
+
+  private async checkRoom(tx: Tx, workspaceId: string, bytes: number): Promise<void> {
+    const usage = await this.usageIn(tx, workspaceId);
+    if (usage.usedBytes + bytes > usage.limitBytes) {
+      throw new AppError('STORAGE_LIMIT_REACHED', HttpStatus.CONFLICT, {
+        extensions: { ...usage },
+      });
+    }
   }
 
   private async lockedLesson(tx: Tx, lessonId: string) {

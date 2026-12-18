@@ -9,15 +9,21 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { PHOTO_SIZE_PX } from '@edu/shared';
+import { COVER_HEIGHT_PX, COVER_WIDTH_PX, PHOTO_SIZE_PX } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Button } from '../../shared/ui/button';
 
-/** Side of the square frame on screen, in CSS pixels. */
-const FRAME = 240;
+/** The frame on screen (CSS pixels) and the picture it makes, per shape. */
+const SHAPES = {
+  // The teacher's photo: a circle on a square (M1.4a).
+  circle: { w: 240, h: 240, outW: PHOTO_SIZE_PX, outH: PHOTO_SIZE_PX },
+  // A book's cover: 3:4 (M1.6a).
+  book: { w: 192, h: 256, outW: COVER_WIDTH_PX, outH: COVER_HEIGHT_PX },
+} as const;
+export type CropShape = keyof typeof SHAPES;
 
 /**
- * Crops a picked picture to a square (M1.4a): drag it, or use the arrow keys, to choose what shows,
+ * Crops a picked picture to a square (M1.4a) or a book cover (M1.6a): drag it, or use the arrow keys, to choose what shows,
  * and zoom with the slider. The result is a PHOTO_SIZE_PX square, WebP where the browser can write
  * it, JPEG otherwise.
  */
@@ -28,13 +34,15 @@ const FRAME = 240;
   template: `
     <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
       <div
-        class="relative flex-none cursor-grab touch-none overflow-hidden rounded-full bg-row ring-1 ring-line outline-offset-4 select-none active:cursor-grabbing"
+        class="relative flex-none cursor-grab touch-none overflow-hidden bg-row ring-1 ring-line outline-offset-4 select-none active:cursor-grabbing"
         dir="ltr"
         tabindex="0"
         role="img"
-        [attr.aria-label]="'publicPage.photo.frame' | transloco"
-        [style.width.px]="frame"
-        [style.height.px]="frame"
+        [class.rounded-full]="shape() === 'circle'"
+        [class.rounded-row]="shape() === 'book'"
+        [attr.aria-label]="frameLabel() | transloco"
+        [style.width.px]="box().w"
+        [style.height.px]="box().h"
         (pointerdown)="grab($event)"
         (pointermove)="drag($event)"
         (pointerup)="release($event)"
@@ -91,13 +99,16 @@ const FRAME = 240;
 })
 export class PhotoCropper implements OnInit {
   readonly file = input.required<File>();
+  readonly shape = input<CropShape>('circle');
+  /** Translation key naming the frame for screen readers. */
+  readonly frameLabel = input('publicPage.photo.frame');
   readonly busy = input(false);
   readonly cropped = output<Blob>();
   readonly cancelled = output();
   /** The picture could not be read (a damaged or unsupported file). */
   readonly unreadable = output();
 
-  protected readonly frame = FRAME;
+  protected readonly box = computed(() => SHAPES[this.shape()]);
   protected readonly url = signal<string | null>(null);
   protected readonly image = signal<HTMLImageElement | null>(null);
   protected readonly zoom = signal(1);
@@ -109,12 +120,14 @@ export class PhotoCropper implements OnInit {
   /** Scale from the picture's pixels to the frame's. */
   private readonly scale = computed(() => {
     const img = this.image();
-    return img ? (FRAME / Math.min(img.naturalWidth, img.naturalHeight)) * this.zoom() : 1;
+    const { w, h } = this.box();
+    // The smallest scale that still covers the whole frame, then the zoom.
+    return img ? Math.max(w / img.naturalWidth, h / img.naturalHeight) * this.zoom() : 1;
   });
   protected readonly shown = computed(() => {
     const img = this.image();
     const s = this.scale();
-    return img ? { w: img.naturalWidth * s, h: img.naturalHeight * s } : { w: FRAME, h: FRAME };
+    return img ? { w: img.naturalWidth * s, h: img.naturalHeight * s } : { ...this.box() };
   });
 
   ngOnInit(): void {
@@ -124,7 +137,7 @@ export class PhotoCropper implements OnInit {
     img.onload = () => {
       this.image.set(img);
       this.url.set(url);
-      this.place((FRAME - this.shown().w) / 2, (FRAME - this.shown().h) / 2);
+      this.place((this.box().w - this.shown().w) / 2, (this.box().h - this.shown().h) / 2);
     };
     img.onerror = () => this.unreadable.emit();
     img.src = url;
@@ -132,12 +145,13 @@ export class PhotoCropper implements OnInit {
 
   protected setZoom(value: number): void {
     // Keep the point under the frame's centre where it is.
+    const { w, h } = this.box();
     const before = this.scale();
-    const cx = (FRAME / 2 - this.x()) / before;
-    const cy = (FRAME / 2 - this.y()) / before;
+    const cx = (w / 2 - this.x()) / before;
+    const cy = (h / 2 - this.y()) / before;
     this.zoom.set(value);
     const after = this.scale();
-    this.place(FRAME / 2 - cx * after, FRAME / 2 - cy * after);
+    this.place(w / 2 - cx * after, h / 2 - cy * after);
   }
 
   protected grab(event: PointerEvent): void {
@@ -176,20 +190,22 @@ export class PhotoCropper implements OnInit {
     const img = this.image();
     if (!img) return;
     const s = this.scale();
+    const box = this.box();
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = PHOTO_SIZE_PX;
+    canvas.width = box.outW;
+    canvas.height = box.outH;
     const context = canvas.getContext('2d')!;
     context.imageSmoothingQuality = 'high';
     context.drawImage(
       img,
       -this.x() / s,
       -this.y() / s,
-      FRAME / s,
-      FRAME / s,
+      box.w / s,
+      box.h / s,
       0,
       0,
-      PHOTO_SIZE_PX,
-      PHOTO_SIZE_PX,
+      box.outW,
+      box.outH,
     );
     const webp = await toBlob(canvas, 'image/webp', 0.86);
     // Browsers that cannot write WebP hand back PNG instead; JPEG is much smaller for photos.
@@ -200,8 +216,9 @@ export class PhotoCropper implements OnInit {
   /** Moves the picture, never leaving an empty edge inside the frame. */
   private place(x: number, y: number): void {
     const { w, h } = this.shown();
-    this.x.set(Math.round(Math.min(0, Math.max(FRAME - w, x))));
-    this.y.set(Math.round(Math.min(0, Math.max(FRAME - h, y))));
+    const frame = this.box();
+    this.x.set(Math.round(Math.min(0, Math.max(frame.w - w, x))));
+    this.y.set(Math.round(Math.min(0, Math.max(frame.h - h, y))));
   }
 }
 

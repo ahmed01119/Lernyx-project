@@ -48,7 +48,7 @@ export class PublicPageController {
 const DRAIN_BYTES = 8 * 1024 * 1024;
 
 /** Reads the request body; refuses it when it passes `limit` bytes. */
-async function readLimited(req: Request, limit: number): Promise<Uint8Array> {
+export async function readLimited(req: Request, limit: number): Promise<Uint8Array> {
   if (Number(req.header('content-length') ?? 0) > DRAIN_BYTES) throw tooLarge(limit);
   const chunks: Buffer[] = [];
   let size = 0;

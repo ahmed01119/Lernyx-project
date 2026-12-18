@@ -83,6 +83,13 @@ export const ERROR_CODES = [
   // Watching (M1.5): the lesson is for subscribers only, or a lesson without videos was asked to play.
   'LESSON_LOCKED',
   'LESSON_HAS_VIDEO',
+  // Books (M1.6)
+  'BOOK_NOT_FOUND',
+  'BOOK_NO_FILE',
+  'BOOK_FILE_INVALID',
+  'BOOK_FILE_ENCRYPTED',
+  'BOOK_STATUS_CONFLICT',
+  'BOOKS_LIMIT_REACHED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

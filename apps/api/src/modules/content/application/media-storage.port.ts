@@ -29,6 +29,8 @@ export interface MediaStorage {
   reader(ref: string): ReadBytes;
   /** A short-lived address to play or open the file. */
   fileUrl(file: StoredFile, ttlSeconds: number): Promise<string>;
+  /** Stores bytes made on the server (a book's sample pages) under a new key. */
+  write(ref: string, bytes: Uint8Array): Promise<void>;
   /** Deletes the bytes; nothing happens if they are already gone. */
   remove(ref: string): Promise<void>;
 }

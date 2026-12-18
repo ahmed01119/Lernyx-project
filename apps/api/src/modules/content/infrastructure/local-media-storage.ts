@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { open, rm, stat } from 'node:fs/promises';
-import { isAbsolute, join, resolve } from 'node:path';
+import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import { jwtVerify, SignJWT } from 'jose';
 import { API_PREFIX } from '../../../app.setup.js';
@@ -121,6 +121,12 @@ export class LocalMediaStorage implements MediaStorage {
         await handle.close();
       }
     };
+  }
+
+  async write(ref: string, bytes: Uint8Array): Promise<void> {
+    const path = this.pathOf(ref);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, bytes);
   }
 
   async remove(ref: string): Promise<void> {

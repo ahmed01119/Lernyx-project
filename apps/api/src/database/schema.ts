@@ -9,3 +9,4 @@ export * from '../modules/content/infrastructure/content.schema.js';
 export * from '../modules/content/infrastructure/media.schema.js';
 export * from '../modules/public-page/infrastructure/public-page.schema.js';
 export * from '../modules/content/infrastructure/learning.schema.js';
+export * from '../modules/content/infrastructure/book.schema.js';

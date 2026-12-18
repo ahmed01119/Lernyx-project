@@ -75,6 +75,13 @@ const REASON_MAX = 500;
             <app-workspace-status [status]="w.status" />
           </div>
           <p class="num m-0 text-caption text-muted">
+            <a
+              routerLink="/admin/audit"
+              [queryParams]="{ workspace: w.id, workspaceName: w.name }"
+              class="text-muted hover:text-fg"
+              >{{ 'admin.workspace.auditLink' | transloco }}</a
+            >
+            ·
             <bdi dir="ltr">/t/{{ w.slug }}</bdi> ·
             {{ 'admin.dashboard.submitted' | transloco: { date: (w.submittedAt | lxDate) } }}
             @if (w.reviewedAt) {

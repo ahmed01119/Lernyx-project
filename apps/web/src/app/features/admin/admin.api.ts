@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   academicYearSchema,
+  AdminAuditEntry,
   AdminDashboard,
   AdminWorkspaceBilling,
   AdminWorkspaceDetail,
@@ -32,6 +33,20 @@ export type PlanDetailsInput = z.input<typeof updatePlanSchema>;
 export type TaxonomyCreateInput = z.input<typeof taxonomyItemCreateSchema>;
 export type TaxonomyUpdateInput = z.input<typeof taxonomyItemUpdateSchema>;
 export type AcademicYearInput = z.input<typeof academicYearSchema>;
+
+export interface AuditPage {
+  data: AdminAuditEntry[];
+  nextCursor: string | null;
+}
+
+export interface AuditFilter {
+  workspaceId?: string;
+  actorUserId?: string;
+  /** Action prefix, e.g. `workspace.`. */
+  action?: string;
+  cursor?: string;
+  limit?: number;
+}
 
 export interface AdminWorkspacePage {
   data: AdminWorkspaceSummary[];
@@ -138,6 +153,15 @@ export class AdminApi {
         this.http.put<{ data: PlanSummary }>(`${this.base}/plans/${id}/version`, input),
       )
     ).data;
+  }
+
+  /** Every audited action on the platform, newest first. */
+  auditLogs(filter: AuditFilter): Promise<AuditPage> {
+    let params = new HttpParams();
+    for (const [key, value] of Object.entries(filter) as [string, string | number | undefined][]) {
+      if (value !== undefined && value !== '') params = params.set(key, value);
+    }
+    return this.call(this.http.get<AuditPage>(`${this.base}/audit-logs`, { params }));
   }
 
   /** The whole taxonomy, hidden items included. */

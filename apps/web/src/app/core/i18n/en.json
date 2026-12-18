@@ -29,7 +29,8 @@
     "adminHome": "Home",
     "adminWorkspaces": "Teachers",
     "adminPlans": "Plans",
-    "adminTaxonomy": "Curriculum"
+    "adminTaxonomy": "Curriculum",
+    "adminAudit": "Audit log"
   },
   "auth": {
     "login": {
@@ -374,7 +375,8 @@
         "reject": "Rejected. The reason was sent to the teacher.",
         "suspend": "Suspended. The reason was sent to the teacher.",
         "reactivate": "The workspace is active again."
-      }
+      },
+      "auditLink": "Audit log"
     },
     "billing": {
       "title": "Subscription",
@@ -560,6 +562,80 @@
         "makeCurrent": "Make current"
       },
       "allSubjects": "Subjects: all"
+    },
+    "audit": {
+      "title": "Audit log",
+      "subtitle": "Everything that happened on the platform, newest first. It cannot be edited or deleted.",
+      "filter": "Filter by type",
+      "area": {
+        "all": "All",
+        "workspace": "Teachers",
+        "subscription": "Subscriptions",
+        "plan": "Plans",
+        "taxonomy": "Curriculum",
+        "content": "Content",
+        "user": "Accounts",
+        "auth": "Sign-in and devices",
+        "admin": "Admin sign-in"
+      },
+      "inWorkspace": "In workspace",
+      "workspace": "workspace",
+      "by": "By",
+      "clear": "Remove filter",
+      "system": "System",
+      "adminTag": "Admin",
+      "openWorkspace": "Open workspace",
+      "onlyWorkspace": "Only this workspace",
+      "reason": "Reason",
+      "details": "Details",
+      "empty": "No actions match this filter.",
+      "actions": {
+        "admin_mfa_verify": "Entered the admin code",
+        "auth_device_register": "Registered a new device",
+        "auth_password_reset": "Reset their password",
+        "auth_session_reuse_detected": "Old session reused; sessions ended",
+        "content_course_create": "Created a course",
+        "content_course_delete": "Deleted a course",
+        "content_unit_delete": "Deleted a unit",
+        "content_lesson_delete": "Deleted a lesson",
+        "content_media_upload": "Uploaded a file or video",
+        "content_media_delete": "Deleted a file or video",
+        "plan_create": "Added a plan",
+        "plan_update": "Edited a plan",
+        "plan_version_create": "Changed plan limits or prices",
+        "student_device_remove": "Removed a student device",
+        "subscription_trial_start": "Trial started",
+        "subscription_purchase": "Recorded a subscription payment",
+        "subscription_upgrade": "Recorded an upgrade payment",
+        "taxonomy_systems_create": "Added an education system",
+        "taxonomy_systems_update": "Edited an education system",
+        "taxonomy_stages_create": "Added a stage",
+        "taxonomy_stages_update": "Edited a stage",
+        "taxonomy_grades_create": "Added a grade",
+        "taxonomy_grades_update": "Edited a grade",
+        "taxonomy_subjects_create": "Added a subject",
+        "taxonomy_subjects_update": "Edited a subject",
+        "taxonomy_grade_subjects_update": "Changed a grade's subjects",
+        "taxonomy_academic_year_create": "Added a school year",
+        "taxonomy_academic_year_set_current": "Changed the current school year",
+        "user_register": "Signed up",
+        "user_identifier_add": "Added a phone or email",
+        "workspace_application_submit": "Applied as a teacher",
+        "workspace_application_resubmit": "Resubmitted a teacher application",
+        "workspace_approve": "Approved a teacher",
+        "workspace_reject": "Rejected a teacher",
+        "workspace_suspend": "Suspended a workspace",
+        "workspace_reactivate": "Reactivated a workspace",
+        "workspace_invitation_create": "Invited an assistant",
+        "workspace_invitation_decline": "Declined an invitation",
+        "workspace_invitation_revoke": "Revoked an invitation",
+        "workspace_member_join": "An assistant joined",
+        "workspace_member_remove": "Removed an assistant",
+        "workspace_member_update_access": "Changed an assistant's access",
+        "workspace_role_create": "Created a role",
+        "workspace_role_update": "Edited a role",
+        "workspace_role_delete": "Deleted a role"
+      }
     }
   },
   "errors": {

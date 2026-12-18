@@ -165,6 +165,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-taxonomy.page').then((m) => m.AdminTaxonomyPage),
       },
+      {
+        path: 'audit',
+        loadComponent: () =>
+          import('./features/admin/admin-audit.page').then((m) => m.AdminAuditPage),
+      },
       accountRoute,
     ],
   },

@@ -39,6 +39,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
+  { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 
@@ -76,12 +77,19 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
             <a
               [routerLink]="link(item)"
               [attr.aria-current]="i === activeIndex() ? 'page' : null"
-              class="relative flex h-9 items-center justify-center gap-2 rounded-full px-4 text-caption whitespace-nowrap no-underline transition-colors duration-150"
+              [attr.title]="compact() ? (item.key | transloco) : null"
+              class="relative flex h-9 items-center justify-center gap-2 rounded-full px-4 max-md:px-2 text-caption whitespace-nowrap no-underline transition-colors duration-150"
               [class]="
                 i === activeIndex() ? 'font-semibold text-on-ink' : 'text-muted hover:text-fg'
               "
             >
-              {{ item.key | transloco }}
+              @if (compact()) {
+                <!-- Too many sections for a phone: icons there, names from md up. -->
+                <app-icon [name]="item.icon" [size]="17" class="md:hidden" />
+                <span class="max-md:sr-only">{{ item.key | transloco }}</span>
+              } @else {
+                {{ item.key | transloco }}
+              }
             </a>
           }
         </nav>
@@ -161,6 +169,8 @@ export class AppShell {
   protected readonly theme = inject(ThemeService);
 
   /** Items for this area: workspace items need the console and their permission. */
+  /** More sections than fit as words across a phone. */
+  protected readonly compact = computed(() => this.items().length > 5);
   protected readonly items = computed(() => {
     if (this.inAdmin()) return ADMIN_NAV;
     this.workspace.access();

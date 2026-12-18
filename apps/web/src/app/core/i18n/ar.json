@@ -29,7 +29,8 @@
     "adminHome": "الرئيسية",
     "adminWorkspaces": "المدرسون",
     "adminPlans": "الباقات",
-    "adminTaxonomy": "المناهج"
+    "adminTaxonomy": "المناهج",
+    "adminAudit": "السجل"
   },
   "auth": {
     "login": {
@@ -382,7 +383,8 @@
         "reject": "رُفض الطلب، وأُرسل السبب للمدرس.",
         "suspend": "أُوقفت مساحة العمل، وأُرسل السبب للمدرس.",
         "reactivate": "أُعيد تفعيل مساحة العمل."
-      }
+      },
+      "auditLink": "سجل العمليات"
     },
     "billing": {
       "title": "الاشتراك",
@@ -588,6 +590,80 @@
         "makeCurrent": "اجعله الحالي"
       },
       "allSubjects": "المواد: كلها"
+    },
+    "audit": {
+      "title": "سجل العمليات",
+      "subtitle": "كل ما حدث على المنصة، الأحدث أولًا. لا يُعدَّل ولا يُحذف.",
+      "filter": "تصفية حسب النوع",
+      "area": {
+        "all": "الكل",
+        "workspace": "المدرسون",
+        "subscription": "الاشتراكات",
+        "plan": "الباقات",
+        "taxonomy": "المناهج",
+        "content": "المحتوى",
+        "user": "الحسابات",
+        "auth": "الدخول والأجهزة",
+        "admin": "دخول الإدارة"
+      },
+      "inWorkspace": "في مساحة عمل",
+      "workspace": "مساحة العمل",
+      "by": "بواسطة",
+      "clear": "إزالة التصفية",
+      "system": "النظام",
+      "adminTag": "إدارة",
+      "openWorkspace": "فتح مساحة العمل",
+      "onlyWorkspace": "عملياتها فقط",
+      "reason": "السبب",
+      "details": "التفاصيل",
+      "empty": "لا توجد عمليات بهذه التصفية.",
+      "actions": {
+        "admin_mfa_verify": "أدخل رمز الإدارة",
+        "auth_device_register": "سجّل جهازًا جديدًا",
+        "auth_password_reset": "غيّر كلمة المرور بالاستعادة",
+        "auth_session_reuse_detected": "محاولة دخول بجلسة قديمة، وأُنهيت الجلسات",
+        "content_course_create": "أنشأ كورسًا",
+        "content_course_delete": "حذف كورسًا",
+        "content_unit_delete": "حذف وحدة",
+        "content_lesson_delete": "حذف درسًا",
+        "content_media_upload": "رفع ملفًا أو فيديو",
+        "content_media_delete": "حذف ملفًا أو فيديو",
+        "plan_create": "أضاف باقة",
+        "plan_update": "عدّل اسم باقة أو ترتيبها أو إتاحتها",
+        "plan_version_create": "غيّر حدود باقة أو أسعارها",
+        "student_device_remove": "أزال جهاز طالب",
+        "subscription_trial_start": "بدأت الفترة التجريبية",
+        "subscription_purchase": "سجّل دفعة اشتراك",
+        "subscription_upgrade": "سجّل دفعة ترقية لباقة أكبر",
+        "taxonomy_systems_create": "أضاف نظامًا تعليميًا",
+        "taxonomy_systems_update": "عدّل نظامًا تعليميًا",
+        "taxonomy_stages_create": "أضاف مرحلة",
+        "taxonomy_stages_update": "عدّل مرحلة",
+        "taxonomy_grades_create": "أضاف صفًا",
+        "taxonomy_grades_update": "عدّل صفًا",
+        "taxonomy_subjects_create": "أضاف مادة",
+        "taxonomy_subjects_update": "عدّل مادة",
+        "taxonomy_grade_subjects_update": "غيّر مواد صف",
+        "taxonomy_academic_year_create": "أضاف عامًا دراسيًا",
+        "taxonomy_academic_year_set_current": "غيّر العام الدراسي الحالي",
+        "user_register": "أنشأ حسابًا",
+        "user_identifier_add": "أضاف رقمًا أو بريدًا لحسابه",
+        "workspace_application_submit": "قدّم طلب مدرس",
+        "workspace_application_resubmit": "أعاد إرسال طلب المدرس",
+        "workspace_approve": "وافق على طلب مدرس",
+        "workspace_reject": "رفض طلب مدرس",
+        "workspace_suspend": "أوقف مساحة عمل",
+        "workspace_reactivate": "أعاد تفعيل مساحة عمل",
+        "workspace_invitation_create": "دعا مساعدًا",
+        "workspace_invitation_decline": "رفض دعوة مساعد",
+        "workspace_invitation_revoke": "ألغى دعوة مساعد",
+        "workspace_member_join": "انضم مساعد",
+        "workspace_member_remove": "أزال مساعدًا",
+        "workspace_member_update_access": "غيّر صلاحيات مساعد",
+        "workspace_role_create": "أنشأ دورًا",
+        "workspace_role_update": "عدّل دورًا",
+        "workspace_role_delete": "حذف دورًا"
+      }
     }
   },
   "errors": {

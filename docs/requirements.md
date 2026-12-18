@@ -791,7 +791,8 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 | GET · POST · PATCH | `/plans` · `/plans/:id` | Plans: names, order, offered or not |
 | PUT | `/plans/:id/version` | New limits and prices; running subscriptions keep their version (W7) |
 | GET · POST · PATCH | `/taxonomy`, `/taxonomy/:kind`, `/taxonomy/:kind/:id` | kind = systems, stages, grades, subjects; deactivate instead of delete |
-| PUT · POST | `/taxonomy/grades/:id/subjects` · `/taxonomy/academic-years` | |
+| PUT · POST | `/taxonomy/grades/:id/subjects` · `/taxonomy/academic-years` | Subjects of a grade (none means every subject shows); a new school year |
+| POST | `/taxonomy/academic-years/:id/current` | Makes that year the current one (A5) |
 
 Other endpoints:
 
@@ -1254,7 +1255,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Done 2026-12-18 |
 | A3 | A workspace's subscription: current and next, history, payments, usage; recording a payment | Done 2026-12-18 |
 | A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Done 2026-12-18 |
-| A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Pending |
+| A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Done 2026-12-18 |
 | A6 | Audit log: every action on the platform, with filters | Pending |
 
 ### 16.7 Future Ideas to Attract Teachers (D79; not scheduled)

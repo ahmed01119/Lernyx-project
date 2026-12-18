@@ -112,6 +112,22 @@ export class TaxonomyRepository {
     await tx.insert(academicYears).values(data);
   }
 
+  /** Makes one year the current one; false when it does not exist. */
+  async setCurrentAcademicYear(tx: Tx, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: academicYears.id })
+      .from(academicYears)
+      .where(eq(academicYears.id, id));
+    if (!row) return false;
+    // Clear first: the partial unique index allows one current year at a time.
+    await tx
+      .update(academicYears)
+      .set({ isCurrent: false })
+      .where(sql`true`);
+    await tx.update(academicYears).set({ isCurrent: true }).where(eq(academicYears.id, id));
+    return true;
+  }
+
   async isActiveGrade(tx: Tx, id: string): Promise<boolean> {
     const [row] = await tx
       .select({ active: gradeLevels.isActive })

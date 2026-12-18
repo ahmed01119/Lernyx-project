@@ -28,7 +28,8 @@
     "admin": "Admin",
     "adminHome": "Home",
     "adminWorkspaces": "Teachers",
-    "adminPlans": "Plans"
+    "adminPlans": "Plans",
+    "adminTaxonomy": "Curriculum"
   },
   "auth": {
     "login": {
@@ -488,6 +489,77 @@
           "terms": "Save new version"
         }
       }
+    },
+    "taxonomy": {
+      "title": "Systems, grades and subjects",
+      "subtitle": "What teachers choose from when creating a course, and students when signing up. Hiding deletes nothing from existing data.",
+      "tab": {
+        "grades": "Systems and grades",
+        "subjects": "Subjects",
+        "years": "School years"
+      },
+      "hidden": "Hidden",
+      "edit": "Edit",
+      "editTitle": "Edit",
+      "add": {
+        "systems": "New education system",
+        "stages": "New stage",
+        "grades": "New grade",
+        "subjects": "New subject",
+        "stagesIn": "New stage in {{name}}",
+        "gradesIn": "New grade in {{name}}"
+      },
+      "stageCount": {
+        "one": "1 stage",
+        "other": "{{n}} stages"
+      },
+      "gradeCount": {
+        "one": "1 grade",
+        "other": "{{n}} grades"
+      },
+      "subjectCount": {
+        "one": "1 subject",
+        "other": "{{n}} subjects"
+      },
+      "inGrades": {
+        "one": "in 1 grade",
+        "other": "in {{n}} grades"
+      },
+      "gradeSubjects": "Subjects: {{count}}",
+      "subjectsHint": "Choose the subjects taught in {{name}}. Teachers see them when they pick this grade. With none chosen, every subject shows.",
+      "selected": "Selected: {{count}}",
+      "noStages": "No stages yet.",
+      "noGrades": "No grades yet.",
+      "done": {
+        "added": "Added.",
+        "saved": "Changes saved.",
+        "subjects": "Grade subjects saved.",
+        "yearAdded": "School year added.",
+        "yearCurrent": "The current school year changed."
+      },
+      "form": {
+        "code": "Code",
+        "codeHint": "Capital English letters, digits and _. It cannot change later.",
+        "sortOrder": "Order",
+        "sortOrderHint": "Lower shows first.",
+        "nameAr": "Arabic name",
+        "nameEn": "English name",
+        "isActive": "Shown",
+        "isActiveHint": "Hiding it stops new choices; existing courses and students keep it.",
+        "add": "Add"
+      },
+      "years": {
+        "hint": "The current year is the default for courses and reports.",
+        "add": "New school year",
+        "label": "Year",
+        "labelHint": "e.g. 2027/2028",
+        "startsOn": "Starts",
+        "endsOn": "Ends",
+        "makeCurrentNow": "Make it the current year",
+        "current": "Current",
+        "makeCurrent": "Make current"
+      },
+      "allSubjects": "Subjects: all"
     }
   },
   "errors": {
@@ -545,7 +617,8 @@
     "ADMIN_MFA_INVALID": "The code is wrong or was already used. Wait for the next code and try again.",
     "ADMIN_MFA_REQUIRED": "Your check has expired. Enter a verification code again.",
     "WORKSPACE_STATUS_CONFLICT": "The workspace status changed before this action. This is its status now.",
-    "PLAN_NOT_FOUND": "The plan was not found."
+    "PLAN_NOT_FOUND": "The plan was not found.",
+    "TAXONOMY_ITEM_NOT_FOUND": "The item was not found."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -563,7 +636,8 @@
     "SLUG_RESERVED": "This address is reserved. Choose another one.",
     "FILE_TYPE_NOT_ALLOWED": "This file type is not allowed.",
     "FILE_TOO_LARGE": "The file is larger than allowed.",
-    "CODE_TAKEN": "Another plan uses this code."
+    "CODE_TAKEN": "This code is already in use.",
+    "YEAR_TAKEN": "This year already exists."
   },
   "landing": {
     "nav": {

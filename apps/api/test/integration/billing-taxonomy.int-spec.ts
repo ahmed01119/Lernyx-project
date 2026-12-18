@@ -372,6 +372,38 @@ describe('billing and taxonomy', () => {
         .expect(400);
     });
 
+    it('lets the admin add a school year and make another one current', async () => {
+      const tree = async () =>
+        (await http.get('/api/v1/admin/taxonomy').set(auth(admin.token)).expect(200)).body.data
+          .academicYears as { id: string; label: string; isCurrent: boolean }[];
+      const was = (await tree()).find((y) => y.isCurrent)!;
+      const label = `${2100 + counter}/${2101 + counter}`;
+      await http
+        .post('/api/v1/admin/taxonomy/academic-years')
+        .set(auth(admin.token))
+        .send({ label, startsOn: `${2100 + counter}-09-01`, endsOn: `${2101 + counter}-06-30` })
+        .expect(204);
+      const added = (await tree()).find((y) => y.label === label)!;
+      expect(added.isCurrent).toBe(false);
+
+      await http
+        .post(`/api/v1/admin/taxonomy/academic-years/${added.id}/current`)
+        .set(auth(admin.token))
+        .expect(204);
+      const years = await tree();
+      expect(years.filter((y) => y.isCurrent).map((y) => y.id)).toEqual([added.id]);
+
+      await http
+        .post('/api/v1/admin/taxonomy/academic-years/00000000-0000-7000-8000-000000000000/current')
+        .set(auth(admin.token))
+        .expect(404);
+      // Leave the seeded year current for the other tests.
+      await http
+        .post(`/api/v1/admin/taxonomy/academic-years/${was.id}/current`)
+        .set(auth(admin.token))
+        .expect(204);
+    });
+
     it('lets a student pick an active grade', async () => {
       const tree = (await http.get('/api/v1/taxonomy').expect(200)).body.data;
       const gradeId = tree.systems[0].stages[3].grades[2].id as string;

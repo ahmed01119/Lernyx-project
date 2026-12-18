@@ -160,6 +160,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-plans.page').then((m) => m.AdminPlansPage),
       },
+      {
+        path: 'taxonomy',
+        loadComponent: () =>
+          import('./features/admin/admin-taxonomy.page').then((m) => m.AdminTaxonomyPage),
+      },
       accountRoute,
     ],
   },

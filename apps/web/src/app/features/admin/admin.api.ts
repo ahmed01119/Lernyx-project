@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
+  academicYearSchema,
   AdminDashboard,
   AdminWorkspaceBilling,
   AdminWorkspaceDetail,
@@ -10,6 +11,10 @@ import type {
   planVersionSchema,
   PlanSummary,
   recordSubscriptionSchema,
+  TaxonomyKind,
+  taxonomyItemCreateSchema,
+  taxonomyItemUpdateSchema,
+  TaxonomyTree,
   updatePlanSchema,
   WorkspaceStatus,
 } from '@edu/shared';
@@ -24,6 +29,9 @@ export type RecordPaymentInput = z.input<typeof recordSubscriptionSchema>;
 export type CreatePlanInput = z.input<typeof createPlanSchema>;
 export type PlanTermsInput = z.input<typeof planVersionSchema>;
 export type PlanDetailsInput = z.input<typeof updatePlanSchema>;
+export type TaxonomyCreateInput = z.input<typeof taxonomyItemCreateSchema>;
+export type TaxonomyUpdateInput = z.input<typeof taxonomyItemUpdateSchema>;
+export type AcademicYearInput = z.input<typeof academicYearSchema>;
 
 export interface AdminWorkspacePage {
   data: AdminWorkspaceSummary[];
@@ -130,6 +138,44 @@ export class AdminApi {
         this.http.put<{ data: PlanSummary }>(`${this.base}/plans/${id}/version`, input),
       )
     ).data;
+  }
+
+  /** The whole taxonomy, hidden items included. */
+  async taxonomy(): Promise<TaxonomyTree> {
+    return (await this.call(this.http.get<{ data: TaxonomyTree }>(`${this.base}/taxonomy`))).data;
+  }
+
+  /** A system, a stage (parentId: system), a grade (parentId: stage) or a subject. */
+  async createTaxonomyItem(kind: TaxonomyKind, input: TaxonomyCreateInput): Promise<string> {
+    return (
+      await this.call(
+        this.http.post<{ data: { id: string } }>(`${this.base}/taxonomy/${kind}`, input),
+      )
+    ).data.id;
+  }
+
+  /** Names, order, or hidden; items are never deleted (R7). */
+  async updateTaxonomyItem(
+    kind: TaxonomyKind,
+    id: string,
+    input: TaxonomyUpdateInput,
+  ): Promise<void> {
+    await this.call(this.http.patch<void>(`${this.base}/taxonomy/${kind}/${id}`, input));
+  }
+
+  /** The subjects taught in a grade, replacing the previous list. */
+  async setGradeSubjects(gradeId: string, subjectIds: string[]): Promise<void> {
+    await this.call(
+      this.http.put<void>(`${this.base}/taxonomy/grades/${gradeId}/subjects`, { subjectIds }),
+    );
+  }
+
+  async createAcademicYear(input: AcademicYearInput): Promise<void> {
+    await this.call(this.http.post<void>(`${this.base}/taxonomy/academic-years`, input));
+  }
+
+  async setCurrentAcademicYear(id: string): Promise<void> {
+    await this.call(this.http.post<void>(`${this.base}/taxonomy/academic-years/${id}/current`, {}));
   }
 
   /** When the device's code check lapses (12 hours), asks for the code again, then comes back. */

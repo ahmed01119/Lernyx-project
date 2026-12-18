@@ -38,6 +38,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminHome', icon: 'home', path: '' },
   { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
+  { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 

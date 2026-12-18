@@ -94,6 +94,12 @@ export class AdminTaxonomyController {
     await this.taxonomy.createAcademicYear(body);
   }
 
+  @Post('academic-years/:id/current')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async setCurrentAcademicYear(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.taxonomy.setCurrentAcademicYear(id);
+  }
+
   @Put('grades/:id/subjects')
   @HttpCode(HttpStatus.NO_CONTENT)
   async setGradeSubjects(

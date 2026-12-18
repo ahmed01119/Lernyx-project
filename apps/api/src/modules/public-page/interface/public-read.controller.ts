@@ -1,20 +1,20 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import type { PublicCourse, PublicTeacher } from '@edu/shared';
+import type { PublicBook, PublicCourse, PublicTeacher } from '@edu/shared';
 import { z } from 'zod';
 import { Public } from '../../../common/auth/public.decorator.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { PublicReadService } from '../application/public-read.service.js';
 
-const slugSchema = z
+export const slugSchema = z
   .string()
   .min(1)
   .max(64)
   .regex(/^[a-z0-9-]+$/i, 'INVALID');
-const idSchema = z.uuid('INVALID');
+export const idSchema = z.uuid('INVALID');
 
 /** Generous for people, low enough to slow down scraping (section 14.1). */
-const PUBLIC_READS: RateLimit = { name: 'public-read-ip', limit: 240, windowSeconds: 60 };
+export const PUBLIC_READS: RateLimit = { name: 'public-read-ip', limit: 240, windowSeconds: 60 };
 
 /** Teacher pages and their courses, for anyone (M1.4b). */
 @Controller('public/teachers')
@@ -40,6 +40,15 @@ export class PublicReadController {
   ): Promise<{ data: PublicCourse }> {
     await this.limit();
     return { data: await this.pages.course(slug, id) };
+  }
+
+  @Get(':slug/books/:id')
+  async book(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: PublicBook }> {
+    await this.limit();
+    return { data: await this.pages.book(slug, id) };
   }
 
   private limit(): Promise<void> {

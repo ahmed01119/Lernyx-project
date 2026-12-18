@@ -1,6 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { BookDetail, BookSummary, CourseDetail, UploadTicket } from '@edu/shared';
+import type {
+  BookDetail,
+  BookSummary,
+  CourseDetail,
+  PublicBook,
+  PublicCourse,
+  PublicTeacher,
+  UploadTicket,
+} from '@edu/shared';
 import { PDFDocument } from 'pdf-lib';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -127,10 +135,11 @@ describe('books', () => {
   /** An approved teacher workspace with a paid plan (admin approval is M0.5's job). */
   async function teacherWorkspace() {
     const teacher = await signUp('TEACHER');
+    const slug = `book-teacher-${next()}`;
     const res = await http
       .post('/api/v1/teacher-application')
       .set(as(teacher.token))
-      .send({ workspaceName: 'Physics with Mr. Hany', slug: `book-teacher-${next()}` })
+      .send({ workspaceName: 'Physics with Mr. Hany', slug })
       .expect(201);
     const workspaceId = res.body.data.workspace.id as string;
     await owner.pool.query(`update workspaces set status = 'ACTIVE' where id = $1`, [workspaceId]);
@@ -151,6 +160,7 @@ describe('books', () => {
     return {
       headers: as(teacher.token, workspaceId),
       workspaceId,
+      slug,
       token: teacher.token,
       userId: teacher.userId,
     };
@@ -364,5 +374,99 @@ describe('books', () => {
       'content.book.file',
       'content.book.delete',
     ]);
+  });
+
+  it('shows published books on the public pages, with a sample anyone can open', async () => {
+    const { headers, slug } = await teacherWorkspace();
+    const pub = `/api/v1/public/teachers/${slug}`;
+    const course = (
+      await http
+        .post(`${api}/courses`)
+        .set(headers)
+        .send({ title: 'Physics', gradeLevelId, subjectId })
+        .expect(201)
+    ).body.data as CourseDetail;
+    // Made live directly: publishing a course is covered elsewhere.
+    await owner.pool.query(
+      `update courses set status = 'PUBLISHED', publish_at = now() where id = $1`,
+      [course.id],
+    );
+    const hidden = (
+      await http
+        .post(`${api}/courses`)
+        .set(headers)
+        .send({ title: 'Draft course', gradeLevelId, subjectId })
+        .expect(201)
+    ).body.data as CourseDetail;
+    const book = await newBook(headers);
+    await uploadFile(headers, book.id, await pdf(6));
+    let current = (await http.get(`${api}/books/${book.id}`).set(headers).expect(200)).body
+      .data as BookDetail;
+    current = (
+      await http
+        .put(`${api}/books/${book.id}`)
+        .set(headers)
+        .send({
+          version: current.version,
+          samplePages: 2,
+          alsoPrinted: true,
+          courseIds: [course.id, hidden.id],
+        })
+        .expect(200)
+    ).body.data as BookDetail;
+
+    // A draft shows nowhere, and its sample does not open.
+    expect(((await http.get(pub).expect(200)).body.data as PublicTeacher).books).toEqual([]);
+    await http.get(`${pub}/books/${book.id}`).expect(404);
+    await http.get(`${pub}/books/${book.id}/sample`).expect(404);
+
+    await http
+      .post(`${api}/books/${book.id}/publish`)
+      .set(headers)
+      .send({ version: current.version })
+      .expect(200);
+
+    const teacher = (await http.get(pub).expect(200)).body.data as PublicTeacher;
+    expect(teacher.books).toHaveLength(1);
+    expect(teacher.books[0]).toMatchObject({
+      id: book.id,
+      title: 'Physics notes',
+      pageCount: 6,
+      samplePages: 2,
+      alsoPrinted: true,
+      coverUrl: null,
+    });
+    const page = (await http.get(`${pub}/books/${book.id}`).expect(200)).body.data as PublicBook;
+    expect(page.description).toBe('Chapter one');
+    // Only the live course is listed.
+    expect(page.courses).toEqual([{ id: course.id, title: 'Physics' }]);
+    expect(page.teacher.slug).toBe(slug);
+    const coursePage = (await http.get(`${pub}/courses/${course.id}`).expect(200)).body
+      .data as PublicCourse;
+    expect(coursePage.books.map((b) => b.id)).toEqual([book.id]);
+
+    // The sample opens without signing in: sent on to a signed address with two pages.
+    const sent = await http.get(`${pub}/books/${book.id}/sample`).expect(302);
+    const sample = await http
+      .get(sent.headers['location'])
+      .expect(200)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    expect((await PDFDocument.load(sample.body as Buffer)).getPageCount()).toBe(2);
+
+    // Archived: gone from the public pages again.
+    const live = (await http.get(`${api}/books/${book.id}`).set(headers).expect(200)).body
+      .data as BookDetail;
+    await http
+      .post(`${api}/books/${book.id}/archive`)
+      .set(headers)
+      .send({ version: live.version })
+      .expect(200);
+    expect(((await http.get(pub).expect(200)).body.data as PublicTeacher).books).toEqual([]);
+    await http.get(`${pub}/books/${book.id}/sample`).expect(404);
   });
 });

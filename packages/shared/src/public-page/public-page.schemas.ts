@@ -157,10 +157,12 @@ export interface PublicTeacherSummary {
 export interface PublicTeacher extends PublicTeacherSummary {
   bio: string | null;
   links: SocialLinks;
-  /** From the published courses, each once, in the courses' order. */
+  /** From the published courses, then books, each once, in their order. */
   subjects: LocalizedName[];
   grades: LocalizedName[];
   courses: PublicCourseCard[];
+  /** Published books, newest first (M1.6b). */
+  books: PublicBookCard[];
 }
 
 export interface PublicLesson {
@@ -178,5 +180,31 @@ export interface PublicUnit {
 /** A course page: units and the lessons that show now. Hidden or not-yet-released ones are left out. */
 export interface PublicCourse extends PublicCourseCard {
   units: PublicUnit[];
+  teacher: PublicTeacherSummary;
+  /** Published books the teacher linked to this course ("the course's book", M1.6b). */
+  books: PublicBookCard[];
+}
+
+// ---- Books on the public pages (M1.6b) ----
+
+/** A published book as a card. */
+export interface PublicBookCard {
+  id: string;
+  title: string;
+  grade: LocalizedName;
+  subject: LocalizedName;
+  coverUrl: string | null;
+  pageCount: number | null;
+  /** Pages anyone can read for free, from the start of the book; 0 means no sample. */
+  samplePages: number;
+  alsoPrinted: boolean;
+  publishedAt: string;
+}
+
+/** A book's page, /t/:slug/b/:bookId. The sample opens through its own address. */
+export interface PublicBook extends PublicBookCard {
+  description: string | null;
+  /** Live courses the book goes with. */
+  courses: { id: string; title: string }[];
   teacher: PublicTeacherSummary;
 }

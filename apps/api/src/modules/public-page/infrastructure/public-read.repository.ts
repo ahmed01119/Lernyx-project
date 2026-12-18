@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull, lte, min, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { bookCourses, books } from '../../content/infrastructure/book.schema.js';
 import { courses, courseUnits, lessons } from '../../content/infrastructure/content.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
@@ -82,6 +83,58 @@ export class PublicReadRepository {
       .from(lessons)
       .where(inArray(lessons.courseId, courseIds))
       .orderBy(asc(lessons.position));
+  }
+
+  /**
+   * Published books, newest first, with their grade and subject names (M1.6b). With `courseId`,
+   * only the books linked to that course; with `bookId`, that book only.
+   */
+  async liveBooks(tx: Tx, filter: { bookId?: string; courseId?: string } = {}) {
+    return tx
+      .select({
+        id: books.id,
+        title: books.title,
+        description: books.description,
+        coverRef: books.coverRef,
+        pageCount: books.pageCount,
+        samplePages: books.samplePages,
+        sampleAssetId: books.sampleAssetId,
+        alsoPrinted: books.alsoPrinted,
+        publishedAt: books.publishedAt,
+        gradeAr: gradeLevels.nameAr,
+        gradeEn: gradeLevels.nameEn,
+        subjectAr: subjects.nameAr,
+        subjectEn: subjects.nameEn,
+      })
+      .from(books)
+      .innerJoin(gradeLevels, eq(gradeLevels.id, books.gradeLevelId))
+      .innerJoin(subjects, eq(subjects.id, books.subjectId))
+      .where(
+        and(
+          eq(books.status, 'PUBLISHED'),
+          isNull(books.deletedAt),
+          filter.bookId ? eq(books.id, filter.bookId) : undefined,
+          filter.courseId
+            ? inArray(
+                books.id,
+                tx
+                  .select({ id: bookCourses.bookId })
+                  .from(bookCourses)
+                  .where(eq(bookCourses.courseId, filter.courseId)),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(sql`${books.publishedAt} desc`, sql`${books.id} desc`);
+  }
+
+  /** The courses a book is linked to, by id (the caller keeps the live ones). */
+  async bookCourseIds(tx: Tx, bookId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ id: bookCourses.courseId })
+      .from(bookCourses)
+      .where(eq(bookCourses.bookId, bookId));
+    return rows.map((r) => r.id);
   }
 
   /** The next time something on the page appears by itself: a scheduled course or lesson. */

@@ -2,6 +2,8 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   isLessonReleased,
   type LocalizedName,
+  type PublicBook,
+  type PublicBookCard,
   type PublicCourse,
   type PublicCourseCard,
   type PublicTeacher,
@@ -16,6 +18,7 @@ import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
 
 type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
 type LessonRow = Awaited<ReturnType<PublicReadRepository['lessons']>>[number];
+type BookRow = Awaited<ReturnType<PublicReadRepository['liveBooks']>>[number];
 
 /**
  * The public pages (M1.4b): a teacher's page and each live course, for anyone, without signing in.
@@ -52,6 +55,7 @@ export class PublicReadService {
           lessons.filter((l) => l.courseId === c.id && released(c, l, now)),
         ),
       );
+      const books = (await this.read.liveBooks(tx)).map((b) => this.bookCard(b));
       return {
         ...summary,
         bio: profile?.bio ?? null,
@@ -61,9 +65,10 @@ export class PublicReadService {
           tiktok: profile?.tiktokUrl ?? null,
           telegram: profile?.telegramUrl ?? null,
         },
-        subjects: distinct(cards.map((c) => c.subject)),
-        grades: distinct(cards.map((c) => c.grade)),
+        subjects: distinct([...cards, ...books].map((c) => c.subject)),
+        grades: distinct([...cards, ...books].map((c) => c.grade)),
         courses: cards,
+        books,
       };
     });
   }
@@ -89,8 +94,64 @@ export class PublicReadService {
         ...card(course, units.length, lessons),
         units,
         teacher: await this.summary(tx, workspace),
+        books: (await this.read.liveBooks(tx, { courseId: course.id })).map((b) =>
+          this.bookCard(b),
+        ),
       };
     });
+  }
+
+  /** A published book's page (M1.6b), with the live courses it goes with. */
+  async book(slug: string, bookId: string): Promise<PublicBook> {
+    return this.cached(slug, `book:${bookId}`, async (tx, workspace, now) => {
+      const [book] = await this.read.liveBooks(tx, { bookId });
+      if (!book) throw new AppError('BOOK_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const linked = new Set(await this.read.bookCourseIds(tx, book.id));
+      const courses = (await this.read.liveCourses(tx, now))
+        .filter((c) => linked.has(c.id))
+        .map((c) => ({ id: c.id, title: c.title }));
+      return {
+        ...this.bookCard(book),
+        description: book.description,
+        courses,
+        teacher: await this.summary(tx, workspace),
+      };
+    });
+  }
+
+  /**
+   * The sample file of a published book, for anyone (M1.6b). Not cached: the caller signs a fresh
+   * short-lived address for it each time.
+   */
+  async bookSample(
+    slug: string,
+    bookId: string,
+  ): Promise<{ workspaceId: string; assetId: string }> {
+    return this.database.transaction(async (tx) => {
+      const workspace = await this.read.activeWorkspace(tx, slug.toLowerCase());
+      if (!workspace) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+      await setWorkspaceScope(tx, workspace.id);
+      const [book] = await this.read.liveBooks(tx, { bookId });
+      if (!book?.samplePages || !book.sampleAssetId) {
+        throw new AppError('BOOK_NOT_FOUND', HttpStatus.NOT_FOUND);
+      }
+      return { workspaceId: workspace.id, assetId: book.sampleAssetId };
+    }, {});
+  }
+
+  private bookCard(b: BookRow): PublicBookCard {
+    return {
+      id: b.id,
+      title: b.title,
+      grade: { ar: b.gradeAr, en: b.gradeEn },
+      subject: { ar: b.subjectAr, en: b.subjectEn },
+      coverUrl: b.coverRef ? this.photos.url(b.coverRef) : null,
+      pageCount: b.pageCount,
+      // A sample shows only once it has been cut.
+      samplePages: b.sampleAssetId ? b.samplePages : 0,
+      alsoPrinted: b.alsoPrinted,
+      publishedAt: b.publishedAt!.toISOString(),
+    };
   }
 
   private async summary(

@@ -73,6 +73,7 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-18',
     milestone: 'M1.5',
   },
+  { key: 'books', icon: 'book', audience: 'teacher', shippedOn: '2026-12-19', milestone: 'M1.6' },
 ];
 
 /** Newest first; `isNew` when released within NEW_FOR_DAYS of `today`. */

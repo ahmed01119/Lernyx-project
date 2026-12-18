@@ -17,6 +17,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { BookCover } from '../books/book-cover';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -39,6 +40,7 @@ import { nameIn, whatsappWith } from './public-text';
     ErrorState,
     SkeletonRows,
     PublicFrame,
+    BookCover,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -208,6 +210,35 @@ import { nameIn, whatsappWith } from './public-text';
                 <span class="text-caption text-muted">{{
                   'publicPages.askTeacherHint' | transloco
                 }}</span>
+              </div>
+            }
+            <!-- The course's book (M1.6b) -->
+            @if (c.books.length) {
+              <div class="flex flex-col gap-2 border-t border-line pt-4">
+                <h2 class="m-0 text-body font-semibold">
+                  {{
+                    (c.books.length === 1 ? 'publicPages.courseBook' : 'publicPages.courseBooks')
+                      | transloco
+                  }}
+                </h2>
+                @for (b of c.books; track b.id) {
+                  <a
+                    [routerLink]="['/t', c.teacher.slug, 'b', b.id]"
+                    class="flex items-center gap-3 rounded-row bg-row p-2.5 text-fg no-underline hover:brightness-95"
+                  >
+                    <app-book-cover class="w-12 flex-none" [url]="b.coverUrl" [title]="''" />
+                    <span class="flex min-w-0 flex-col gap-0.5">
+                      <strong class="line-clamp-2 text-caption font-semibold"
+                        ><bdi>{{ b.title }}</bdi></strong
+                      >
+                      @if (b.samplePages) {
+                        <span class="text-tag font-medium text-positive">{{
+                          'publicPages.freeSample' | transloco
+                        }}</span>
+                      }
+                    </span>
+                  </a>
+                }
               </div>
             }
           </aside>

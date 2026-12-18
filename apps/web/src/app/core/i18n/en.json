@@ -874,6 +874,10 @@
       "watermark": {
         "title": "A watermark on videos",
         "body": "A teacher can show the student's name and the last digits of their number over the video, to know who leaked a recording."
+      },
+      "books": {
+        "title": "Teachers' books on their page",
+        "body": "A teacher uploads their book as a PDF with its cover; any visitor reads the first pages for free without signing in, and the book shows on its course's page."
       }
     },
     "steps": {
@@ -959,7 +963,29 @@
     "locked": "For subscribers",
     "noLessonsYet": "This course has no published lessons yet.",
     "metaFallback": "{{name}}’s courses on Lernyx",
-    "watchFree": "Watch free"
+    "watchFree": "Watch free",
+    "books": "Books",
+    "bookCount": {
+      "one": "1 book",
+      "other": "{{n}} books"
+    },
+    "freeSample": "Free sample",
+    "printed": "Also printed",
+    "alsoPrinted": "Also available printed",
+    "bookMissing": "This book is not available",
+    "bookMissingBody": "It may not be published yet, or it was hidden.",
+    "readSample": "Read the sample for free",
+    "samplePages": {
+      "one": "The first page",
+      "other": "The first {{n}} pages"
+    },
+    "readSampleHint": "of the book, no sign-in needed.",
+    "bookCourses": "Courses this book goes with",
+    "askBook": "Ask about the book",
+    "askBookHint": "Opens a WhatsApp chat with the teacher, with the book's name already typed.",
+    "bookHello": "Hello, I would like to ask about the book “{{title}}”.",
+    "courseBook": "The course's book",
+    "courseBooks": "The course's books"
   },
   "learn": {
     "play": "Play",
@@ -1024,7 +1050,6 @@
       "PUBLISHED": "Published",
       "ARCHIVED": "Archived"
     },
-    "pages": "{{n}} pages",
     "noFile": "No file yet",
     "editDetails": "Edit details",
     "delete": "Delete the book",
@@ -1055,7 +1080,7 @@
     "sample": {
       "label": "Free pages",
       "hint": "0 to 20 pages from the start of the book, for any visitor. Cut from the file automatically.",
-      "open": "Open the sample ({{n}} pages)"
+      "open": "Open the sample ({{pages}})"
     },
     "printed": {
       "label": "Also available printed",
@@ -1065,6 +1090,10 @@
       "label": "Courses it goes with",
       "hint": "The book shows on each course you pick as \"the course's book\".",
       "none": "No courses yet."
+    },
+    "pageCount": {
+      "one": "1 page",
+      "other": "{{n}} pages"
     }
   }
 }

@@ -16,6 +16,7 @@ import {
   PHOTO_SOURCE_MAX_BYTES,
   SAMPLE_PAGES_MAX,
 } from '@edu/shared';
+import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxBytesPipe, LxDatePipe } from '../../core/i18n/format.pipes';
@@ -52,6 +53,7 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
   imports: [
     RouterLink,
     TranslocoPipe,
+    LxCountPipe,
     LxBytesPipe,
     LxDatePipe,
     Alert,
@@ -155,7 +157,7 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
                 {{ taxonomy.gradeName(b.gradeLevelId) }} ·
                 {{ taxonomy.subjectName(b.subjectId) }}
                 @if (b.pageCount) {
-                  · {{ 'books.pages' | transloco: { n: b.pageCount } }}
+                  · {{ b.pageCount | lxCount: 'books.pageCount' }}
                 }
               </p>
               @if (b.description) {
@@ -296,7 +298,7 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
                 >
                 <span class="num text-tag text-muted"
                   >{{ f.sizeBytes | lxBytes }} ·
-                  {{ 'books.pages' | transloco: { n: b.pageCount } }}</span
+                  {{ b.pageCount ?? 0 | lxCount: 'books.pageCount' }}</span
                 >
               </span>
               <button
@@ -405,7 +407,8 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
                   (click)="open('sample')"
                 >
                   <app-icon name="external-link" [size]="15" />{{
-                    'books.sample.open' | transloco: { n: b.samplePages }
+                    'books.sample.open'
+                      | transloco: { pages: (b.samplePages | lxCount: 'books.pageCount') }
                   }}
                 </button>
               }

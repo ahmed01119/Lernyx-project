@@ -29,6 +29,6 @@ import { PublicReadController } from './interface/public-read.controller.js';
   ],
   // Content changes drop the cached public answers.
   // Books keep their covers with the public pictures (M1.6).
-  exports: [PublicPageCache, ForgetPublicPage, PHOTO_STORAGE],
+  exports: [PublicPageCache, ForgetPublicPage, PHOTO_STORAGE, PublicReadService],
 })
 export class PublicPageModule {}

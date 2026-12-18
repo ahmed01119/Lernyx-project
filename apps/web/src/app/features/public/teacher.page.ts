@@ -17,6 +17,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { BookCover } from '../books/book-cover';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -39,6 +40,7 @@ import { nameIn, whatsappWith } from './public-text';
     ErrorState,
     SkeletonRows,
     PublicFrame,
+    BookCover,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -197,6 +199,53 @@ import { nameIn, whatsappWith } from './public-text';
             </ul>
           }
         </section>
+
+        <!-- Books (M1.6b): shown only when the teacher has published some. -->
+        @if (t.books.length) {
+          <section
+            class="mt-8 flex flex-col gap-4"
+            [attr.aria-label]="'publicPages.books' | transloco"
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <h2 class="m-0 text-heading font-semibold">{{ 'publicPages.books' | transloco }}</h2>
+              <span class="num text-caption text-muted">{{
+                t.books.length | lxCount: 'publicPages.bookCount'
+              }}</span>
+            </div>
+            <ul class="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 lg:grid-cols-5">
+              @for (b of t.books; track b.id) {
+                <li>
+                  <a
+                    [routerLink]="['b', b.id]"
+                    class="flex h-full flex-col gap-2.5 rounded-card bg-card p-3 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
+                  >
+                    <app-book-cover [url]="b.coverUrl" [title]="b.title" />
+                    <span class="flex flex-wrap gap-1">
+                      @if (b.samplePages) {
+                        <span
+                          class="rounded-full bg-positive-soft px-2 py-0.5 text-tag font-medium text-positive"
+                          >{{ 'publicPages.freeSample' | transloco }}</span
+                        >
+                      }
+                      @if (b.alsoPrinted) {
+                        <span
+                          class="rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
+                          >{{ 'publicPages.printed' | transloco }}</span
+                        >
+                      }
+                    </span>
+                    <strong class="line-clamp-2 text-caption font-semibold break-words"
+                      ><bdi>{{ b.title }}</bdi></strong
+                    >
+                    <span class="mt-auto text-tag text-muted"
+                      >{{ name(b.grade) }} · {{ name(b.subject) }}</span
+                    >
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
       }
     </app-public-frame>
   `,

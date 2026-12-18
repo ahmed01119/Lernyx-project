@@ -1044,6 +1044,25 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Publishing a book at a set time (as courses, M1.3) is not part of this step.
 - The public showing of books and the landing page item come in M1.6b.
 
+### 10.16 Implementation Notes (M1.6b: books on the public pages)
+
+**Where books show**
+- The teacher's page (`/t/:slug`) has a "Books" section with the published books as covers, newest first, marked "free sample" and "also printed" where that applies. The section is left out when there are no published books. Subjects and grades at the top now come from the courses and the books.
+- Each published book has its page, `/t/:slug/b/:bookId`, rendered on the server: cover, title, grade, subject, page count, description, the "also printed" mark, the live courses it goes with, and the teacher with "Ask about the book" on WhatsApp (the message names the book). The cover is the link preview picture.
+- A live course's page shows its linked books in the side card as "The course's book".
+- Drafts and archived books show nowhere; a linked course that is not live is left off the book's page.
+
+**The free sample**
+- "Read the sample for free" opens the first N pages in the browser's PDF viewer, without signing in.
+- The link is the same each time (`GET /public/teachers/:slug/books/:id/sample`); the server sends each visit on to a freshly signed, short-lived file address, so cached pages never hold an expired link. Rate limited with the other public reads. Only the sample is ever served this way; the full file stays with the team (and with buyers in M2).
+
+**Reads**
+- `GET /public/teachers/:slug/books/:id`; the teacher and course answers carry `books`. Cached like the other public answers and dropped on any book change.
+
+**Other**
+- Page counts use proper Arabic plural forms ("3 صفحات", "صفحتان") in the console and on the public pages.
+- The landing page announces "Teachers' books on their page" (D75).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1389,7 +1408,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Done 2026-12-18 (see 10.13, 10.14) |
-| M1.6 | Books: PDF books with cover (selling them is M2) | M1.6a done 2026-12-18 (see 10.15); M1.6b pending |
+| M1.6 | Books: PDF books with cover (selling them is M2) | Done 2026-12-19 (see 10.15, 10.16) |
 
 ### 16.6 Super Admin Screens (D78; before M1.3)
 | Step | Contents | Status |

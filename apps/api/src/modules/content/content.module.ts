@@ -15,6 +15,7 @@ import { ContentRepository } from './infrastructure/content.repository.js';
 import { LearningRepository } from './infrastructure/learning.repository.js';
 import { LocalMediaStorage } from './infrastructure/local-media-storage.js';
 import { BooksController } from './interface/books.controller.js';
+import { PublicBookSampleController } from './interface/public-book-sample.controller.js';
 import { CoursesController } from './interface/courses.controller.js';
 import { LearnController, MyLearningController } from './interface/learn.controller.js';
 import { TeachingInsightsController } from './interface/teaching-insights.controller.js';
@@ -33,6 +34,7 @@ import { MediaController } from './interface/media.controller.js';
     MyLearningController,
     TeachingInsightsController,
     BooksController,
+    PublicBookSampleController,
   ],
   providers: [
     CoursesService,

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { BookSummary } from '@edu/shared';
+import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
@@ -19,6 +20,7 @@ import { BooksApi } from './books.api';
   imports: [
     RouterLink,
     TranslocoPipe,
+    LxCountPipe,
     Button,
     Icon,
     EmptyState,
@@ -82,7 +84,7 @@ import { BooksApi } from './books.api';
                   </p>
                   <p class="num m-0 text-tag text-muted">
                     @if (book.pageCount) {
-                      {{ 'books.pages' | transloco: { n: book.pageCount } }}
+                      {{ book.pageCount | lxCount: 'books.pageCount' }}
                     } @else {
                       {{ 'books.noFile' | transloco }}
                     }

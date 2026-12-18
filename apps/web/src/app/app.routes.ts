@@ -62,6 +62,11 @@ export const routes: Routes = [
     path: 't/:slug/c/:courseId',
     loadComponent: () => import('./features/public/course.page').then((m) => m.PublicCoursePage),
   },
+  // A book's public page (M1.6b); its free sample opens without signing in.
+  {
+    path: 't/:slug/b/:bookId',
+    loadComponent: () => import('./features/public/book.page').then((m) => m.PublicBookPage),
+  },
   // Watching a lesson (M1.5a): signed in, even for free lessons.
   {
     path: 't/:slug/c/:courseId/l/:lessonId',

@@ -1,6 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { FileLink, Heartbeat, HeartbeatResult, LearnLesson, PlayTicket } from '@edu/shared';
+import type {
+  ContinueItem,
+  FileLink,
+  Heartbeat,
+  HeartbeatResult,
+  LearnLesson,
+  PlayTicket,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
@@ -13,6 +20,12 @@ export class LearnApi {
 
   private base(slug: string): string {
     return `${API}/learn/t/${encodeURIComponent(slug)}`;
+  }
+
+  /** "Continue where you stopped", newest first (M1.5b). */
+  async continueWatching(): Promise<ContinueItem[]> {
+    const url = `${API}/learn/continue`;
+    return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
   }
 
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {

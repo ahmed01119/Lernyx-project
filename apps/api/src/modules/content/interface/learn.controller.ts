@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import {
+  type ContinueItem,
   type FileLink,
   heartbeatSchema,
   type HeartbeatResult,
@@ -67,5 +68,16 @@ export class LearnController {
     @Body({ schema: heartbeatSchema }) body: z.output<typeof heartbeatSchema>,
   ): Promise<{ data: HeartbeatResult }> {
     return { data: await this.learning.heartbeat(slug, id, body) };
+  }
+}
+
+/** The signed-in student's own watching across teachers (M1.5b). */
+@Controller('learn')
+export class MyLearningController {
+  constructor(private readonly learning: LearningService) {}
+
+  @Get('continue')
+  async continueWatching(): Promise<{ data: ContinueItem[] }> {
+    return { data: await this.learning.continueWatching() };
   }
 }

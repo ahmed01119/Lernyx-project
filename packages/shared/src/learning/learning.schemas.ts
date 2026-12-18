@@ -133,6 +133,8 @@ export interface PlayTicket {
   durationSeconds: number;
   /** Where to offer to continue from; 0 for the start. */
   resumeAt: number;
+  /** Text drawn over the video when the workspace turned the watermark on (D10), else null. */
+  watermark: string | null;
 }
 
 export interface HeartbeatResult {
@@ -143,4 +145,49 @@ export interface HeartbeatResult {
 
 export interface FileLink {
   url: string;
+}
+
+// ---- M1.5b ----
+
+/** How often the watermark moves to another place over the video. */
+export const WATERMARK_MOVE_SECONDS = 20;
+
+/**
+ * The watermark text (approved: the student's name and the last 4 digits of their number). An
+ * account with no number shows the start of its email instead, so a leaked recording still names it.
+ */
+export function watermarkText(
+  fullName: string,
+  phone: string | null,
+  email: string | null,
+): string {
+  const digits = (phone ?? '').replace(/\D/g, '');
+  if (digits.length >= 4) return `${fullName} · ${digits.slice(-4)}`;
+  if (email) {
+    const [local = '', domain = ''] = email.split('@');
+    return `${fullName} · ${local.slice(0, 3)}***@${domain}`;
+  }
+  return fullName;
+}
+
+/** The workspace's video settings. */
+export const videoSettingsSchema = z.object({ watermark: z.boolean() });
+export type VideoSettings = z.infer<typeof videoSettingsSchema>;
+
+/** Students who opened and who finished each lesson of a course (the team is not counted). */
+export interface LessonWatchStats {
+  lessonId: string;
+  watchers: number;
+  completed: number;
+}
+
+/** "Continue where you stopped" on the student home. */
+export interface ContinueItem {
+  teacher: { slug: string; name: string };
+  course: { id: string; title: string };
+  lesson: { id: string; title: string; percent: number };
+  /** Lessons done and lessons the student can open in the course. */
+  done: number;
+  total: number;
+  updatedAt: string;
 }

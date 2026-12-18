@@ -31,7 +31,8 @@
     "adminPlans": "Plans",
     "adminTaxonomy": "Curriculum",
     "adminAudit": "Audit log",
-    "publicPage": "Public page"
+    "publicPage": "Public page",
+    "settings": "Settings"
   },
   "auth": {
     "login": {
@@ -121,7 +122,11 @@
     "staff": "Team member",
     "role": "Your role",
     "coursesTitle": "Recent courses",
-    "allCourses": "All courses"
+    "allCourses": "All courses",
+    "continue": "Continue where you stopped",
+    "lessonsDone": "{{done}} of {{total}} done",
+    "resume": "Continue",
+    "start": "Start"
   },
   "account": {
     "title": "Account",
@@ -285,7 +290,10 @@
       "one": "1 free lesson",
       "other": "{{n}} free lessons"
     },
-    "previewLesson": "Preview the lesson"
+    "previewLesson": "Preview the lesson",
+    "watchStats": "Watched {{n}} · finished {{m}}",
+    "watchStatsTitle": "Students who opened the lesson: {{n}}; finished it: {{m}}",
+    "deleteWatchedWarning": "{{n}} students watched this lesson; their progress in it will be removed."
   },
   "media": {
     "title": "Lesson files",
@@ -700,7 +708,8 @@
         "content_course_archive": "Archived a course",
         "content_lesson_release": "Changed when a lesson shows",
         "workspace_public_page_update": "Edited the public page",
-        "workspace_public_page_photo": "Changed the public page photo"
+        "workspace_public_page_photo": "Changed the public page photo",
+        "workspace_settings_video": "Changed the video watermark"
       }
     }
   },
@@ -846,6 +855,10 @@
       "watching": {
         "title": "Watch lessons and track progress",
         "body": "Students watch free lessons in a player that remembers where they stopped, and a lesson counts as finished only after 90% of it was really watched."
+      },
+      "watermark": {
+        "title": "A watermark on videos",
+        "body": "A teacher can show the student's name and the last digits of their number over the video, to know who leaked a recording."
       }
     },
     "steps": {
@@ -961,5 +974,19 @@
     "lockedBody": "Free lessons can be watched now. Ask the teacher how to join the course.",
     "missing": "Lesson not found",
     "missingBody": "The lesson may have been removed or is not shown yet."
+  },
+  "settings": {
+    "title": "Workspace settings",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "readOnly": "You can see the settings; the workspace owner changes them.",
+    "video": {
+      "title": "Video protection",
+      "intro": "Helps you find out who leaked a recording of your lessons.",
+      "watermark": "Show the student's name and number over the video",
+      "watermarkHint": "The student's name and the last 4 digits of their number show faintly and move every 20 seconds. Your team sees it in previews too.",
+      "previewOn": "What a student sees (the number is an example).",
+      "previewOff": "The mark is off: nothing shows over the video."
+    }
   }
 }

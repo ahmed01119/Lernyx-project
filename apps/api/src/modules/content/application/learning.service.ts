@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   COMPLETE_RATIO,
+  type ContinueItem,
   type FileLink,
   type Heartbeat,
   type HeartbeatResult,
@@ -13,6 +14,7 @@ import {
   type PlayTicket,
   rangesLength,
   watchedSeconds,
+  watermarkText,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -22,7 +24,7 @@ import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
-import { LearningRepository } from '../infrastructure/learning.repository.js';
+import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
 import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
@@ -34,12 +36,14 @@ const FILE_URL_TTL_SECONDS = 3 * 3600;
 const REPORT_SLACK_SECONDS = 5;
 /** Below this, or this close to the end, a video starts from the beginning. */
 const RESUME_MARGIN_SECONDS = 5;
+/** Courses shown under "continue where you stopped". */
+const CONTINUE_LIMIT = 3;
 
 const PLAYS: RateLimit = { name: 'learn-play-user', limit: 30, windowSeconds: 60 };
 const REPORTS: RateLimit = { name: 'learn-report-user', limit: 40, windowSeconds: 60 };
 
 interface Scope {
-  workspace: { id: string; name: string; slug: string };
+  workspace: WatchWorkspace;
   userId: string;
   /** On the teacher's team: sees every lesson, and watching is not counted. */
   staff: boolean;
@@ -163,6 +167,10 @@ export class LearningService {
       });
       const duration = asset.durationSeconds ?? 0;
       const [progress] = await this.learning.mediaProgress(tx, scope.userId, [asset.id]);
+      // Shown to the team too, so the teacher sees what students see.
+      const viewer = scope.workspace.watermark
+        ? await this.learning.viewer(tx, scope.userId)
+        : undefined;
       const position = progress?.positionSeconds ?? 0;
       return {
         url: await this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS),
@@ -172,6 +180,7 @@ export class LearningService {
           position >= RESUME_MARGIN_SECONDS && position < duration - RESUME_MARGIN_SECONDS
             ? position
             : 0,
+        watermark: viewer ? watermarkText(viewer.fullName, viewer.phone, viewer.email) : null,
       };
     });
   }
@@ -247,6 +256,67 @@ export class LearningService {
       });
       return { videoPercent: 0, lessonPercent: 100, lessonCompleted: true };
     });
+  }
+
+  /**
+   * "Continue where you stopped" (M1.5b): per course, the lesson last watched if not done, else the
+   * next one the student can open. Newest first, at most three courses.
+   */
+  async continueWatching(): Promise<ContinueItem[]> {
+    const userId = currentUserId();
+    const rows = await this.database.transaction(
+      (tx) => this.learning.recentProgress(tx, userId, 30),
+      { userId },
+    );
+    const items: ContinueItem[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      if (items.length >= CONTINUE_LIMIT) break;
+      if (seen.has(row.courseId)) continue;
+      seen.add(row.courseId);
+      const item = await this.database.transaction(
+        async (tx) => {
+          const workspace = await this.learning.activeWorkspaceById(tx, row.workspaceId);
+          const course = workspace && (await this.content.findCourse(tx, row.courseId));
+          if (!workspace || !course) return null;
+          const units = await this.content.listUnits(tx, course.id);
+          const lessons = await this.content.listLessons(tx, course.id);
+          const open = units.flatMap((u) =>
+            lessons.filter(
+              (l) => l.unitId === u.id && l.isFreePreview && isLessonReleased(course, l),
+            ),
+          );
+          const progress = new Map(
+            (
+              await this.learning.lessonProgress(
+                tx,
+                userId,
+                open.map((l) => l.id),
+              )
+            ).map((p) => [p.lessonId, p]),
+          );
+          const at = open.findIndex((l) => l.id === row.lessonId);
+          if (at < 0) return null;
+          const lesson = open.slice(at).find((l) => !progress.get(l.id)?.completedAt);
+          if (!lesson) return null;
+          return {
+            teacher: { slug: workspace.slug, name: workspace.name },
+            course: { id: course.id, title: course.title },
+            lesson: {
+              id: lesson.id,
+              title: lesson.title,
+              percent: progress.get(lesson.id)?.percent ?? 0,
+            },
+            done: open.filter((l) => progress.get(l.id)?.completedAt).length,
+            total: open.length,
+            updatedAt: row.updatedAt.toISOString(),
+          };
+        },
+        { workspaceId: row.workspaceId, userId },
+      );
+      if (item) items.push(item);
+    }
+    return items;
   }
 
   // ---- Helpers ----

@@ -1,6 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { CourseDetail, HeartbeatResult, LearnLesson, PlayTicket } from '@edu/shared';
+import type {
+  ContinueItem,
+  CourseDetail,
+  HeartbeatResult,
+  LearnLesson,
+  LessonWatchStats,
+  PlayTicket,
+} from '@edu/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
@@ -449,5 +456,75 @@ describe('watching', () => {
       [ticket.sessionId],
     );
     expect(sessions.rows[0]).toMatchObject({ is_staff: true, watched_seconds: 30 });
+  });
+
+  it('marks videos when the teacher asks, counts watchers, and offers where to continue', async () => {
+    const c = await liveCourse();
+    const student = await signUp('STUDENT');
+    const me = as(student.token);
+    const play = async () =>
+      (
+        await http
+          .post(`${learn(c.slug)}/media/${c.speedVideo}/play`)
+          .set(me)
+          .expect(200)
+      ).body.data as PlayTicket;
+
+    // Off by default; only the team may turn it on.
+    expect((await play()).watermark).toBeNull();
+    expect(
+      (await http.get(`${api}/video-settings`).set(c.teacher.headers).expect(200)).body.data,
+    ).toEqual({ watermark: false });
+    await http.put(`${api}/video-settings`).set(me).send({ watermark: true }).expect(400);
+    await http
+      .put(`${api}/video-settings`)
+      .set(c.teacher.headers)
+      .send({ watermark: true })
+      .expect(200);
+    const ticket = await play();
+    expect(ticket.watermark).toMatch(/^User \d+ · use\*\*\*@example\.com$/);
+    const audit = await owner.pool.query(
+      `select count(*)::int as n from audit_logs where action = 'workspace.settings.video' and entity_id = $1`,
+      [c.teacher.workspaceId],
+    );
+    expect(audit.rows[0].n).toBe(1);
+
+    // Nothing to continue yet; then the lesson in progress; then the next one once it is done.
+    const next = async () =>
+      (await http.get('/api/v1/learn/continue').set(me).expect(200)).body.data as ContinueItem[];
+    expect(await next()).toEqual([]);
+    const beat = (ranges: [number, number][]) =>
+      http
+        .post(`${learn(c.slug)}/sessions/${ticket.sessionId}/heartbeat`)
+        .set(me)
+        .send({ positionSeconds: ranges.at(-1)![1], ranges })
+        .expect(200);
+    await age(ticket.sessionId, 40);
+    await beat([[0, 50]]);
+    expect(await next()).toEqual([
+      expect.objectContaining({
+        teacher: { slug: c.slug, name: 'Physics with Mr. Hany' },
+        course: { id: c.course.id, title: 'Physics' },
+        lesson: { id: c.speed.id, title: 'Speed', percent: 50 },
+        done: 0,
+        total: 2,
+      }),
+    ]);
+    await age(ticket.sessionId, 40);
+    await beat([[50, 95]]);
+    expect(await next()).toEqual([
+      expect.objectContaining({ lesson: { id: c.notes.id, title: 'Notes', percent: 0 }, done: 1 }),
+    ]);
+
+    const stats = (
+      await http.get(`${api}/courses/${c.course.id}/watch-stats`).set(c.teacher.headers).expect(200)
+    ).body.data as LessonWatchStats[];
+    expect(stats).toEqual([{ lessonId: c.speed.id, watchers: 1, completed: 1 }]);
+
+    // Another student sees nothing of this one.
+    const other = await signUp('STUDENT');
+    expect(
+      (await http.get('/api/v1/learn/continue').set(as(other.token)).expect(200)).body.data,
+    ).toEqual([]);
   });
 });

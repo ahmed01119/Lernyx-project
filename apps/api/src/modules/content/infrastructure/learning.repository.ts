@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 import {
   type LessonProgressRow,
@@ -15,12 +16,9 @@ import {
 @Injectable()
 export class LearningRepository {
   /** An active workspace by its address (that table has no row-level security). */
-  async activeWorkspace(
-    tx: Tx,
-    slug: string,
-  ): Promise<{ id: string; name: string; slug: string } | undefined> {
+  async activeWorkspace(tx: Tx, slug: string): Promise<WatchWorkspace | undefined> {
     const [row] = await tx
-      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .select(WORKSPACE_FIELDS)
       .from(workspaces)
       .where(
         and(
@@ -29,7 +27,65 @@ export class LearningRepository {
           isNull(workspaces.deletedAt),
         ),
       );
+    return row && withWatermark(row);
+  }
+
+  async activeWorkspaceById(tx: Tx, id: string): Promise<WatchWorkspace | undefined> {
+    const [row] = await tx
+      .select(WORKSPACE_FIELDS)
+      .from(workspaces)
+      .where(
+        and(eq(workspaces.id, id), eq(workspaces.status, 'ACTIVE'), isNull(workspaces.deletedAt)),
+      );
+    return row && withWatermark(row);
+  }
+
+  /** The workspace's video settings live in its settings document. */
+  async setWatermark(tx: Tx, workspaceId: string, on: boolean): Promise<void> {
+    await tx
+      .update(workspaces)
+      .set({
+        settings: sql`jsonb_set(${workspaces.settings}, '{watermark}', to_jsonb(${on}::boolean))`,
+      })
+      .where(eq(workspaces.id, workspaceId));
+  }
+
+  /** What the watermark shows of the viewer. */
+  async viewer(
+    tx: Tx,
+    userId: string,
+  ): Promise<{ fullName: string; phone: string | null; email: string | null } | undefined> {
+    const [row] = await tx
+      .select({ fullName: users.fullName, phone: users.phone, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId));
     return row;
+  }
+
+  /** The viewer's latest lesson progress across teachers (their own rows only). */
+  async recentProgress(tx: Tx, userId: string, limit: number): Promise<LessonProgressRow[]> {
+    return tx
+      .select()
+      .from(lessonProgress)
+      .where(eq(lessonProgress.userId, userId))
+      .orderBy(desc(lessonProgress.updatedAt))
+      .limit(limit);
+  }
+
+  /** Students who opened and who finished each lesson of a course. */
+  async watchStats(
+    tx: Tx,
+    courseId: string,
+  ): Promise<{ lessonId: string; watchers: number; completed: number }[]> {
+    return tx
+      .select({
+        lessonId: lessonProgress.lessonId,
+        watchers: sql<number>`count(*) filter (where ${lessonProgress.percent} > 0 or ${lessonProgress.completedAt} is not null)::int`,
+        completed: sql<number>`count(${lessonProgress.completedAt})::int`,
+      })
+      .from(lessonProgress)
+      .where(eq(lessonProgress.courseId, courseId))
+      .groupBy(lessonProgress.lessonId);
   }
 
   async mediaProgress(tx: Tx, userId: string, mediaIds: string[]): Promise<MediaProgressRow[]> {
@@ -136,4 +192,24 @@ export class LearningRepository {
       })
       .where(eq(watchSessions.id, id));
   }
+}
+
+export interface WatchWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  /** The video watermark is on (D10); off unless the teacher turns it on. */
+  watermark: boolean;
+}
+
+const WORKSPACE_FIELDS = {
+  id: workspaces.id,
+  name: workspaces.name,
+  slug: workspaces.slug,
+  settings: workspaces.settings,
+};
+
+function withWatermark(row: { id: string; name: string; slug: string; settings: unknown }) {
+  const settings = (row.settings ?? {}) as { watermark?: unknown };
+  return { id: row.id, name: row.name, slug: row.slug, watermark: settings.watermark === true };
 }

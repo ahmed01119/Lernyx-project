@@ -14,6 +14,7 @@ import {
   type HeartbeatResult,
   type LearnVideo,
   type PlayTicket,
+  WATERMARK_MOVE_SECONDS,
 } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -24,6 +25,16 @@ import { WatchTracker } from './watch-tracker';
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const SKIP_SECONDS = 10;
+/** Places the watermark moves between (percent of the frame), clear of the controls. */
+const MARK_PLACES = [
+  { top: 8, left: 6 },
+  { top: 8, left: 94 },
+  { top: 40, left: 50 },
+  { top: 66, left: 8 },
+  { top: 66, left: 92 },
+  { top: 24, left: 30 },
+  { top: 52, left: 70 },
+];
 
 /**
  * The lesson video player (M1.5a). Its own controls (no download menu), speeds up to 2×, and
@@ -127,6 +138,20 @@ const SKIP_SECONDS = 10;
             {{ 'common.retry' | transloco }}
           </button>
         </div>
+      }
+
+      @if (ticket()?.watermark; as mark) {
+        <!-- The viewer's name over the video (D10), moving now and then; inside the frame, so it
+             stays in full screen. -->
+        <span
+          dir="auto"
+          aria-hidden="true"
+          class="pointer-events-none absolute z-10 rounded px-2 py-1 text-caption font-medium whitespace-nowrap text-white/45 transition-[top,left] duration-700 select-none [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]"
+          [style.top.%]="markAt().top"
+          [style.left.%]="markAt().left"
+          [style.translate]="'-' + markAt().left + '% 0'"
+          >{{ mark }}</span
+        >
       }
 
       @if (buffering() && playing()) {
@@ -246,9 +271,11 @@ export class VideoPlayer {
   protected readonly volume = signal(1);
   protected readonly muted = signal(false);
   protected readonly showControls = signal(false);
+  protected readonly markAt = signal(MARK_PLACES[0]);
 
   private timer: ReturnType<typeof setInterval> | undefined;
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
+  private markTimer: ReturnType<typeof setInterval> | undefined;
   private sending = false;
 
   constructor() {
@@ -258,6 +285,7 @@ export class VideoPlayer {
       window.removeEventListener('pagehide', leave);
       clearInterval(this.timer);
       clearTimeout(this.hideTimer);
+      clearInterval(this.markTimer);
       void this.report(true);
     });
   }
@@ -279,6 +307,11 @@ export class VideoPlayer {
       this.duration.set(ticket.durationSeconds || this.video().durationSeconds);
       this.started.set(true);
       this.timer = setInterval(() => void this.report(), HEARTBEAT_SECONDS * 1000);
+      if (ticket.watermark) {
+        this.markAt.set(MARK_PLACES[Math.floor(Math.random() * MARK_PLACES.length)]);
+        clearInterval(this.markTimer);
+        this.markTimer = setInterval(() => this.moveMark(), WATERMARK_MOVE_SECONDS * 1000);
+      }
       if (ticket.resumeAt > 0) this.resumeAt.set(ticket.resumeAt);
       else void this.resume(0);
     } catch (e) {
@@ -394,6 +427,12 @@ export class VideoPlayer {
     event.preventDefault();
     action();
     this.flashControls();
+  }
+
+  /** Another place, never the same one twice in a row. */
+  private moveMark(): void {
+    const others = MARK_PLACES.filter((p) => p !== this.markAt());
+    this.markAt.set(others[Math.floor(Math.random() * others.length)]);
   }
 
   private flashControls(): void {

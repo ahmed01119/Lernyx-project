@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  watermarkText,
   heartbeatSchema,
   markPieces,
   percentOf,
@@ -36,5 +37,11 @@ describe('progress pieces', () => {
       ]),
     ).toBe(15);
     expect(heartbeatSchema.safeParse({ positionSeconds: 1, ranges: [[5, 2]] }).success).toBe(false);
+  });
+
+  it('writes the watermark from the number, or the email when there is none', () => {
+    expect(watermarkText('سارة محمود', '+201001234821', null)).toBe('سارة محمود · 4821');
+    expect(watermarkText('Sara', null, 'sara.m@example.com')).toBe('Sara · sar***@example.com');
+    expect(watermarkText('Sara', null, null)).toBe('Sara');
   });
 });

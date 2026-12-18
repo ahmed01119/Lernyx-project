@@ -16,7 +16,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import type { CourseDetail, LessonOutline, MediaSummary, UnitOutline } from '@edu/shared';
+import type {
+  CourseDetail,
+  LessonOutline,
+  LessonWatchStats,
+  MediaSummary,
+  UnitOutline,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
@@ -24,6 +30,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxDurationPipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { TeachingApi } from '../workspace-settings/settings.api';
 import { Alert } from '../../shared/ui/alert';
 import { Autofocus } from '../../shared/ui/autofocus';
 import { Button } from '../../shared/ui/button';
@@ -510,6 +517,20 @@ const STALE = new Set([
                               >
                             </span>
                           }
+                          @if (watched(lesson.id); as w) {
+                            <!-- Students who opened and finished it; the team is not counted (M1.5b). -->
+                            <span
+                              class="num hidden flex-none items-center gap-1 text-tag text-muted md:flex"
+                              [title]="
+                                'courses.watchStatsTitle'
+                                  | transloco: { n: w.watchers, m: w.completed }
+                              "
+                            >
+                              <app-icon name="user" [size]="13" />{{
+                                'courses.watchStats' | transloco: { n: w.watchers, m: w.completed }
+                              }}
+                            </span>
+                          }
                           @if (mediaStats(lesson); as m) {
                             <span
                               class="num hidden flex-none items-center gap-3 text-tag text-muted sm:flex"
@@ -599,9 +620,14 @@ const STALE = new Set([
                           <div
                             class="flex flex-wrap items-center gap-2 rounded-b-row bg-accent-soft px-3 py-2"
                           >
-                            <span class="flex-1 text-caption text-accent-text">{{
-                              'courses.deleteLessonConfirm' | transloco
-                            }}</span>
+                            <span class="flex flex-1 flex-col text-caption text-accent-text">
+                              <span>{{ 'courses.deleteLessonConfirm' | transloco }}</span>
+                              @if (watched(lesson.id); as w) {
+                                <span class="num font-medium">{{
+                                  'courses.deleteWatchedWarning' | transloco: { n: w.watchers }
+                                }}</span>
+                              }
+                            </span>
                             <button
                               appButton
                               type="button"
@@ -751,6 +777,8 @@ export class CourseEditorPage implements OnInit {
     month: 'short',
   };
   private readonly queue = inject(UploadQueue);
+  private readonly teaching = inject(TeachingApi);
+  protected readonly watchStats = signal<Map<string, LessonWatchStats>>(new Map());
 
   protected readonly course = signal<CourseDetail | null>(null);
   protected readonly loading = signal(true);
@@ -850,7 +878,11 @@ export class CourseEditorPage implements OnInit {
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      const [course] = await Promise.all([this.api.get(this.courseId()), this.taxonomy.load()]);
+      const [course] = await Promise.all([
+        this.api.get(this.courseId()),
+        this.taxonomy.load(),
+        this.loadWatchStats(),
+      ]);
       this.course.set(course);
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
@@ -947,6 +979,21 @@ export class CourseEditorPage implements OnInit {
       this.replaceLesson(updated);
       this.editingLesson.set(null);
     });
+  }
+
+  /** Watch counts for a lesson someone opened, else null. */
+  protected watched(lessonId: string): LessonWatchStats | null {
+    const stats = this.watchStats().get(lessonId);
+    return stats?.watchers ? stats : null;
+  }
+
+  private async loadWatchStats(): Promise<void> {
+    try {
+      const stats = await this.teaching.watchStats(this.courseId());
+      this.watchStats.set(new Map(stats.map((s) => [s.lessonId, s])));
+    } catch {
+      // Counts are extra; the editor works without them.
+    }
   }
 
   protected async deleteLesson(lesson: LessonOutline): Promise<void> {

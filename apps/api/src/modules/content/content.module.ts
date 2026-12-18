@@ -6,13 +6,15 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { CoursesService } from './application/courses.service.js';
 import { LearningService } from './application/learning.service.js';
+import { TeachingInsightsService } from './application/teaching-insights.service.js';
 import { MEDIA_STORAGE } from './application/media-storage.port.js';
 import { MediaService } from './application/media.service.js';
 import { ContentRepository } from './infrastructure/content.repository.js';
 import { LearningRepository } from './infrastructure/learning.repository.js';
 import { LocalMediaStorage } from './infrastructure/local-media-storage.js';
 import { CoursesController } from './interface/courses.controller.js';
-import { LearnController } from './interface/learn.controller.js';
+import { LearnController, MyLearningController } from './interface/learn.controller.js';
+import { TeachingInsightsController } from './interface/teaching-insights.controller.js';
 import { LocalMediaController } from './interface/local-media.controller.js';
 import { MediaController } from './interface/media.controller.js';
 
@@ -20,12 +22,20 @@ import { MediaController } from './interface/media.controller.js';
 // watching follow in later M1 steps. MediaRepository comes from the global MediaUsageModule.
 @Module({
   imports: [AdminModule, TaxonomyModule, WorkspacesModule, BillingModule, PublicPageModule],
-  controllers: [CoursesController, MediaController, LocalMediaController, LearnController],
+  controllers: [
+    CoursesController,
+    MediaController,
+    LocalMediaController,
+    LearnController,
+    MyLearningController,
+    TeachingInsightsController,
+  ],
   providers: [
     CoursesService,
     ContentRepository,
     MediaService,
     LearningService,
+    TeachingInsightsService,
     LearningRepository,
     LocalMediaStorage,
     // Local disk until Bunny Stream / S3 storage are set up (D77).

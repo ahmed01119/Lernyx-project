@@ -141,6 +141,14 @@ export const routes: Routes = [
             (m) => m.PublicPageSettingsPage,
           ),
       },
+      {
+        path: 'settings',
+        canActivate: [permissionGuard('workspace.settings.view')],
+        loadComponent: () =>
+          import('./features/workspace-settings/settings.page').then(
+            (m) => m.WorkspaceSettingsPage,
+          ),
+      },
       accountRoute,
     ],
   },

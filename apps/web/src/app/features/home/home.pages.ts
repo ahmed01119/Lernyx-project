@@ -7,15 +7,17 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CourseSummary } from '@edu/shared';
+import type { ContinueItem, CourseSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
-import { EmptyState, SkeletonRows } from '../../shared/ui/states';
+import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CoursesApi } from '../courses/courses.api';
+import { LearnApi } from '../learn/learn.api';
 
 /**
  * Workspace console home. Round 6 cards (engagement, weekly bars, follow-up, ...) arrive with the
@@ -167,22 +169,100 @@ export class WorkspaceHomePage implements OnInit {
   });
 }
 
-/** Student home. Course progress cards arrive with enrolment (M2) and lessons (M1), D71. */
+/**
+ * Student home (M1.5b): "continue where you stopped" from the lessons watched; course cards with
+ * enrolment arrive in M2 (D71).
+ */
 @Component({
   selector: 'app-student-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, EmptyState],
+  imports: [TranslocoPipe, RouterLink, EmptyState, ErrorState, SkeletonRows, Icon],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'home.title' | transloco }}</h1>
-      <section class="rounded-card bg-card shadow-card">
-        <app-empty-state
-          icon="book"
-          [title]="'home.studentEmptyTitle' | transloco"
-          [body]="'home.studentEmptyBody' | transloco"
-        />
-      </section>
+      @if (items() === null) {
+        <section class="rounded-card bg-card p-6 shadow-card">
+          <app-skeleton-rows [rows]="3" />
+        </section>
+      } @else if (loadError(); as e) {
+        <section class="rounded-card bg-card shadow-card">
+          <app-error-state [messageKey]="e" (retry)="load()" />
+        </section>
+      } @else if (items()!.length) {
+        <section class="flex flex-col gap-4">
+          <h2 class="m-0 text-heading font-semibold">{{ 'home.continue' | transloco }}</h2>
+          <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+            @for (item of items(); track item.course.id) {
+              <li class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+                <span class="text-caption text-muted"
+                  ><bdi>{{ item.teacher.name }}</bdi> · <bdi>{{ item.course.title }}</bdi></span
+                >
+                <strong class="text-body font-semibold"
+                  ><bdi>{{ item.lesson.title }}</bdi></strong
+                >
+                <div class="flex items-center gap-3">
+                  <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-row">
+                    <span
+                      class="block h-full rounded-full bg-positive"
+                      [style.width.%]="item.lesson.percent"
+                    ></span>
+                  </span>
+                  <span class="num text-tag text-muted">{{ item.lesson.percent }}%</span>
+                </div>
+                <div class="mt-auto flex items-center justify-between gap-3">
+                  <span class="num text-tag text-muted">{{
+                    'home.lessonsDone' | transloco: { done: item.done, total: item.total }
+                  }}</span>
+                  <a
+                    class="lx-pill-link bg-ink text-on-ink"
+                    [routerLink]="[
+                      '/t',
+                      item.teacher.slug,
+                      'c',
+                      item.course.id,
+                      'l',
+                      item.lesson.id,
+                    ]"
+                  >
+                    <app-icon name="play" [size]="14" />{{
+                      (item.lesson.percent ? 'home.resume' : 'home.start') | transloco
+                    }}
+                  </a>
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      } @else {
+        <section class="rounded-card bg-card shadow-card">
+          <app-empty-state
+            icon="book"
+            [title]="'home.studentEmptyTitle' | transloco"
+            [body]="'home.studentEmptyBody' | transloco"
+          />
+        </section>
+      }
     </div>
   `,
 })
-export class StudentHomePage {}
+export class StudentHomePage implements OnInit {
+  private readonly learn = inject(LearnApi);
+  /** Null while loading. */
+  protected readonly items = signal<ContinueItem[] | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.items.set(null);
+    this.loadError.set(null);
+    try {
+      this.items.set(await this.learn.continueWatching());
+    } catch (e) {
+      this.loadError.set(toApiError(e).messageKey);
+      this.items.set([]);
+    }
+  }
+}

@@ -45,6 +45,7 @@ const KNOWN = new Set([
   'content.lesson.release',
   'workspace.public_page.update',
   'workspace.public_page.photo',
+  'workspace.settings.video',
   'content.unit.delete',
   'content.lesson.delete',
   'content.media.upload',

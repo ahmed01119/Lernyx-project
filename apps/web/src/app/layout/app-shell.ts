@@ -36,6 +36,7 @@ const NAV: NavItem[] = [
     path: 'public-page',
     permission: 'workspace.public_page.edit',
   },
+  { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 

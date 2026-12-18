@@ -1003,6 +1003,23 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Own controls (no download menu or picture-in-picture): play, back 10 seconds, sound, speeds 0.75× to 2×, full screen; keys Space/K, arrows (±10 s), M, F. The lesson page has the course outline with ticks, files, and previous/next among the lessons the viewer can open. Rendered in the browser (it needs the session).
 - The landing page announces "Watch lessons and track progress" (D75).
 
+### 10.14 Implementation Notes (M1.5b: watermark, watch counts, continue)
+
+**Watermark (D10; approved: the student's name and the last 4 digits of their number)**
+- Off by default. The owner turns it on in the new **Settings** page (`/w/:slug/settings`, "Video protection"), which saves at once and shows a sample frame. Stored in the workspace's `settings` document (`watermark`); audited as `workspace.settings.video`.
+- The play answer carries the text when it is on. An account with no phone number shows the start of its email instead (`sar***@example.com`), so a recording still names it.
+- The player draws it faintly over the video, inside the frame (so it stays in full screen), and moves it to another place every 20 seconds. The team sees it in previews too.
+- This is a visible mark drawn by the page; it deters and names leakers of screen recordings but is not burned into the file. A mark in the video stream itself needs the video provider (Bunny, later).
+
+**Watch counts**
+- `GET /workspace/courses/:id/watch-stats`: per lesson, students who opened it (any counted progress) and who finished it. The team is never counted.
+- The course editor shows "Watched N · finished M" on each watched lesson, and deleting a watched lesson warns that N students' progress in it will be removed.
+
+**Continue where you stopped**
+- `GET /learn/continue`: for the newest three courses the student watched, the last lesson if not done, else the next lesson they can open; with lessons done out of those they can open. A student reads their own progress across teachers through a read-only row-level policy (migration 0011); everything else stays scoped to the teacher's workspace.
+- The student home shows these as cards ("Continue" or "Start"); with nothing watched it keeps the empty state.
+- The landing page announces "A watermark on videos" (D75).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1347,7 +1364,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
 | M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
-| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | M1.5a done 2026-12-18 (see 10.13); M1.5b pending |
+| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Done 2026-12-18 (see 10.13, 10.14) |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
 
 ### 16.6 Super Admin Screens (D78; before M1.3)

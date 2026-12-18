@@ -10,6 +10,7 @@ import {
   Post,
   Put,
   Query,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   courseListQuerySchema,
@@ -32,6 +33,7 @@ import {
   RequirePermission,
   WorkspaceRoute,
 } from '../../workspaces/interface/workspace-route.decorator.js';
+import { ForgetPublicPage } from '../../public-page/application/public-page.cache.js';
 import { CoursesService } from '../application/courses.service.js';
 
 const idSchema = z.uuid('INVALID');
@@ -43,6 +45,8 @@ const idSchema = z.uuid('INVALID');
  */
 @Controller('workspace')
 @WorkspaceRoute()
+// Course changes can show on the public page (M1.4b): drop its cached answers.
+@UseInterceptors(ForgetPublicPage)
 export class CoursesController {
   constructor(private readonly courses: CoursesService) {}
 

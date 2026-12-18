@@ -3,13 +3,21 @@ import {
   type HttpInterceptorFn,
   type HttpRequest,
 } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { inject, InjectionToken, REQUEST } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { LanguageService } from '../i18n/language.service';
 import { WorkspaceContext } from '../workspace/workspace-context';
 import { API } from './api-error';
+
+/**
+ * Where the server-side renderer reaches the API (`API_INTERNAL_URL`, default the local API).
+ * Only the server provides it; in the browser API calls stay relative to the page.
+ */
+export const SERVER_API_ORIGIN = new InjectionToken<string | null>('SERVER_API_ORIGIN', {
+  factory: () => null,
+});
 
 const CSRF_HEADER = 'x-csrf-token';
 const WORKSPACE_HEADER = 'x-workspace-id';
@@ -22,6 +30,16 @@ const RETRYABLE = new Set(['UNAUTHENTICATED', 'AUTH_SESSION_EXPIRED']);
  */
 export const apiInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(API)) return next(req);
+  const serverOrigin = inject(SERVER_API_ORIGIN);
+  if (serverOrigin) {
+    // Rendering a public page: no session here. The visitor's address goes along, so the API's
+    // per-address limits count the visitor, not this server.
+    const forwardedFor = inject(REQUEST, { optional: true })?.headers.get('x-forwarded-for');
+    const language = inject(LanguageService);
+    let headers = req.headers.set('accept-language', language.lang());
+    if (forwardedFor) headers = headers.set('x-forwarded-for', forwardedFor);
+    return next(req.clone({ url: `${serverOrigin}${req.url}`, headers }));
+  }
   const auth = inject(AuthService);
   const language = inject(LanguageService);
   const workspace = inject(WorkspaceContext);

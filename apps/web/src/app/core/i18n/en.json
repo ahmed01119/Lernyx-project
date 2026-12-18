@@ -280,6 +280,10 @@
         "hidden": "Hidden",
         "on": "Shows {{date}}"
       }
+    },
+    "freeLessonCount": {
+      "one": "1 free lesson",
+      "other": "{{n}} free lessons"
     }
   },
   "media": {
@@ -831,6 +835,10 @@
       "publishing": {
         "title": "Publish on schedule",
         "body": "Publish a course now or set a time in Egypt’s clock, choose when each lesson shows, or make one free so students can try before they buy."
+      },
+      "publicPage": {
+        "title": "Your public page",
+        "body": "A page in your name with your photo, a short bio and your published courses. Students open it from one link and message you on WhatsApp with the course name already typed."
       }
     },
     "steps": {
@@ -885,6 +893,36 @@
     },
     "preview": "How the top of your page looks",
     "address": "Your page address",
-    "count": "{{n}} of {{max}}"
+    "count": "{{n}} of {{max}}",
+    "open": "Open my page",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "share": "Send on WhatsApp",
+    "savedFirst": "The page shows your last saved version."
+  },
+  "publicPages": {
+    "home": "Home",
+    "myHome": "My dashboard",
+    "poweredBy": "A page on",
+    "teacherMissing": "This page does not exist",
+    "teacherMissingBody": "The address may be mistyped, or the page is no longer available.",
+    "courseMissing": "This course is not available",
+    "courseMissingBody": "It may not be published yet, or it was hidden.",
+    "backToTeacher": "Teacher’s page",
+    "courses": "Courses",
+    "courseCount": {
+      "one": "1 course",
+      "other": "{{n}} courses"
+    },
+    "noCourses": "No published courses yet",
+    "noCoursesBody": "The teacher’s courses show here once they are published.",
+    "whatsapp": "Message me on WhatsApp",
+    "whatsappHello": "Hello, I found you through your Lernyx page and would like to ask about your courses.",
+    "askTeacher": "Ask about joining",
+    "askTeacherHint": "Opens a WhatsApp chat with the teacher, with the course name already typed.",
+    "joinHello": "Hello, I would like to join the course “{{title}}”.",
+    "locked": "For subscribers",
+    "noLessonsYet": "This course has no published lessons yet.",
+    "metaFallback": "{{name}}’s courses on Lernyx"
   }
 }

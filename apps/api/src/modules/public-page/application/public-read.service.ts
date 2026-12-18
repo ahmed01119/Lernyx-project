@@ -1,0 +1,156 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  isLessonReleased,
+  type LocalizedName,
+  type PublicCourse,
+  type PublicCourseCard,
+  type PublicTeacher,
+  type PublicTeacherSummary,
+} from '@edu/shared';
+import { AppError } from '../../../common/errors/app-error.js';
+import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
+import { PublicPageRepository } from '../infrastructure/public-page.repository.js';
+import { PublicReadRepository } from '../infrastructure/public-read.repository.js';
+import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
+
+type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
+type LessonRow = Awaited<ReturnType<PublicReadRepository['lessons']>>[number];
+
+/**
+ * The public pages (M1.4b): a teacher's page and each live course, for anyone, without signing in.
+ * Only active workspaces and live courses show; inside a course, only lessons that are released.
+ * Nothing runs at a scheduled time: answers are cached until the next scheduled change at most.
+ */
+@Injectable()
+export class PublicReadService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly read: PublicReadRepository,
+    private readonly profiles: PublicPageRepository,
+    private readonly cache: PublicPageCache,
+    @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+  ) {}
+
+  async teacher(slug: string): Promise<PublicTeacher> {
+    return this.cached(slug, 'teacher', async (tx, workspace, now) => {
+      const summary = await this.summary(tx, workspace);
+      const profile = await this.profiles.profile(tx, workspace.id);
+      const live = await this.read.liveCourses(tx, now);
+      const lessons = await this.read.lessons(
+        tx,
+        live.map((c) => c.id),
+      );
+      const units = await this.read.units(
+        tx,
+        live.map((c) => c.id),
+      );
+      const cards = live.map((c) =>
+        card(
+          c,
+          units.filter((u) => u.courseId === c.id).length,
+          lessons.filter((l) => l.courseId === c.id && released(c, l, now)),
+        ),
+      );
+      return {
+        ...summary,
+        bio: profile?.bio ?? null,
+        links: {
+          facebook: profile?.facebookUrl ?? null,
+          youtube: profile?.youtubeUrl ?? null,
+          tiktok: profile?.tiktokUrl ?? null,
+          telegram: profile?.telegramUrl ?? null,
+        },
+        subjects: distinct(cards.map((c) => c.subject)),
+        grades: distinct(cards.map((c) => c.grade)),
+        courses: cards,
+      };
+    });
+  }
+
+  async course(slug: string, courseId: string): Promise<PublicCourse> {
+    return this.cached(slug, `course:${courseId}`, async (tx, workspace, now) => {
+      const [course] = await this.read.liveCourses(tx, now, courseId);
+      if (!course) throw new AppError('COURSE_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const lessons = (await this.read.lessons(tx, [course.id])).filter((l) =>
+        released(course, l, now),
+      );
+      const units = (await this.read.units(tx, [course.id]))
+        .map((u) => ({
+          id: u.id,
+          title: u.title,
+          lessons: lessons
+            .filter((l) => l.unitId === u.id)
+            .map((l) => ({ id: l.id, title: l.title, isFreePreview: l.isFreePreview })),
+        }))
+        // A unit with nothing to show yet is left out, as students would find it empty.
+        .filter((u) => u.lessons.length);
+      return {
+        ...card(course, units.length, lessons),
+        units,
+        teacher: await this.summary(tx, workspace),
+      };
+    });
+  }
+
+  private async summary(
+    tx: Tx,
+    workspace: { name: string; slug: string; id: string },
+  ): Promise<PublicTeacherSummary> {
+    const profile = await this.profiles.profile(tx, workspace.id);
+    return {
+      slug: workspace.slug,
+      name: workspace.name,
+      headline: profile?.headline ?? null,
+      photoUrl: profile?.photoRef ? this.photos.url(profile.photoRef) : null,
+      whatsapp: profile?.whatsapp ?? null,
+    };
+  }
+
+  /** Finds the workspace, then serves from the cache or builds and caches the answer. */
+  private async cached<T>(
+    slug: string,
+    part: string,
+    build: (tx: Tx, workspace: { id: string; name: string; slug: string }, now: Date) => Promise<T>,
+  ): Promise<T> {
+    return this.database.transaction(async (tx) => {
+      const workspace = await this.read.activeWorkspace(tx, slug.toLowerCase());
+      if (!workspace) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+      const hit = await this.cache.get<T>(workspace.id, part);
+      if (hit) return hit;
+      await setWorkspaceScope(tx, workspace.id);
+      const now = new Date();
+      const value = await build(tx, workspace, now);
+      const next = await this.read.nextChange(tx, now);
+      const seconds = next
+        ? Math.min(PUBLIC_CACHE_SECONDS, (next.getTime() - now.getTime()) / 1000)
+        : PUBLIC_CACHE_SECONDS;
+      await this.cache.set(workspace.id, part, value, seconds);
+      return value;
+    }, {});
+  }
+}
+
+function released(course: LiveCourse, lesson: LessonRow, now: Date): boolean {
+  return isLessonReleased(course, lesson, now);
+}
+
+function card(c: LiveCourse, unitCount: number, shown: LessonRow[]): PublicCourseCard {
+  return {
+    id: c.id,
+    title: c.title,
+    kind: c.kind,
+    description: c.description,
+    grade: { ar: c.gradeAr, en: c.gradeEn },
+    subject: { ar: c.subjectAr, en: c.subjectEn },
+    unitCount,
+    lessonCount: shown.length,
+    freeLessonCount: shown.filter((l) => l.isFreePreview).length,
+    publishedAt: c.publishAt!.toISOString(),
+  };
+}
+
+function distinct(names: LocalizedName[]): LocalizedName[] {
+  const seen = new Set<string>();
+  return names.filter((n) => !seen.has(n.ar) && !!seen.add(n.ar));
+}

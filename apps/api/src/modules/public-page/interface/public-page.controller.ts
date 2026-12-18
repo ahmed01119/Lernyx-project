@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Put, Req, UseInterceptors } from '@nestjs/common';
 import { PHOTO_MAX_BYTES, publicPageSchema, type PublicPageSettings } from '@edu/shared';
 import type { Request } from 'express';
 import type { z } from 'zod';
@@ -8,12 +8,14 @@ import {
   RequirePermission,
   WorkspaceRoute,
 } from '../../workspaces/interface/workspace-route.decorator.js';
+import { ForgetPublicPage } from '../application/public-page.cache.js';
 import { PublicPageService } from '../application/public-page.service.js';
 
 /** The teacher's public page settings (M1.4a), for `workspace.public_page.edit`. */
 @Controller('workspace/public-page')
 @WorkspaceRoute()
 @RequirePermission('workspace.public_page.edit')
+@UseInterceptors(ForgetPublicPage)
 export class PublicPageController {
   constructor(private readonly page: PublicPageService) {}
 

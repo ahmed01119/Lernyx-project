@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { PublicPageModule } from '../public-page/public-page.module.js';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { CoursesService } from './application/courses.service.js';
@@ -15,7 +16,7 @@ import { MediaController } from './interface/media.controller.js';
 // Content module (section 7.1, M1): courses, units, lessons and their media; publishing and
 // watching follow in later M1 steps. MediaRepository comes from the global MediaUsageModule.
 @Module({
-  imports: [AdminModule, TaxonomyModule, WorkspacesModule, BillingModule],
+  imports: [AdminModule, TaxonomyModule, WorkspacesModule, BillingModule, PublicPageModule],
   controllers: [CoursesController, MediaController, LocalMediaController],
   providers: [
     CoursesService,

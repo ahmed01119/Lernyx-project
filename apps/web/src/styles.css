@@ -271,6 +271,27 @@
     pointer-events: none;
   }
 
+  /* A contact link on public pages (WhatsApp, social networks): a pill with an icon. */
+  .lx-pill-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 999px;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 150ms var(--ease-lx);
+  }
+  .lx-pill-link:hover {
+    transform: translateY(-1px);
+  }
+  .lx-pill-link:focus-visible {
+    outline: 2px solid var(--lx-ink);
+    outline-offset: 2px;
+  }
+
   /* Drag and drop (Angular CDK): the lifted copy, the gap it leaves, and the settling. */
   .cdk-drag-preview {
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);

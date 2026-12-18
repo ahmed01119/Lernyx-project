@@ -2,7 +2,7 @@ import ar from './ar.json';
 import en from './en.json';
 
 // Every plural form that Intl can pick for a count must exist for every counted noun (LxCountPipe).
-const COUNTED = ['unitCount', 'lessonCount', 'bareLessons'] as const;
+const COUNTED = ['unitCount', 'lessonCount', 'bareLessons', 'freeLessonCount'] as const;
 
 describe('plural forms', () => {
   for (const [lang, file] of [

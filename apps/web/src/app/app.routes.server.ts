@@ -5,5 +5,7 @@ import { RenderMode, type ServerRoute } from '@angular/ssr';
 // catch-all as they are built. The landing page is prerendered at build time.
 export const serverRoutes: ServerRoute[] = [
   { path: '', renderMode: RenderMode.Prerender },
+  // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
+  { path: 't/**', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

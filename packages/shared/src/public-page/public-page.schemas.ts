@@ -122,3 +122,61 @@ export function detectPhotoType(head: Uint8Array): PhotoType | null {
 export function whatsappUrl(e164: string): string {
   return `https://wa.me/${e164.replace(/\D/g, '')}`;
 }
+
+// ---- What anyone sees at /t/:slug (M1.4b) ----
+
+/** A taxonomy name in both languages, so a page renders in either without another request. */
+export interface LocalizedName {
+  ar: string;
+  en: string;
+}
+
+/** A published course as a card on the teacher's page. Counts include only lessons that show. */
+export interface PublicCourseCard {
+  id: string;
+  title: string;
+  kind: 'REGULAR' | 'REVISION';
+  description: string | null;
+  grade: LocalizedName;
+  subject: LocalizedName;
+  unitCount: number;
+  lessonCount: number;
+  freeLessonCount: number;
+  publishedAt: string;
+}
+
+export interface PublicTeacherSummary {
+  slug: string;
+  name: string;
+  headline: string | null;
+  photoUrl: string | null;
+  /** E.164; the page builds the wa.me address. */
+  whatsapp: string | null;
+}
+
+export interface PublicTeacher extends PublicTeacherSummary {
+  bio: string | null;
+  links: SocialLinks;
+  /** From the published courses, each once, in the courses' order. */
+  subjects: LocalizedName[];
+  grades: LocalizedName[];
+  courses: PublicCourseCard[];
+}
+
+export interface PublicLesson {
+  id: string;
+  title: string;
+  isFreePreview: boolean;
+}
+
+export interface PublicUnit {
+  id: string;
+  title: string;
+  lessons: PublicLesson[];
+}
+
+/** A course page: units and the lessons that show now. Hidden or not-yet-released ones are left out. */
+export interface PublicCourse extends PublicCourseCard {
+  units: PublicUnit[];
+  teacher: PublicTeacherSummary;
+}

@@ -41,6 +41,8 @@ const PATHS = {
   'eye-off':
     'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c5 0 9 5 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C4.3 8 2.7 10.4 2 12c1 2 5 7 10 7 1.8 0 3.4-.6 4.8-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2',
   unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
+  chat: 'M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

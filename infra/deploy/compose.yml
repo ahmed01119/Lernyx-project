@@ -53,6 +53,8 @@ services:
       APP_ENV: ${APP_ENV:-staging}
       APP_VERSION: ${APP_VERSION:-dev}
       SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      # Public teacher pages are rendered here and read the API directly (M1.4b).
+      API_INTERNAL_URL: http://api:3000
       # Host names the server-side renderer accepts (Angular SSR host check).
       NG_ALLOWED_HOSTS: ${SITE_HOSTS:-localhost}
     healthcheck:

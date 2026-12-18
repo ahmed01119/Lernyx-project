@@ -53,6 +53,15 @@ export const routes: Routes = [
       },
     ],
   },
+  // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
+  {
+    path: 't/:slug',
+    loadComponent: () => import('./features/public/teacher.page').then((m) => m.TeacherPage),
+  },
+  {
+    path: 't/:slug/c/:courseId',
+    loadComponent: () => import('./features/public/course.page').then((m) => m.PublicCoursePage),
+  },
   // Student area.
   {
     path: 'learn',

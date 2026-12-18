@@ -315,10 +315,45 @@ const EXAMPLES: Record<SocialNetwork, string> = {
                 </div>
               }
             </div>
-            <p class="m-0 flex flex-col gap-0.5 text-caption text-muted">
-              <span>{{ 'publicPage.address' | transloco }}</span>
-              <bdi class="num font-medium break-all text-fg" dir="ltr">{{ address() }}</bdi>
-            </p>
+            <div class="flex flex-col gap-2 rounded-card bg-card p-4 shadow-card">
+              <span class="text-caption text-muted">{{ 'publicPage.address' | transloco }}</span>
+              <bdi class="num text-caption font-medium break-all" dir="ltr">{{ address() }}</bdi>
+              <div class="flex flex-wrap gap-2">
+                <a
+                  appButton
+                  variant="ink"
+                  size="sm"
+                  [href]="pageUrl()"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <app-icon name="external-link" [size]="15" class="rtl:-scale-x-100" />{{
+                    'publicPage.open' | transloco
+                  }}
+                </a>
+                <button
+                  appButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  [done]="copied()"
+                  (click)="copy()"
+                >
+                  {{ (copied() ? 'publicPage.copied' : 'publicPage.copy') | transloco }}
+                </button>
+                <a
+                  appButton
+                  variant="ghost"
+                  size="sm"
+                  [href]="shareUrl()"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <app-icon name="chat" [size]="15" />{{ 'publicPage.share' | transloco }}
+                </a>
+              </div>
+              <span class="text-caption text-muted">{{ 'publicPage.savedFirst' | transloco }}</span>
+            </div>
           </aside>
         </div>
       }
@@ -359,6 +394,11 @@ export class PublicPageSettingsPage implements OnInit {
 
   protected readonly initial = computed(() => this.page()?.name.trim().charAt(0) ?? '');
   protected readonly address = computed(() => `${location.host}/t/${this.page()?.slug ?? ''}`);
+  protected readonly pageUrl = computed(() => `${location.origin}/t/${this.page()?.slug ?? ''}`);
+  protected readonly shareUrl = computed(
+    () => `https://wa.me/?text=${encodeURIComponent(this.pageUrl())}`,
+  );
+  protected readonly copied = signal(false);
   /** The contacts that will show, in the page's order. */
   protected readonly contacts = computed(() => {
     const v = this.values();
@@ -374,6 +414,16 @@ export class PublicPageSettingsPage implements OnInit {
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  protected async copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.pageUrl());
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
+    } catch {
+      // No clipboard (an old browser or a denied permission): the address is shown to copy by hand.
+    }
   }
 
   protected count(field: 'headline' | 'bio'): number {

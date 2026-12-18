@@ -101,6 +101,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D77 | M1 content plan | M1 is built in six steps, each with its screens (M1.1 course structure, M1.2 video and files, M1.3 publishing and free previews, M1.4 teacher public page, M1.5 watching and progress, M1.6 books). While work is local, videos and files are stored on the local disk behind `VideoProvider` and a storage adapter, and play for real; Bunny Stream replaces the local provider later without other changes. Until purchases exist (M2), students watch only free preview lessons; staff of the workspace see everything. The optional watermark (D10) is drawn over the video in M1.5; watermarking PDFs comes with book sales in M2 | 2026-12-17 |
 | D78 | Super Admin screens | The admin API from M0.5 gets its web screens before M1.3, in six steps (A1 sign-in and dashboard, A2 teacher applications and workspaces, A3 workspace subscriptions and payments, A4 plans, A5 taxonomy, A6 audit log). They live in the same app under `/admin`. Everyone who is not a Super Admin sees "page not found" there, at the same address. A Super Admin with no active workspace lands there after sign-in; one who also runs a workspace gets an "Admin" item in the console bar. Admin screens are internal, so they get no landing-page announcement (D75 covers what teachers and students see) | 2026-12-18 |
 | D79 | Teacher-attracting ideas go into the future plan | Seven ideas aimed at what teachers pay for (more income, less work, protected content) are recorded in 16.7 as future work. None is scheduled yet; each gets its own decision and milestone before it is built. We have not researched the market, so none is claimed as unique | 2026-12-18 |
+| D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -957,7 +958,27 @@ M1.4 comes in two parts: **M1.4a** (done) lets the teacher fill in the page; **M
 **Screens**
 - "My public page" in the console navigation (`/w/:slug/public-page`): photo with crop, headline and bio with character counts, WhatsApp number and the four links, then Save. Beside it (below it on phones), a preview of the top of the page built from what is typed, and the page address.
 
-**Open question:** ratings on the public page need a decision first (see the M1.4 message of 2026-12-18): only students who bought or watched could rate, which needs M2 / M1.5.
+Ratings: decided in D80 (they come with purchases in M2).
+
+### 10.12 Implementation Notes (M1.4b: public teacher and course pages)
+
+**What shows**
+- `/t/:slug`: the teacher's photo, name, headline, bio, the subjects and grades of their live courses, a WhatsApp button (a first message already typed) and their links, then their live courses as cards (kind, free lesson count, grade and subject, unit and lesson counts).
+- `/t/:slug/c/:courseId`: the course's grade, subject, description and counts, its units and the lessons that show now (free ones marked, the rest locked), and a card with the teacher and "Ask about joining" on WhatsApp, with the course name in the message. Watching free lessons comes in M1.5; buying in M2.
+- Only **active** workspaces have a page; others answer 404 like an unknown address. Only **live** courses show (published and their time has come; drafts, scheduled and archived courses do not). Inside a course, hidden lessons and lessons whose time has not come are left out, and so is a unit with nothing to show. Counts count only what shows.
+- No private data leaves: no emails, owner, plan or anything about drafts.
+
+**Server**
+- `GET /public/teachers/:slug` and `GET /public/teachers/:slug/courses/:id`, without a session, 240 requests a minute per address (`public-read-ip`). The workspace is found by its address, then the rest is read in a transaction scoped to it, so the row-level rules stay the same.
+- Answers are cached in Redis (section 11) under a per-workspace generation. Any change through the course or public page settings endpoints moves the generation, so the page is current at once. A cached answer lives at most 5 minutes, and never past the next scheduled course or lesson, so scheduled content appears on time without a worker.
+
+**Rendering (D48)**
+- Both pages are rendered on the server per request (`RenderMode.Server`), with their title, description and link-preview tags (`og:title`, `og:description`, `og:image` with the photo). An unknown page answers HTTP 404 with `noindex`. In the browser the page is redrawn in the visitor's language (as the landing page).
+- While rendering, the web server calls the API directly at `API_INTERNAL_URL` (default `http://localhost:3000`; `http://api:3000` in the deploy stack) and passes the visitor's `X-Forwarded-For`, so the API's per-address limit counts visitors, not the web server. The answer travels to the browser with the page, so the browser does not ask again.
+
+**Screens**
+- The settings page gains "Open my page", "Copy link" and "Send on WhatsApp".
+- The landing page announces "Your public page" (D75).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1302,7 +1323,7 @@ M0.1–M0.5 can start before the design direction is chosen.
 | M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
 | M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
 | M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
-| M1.4 | Teacher public page `/t/:slug` (server-rendered) | In progress: M1.4a settings done 2026-12-18 (see 10.11); M1.4b public pages next |
+| M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
 | M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Pending |
 | M1.6 | Books: PDF books with cover (selling them is M2) | Pending |
 

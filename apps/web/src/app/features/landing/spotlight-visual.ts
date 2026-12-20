@@ -1,0 +1,210 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { Icon } from '../../shared/ui/icon';
+import type { SpotlightLook } from './feature-catalogue';
+
+/**
+ * The moving picture beside a main feature on the landing page, one look per feature. Abstract
+ * shapes only, no invented names or figures (D71); colours follow light/dark, and motion stops
+ * under prefers-reduced-motion (styles.css).
+ */
+@Component({
+  selector: 'app-spotlight-visual',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon],
+  host: { 'aria-hidden': 'true', class: 'block' },
+  styles: `
+    @keyframes sv-drift {
+      0%,
+      100% {
+        transform: translate(0, 0);
+      }
+      33% {
+        transform: translate(38%, 55%);
+      }
+      66% {
+        transform: translate(-10%, 120%);
+      }
+    }
+    @keyframes sv-in {
+      0%,
+      15% {
+        opacity: 0;
+        transform: translateY(-14px) scale(0.96);
+      }
+      28%,
+      85% {
+        opacity: 1;
+        transform: none;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+    @keyframes sv-pulse {
+      50% {
+        box-shadow: 0 0 0 10px rgb(229 56 59 / 0);
+      }
+    }
+    .sv-book {
+      transition: transform 600ms var(--ease-lx);
+    }
+    :host-context(.group:hover) .sv-book-1 {
+      transform: translateX(-56%) rotate(-12deg);
+    }
+    :host-context(.group:hover) .sv-book-3 {
+      transform: translateX(56%) rotate(12deg);
+    }
+    :host-context(.group:hover) .sv-book-2 {
+      transform: translateY(-10px);
+    }
+  `,
+  template: `
+    @switch (look()) {
+      @case ('player') {
+        <!-- A lesson playing: progress fills, the student's mark drifts over the picture. -->
+        <div class="relative mx-auto w-full max-w-[460px]">
+          <div
+            class="relative aspect-video overflow-hidden rounded-[20px] bg-white/[0.07] ring-1 ring-white/10"
+          >
+            <span
+              class="absolute start-[8%] top-[12%] rounded-full bg-white/15 px-3 py-1 animate-[sv-drift_14s_ease-in-out_infinite]"
+            >
+              <span class="block h-1.5 w-16 rounded-full bg-white/50"></span>
+            </span>
+            <span
+              class="absolute inset-0 m-auto flex size-16 items-center justify-center rounded-full bg-accent text-white shadow-[0_0_0_0_rgba(229,56,59,0.5)] animate-[sv-pulse_2.4s_ease-out_infinite]"
+            >
+              <app-icon name="play" [size]="24" />
+            </span>
+            <div class="absolute inset-x-4 bottom-4 flex items-center gap-3">
+              <app-icon name="pause" [size]="14" class="text-white/70" />
+              <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
+                <span
+                  class="block h-full w-full origin-left rounded-full bg-accent animate-[lx-fill_6s_linear_infinite] rtl:origin-right"
+                ></span>
+              </span>
+              <app-icon name="expand" [size]="14" class="text-white/70" />
+            </div>
+          </div>
+          <div
+            class="absolute -bottom-6 end-[-4%] flex w-[52%] items-center gap-3 rounded-[16px] bg-white p-3 text-ink shadow-[0_18px_40px_rgba(0,0,0,0.35)] animate-[lx-float_6s_ease-in-out_infinite]"
+          >
+            <span
+              class="flex size-9 flex-none items-center justify-center rounded-full bg-positive-soft text-positive"
+            >
+              <app-icon name="check" [size]="16" />
+            </span>
+            <span class="flex flex-1 flex-col gap-1.5">
+              <span class="block h-1.5 w-3/4 rounded-full bg-black/20"></span>
+              <span class="block h-1.5 overflow-hidden rounded-full bg-black/10">
+                <span class="block h-full w-[90%] rounded-full bg-positive"></span>
+              </span>
+            </span>
+          </div>
+        </div>
+      }
+      @case ('page') {
+        <!-- A teacher's page: photo and name, course cards, the WhatsApp button. -->
+        <div
+          class="mx-auto w-full max-w-[440px] rounded-[22px] bg-card p-5 shadow-card ring-1 ring-line transition-transform duration-500 group-hover:-rotate-1"
+        >
+          <div class="flex items-center gap-3">
+            <span class="size-12 rounded-full bg-accent-soft ring-4 ring-card"></span>
+            <span class="flex flex-1 flex-col gap-2">
+              <span class="block h-2.5 w-1/2 rounded-full bg-fg/25"></span>
+              <span class="block h-2 w-3/4 rounded-full bg-fg/10"></span>
+            </span>
+            <span class="rounded-full bg-row px-2.5 py-1 text-tag text-muted" dir="ltr"
+              >lernyx.app/t/…</span
+            >
+          </div>
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            @for (c of [0, 1, 2, 3]; track c) {
+              <span
+                class="flex flex-col gap-2 rounded-[14px] bg-row p-2.5 animate-[lx-rise_600ms_var(--ease-lx)_both]"
+                [style.animation-delay.ms]="c * 140"
+              >
+                <span
+                  class="block aspect-[16/9] rounded-[10px]"
+                  [class]="c % 2 ? 'bg-ink/80' : 'bg-accent/80'"
+                ></span>
+                <span class="block h-1.5 w-4/5 rounded-full bg-fg/20"></span>
+              </span>
+            }
+          </div>
+          <span
+            class="mt-4 flex items-center justify-center gap-2 rounded-full bg-positive py-2.5 text-white animate-[lx-float_5s_ease-in-out_infinite]"
+          >
+            <app-icon name="chat" [size]="16" />
+            <span class="block h-1.5 w-20 rounded-full bg-white/70"></span>
+          </span>
+        </div>
+      }
+      @case ('roster') {
+        <!-- The students list: a new row slides in on top, each with its last day. -->
+        <div class="mx-auto flex w-full max-w-[440px] flex-col gap-2.5">
+          <div
+            class="flex items-center gap-3 rounded-[16px] bg-ink p-3.5 text-on-ink shadow-card animate-[sv-in_5s_var(--ease-lx)_infinite]"
+          >
+            <span
+              class="flex size-9 flex-none items-center justify-center rounded-full bg-accent text-white"
+            >
+              <app-icon name="plus" [size]="16" />
+            </span>
+            <span class="block h-2 flex-1 rounded-full bg-white/40"></span>
+            <span class="rounded-full bg-white/15 px-2.5 py-1">
+              <span class="block h-1.5 w-10 rounded-full bg-white/60"></span>
+            </span>
+          </div>
+          @for (r of [0, 1, 2]; track r) {
+            <div
+              class="flex items-center gap-3 rounded-[16px] bg-card p-3.5 shadow-card transition-transform duration-300 hover:-translate-y-1"
+            >
+              <span class="size-9 flex-none rounded-full bg-row"></span>
+              <span class="flex flex-1 flex-col gap-1.5">
+                <span class="block h-2 rounded-full bg-fg/20" [style.width.%]="70 - r * 12"></span>
+                <span class="block h-1.5 w-1/3 rounded-full bg-fg/10"></span>
+              </span>
+              <span
+                class="flex items-center gap-1 rounded-full px-2.5 py-1 text-tag"
+                [class]="r === 2 ? 'bg-row text-muted' : 'bg-positive-soft text-positive'"
+              >
+                <app-icon [name]="r === 2 ? 'clock' : 'unlock'" [size]="12" />
+                <span class="block h-1.5 w-8 rounded-full bg-current opacity-50"></span>
+              </span>
+            </div>
+          }
+        </div>
+      }
+      @case ('shelf') {
+        <!-- Three covers that fan out on hover, and a first page open beside them. -->
+        <div class="relative mx-auto flex h-[260px] w-full max-w-[420px] items-end justify-center">
+          @for (b of [1, 2, 3]; track b) {
+            <span
+              class="sv-book absolute bottom-4 flex aspect-[3/4] w-[38%] flex-col justify-end gap-2 rounded-[10px] p-4 shadow-[0_18px_36px_rgba(0,0,0,0.18)]"
+              [class]="
+                'sv-book-' +
+                b +
+                (b === 1 ? ' bg-ink' : b === 2 ? ' z-10 bg-accent' : ' bg-accent-deep')
+              "
+              [style.transform]="b === 2 ? null : 'translateX(' + (b === 1 ? -22 : 22) + '%)'"
+            >
+              <span class="block h-2 w-3/4 rounded-full bg-white/60"></span>
+              <span class="block h-1.5 w-1/2 rounded-full bg-white/35"></span>
+            </span>
+          }
+          <span
+            class="absolute end-0 top-2 z-20 flex w-[34%] flex-col gap-1.5 rounded-[10px] bg-card p-3 shadow-card ring-1 ring-line animate-[lx-float_7s_ease-in-out_infinite]"
+          >
+            @for (l of [90, 75, 85, 60, 80]; track $index) {
+              <span class="block h-1 rounded-full bg-fg/15" [style.width.%]="l"></span>
+            }
+          </span>
+        </div>
+      }
+    }
+  `,
+})
+export class SpotlightVisual {
+  readonly look = input.required<SpotlightLook>();
+}

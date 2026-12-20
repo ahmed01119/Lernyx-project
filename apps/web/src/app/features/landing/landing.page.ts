@@ -6,17 +6,93 @@ import { ProductSketch } from '../../layout/product-sketch';
 import { Logo, TopTools } from '../../layout/top-tools';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
-import { announcedFeatures } from './feature-catalogue';
+import { announcedFeatures, SPOTLIGHT_POINTS, type SpotlightLook } from './feature-catalogue';
+import { Reveal } from './reveal';
+import { SpotlightVisual } from './spotlight-visual';
+
+interface Look {
+  card: string;
+  icon: string;
+  muted: string;
+  chip: string;
+}
+
+/** The sliding row's card looks, taken in turn so neighbours never look alike. */
+const ROW_LOOKS: readonly Look[] = [
+  { card: 'bg-card', icon: 'bg-accent-soft text-accent-text', muted: 'text-muted', chip: 'bg-row' },
+  {
+    card: 'bg-ink text-on-ink',
+    icon: 'bg-accent text-on-accent',
+    muted: 'text-on-ink/70',
+    chip: 'bg-on-ink/10',
+  },
+  {
+    card: 'bg-accent-soft',
+    icon: 'bg-card text-accent-text',
+    muted: 'text-fg/70',
+    chip: 'bg-card/70',
+  },
+  {
+    card: 'bg-canvas ring-1 ring-line',
+    icon: 'bg-ink text-on-ink',
+    muted: 'text-muted',
+    chip: 'bg-card',
+  },
+];
+
+/** Each main feature's section look. */
+const THEMES: Record<SpotlightLook, Look & { section: string }> = {
+  // Dark in both themes: it frames a video.
+  player: {
+    section: 'bg-[#1d1f1f] text-white ring-1 ring-white/5',
+    card: '',
+    icon: 'bg-accent text-white',
+    muted: 'text-white/70',
+    chip: 'bg-white/10',
+  },
+  page: {
+    section: 'bg-canvas',
+    card: '',
+    icon: 'bg-ink text-on-ink',
+    muted: 'text-muted',
+    chip: 'bg-card',
+  },
+  roster: {
+    section: 'bg-accent-soft',
+    card: '',
+    icon: 'bg-accent text-on-accent',
+    muted: 'text-fg/70',
+    chip: 'bg-card/70',
+  },
+  shelf: {
+    section: 'bg-card ring-1 ring-line',
+    card: '',
+    icon: 'bg-accent-soft text-accent-text',
+    muted: 'text-muted',
+    chip: 'bg-row',
+  },
+};
 
 /**
  * Public landing page (M0.6b), rendered at build time for visitors (D48). It says what the
- * platform is and lists only features that are live (D71, D75), newest first.
+ * platform is and lists only features that are live (D71, D75), newest first: main features in
+ * sections of their own, each with its own look, and the rest in a row that slides sideways.
  * Hydration is skipped: the page is prerendered in Arabic and redrawn in the visitor's language.
  */
 @Component({
   selector: 'app-landing-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, Logo, TopTools, Button, Icon, ProductSketch],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    Logo,
+    TopTools,
+    Button,
+    Icon,
+    ProductSketch,
+    Reveal,
+    SpotlightVisual,
+  ],
   host: { ngSkipHydration: 'true', class: 'block min-h-dvh bg-card' },
   template: `
     <!-- Top bar keeps the Arabic arrangement in both languages (D73). -->
@@ -93,28 +169,46 @@ import { announcedFeatures } from './feature-catalogue';
         </div>
       </section>
 
-      <!-- Live features, one card each (D75) -->
-      <section class="mx-3 rounded-[28px] bg-canvas px-5 py-14 sm:mx-5 sm:px-8">
-        <div class="mx-auto flex max-w-[1140px] flex-col gap-8">
-          <div class="flex flex-col gap-2">
-            <p class="m-0 text-caption font-medium text-accent-text">
-              {{ 'landing.features.eyebrow' | transloco }}
-            </p>
-            <h2 class="m-0 text-title font-semibold">{{ 'landing.features.title' | transloco }}</h2>
-            <p class="m-0 text-body text-muted">{{ 'landing.features.body' | transloco }}</p>
-          </div>
-          <ul class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4">
-            @for (f of features; track f.key; let i = $index) {
-              <li
-                class="lx-rise flex flex-col gap-3 rounded-card bg-card p-5 shadow-card"
-                [style.--i]="i + 1"
-              >
-                <div class="flex items-center justify-between gap-2">
+      <!-- Live features (D75): main ones in sections of their own, the rest in a sliding row. -->
+      <section class="mx-auto flex max-w-[1140px] flex-col gap-2 px-5 pt-6 pb-8 sm:px-8" appReveal>
+        <p class="m-0 text-caption font-medium text-accent-text">
+          {{ 'landing.features.eyebrow' | transloco }}
+        </p>
+        <h2 class="m-0 text-[clamp(26px,3.4vw,38px)] leading-[1.25] font-semibold">
+          {{ 'landing.features.title' | transloco }}
+        </h2>
+        <p class="m-0 text-body text-muted">{{ 'landing.features.body' | transloco }}</p>
+      </section>
+
+      <div class="flex flex-col gap-5 px-3 sm:px-5">
+        @for (f of spotlights; track f.key; let odd = $odd) {
+          <section
+            appReveal
+            class="group relative overflow-hidden rounded-[32px] px-6 py-12 sm:px-12 lg:py-16"
+            [class]="theme[f.spotlight!].section"
+          >
+            @if (f.spotlight === 'player') {
+              <span
+                class="pointer-events-none absolute -top-24 size-72 rounded-full bg-accent/25 blur-3xl"
+                [class]="odd ? 'start-[-4rem]' : 'end-[-4rem]'"
+              ></span>
+            }
+            <div
+              class="relative mx-auto grid max-w-[1080px] items-center gap-12 lg:grid-cols-2 lg:gap-16"
+            >
+              <div class="flex flex-col items-start gap-4" [class]="odd ? 'lg:order-last' : ''">
+                <div class="flex flex-wrap items-center gap-2">
                   <span
-                    class="flex size-10 items-center justify-center rounded-row bg-accent-soft text-accent-text"
+                    class="flex size-11 items-center justify-center rounded-[14px] transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110"
+                    [class]="theme[f.spotlight!].icon"
                   >
-                    <app-icon [name]="f.icon" [size]="19" />
+                    <app-icon [name]="f.icon" [size]="21" />
                   </span>
+                  <span
+                    class="rounded-full px-3 py-1 text-tag"
+                    [class]="theme[f.spotlight!].chip"
+                    >{{ 'landing.audience.' + f.audience | transloco }}</span
+                  >
                   @if (f.isNew) {
                     <span
                       class="rounded-full bg-accent px-2.5 py-0.5 text-tag font-semibold text-on-accent"
@@ -122,23 +216,119 @@ import { announcedFeatures } from './feature-catalogue';
                     >
                   }
                 </div>
-                <h3 class="m-0 text-heading font-semibold">
+                <h3 class="m-0 text-[clamp(24px,3vw,34px)] leading-[1.3] font-semibold">
                   {{ 'landing.items.' + f.key + '.title' | transloco }}
                 </h3>
-                <p class="m-0 flex-1 text-caption leading-[1.8] text-muted">
+                <p class="m-0 text-body leading-[1.9]" [class]="theme[f.spotlight!].muted">
                   {{ 'landing.items.' + f.key + '.body' | transloco }}
                 </p>
-                <div class="flex items-center justify-between gap-2 text-tag text-muted">
-                  <span class="rounded-full bg-row px-2.5 py-1">{{
-                    'landing.audience.' + f.audience | transloco
-                  }}</span>
-                  <span class="num">{{ language.formatDate(f.shippedOn, dateFormat) }}</span>
-                </div>
+                <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
+                  @for (n of points; track n) {
+                    <li class="flex items-start gap-2.5 text-body">
+                      <span
+                        class="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-accent text-on-accent"
+                      >
+                        <app-icon name="check" [size]="12" />
+                      </span>
+                      {{ 'landing.items.' + f.key + '.points.' + n | transloco }}
+                    </li>
+                  }
+                </ul>
+                <a
+                  appButton
+                  class="mt-2"
+                  [variant]="f.spotlight === 'player' ? 'accent' : 'ink'"
+                  routerLink="/auth/register"
+                  [queryParams]="f.audience === 'teacher' ? { type: 'teacher' } : null"
+                >
+                  {{ 'landing.more.cta' | transloco }}
+                </a>
+              </div>
+              <app-spotlight-visual [look]="f.spotlight!" class="py-4" />
+            </div>
+          </section>
+        }
+      </div>
+
+      @if (others.length) {
+        <section class="mt-5 py-14" appReveal>
+          <div
+            class="mx-auto flex max-w-[1140px] flex-wrap items-end justify-between gap-4 px-5 sm:px-8"
+          >
+            <div class="flex flex-col gap-2">
+              <p class="m-0 text-caption font-medium text-accent-text">
+                {{ 'landing.more.eyebrow' | transloco }}
+              </p>
+              <h2 class="m-0 text-title font-semibold">{{ 'landing.more.title' | transloco }}</h2>
+              <p class="m-0 text-body text-muted">{{ 'landing.more.body' | transloco }}</p>
+            </div>
+            <div class="hidden gap-2 sm:flex">
+              <button
+                type="button"
+                class="flex size-11 items-center justify-center rounded-full bg-row transition hover:bg-ink hover:text-on-ink"
+                [attr.aria-label]="'landing.more.prev' | transloco"
+                (click)="slide(row, -1)"
+              >
+                <app-icon name="arrow-back" [size]="18" class="rtl:rotate-180" />
+              </button>
+              <button
+                type="button"
+                class="flex size-11 items-center justify-center rounded-full bg-ink text-on-ink transition hover:bg-accent hover:text-on-accent"
+                [attr.aria-label]="'landing.more.next' | transloco"
+                (click)="slide(row, 1)"
+              >
+                <app-icon name="arrow-back" [size]="18" class="rotate-180 rtl:rotate-0" />
+              </button>
+            </div>
+          </div>
+          <ul
+            #row
+            class="lx-no-scrollbar m-0 flex list-none snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pt-6 pb-10 sm:scroll-px-8 sm:px-8 lg:px-[max(2rem,calc((100%-1076px)/2))]"
+          >
+            @for (f of others; track f.key; let i = $index) {
+              <li
+                class="w-[272px] flex-none snap-start animate-[lx-float_7s_ease-in-out_infinite]"
+                [style.animation-delay.ms]="i * -900"
+              >
+                <article
+                  class="flex h-full min-h-[270px] flex-col gap-3 rounded-[24px] p-5 shadow-card transition duration-300 ease-out hover:-translate-y-3 hover:rotate-[-1.2deg] hover:shadow-[0_24px_48px_rgba(0,0,0,0.16)]"
+                  [class]="look(i).card"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      class="flex size-11 items-center justify-center rounded-[14px]"
+                      [class]="look(i).icon"
+                    >
+                      <app-icon [name]="f.icon" [size]="20" />
+                    </span>
+                    @if (f.isNew) {
+                      <span
+                        class="rounded-full bg-accent px-2.5 py-0.5 text-tag font-semibold text-on-accent"
+                        >{{ 'landing.features.new' | transloco }}</span
+                      >
+                    }
+                  </div>
+                  <h3 class="m-0 text-heading font-semibold">
+                    {{ 'landing.items.' + f.key + '.title' | transloco }}
+                  </h3>
+                  <p class="m-0 flex-1 text-caption leading-[1.8]" [class]="look(i).muted">
+                    {{ 'landing.items.' + f.key + '.body' | transloco }}
+                  </p>
+                  <div
+                    class="flex items-center justify-between gap-2 text-tag"
+                    [class]="look(i).muted"
+                  >
+                    <span class="rounded-full px-2.5 py-1" [class]="look(i).chip">{{
+                      'landing.audience.' + f.audience | transloco
+                    }}</span>
+                    <span class="num">{{ language.formatDate(f.shippedOn, dateFormat) }}</span>
+                  </div>
+                </article>
               </li>
             }
           </ul>
-        </div>
-      </section>
+        </section>
+      }
 
       <!-- How to start: the real sign-up flow -->
       <section class="mx-auto flex max-w-[1140px] flex-col gap-8 px-5 py-16 sm:px-8">
@@ -175,11 +365,27 @@ import { announcedFeatures } from './feature-catalogue';
 })
 export class LandingPage {
   protected readonly language = inject(LanguageService);
-  protected readonly features = announcedFeatures(new Date());
+  private readonly features = announcedFeatures(new Date());
+  /** Main features, each in a section of its own (newest first). */
+  protected readonly spotlights = this.features.filter((f) => f.spotlight);
+  /** The rest, in the sliding row. */
+  protected readonly others = this.features.filter((f) => !f.spotlight);
+  protected readonly points = SPOTLIGHT_POINTS;
+  protected readonly theme = THEMES;
   protected readonly steps = [1, 2, 3];
   protected readonly dateFormat: Intl.DateTimeFormatOptions = {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   };
+
+  protected look(i: number): Look {
+    return ROW_LOOKS[i % ROW_LOOKS.length];
+  }
+
+  /** Moves the row by about one card towards its end (1) or start (-1), in either direction. */
+  protected slide(row: HTMLElement, step: 1 | -1): void {
+    const towardsEnd = this.language.dir() === 'rtl' ? -1 : 1;
+    row.scrollBy({ left: step * towardsEnd * 288, behavior: 'smooth' });
+  }
 }

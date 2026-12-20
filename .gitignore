@@ -29,3 +29,6 @@ Thumbs.db
 
 # Lesson media stored on local disk (MEDIA_STORAGE_DIR)
 apps/api/storage/
+
+# Development OTP codes (ConsoleOtpSender)
+dev-otp-codes.txt

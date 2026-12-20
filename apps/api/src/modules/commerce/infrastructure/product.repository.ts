@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
@@ -24,6 +24,26 @@ export class ProductRepository {
       .from(table)
       .where(and(eq(table.id, target.id), isNull(table.deletedAt)));
     return !!row;
+  }
+
+  /**
+   * Courses and books that can be given (not removed), with their price's access terms when on
+   * sale (M2.1b). Titles in alphabetical order, courses first.
+   */
+  async targets(tx: Tx) {
+    const courseRows = await tx
+      .select({ id: courses.id, title: courses.title, product: products })
+      .from(courses)
+      .leftJoin(products, and(eq(products.courseId, courses.id), eq(products.onSale, true)))
+      .where(isNull(courses.deletedAt))
+      .orderBy(asc(courses.title));
+    const bookRows = await tx
+      .select({ id: books.id, title: books.title, product: products })
+      .from(books)
+      .leftJoin(products, and(eq(products.bookId, books.id), eq(products.onSale, true)))
+      .where(isNull(books.deletedAt))
+      .orderBy(asc(books.title));
+    return { courses: courseRows, books: bookRows };
   }
 
   async find(tx: Tx, target: PriceTarget, lock = false): Promise<ProductRow | undefined> {

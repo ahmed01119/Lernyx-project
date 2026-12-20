@@ -159,6 +159,13 @@ export const routes: Routes = [
           },
         ],
       },
+      // Students and their access (M2.1b).
+      {
+        path: 'students',
+        canActivate: [permissionGuard('students.view')],
+        loadComponent: () =>
+          import('./features/students/students.page').then((m) => m.StudentsPage),
+      },
       {
         path: 'public-page',
         canActivate: [permissionGuard('workspace.public_page.edit')],

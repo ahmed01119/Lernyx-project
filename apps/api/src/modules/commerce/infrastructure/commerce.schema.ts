@@ -7,10 +7,11 @@ import {
   integer,
   pgEnum,
   pgTable,
+  text,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { primaryId, timestamps, workspaceId } from '../../../database/columns.js';
+import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
@@ -69,4 +70,52 @@ export const products = pgTable(
   ],
 );
 
+export const accessSource = pgEnum('access_source', ['MANUAL', 'CODE', 'RECEIPT']);
+
+/**
+ * Who may open which course or book, and until when (M2.1b): the one source of truth for access
+ * (D38). Access lasts while `ends_on` (a day on Egypt's calendar) has not passed; null never ends.
+ * Revoked grants stay for the record. A student has at most one live grant per course or book,
+ * which the service checks under a lock (the end day moves with time, so no index can).
+ */
+export const accessGrants = pgTable(
+  'access_grants',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: productKind().notNull(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    endsOn: date({ mode: 'string' }),
+    source: accessSource().notNull(),
+    // The price in force when granted, if any (sales reports later).
+    productId: uuid().references(() => products.id, { onDelete: 'restrict' }),
+    note: text(),
+    grantedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    revokedAt: timestamptz(),
+    revokedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index('access_grants_by_workspace').on(t.workspaceId, t.id.desc()),
+    index('access_grants_by_student').on(t.studentUserId, t.workspaceId),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    index().on(t.productId),
+    index().on(t.grantedByUserId),
+    index().on(t.revokedByUserId),
+    check(
+      'access_grants_target',
+      sql`(${t.kind} = 'COURSE' and ${t.courseId} is not null and ${t.bookId} is null)
+        or (${t.kind} = 'BOOK' and ${t.bookId} is not null and ${t.courseId} is null)`,
+    ),
+    check('access_grants_note', sql`char_length(coalesce(${t.note}, '')) <= 200`),
+  ],
+);
+
 export type ProductRow = typeof products.$inferSelect;
+export type AccessGrantRow = typeof accessGrants.$inferSelect;

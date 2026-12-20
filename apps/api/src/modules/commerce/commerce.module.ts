@@ -1,15 +1,20 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
+import { BillingModule } from '../billing/billing.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
+import { AccessService } from './application/access.service.js';
 import { PricingService } from './application/pricing.service.js';
 import { ProductRepository } from './infrastructure/product.repository.js';
+import { AccessController } from './interface/access.controller.js';
 import { PricingController } from './interface/pricing.controller.js';
 
-// Sales module (M2): prices and access terms (M2.1); access, codes and receipts follow.
+// Sales module (M2): prices and access terms, access given by hand (M2.1); codes and receipts
+// follow. Access lookups for other modules live in the global AccessLookupModule.
 @Module({
-  imports: [AdminModule, WorkspacesModule, PublicPageModule],
-  controllers: [PricingController],
-  providers: [PricingService, ProductRepository],
+  imports: [AdminModule, BillingModule, IdentityModule, WorkspacesModule, PublicPageModule],
+  controllers: [PricingController, AccessController],
+  providers: [PricingService, AccessService, ProductRepository],
 })
 export class CommerceModule {}

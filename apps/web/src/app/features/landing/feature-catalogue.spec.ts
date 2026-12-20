@@ -1,4 +1,9 @@
-import { announcedFeatures, NEW_FOR_DAYS, SHIPPED_FEATURES } from './feature-catalogue';
+import {
+  announcedFeatures,
+  NEW_FOR_DAYS,
+  SHIPPED_FEATURES,
+  SPOTLIGHT_POINTS,
+} from './feature-catalogue';
 import ar from '../../core/i18n/ar.json';
 import en from '../../core/i18n/en.json';
 
@@ -24,6 +29,18 @@ describe('announcedFeatures', () => {
           title: expect.any(String),
           body: expect.any(String),
         });
+      }
+    }
+  });
+
+  it('gives every main feature its own look and its points in both languages', () => {
+    const main = SHIPPED_FEATURES.filter((f) => f.spotlight);
+    expect(new Set(main.map((f) => f.spotlight)).size).toBe(main.length);
+    for (const { key } of main) {
+      for (const dict of [ar, en] as {
+        landing: { items: Record<string, { points?: Record<string, string> }> };
+      }[]) {
+        for (const n of SPOTLIGHT_POINTS) expect(dict.landing.items[key]?.points?.[n]).toBeTruthy();
       }
     }
   });

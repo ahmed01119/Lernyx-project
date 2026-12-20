@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { STUDENT_USAGE, type StudentUsage } from './student-usage.port.js';
 import type { AdminWorkspaceDetail, AdminWorkspaceSummary, WorkspaceStatus } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { MAIL_SENDER, type MailSender } from '../../../common/mail/mail-sender.js';
@@ -43,6 +44,7 @@ export class AdminWorkspacesService {
     @Inject(WORKSPACE_LIFECYCLE) private readonly lifecycle: WorkspaceLifecycle,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENV) private readonly env: Env,
+    @Inject(STUDENT_USAGE) private readonly students: StudentUsage,
   ) {}
 
   async list(query: {
@@ -129,7 +131,7 @@ export class AdminWorkspacesService {
     return {
       ...toAdminSummary(workspace, owner),
       staffCount: await this.repo.countStaff(tx, workspace.id),
-      studentCount: await this.repo.countActiveStudents(tx, workspace.id),
+      studentCount: await this.students.countActiveStudents(tx, workspace.id),
     };
   }
 

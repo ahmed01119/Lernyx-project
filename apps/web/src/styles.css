@@ -364,6 +364,27 @@
   .lx-shake {
     animation: lx-shake 420ms var(--ease-lx);
   }
+
+  /* Scroll reveal (landing Reveal directive): hidden only once the browser takes over. */
+  .lx-reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity 700ms var(--ease-lx),
+      transform 700ms var(--ease-lx);
+  }
+  .lx-reveal.lx-revealed {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* A row that scrolls sideways without showing a scrollbar. */
+  .lx-no-scrollbar {
+    scrollbar-width: none;
+  }
+  .lx-no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @keyframes lx-rise {

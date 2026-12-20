@@ -1,0 +1,145 @@
+import { Injectable } from '@nestjs/common';
+import type { AccessTarget } from '@edu/shared';
+import { and, countDistinct, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import type { Tx } from '../../../database/database.service.js';
+import { books } from '../../content/infrastructure/book.schema.js';
+import { courses } from '../../content/infrastructure/content.schema.js';
+import { type AccessGrantRow, accessGrants } from './commerce.schema.js';
+
+/** Today on Egypt's calendar, in SQL: access lasts through its last day there. */
+const cairoToday = sql`(now() at time zone 'Africa/Cairo')::date`;
+/** A grant that is not revoked and whose last day has not passed. */
+const current = and(
+  isNull(accessGrants.revokedAt),
+  or(isNull(accessGrants.endsOn), gte(accessGrants.endsOn, cairoToday)),
+);
+
+export type NewGrant = Pick<
+  AccessGrantRow,
+  'workspaceId' | 'studentUserId' | 'endsOn' | 'source' | 'productId' | 'note' | 'grantedByUserId'
+> & { target: AccessTarget };
+
+/** Access grants (M2.1b). Every query runs in a transaction scoped to the workspace (RLS). */
+@Injectable()
+export class AccessRepository {
+  /** Grants not revoked, newest first, with the title of what they open; or one of them by id. */
+  async list(tx: Tx, limit: number, id?: string) {
+    return tx
+      .select({
+        grant: accessGrants,
+        courseTitle: courses.title,
+        bookTitle: books.title,
+        current: sql<boolean>`${current!}`,
+      })
+      .from(accessGrants)
+      .leftJoin(courses, eq(courses.id, accessGrants.courseId))
+      .leftJoin(books, eq(books.id, accessGrants.bookId))
+      .where(and(isNull(accessGrants.revokedAt), id ? eq(accessGrants.id, id) : undefined))
+      .orderBy(desc(accessGrants.id))
+      .limit(limit);
+  }
+
+  async find(tx: Tx, id: string, lock = false): Promise<AccessGrantRow | undefined> {
+    const query = tx.select().from(accessGrants).where(eq(accessGrants.id, id));
+    const [row] = lock ? await query.for('update') : await query;
+    return row;
+  }
+
+  /** The student's live grant for a course or book, if any. */
+  async currentFor(
+    tx: Tx,
+    studentUserId: string,
+    target: AccessTarget,
+  ): Promise<AccessGrantRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(accessGrants)
+      .where(and(eq(accessGrants.studentUserId, studentUserId), this.of(target), current))
+      .orderBy(desc(accessGrants.id))
+      .limit(1);
+    return row;
+  }
+
+  /** Whether the student holds any live grant in the workspace. */
+  async isActiveStudent(tx: Tx, studentUserId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: accessGrants.id })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.studentUserId, studentUserId), current))
+      .limit(1);
+    return !!row;
+  }
+
+  /** Students holding a live grant: the plan's "active students" (D25). */
+  async countActiveStudents(tx: Tx, workspaceId: string): Promise<number> {
+    const [row] = await tx
+      .select({ value: countDistinct(accessGrants.studentUserId) })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.workspaceId, workspaceId), current));
+    return row?.value ?? 0;
+  }
+
+  /** Whether anyone was ever given the course or book and not revoked: its buyers keep it. */
+  async hasHolders(tx: Tx, target: AccessTarget): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: accessGrants.id })
+      .from(accessGrants)
+      .where(and(this.of(target), isNull(accessGrants.revokedAt)))
+      .limit(1);
+    return !!row;
+  }
+
+  /**
+   * Serialises grants in one workspace, so two at once cannot both take the plan's last student
+   * place or give one student the same course twice. Released at the end of the transaction.
+   */
+  async lockWorkspace(tx: Tx, workspaceId: string): Promise<void> {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`grants:${workspaceId}`}, 0))`,
+    );
+  }
+
+  async insert(tx: Tx, values: NewGrant): Promise<AccessGrantRow> {
+    const { target, ...fields } = values;
+    const [row] = await tx
+      .insert(accessGrants)
+      .values({
+        ...fields,
+        kind: target.kind,
+        courseId: target.kind === 'COURSE' ? target.id : null,
+        bookId: target.kind === 'BOOK' ? target.id : null,
+      })
+      .returning();
+    return row;
+  }
+
+  async update(
+    tx: Tx,
+    id: string,
+    fields: Partial<Pick<AccessGrantRow, 'endsOn' | 'revokedAt' | 'revokedByUserId'>> & {
+      version: number;
+    },
+  ): Promise<AccessGrantRow> {
+    const [row] = await tx
+      .update(accessGrants)
+      .set(fields)
+      .where(eq(accessGrants.id, id))
+      .returning();
+    return row;
+  }
+
+  /** Whether a grant is live now. */
+  async isCurrent(tx: Tx, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: accessGrants.id })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.id, id), current));
+    return !!row;
+  }
+
+  private of(target: AccessTarget) {
+    return target.kind === 'COURSE'
+      ? eq(accessGrants.courseId, target.id)
+      : eq(accessGrants.bookId, target.id);
+  }
+}

@@ -1081,6 +1081,31 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The public pages show the price on course and book cards, and the price with its access terms on course and book pages. A price whose last day has passed is not shown.
 - Not yet announced on the landing page: buying arrives with access codes and receipts (M2.2, M2.3).
 
+### 10.18 Implementation Notes (M2.1b: access given by hand)
+
+**Access grants**
+- One table, `access_grants`, records what a student holds: a course or a book, a last day on Egypt's calendar (or none, for always), the source (`MANUAL` now; codes and receipts in M2.2 and M2.3) and the product it was sold at, if any. Every way of paying will end here (D38).
+- A grant is current while it is not revoked and its last day is today or later. Taking access back sets `revoked_at` and keeps the row. A student holds at most one current grant for the same course or book (`ACCESS_EXISTS`, with the grant's id); an ended grant may be given again.
+- Giving access finds the student by phone or email among active student accounts (`STUDENT_NOT_FOUND` on the field otherwise) and enrols them in the workspace. Grants for one workspace are taken one at a time (an advisory lock), so the plan's student limit holds.
+- An active student (plan limit, billing, Super Admin view) is now a student holding current access, counted through the `STUDENT_USAGE` port that `commerce` provides to `workspaces` (section 7.1).
+- Holding a course opens all its lessons, and they show in "continue watching". A course or book that students hold cannot go back to draft or be deleted (`COURSE_HAS_BUYERS`, `BOOK_HAS_BUYERS`); it can be archived.
+- Book grants are recorded now; reading a held book arrives with the protected reader in M2.4.
+
+**API**
+- `GET /workspace/access` (`students.view`): students with their grants, newest first (500 at most). `GET /workspace/access/targets` (`students.access.manage`): courses and books to choose from, with their access terms, so a finance member needs no course permission.
+- `POST /workspace/access`, `PUT /workspace/access/:id` (last day, with version) and `POST /workspace/access/:id/revoke` (version) need `students.access.manage`; the first two also need an active plan. Audited as `commerce.access.grant`, `.update` and `.revoke`.
+- New permission `students.access.manage`, in the owner's set and the Finance preset (migration 0014 adds it to existing Finance roles).
+- `GET /learn/t/:slug/courses/:id/access`: what the signed-in student holds for a course.
+
+**Screens**
+- A "Students" page in the workspace menu: a search, every student with what they hold and until when (ended grants marked), and for managers: give access (phone or email, course or book, until a day or always, a private note), change the last day, take access back. The last day starts from the item's price terms, else the end of the current academic year.
+- The public course page shows a signed-in student who holds the course "You have access to this course" with its last day and a start button, and every lesson opens.
+- Landing item "Teachers open courses for their students" (D75).
+
+**Also in this step**
+- Landing page layout: main features (`spotlight` in `feature-catalogue.ts`) get a section of their own, each with its own look and moving picture (abstract shapes, D71) and three points; the rest share a row that slides sideways, with arrows, and cards that lift under the mouse. A new main feature adds a new look. Sections fade in on scroll in the browser only; motion stops under reduced motion.
+- Development sign-up codes: besides the API log, the development code sender writes the latest 30 codes, newest first, to `dev-otp-codes.txt` at the repository root (gitignored; never in tests or production, where the sender is refused).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1455,7 +1480,7 @@ work it reuses.
 ### 16.8 M2 Steps (D81; each step ships its screens)
 | Step | Contents | Status |
 |---|---|---|
-| M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | M2.1a done 2026-12-19 (see 10.17) |
+| M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
 | M2.2 | Access codes: batches, export and print, redeeming, lockout | Pending |
 | M2.3 | Manual-transfer receipts: payment accounts, upload, review queue, duplicate checks | Pending |
 | M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |

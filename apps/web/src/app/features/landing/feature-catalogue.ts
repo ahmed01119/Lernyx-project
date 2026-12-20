@@ -2,6 +2,12 @@ import type { IconName } from '../../shared/ui/icon';
 
 export type FeatureAudience = 'all' | 'student' | 'teacher';
 
+/**
+ * The look of a main feature's own section on the landing page. Each main feature gets a look
+ * of its own; a new main feature adds a new look here and in the landing page.
+ */
+export type SpotlightLook = 'player' | 'page' | 'roster' | 'shelf';
+
 /** A feature that is live on the platform and announced on the landing page (D75). */
 export interface ShippedFeature {
   /** Key under `landing.items` in the translation files (title and body). */
@@ -12,6 +18,11 @@ export interface ShippedFeature {
   shippedOn: string;
   /** Milestone that shipped it, for tracing (docs/requirements.md, section 15). */
   milestone: string;
+  /**
+   * A main feature: shown in a section of its own with this look and three points
+   * (`landing.items.<key>.points.1..3`). Others share the sliding row.
+   */
+  spotlight?: SpotlightLook;
 }
 
 export const NEW_FOR_DAYS = 30;
@@ -58,6 +69,7 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     audience: 'teacher',
     shippedOn: '2026-12-18',
     milestone: 'M1.4',
+    spotlight: 'page',
   },
   {
     key: 'watching',
@@ -65,6 +77,7 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     audience: 'student',
     shippedOn: '2026-12-18',
     milestone: 'M1.5',
+    spotlight: 'player',
   },
   {
     key: 'watermark',
@@ -73,8 +86,26 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-18',
     milestone: 'M1.5',
   },
-  { key: 'books', icon: 'book', audience: 'teacher', shippedOn: '2026-12-19', milestone: 'M1.6' },
+  {
+    key: 'books',
+    icon: 'book',
+    audience: 'teacher',
+    shippedOn: '2026-12-19',
+    milestone: 'M1.6',
+    spotlight: 'shelf',
+  },
+  {
+    key: 'students',
+    icon: 'users',
+    audience: 'teacher',
+    shippedOn: '2026-12-19',
+    milestone: 'M2.1',
+    spotlight: 'roster',
+  },
 ];
+
+/** Number of points each main feature shows (`landing.items.<key>.points.N`). */
+export const SPOTLIGHT_POINTS = [1, 2, 3] as const;
 
 /** Newest first; `isNew` when released within NEW_FOR_DAYS of `today`. */
 export function announcedFeatures(today: Date): (ShippedFeature & { isNew: boolean })[] {

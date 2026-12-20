@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
   { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
   { key: 'nav.books', icon: 'book', path: 'books', permission: 'content.book.view' },
+  { key: 'nav.students', icon: 'users', path: 'students', permission: 'students.view' },
   {
     key: 'nav.publicPage',
     icon: 'globe',

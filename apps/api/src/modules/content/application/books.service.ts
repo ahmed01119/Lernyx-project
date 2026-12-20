@@ -14,6 +14,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import {
   PHOTO_STORAGE,
   type PhotoStorage,
@@ -44,6 +45,7 @@ export class BooksService {
     private readonly media: MediaService,
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
+    private readonly holdings: AccessLookup,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -142,11 +144,18 @@ export class BooksService {
     });
   }
 
+  /** Back to draft. A book someone holds is archived instead (M2.1b), so its buyers keep it. */
   async unpublish(id: string, version: number): Promise<BookDetail> {
-    return this.changeStatus(id, version, 'content.book.unpublish', (book) => {
-      if (book.status === 'DRAFT') throw statusConflict(book.status);
-      return { status: 'DRAFT', publishedAt: null };
-    });
+    return this.changeStatus(
+      id,
+      version,
+      'content.book.unpublish',
+      (book) => {
+        if (book.status === 'DRAFT') throw statusConflict(book.status);
+        return { status: 'DRAFT', publishedAt: null };
+      },
+      (tx, book) => this.refuseIfHeld(tx, book.id),
+    );
   }
 
   async archive(id: string, version: number): Promise<BookDetail> {
@@ -162,6 +171,7 @@ export class BooksService {
     const refs = await this.database.transaction(async (tx) => {
       const book = await this.repo.lock(tx, id);
       if (!book) throw notFound();
+      await this.refuseIfHeld(tx, book.id);
       cover = book.coverRef;
       await this.repo.update(tx, book.id, {
         deletedAt: new Date(),
@@ -345,16 +355,26 @@ export class BooksService {
     return { sampleId: asset.id, write };
   }
 
+  /** A book anyone was given (and not revoked) keeps its buyers: no draft, no delete. */
+  private async refuseIfHeld(tx: Tx, bookId: string): Promise<void> {
+    if (await this.holdings.hasHolders(tx, { kind: 'BOOK', id: bookId })) {
+      throw new AppError('BOOK_HAS_BUYERS', HttpStatus.CONFLICT);
+    }
+  }
+
   private async changeStatus(
     id: string,
     version: number,
     action: string,
     next: (book: BookRow) => BookChange,
+    guard?: (tx: Tx, book: BookRow) => Promise<void>,
   ): Promise<BookDetail> {
     return this.database.transaction(async (tx) => {
       const book = await this.locked(tx, id, version);
+      const change = next(book);
+      await guard?.(tx, book);
       const saved = await this.repo.update(tx, book.id, {
-        ...next(book),
+        ...change,
         version: book.version + 1,
       });
       await this.audit.record(tx, {

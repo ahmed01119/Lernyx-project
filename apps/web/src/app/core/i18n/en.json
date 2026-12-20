@@ -33,7 +33,8 @@
     "adminAudit": "Audit log",
     "publicPage": "Public page",
     "settings": "Settings",
-    "books": "Books"
+    "books": "Books",
+    "students": "Students"
   },
   "auth": {
     "login": {
@@ -720,7 +721,10 @@
         "content_book_archive": "Archived a book",
         "content_book_delete": "Deleted a book",
         "commerce_price_set": "Set a price",
-        "commerce_price_remove": "Stopped selling an item"
+        "commerce_price_remove": "Stopped selling an item",
+        "commerce_access_grant": "Gave a student access",
+        "commerce_access_update": "Changed when access ends",
+        "commerce_access_revoke": "Revoked a student's access"
       }
     }
   },
@@ -793,7 +797,11 @@
     "BOOK_FILE_ENCRYPTED": "The file is password-protected. Save a copy without protection and upload it.",
     "BOOK_STATUS_CONFLICT": "The book's state changed. Refresh the page.",
     "BOOKS_LIMIT_REACHED": "You reached the most books allowed.",
-    "PRICE_NOT_FOUND": "There is no price on sale to stop. Refresh the page."
+    "PRICE_NOT_FOUND": "There is no price on sale to stop. Refresh the page.",
+    "ACCESS_EXISTS": "This student already has access to this. Change its end in the students list.",
+    "ACCESS_NOT_FOUND": "This access no longer exists. Refresh the page.",
+    "COURSE_HAS_BUYERS": "Students have access to this course, so it cannot go back to draft or be deleted. You can archive it.",
+    "BOOK_HAS_BUYERS": "Students have access to this book, so it cannot go back to draft or be deleted. You can archive it."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -818,7 +826,8 @@
     "TOO_LOW": "The value is below the minimum.",
     "TOO_HIGH": "The value is above the maximum.",
     "TOO_MANY": "The number is above the maximum.",
-    "PAST": "Choose a day that has not passed."
+    "PAST": "Choose a day that has not passed.",
+    "STUDENT_NOT_FOUND": "No student account has this number or email."
   },
   "landing": {
     "nav": {
@@ -872,11 +881,21 @@
       },
       "publicPage": {
         "title": "Your public page",
-        "body": "A page in your name with your photo, a short bio and your published courses. Students open it from one link and message you on WhatsApp with the course name already typed."
+        "body": "A page in your name with your photo, a short bio and your published courses. Students open it from one link and message you on WhatsApp with the course name already typed.",
+        "points": {
+          "1": "Your photo, a short bio and your published courses on one page.",
+          "2": "One link in your name on lernyx.app to share with students.",
+          "3": "A WhatsApp button that opens the chat with the course name typed."
+        }
       },
       "watching": {
         "title": "Watch lessons and track progress",
-        "body": "Students watch free lessons in a player that remembers where they stopped, and a lesson counts as finished only after 90% of it was really watched."
+        "body": "Students watch free lessons in a player that remembers where they stopped, and a lesson counts as finished only after 90% of it was really watched.",
+        "points": {
+          "1": "Students pick up where they stopped, on any device.",
+          "2": "A lesson counts as finished only after 90% of it was really watched.",
+          "3": "The student's name over the video, to know who leaked a recording."
+        }
       },
       "watermark": {
         "title": "A watermark on videos",
@@ -884,7 +903,21 @@
       },
       "books": {
         "title": "Teachers' books on their page",
-        "body": "A teacher uploads their book as a PDF with its cover; any visitor reads the first pages for free without signing in, and the book shows on its course's page."
+        "body": "A teacher uploads their book as a PDF with its cover; any visitor reads the first pages for free without signing in, and the book shows on its course's page.",
+        "points": {
+          "1": "Upload the book as a PDF with its cover.",
+          "2": "Visitors read the first pages free, without signing in.",
+          "3": "The book shows on its course's page."
+        }
+      },
+      "students": {
+        "title": "Teachers open courses for their students",
+        "body": "A teacher gives any student a course or book until a day they choose, and sees on one page who has what and until when.",
+        "points": {
+          "1": "Find the student by mobile number or email.",
+          "2": "Access until a day you choose, or for good.",
+          "3": "Move the last day or take access back at any time."
+        }
       }
     },
     "steps": {
@@ -901,6 +934,14 @@
         "title": "Start",
         "body": "Students go straight to their page; teachers apply for a workspace."
       }
+    },
+    "more": {
+      "eyebrow": "And more",
+      "title": "More you can use today",
+      "body": "Swipe sideways to see the rest.",
+      "prev": "Previous",
+      "next": "Next",
+      "cta": "Start now"
     }
   },
   "publicPage": {
@@ -992,7 +1033,11 @@
     "askBookHint": "Opens a WhatsApp chat with the teacher, with the book's name already typed.",
     "bookHello": "Hello, I would like to ask about the book “{{title}}”.",
     "courseBook": "The course's book",
-    "courseBooks": "The course's books"
+    "courseBooks": "The course's books",
+    "watch": "Watch",
+    "youHaveIt": "You have access to this course",
+    "accessUntil": "Until {{date}}",
+    "startWatching": "Start watching"
   },
   "learn": {
     "play": "Play",
@@ -1138,6 +1183,44 @@
     "dayCount": {
       "one": "1 day",
       "other": "{{n}} days"
+    }
+  },
+  "students": {
+    "title": "Students",
+    "activeCount": {
+      "one": "1 student has access now",
+      "other": "{{n}} students have access now"
+    },
+    "add": "Give a student access",
+    "addHint": "For students who paid you directly. The student needs a Lernyx student account.",
+    "noTargets": "There are no courses or books yet. Create one first.",
+    "emptyTitle": "No students yet",
+    "emptyBody": "Every student you give a course or book shows here, with when their access ends.",
+    "search": "Search by name, number or course",
+    "noMatch": "Nothing matches this search.",
+    "kind": {
+      "COURSE": "Course",
+      "BOOK": "Book"
+    },
+    "until": "Until {{date}}",
+    "forever": "Lifetime access",
+    "endedOn": "Ended on {{date}}",
+    "changeEnd": "Change end",
+    "revoke": "Revoke access",
+    "revokeConfirm": "The student loses access now; the record is kept.",
+    "grant": {
+      "identifier": "Student's mobile number or email",
+      "identifierHint": "As they signed up on Lernyx.",
+      "target": "Course or book",
+      "choose": "Choose",
+      "ending": "Access period",
+      "untilDay": "Until a day",
+      "forever": "Always",
+      "until": "Last day of access",
+      "fromPrice": "From its price: {{terms}}",
+      "note": "Note",
+      "noteHint": "For example: paid cash at the centre. Students do not see it.",
+      "submit": "Give access"
     }
   }
 }

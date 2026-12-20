@@ -446,16 +446,15 @@ export class WorkspacesRepository {
     return row.value;
   }
 
-  async countActiveStudents(tx: Tx, workspaceId?: string): Promise<number> {
-    const [row] = await tx
-      .select({ value: count() })
-      .from(workspaceStudents)
-      .where(
-        and(
-          eq(workspaceStudents.status, 'ACTIVE'),
-          workspaceId ? eq(workspaceStudents.workspaceId, workspaceId) : undefined,
-        ),
-      );
-    return row.value;
+  /** Joins a student to a workspace, or brings back one who was removed (D50). */
+  async enrolStudent(tx: Tx, workspaceId: string, studentUserId: string): Promise<void> {
+    await tx
+      .insert(workspaceStudents)
+      .values({ workspaceId, studentUserId })
+      .onConflictDoUpdate({
+        target: [workspaceStudents.workspaceId, workspaceStudents.studentUserId],
+        set: { status: 'ACTIVE', removedAt: null },
+        setWhere: sql`${workspaceStudents.status} <> 'ACTIVE'`,
+      });
   }
 }

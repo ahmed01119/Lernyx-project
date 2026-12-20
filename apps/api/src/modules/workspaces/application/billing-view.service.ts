@@ -13,6 +13,7 @@ import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js';
+import { STUDENT_USAGE, type StudentUsage } from './student-usage.port.js';
 import { MEDIA_USAGE, type MediaUsage } from './media-usage.port.js';
 import { WorkspaceAccessService } from './workspace-access.service.js';
 
@@ -28,6 +29,7 @@ export class BillingViewService {
     private readonly subscriptions: SubscriptionsService,
     private readonly access: WorkspaceAccessService,
     @Inject(MEDIA_USAGE) private readonly media: MediaUsage,
+    @Inject(STUDENT_USAGE) private readonly students: StudentUsage,
   ) {}
 
   /** The owner's view, in the workspace scope of the request. */
@@ -75,7 +77,10 @@ export class BillingViewService {
       current: overview.current,
       next: overview.next,
       usage: {
-        students: usage(await this.repo.countActiveStudents(tx, workspaceId), limits.maxStudents),
+        students: usage(
+          await this.students.countActiveStudents(tx, workspaceId),
+          limits.maxStudents,
+        ),
         assistants: usage(await this.repo.countStaff(tx, workspaceId), limits.maxAssistants),
         storageGb: usage(
           // Two decimals: small files still show as used.

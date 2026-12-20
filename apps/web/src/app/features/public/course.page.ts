@@ -10,15 +10,18 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { PublicCourse } from '@edu/shared';
+import type { CourseAccess, PublicCourse } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { AuthService } from '../../core/auth/auth.service';
+import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LearnApi } from '../learn/learn.api';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -44,6 +47,7 @@ import { nameIn, whatsappWith } from './public-text';
     BookCover,
     LxMoneyPipe,
     LxAccessPipe,
+    LxDatePipe,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -145,7 +149,17 @@ import { nameIn, whatsappWith } from './public-text';
                           <span class="min-w-0 flex-1 text-body"
                             ><bdi>{{ lesson.title }}</bdi></span
                           >
-                          @if (lesson.isFreePreview) {
+                          @if (holding()) {
+                            <!-- The student holds the course (M2.1b): every lesson opens. -->
+                            <a
+                              [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', lesson.id]"
+                              class="flex flex-none items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-tag font-medium text-on-ink no-underline hover:brightness-110"
+                            >
+                              <app-icon name="play" [size]="12" />{{
+                                'publicPages.watch' | transloco
+                              }}
+                            </a>
+                          } @else if (lesson.isFreePreview) {
                             <!-- Free lessons open for any signed-in student (M1.5a). -->
                             <a
                               [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', lesson.id]"
@@ -200,7 +214,35 @@ import { nameIn, whatsappWith } from './public-text';
                 }
               </span>
             </a>
-            @if (c.price; as price) {
+            @if (holding(); as held) {
+              <!-- The signed-in student holds this course (M2.1b). -->
+              <div class="flex flex-col gap-2 border-t border-line pt-4">
+                <span
+                  class="flex items-center gap-1.5 self-start rounded-full bg-positive-soft px-2.5 py-1 text-tag font-medium text-positive"
+                >
+                  <app-icon name="unlock" [size]="13" />{{ 'publicPages.youHaveIt' | transloco }}
+                </span>
+                <span class="num text-caption text-muted">
+                  @if (held.endsOn) {
+                    {{
+                      'publicPages.accessUntil' | transloco: { date: (held.endsOn | lxDate: day) }
+                    }}
+                  } @else {
+                    {{ 'pricing.access.FOREVER' | transloco }}
+                  }
+                </span>
+                @if (firstLessonId(); as first) {
+                  <a
+                    class="lx-pill-link justify-center bg-ink text-on-ink"
+                    [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', first]"
+                  >
+                    <app-icon name="play" [size]="16" />{{
+                      'publicPages.startWatching' | transloco
+                    }}
+                  </a>
+                }
+              </div>
+            } @else if (c.price; as price) {
               <div class="flex flex-col gap-0.5 border-t border-line pt-4">
                 <strong class="num text-title font-semibold">{{
                   price.pricePiasters | lxMoney
@@ -208,7 +250,7 @@ import { nameIn, whatsappWith } from './public-text';
                 <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
               </div>
             }
-            @if (c.teacher.whatsapp) {
+            @if (c.teacher.whatsapp && !holding()) {
               <div class="flex flex-col gap-2 border-t border-line pt-4">
                 <a
                   class="lx-pill-link justify-center bg-ink text-on-ink"
@@ -269,7 +311,16 @@ export class PublicCoursePage {
   readonly slug = input.required<string>();
   readonly courseId = input.required<string>();
 
+  private readonly auth = inject(AuthService);
+  private readonly learn = inject(LearnApi);
+
   protected readonly course = signal<PublicCourse | null>(null);
+  /** What the signed-in student holds for this course (M2.1b); fetched in the browser only. */
+  protected readonly holding = signal<CourseAccess | null>(null);
+  protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
+  protected readonly firstLessonId = computed(
+    () => this.course()?.units[0]?.lessons[0]?.id ?? null,
+  );
   protected readonly loading = signal(true);
   protected readonly missing = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -290,10 +341,28 @@ export class PublicCoursePage {
       const [slug, id] = [this.slug(), this.courseId()];
       untracked(() => this.load(slug, id));
     });
+    // Signed in: ask what the student holds. Not on the server, which renders for everyone.
+    effect(() => {
+      const course = this.course();
+      if (!course || this.auth.status() !== 'authenticated') {
+        this.holding.set(null);
+        return;
+      }
+      untracked(() => void this.loadHolding(course.teacher.slug, course.id));
+    });
   }
 
   protected name(n: { ar: string; en: string }): string {
     return nameIn(n, this.language.lang());
+  }
+
+  private async loadHolding(slug: string, courseId: string): Promise<void> {
+    try {
+      this.holding.set(await this.learn.courseAccess(slug, courseId));
+    } catch {
+      // Not knowing only means the page shows the course as for anyone.
+      this.holding.set(null);
+    }
   }
 
   protected load(slug: string, id: string): void {

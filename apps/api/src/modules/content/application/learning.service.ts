@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   COMPLETE_RATIO,
   type ContinueItem,
+  type CourseAccess,
   type FileLink,
   type Heartbeat,
   type HeartbeatResult,
@@ -21,6 +22,7 @@ import { requestContext } from '../../../common/request-context/request-context.
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
@@ -50,8 +52,8 @@ interface Scope {
 }
 
 /**
- * Watching lessons (M1.5a). Students open free lessons of live courses until purchases arrive
- * (M2, D77); the teacher's team opens any lesson as a preview. Progress counts the pieces of
+ * Watching lessons (M1.5a). Students open free lessons of live courses, and every released lesson
+ * of a course they hold access to (M2.1b); the teacher's team opens any lesson as a preview. Progress counts the pieces of
  * video actually watched; reports cannot claim more than the time passed allows at 2× speed.
  */
 @Injectable()
@@ -63,13 +65,14 @@ export class LearningService {
     private readonly learning: LearningRepository,
     private readonly access: WorkspaceAccessService,
     private readonly limiter: RateLimiter,
+    private readonly holdings: AccessLookup,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
     const scope = await this.scope(slug);
     return this.inScope(scope, async (tx) => {
-      const { course, lesson } = await this.viewable(tx, scope, lessonId);
+      const { course, lesson, holds } = await this.viewable(tx, scope, lessonId);
       const units = await this.content.listUnits(tx, course.id);
       const allLessons = await this.content.listLessons(tx, course.id);
       const shown = scope.staff
@@ -88,7 +91,7 @@ export class LearningService {
         id: l.id,
         title: l.title,
         isFreePreview: l.isFreePreview,
-        canWatch: scope.staff || l.isFreePreview,
+        canWatch: scope.staff || holds || l.isFreePreview,
         percent: progress.get(l.id)?.percent ?? 0,
         completed: !!progress.get(l.id)?.completedAt,
       });
@@ -259,6 +262,18 @@ export class LearningService {
   }
 
   /**
+   * What the signed-in student holds for a course (M2.1b), shown on the course's public page:
+   * `endsOn` is its last day (null: never ends); null when they hold nothing.
+   */
+  async courseAccess(slug: string, courseId: string): Promise<CourseAccess | null> {
+    const scope = await this.scope(slug);
+    return this.inScope(scope, async (tx) => {
+      const held = await this.holdings.holding(tx, scope.userId, { kind: 'COURSE', id: courseId });
+      return held ? { endsOn: held.endsOn } : null;
+    });
+  }
+
+  /**
    * "Continue where you stopped" (M1.5b): per course, the lesson last watched if not done, else the
    * next one the student can open. Newest first, at most three courses.
    */
@@ -281,9 +296,13 @@ export class LearningService {
           if (!workspace || !course) return null;
           const units = await this.content.listUnits(tx, course.id);
           const lessons = await this.content.listLessons(tx, course.id);
+          const holds = !!(await this.holdings.holding(tx, userId, {
+            kind: 'COURSE',
+            id: course.id,
+          }));
           const open = units.flatMap((u) =>
             lessons.filter(
-              (l) => l.unitId === u.id && l.isFreePreview && isLessonReleased(course, l),
+              (l) => l.unitId === u.id && (holds || l.isFreePreview) && isLessonReleased(course, l),
             ),
           );
           const progress = new Map(
@@ -348,25 +367,32 @@ export class LearningService {
     return { lessonPercent: saved.percent, lessonCompleted: !!saved.completedAt };
   }
 
-  /** A lesson the viewer may open: staff any; students a free, released lesson of a live course. */
+  /**
+   * A lesson the viewer may open: staff any; students a released lesson of a live course that is
+   * free or in a course they hold access to (M2.1b). `holds` says whether they hold the course.
+   */
   private async viewable(
     tx: Tx,
     scope: Scope,
     lessonId: string,
-  ): Promise<{ course: CourseRow; lesson: LessonRow }> {
+  ): Promise<{ course: CourseRow; lesson: LessonRow; holds: boolean }> {
     const lesson = await this.content.findLesson(tx, lessonId);
     const course = lesson && (await this.content.findCourse(tx, lesson.courseId));
     if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (scope.staff) return { course, lesson };
+    if (scope.staff) return { course, lesson, holds: false };
     // Not shown to students at all: as if it did not exist.
     if (!isLessonReleased(course, lesson))
       throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (!lesson.isFreePreview) {
+    const holds = !!(await this.holdings.holding(tx, scope.userId, {
+      kind: 'COURSE',
+      id: course.id,
+    }));
+    if (!lesson.isFreePreview && !holds) {
       throw new AppError('LESSON_LOCKED', HttpStatus.FORBIDDEN, {
         extensions: { courseId: course.id },
       });
     }
-    return { course, lesson };
+    return { course, lesson, holds };
   }
 
   private async file(

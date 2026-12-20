@@ -14,6 +14,7 @@ export const PERMISSION_GROUPS = {
     'students.ban',
     'students.device.view',
     'students.device.remove',
+    'students.access.manage',
     'students.progress.view',
     'students.notes.manage',
     'students.export',
@@ -113,6 +114,7 @@ export const PRESET_ROLES = {
     'learning.alert.view',
   ],
   FINANCE: [
+    'students.access.manage',
     'commerce.receipt.view',
     'commerce.receipt.approve',
     'commerce.code.view',

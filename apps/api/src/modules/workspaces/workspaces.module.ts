@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { WorkspaceStudents } from './application/workspace-students.js';
 import { AdminModule } from '../admin/admin.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
@@ -33,8 +34,9 @@ import { WorkspaceGuard } from './interface/workspace.guard.js';
     WorkspaceGuard,
     AdminWorkspacesService,
     BillingViewService,
+    WorkspaceStudents,
   ],
   // Later modules guard their own workspace routes with WorkspaceGuard.
-  exports: [WorkspaceAccessService, WorkspaceGuard],
+  exports: [WorkspaceAccessService, WorkspaceGuard, WorkspaceStudents],
 })
 export class WorkspacesModule {}

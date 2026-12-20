@@ -23,6 +23,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { isSameOutline, nextPosition } from '../domain/outline.js';
@@ -53,6 +54,7 @@ export class CoursesService {
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
     private readonly media: MediaService,
+    private readonly holdings: AccessLookup,
   ) {}
 
   // ---- Courses ----
@@ -127,6 +129,7 @@ export class CoursesService {
   async remove(id: string): Promise<void> {
     const refs = await this.database.transaction(async (tx) => {
       const course = await this.lockedCourse(tx, id);
+      await this.refuseIfHeld(tx, id);
       const lessonIds = (await this.repo.listLessons(tx, id)).map((l) => l.id);
       const released = await this.media.releaseForLessons(tx, lessonIds);
       await this.repo.softDeleteCourse(tx, id);
@@ -174,12 +177,16 @@ export class CoursesService {
     });
   }
 
-  /** Back to draft: students no longer see it. (From M2, a course someone bought is archived.) */
+  /**
+   * Back to draft: students no longer see it. A course someone holds is archived instead (M2.1b),
+   * so its buyers keep it.
+   */
   async unpublish(id: string, input: CourseVersion): Promise<CourseDetail> {
     return this.database.transaction(async (tx) => {
       const course = await this.lockedCourse(tx, id);
       checkVersion(course.version, input.version);
       if (course.status !== 'PUBLISHED') throw statusConflict(courseState(course));
+      await this.refuseIfHeld(tx, id);
       const updated = await this.repo.updateCourse(tx, id, {
         status: 'DRAFT',
         publishAt: null,
@@ -398,6 +405,13 @@ export class CoursesService {
       lessonRows.map((l) => l.id),
     );
     return toDetail(fresh, units, lessonRows, media);
+  }
+
+  /** A course anyone was given (and not revoked) keeps its buyers: no draft, no delete. */
+  private async refuseIfHeld(tx: Tx, courseId: string): Promise<void> {
+    if (await this.holdings.hasHolders(tx, { kind: 'COURSE', id: courseId })) {
+      throw new AppError('COURSE_HAS_BUYERS', HttpStatus.CONFLICT);
+    }
   }
 
   private async lockedCourse(tx: Tx, id: string): Promise<CourseRow> {

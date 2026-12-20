@@ -92,6 +92,10 @@ export const ERROR_CODES = [
   'BOOKS_LIMIT_REACHED',
   // Sales (M2)
   'PRICE_NOT_FOUND',
+  'ACCESS_EXISTS',
+  'ACCESS_NOT_FOUND',
+  'COURSE_HAS_BUYERS',
+  'BOOK_HAS_BUYERS',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

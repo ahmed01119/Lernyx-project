@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { DeviceSummary } from '@edu/shared';
+import type { DeviceSummary, Identifier } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { IdentityRepository } from '../infrastructure/identity.repository.js';
 
@@ -30,6 +30,16 @@ export class AccountDirectory {
   async findByVerifiedEmail(tx: Tx, email: string): Promise<AccountInfo | undefined> {
     const user = await this.repo.findByVerifiedEmail(tx, email);
     return user ? toInfo(user) : undefined;
+  }
+
+  /**
+   * An active student account by phone or email (M2.1b: the team gives a student access). Teacher
+   * accounts and accounts not yet verified are not returned.
+   */
+  async findStudent(tx: Tx, identifier: Identifier): Promise<AccountInfo | undefined> {
+    const user = await this.repo.findUserByIdentifier(tx, identifier);
+    if (!user || user.status !== 'ACTIVE') return undefined;
+    return (await this.repo.hasStudentProfile(tx, user.id)) ? toInfo(user) : undefined;
   }
 
   async findMany(tx: Tx, userIds: string[]): Promise<Map<string, AccountInfo>> {

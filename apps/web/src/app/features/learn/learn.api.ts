@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   ContinueItem,
+  CourseAccess,
   FileLink,
   Heartbeat,
   HeartbeatResult,
@@ -26,6 +27,12 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** What the student holds for a course (M2.1b); null when nothing. */
+  async courseAccess(slug: string, courseId: string): Promise<CourseAccess | null> {
+    const url = `${this.base(slug)}/courses/${encodeURIComponent(courseId)}/access`;
+    return (await firstValueFrom(this.http.get<{ data: CourseAccess | null }>(url))).data;
   }
 
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {

@@ -3,6 +3,7 @@ import type { AccessTarget } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import type { StudentUsage } from '../../workspaces/application/student-usage.port.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
+import { CodeRepository } from '../infrastructure/code.repository.js';
 
 /**
  * What other modules may ask about access (section 7.1): whether a student holds a course, whether
@@ -11,7 +12,10 @@ import { AccessRepository } from '../infrastructure/access.repository.js';
  */
 @Injectable()
 export class AccessLookup implements StudentUsage {
-  constructor(private readonly repo: AccessRepository) {}
+  constructor(
+    private readonly repo: AccessRepository,
+    private readonly codes: CodeRepository,
+  ) {}
 
   /** The student's live access to a target: its last day (null: never ends), or undefined. */
   async holding(
@@ -26,6 +30,11 @@ export class AccessLookup implements StudentUsage {
   /** True once anyone was given the target and not revoked: it can no longer go back to draft. */
   hasHolders(tx: Tx, target: AccessTarget): Promise<boolean> {
     return this.repo.hasHolders(tx, target);
+  }
+
+  /** True while a code for the target can still be used: it may not be deleted. */
+  hasOpenCodes(tx: Tx, target: AccessTarget): Promise<boolean> {
+    return this.codes.hasOpenCodes(tx, target);
   }
 
   countActiveStudents(tx: Tx, workspaceId: string): Promise<number> {

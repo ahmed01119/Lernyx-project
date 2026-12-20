@@ -96,6 +96,10 @@ export const ERROR_CODES = [
   'ACCESS_NOT_FOUND',
   'COURSE_HAS_BUYERS',
   'BOOK_HAS_BUYERS',
+  'CODE_BATCH_NOT_FOUND',
+  'ACCESS_CODE_NOT_FOUND',
+  'COURSE_HAS_CODES',
+  'BOOK_HAS_CODES',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -172,6 +172,7 @@ export class BooksService {
       const book = await this.repo.lock(tx, id);
       if (!book) throw notFound();
       await this.refuseIfHeld(tx, book.id);
+      await this.refuseIfCodesOpen(tx, book.id);
       cover = book.coverRef;
       await this.repo.update(tx, book.id, {
         deletedAt: new Date(),
@@ -353,6 +354,13 @@ export class BooksService {
       bytes: await samplePdf(doc, pages),
     });
     return { sampleId: asset.id, write };
+  }
+
+  /** A book with codes still usable is not deleted: cards for it may be out there (M2.2). */
+  private async refuseIfCodesOpen(tx: Tx, bookId: string): Promise<void> {
+    if (await this.holdings.hasOpenCodes(tx, { kind: 'BOOK', id: bookId })) {
+      throw new AppError('BOOK_HAS_CODES', HttpStatus.CONFLICT);
+    }
   }
 
   /** A book anyone was given (and not revoked) keeps its buyers: no draft, no delete. */

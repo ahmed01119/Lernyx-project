@@ -1106,6 +1106,25 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Landing page layout: main features (`spotlight` in `feature-catalogue.ts`) get a section of their own, each with its own look and moving picture (abstract shapes, D71) and three points; the rest share a row that slides sideways, with arrows, and cards that lift under the mouse. A new main feature adds a new look. Sections fade in on scroll in the browser only; motion stops under reduced motion.
 - Development sign-up codes: besides the API log, the development code sender writes the latest 30 codes, newest first, to `dev-otp-codes.txt` at the repository root (gitignored; never in tests or production, where the sender is refused).
 
+### 10.19 Implementation Notes (M2.2a: making and printing access codes)
+
+**Codes**
+- A batch (`access_code_batches`) is for one course or book: a name to tell batches apart, the access a code gives (D29 terms; from the item's price terms by default, changeable per batch, so one course can sell month and term cards), an optional last day to use the codes, and 1 to 500 codes. The price in force is recorded when there is one.
+- A code (`access_codes`) is 12 characters from a 31-character alphabet without look-alikes (no 0/O, 1/I/L), printed `XXXX-XXXX-XXXX` (about 59 bits). It is never stored in the clear (section 14): `code_hash` is a keyed HMAC, unique across the platform, to find a typed code; `code_sealed` is AES-256-GCM (SecretBox) to print it again; `tail` keeps its last four characters for the screen. Both keys come from `DATA_ENCRYPTION_KEY`, the HMAC key derived from it under its own label, so no new secret is needed.
+- A code is `AVAILABLE`, `REDEEMED` (M2.2b) or `DISABLED`. Lost codes are disabled one by one or all the unused codes of a batch at once; rows are never deleted.
+- A course or book with codes that can still be used is not deleted (`COURSE_HAS_CODES`, `BOOK_HAS_CODES`); codes past their last day to use do not count.
+
+**API**
+- `GET /workspace/code-batches` and `GET /workspace/code-batches/:id` (`commerce.code.view`): batches with counts; a batch's codes by their tail, with who used each.
+- `GET /workspace/code-batches/targets` and `POST /workspace/code-batches` (`commerce.code.generate`; making also needs an active plan, D26).
+- `GET /workspace/code-batches/:id/export` (`commerce.code.export`, `no-store`): the codes in full, audited as `commerce.codes.export`.
+- `POST /workspace/code-batches/:id/disable` and `POST /workspace/access-codes/:id/disable` (`commerce.code.generate`, with version). Audited as `commerce.codes.generate`, `commerce.codes.disable`, `commerce.code.disable`.
+
+**Screens**
+- A "Codes" page in the workspace menu: batches with used, available and stopped counts, and the form to make one; a batch page with its codes by tail, stopping codes, printing and a file.
+- Printing gives A4 cut-out cards, three across and seven down, for the codes not used yet: teacher, course or book, the code, its access, its last day to use, the address to use it, and a QR to `/redeem?code=…` (drawn in the page; the QR library loads only when printing). The file is a CSV of every code with its state (UTF-8 with BOM, for Excel in Arabic).
+- No landing item yet: students use codes in M2.2b, which adds it.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1481,7 +1500,7 @@ work it reuses.
 | Step | Contents | Status |
 |---|---|---|
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
-| M2.2 | Access codes: batches, export and print, redeeming, lockout | Pending |
+| M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | M2.2a done 2026-12-20 (see 10.19) |
 | M2.3 | Manual-transfer receipts: payment accounts, upload, review queue, duplicate checks | Pending |
 | M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |
 

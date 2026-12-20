@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { STUDENT_USAGE } from '../workspaces/application/student-usage.port.js';
 import { AccessLookup } from './application/access-lookup.js';
 import { AccessRepository } from './infrastructure/access.repository.js';
+import { CodeRepository } from './infrastructure/code.repository.js';
 
 /**
  * Global so content (lessons, course and book states) and workspaces (plan usage) can ask about
@@ -11,9 +12,10 @@ import { AccessRepository } from './infrastructure/access.repository.js';
 @Module({
   providers: [
     AccessRepository,
+    CodeRepository,
     AccessLookup,
     { provide: STUDENT_USAGE, useExisting: AccessLookup },
   ],
-  exports: [AccessRepository, AccessLookup, STUDENT_USAGE],
+  exports: [AccessRepository, CodeRepository, AccessLookup, STUDENT_USAGE],
 })
 export class AccessLookupModule {}

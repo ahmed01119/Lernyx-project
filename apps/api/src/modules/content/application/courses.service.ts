@@ -130,6 +130,7 @@ export class CoursesService {
     const refs = await this.database.transaction(async (tx) => {
       const course = await this.lockedCourse(tx, id);
       await this.refuseIfHeld(tx, id);
+      await this.refuseIfCodesOpen(tx, id);
       const lessonIds = (await this.repo.listLessons(tx, id)).map((l) => l.id);
       const released = await this.media.releaseForLessons(tx, lessonIds);
       await this.repo.softDeleteCourse(tx, id);
@@ -405,6 +406,13 @@ export class CoursesService {
       lessonRows.map((l) => l.id),
     );
     return toDetail(fresh, units, lessonRows, media);
+  }
+
+  /** A course with codes still usable is not deleted: cards for it may be out there (M2.2). */
+  private async refuseIfCodesOpen(tx: Tx, courseId: string): Promise<void> {
+    if (await this.holdings.hasOpenCodes(tx, { kind: 'COURSE', id: courseId })) {
+      throw new AppError('COURSE_HAS_CODES', HttpStatus.CONFLICT);
+    }
   }
 
   /** A course anyone was given (and not revoked) keeps its buyers: no draft, no delete. */

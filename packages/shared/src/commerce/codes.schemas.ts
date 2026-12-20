@@ -1,0 +1,88 @@
+import { z } from 'zod';
+import { accessTargetSchema } from './access.schemas.js';
+import { type AccessTerms, accessTermsSchema } from './pricing.schemas.js';
+
+// Prepaid access codes (D8, M2.2). A teacher makes a batch of codes for a course or book and sells
+// them (printed cards at a centre, messages); a student types one in to get access (M2.2b). Codes
+// are stored as a keyed hash for lookup and an encrypted copy for printing again (section 14).
+
+/** Letters and digits a code is made of: no 0/O, 1/I/L, so a printed code reads one way only. */
+export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+/** Characters in a code, shown in groups of four: `ABCD-EFGH-JKMN`. */
+export const CODE_LENGTH = 12;
+/** Most codes in one batch. */
+export const CODE_BATCH_MAX = 500;
+/** Longest batch name ("Haram centre, December"). */
+export const CODE_LABEL_MAX = 80;
+/** Batches listed at once, newest first. */
+export const CODE_BATCH_LIST_MAX = 200;
+
+/**
+ * A code as typed: groups, spaces and case do not matter, nor the letters that look like digits
+ * (O read as 0 is not in the alphabet, so it is refused rather than guessed). Null when it cannot
+ * be a code.
+ */
+export function normalizeCode(input: string): string | null {
+  const plain = input.toUpperCase().replace(/[\s-]/g, '');
+  if (plain.length !== CODE_LENGTH) return null;
+  for (const ch of plain) if (!CODE_ALPHABET.includes(ch)) return null;
+  return plain;
+}
+
+/** A code as printed: `ABCD-EFGH-JKMN`. */
+export function formatCode(plain: string): string {
+  return plain.match(/.{1,4}/g)?.join('-') ?? plain;
+}
+
+export const createCodeBatchSchema = z.object({
+  target: accessTargetSchema,
+  count: z.number('INVALID').int('INVALID').min(1, 'TOO_LOW').max(CODE_BATCH_MAX, 'TOO_HIGH'),
+  label: z.string().trim().min(1, 'REQUIRED').max(CODE_LABEL_MAX, 'TOO_LONG'),
+  /** How long access lasts from the day a student uses the code. */
+  access: accessTermsSchema,
+  /** Last day a code can be used, on Egypt's calendar; null: no limit. */
+  redeemBy: z.iso.date('INVALID').nullable(),
+});
+
+export const versionOnlySchema = z.object({ version: z.number().int().min(1) });
+
+export const CODE_STATES = ['AVAILABLE', 'REDEEMED', 'DISABLED'] as const;
+export type CodeState = (typeof CODE_STATES)[number];
+
+/** A batch with its counts, for the codes page. */
+export interface CodeBatch {
+  id: string;
+  target: { kind: 'COURSE' | 'BOOK'; id: string; title: string };
+  label: string;
+  access: AccessTerms;
+  redeemBy: string | null;
+  /** True once its last day to use has passed. */
+  expired: boolean;
+  count: number;
+  redeemed: number;
+  disabled: number;
+  available: number;
+  createdBy: string | null;
+  createdAt: string;
+  version: number;
+}
+
+/** One code in a batch, without the code itself (only its last four characters). */
+export interface AccessCodeItem {
+  id: string;
+  tail: string;
+  state: CodeState;
+  redeemedBy: { id: string; fullName: string } | null;
+  redeemedAt: string | null;
+  version: number;
+}
+
+export interface CodeBatchDetail extends CodeBatch {
+  codes: AccessCodeItem[];
+}
+
+/** The codes of a batch in full, for printing or a file (`commerce.code.export`, audited). */
+export interface CodeExport {
+  batch: CodeBatch;
+  codes: { code: string; state: CodeState }[];
+}

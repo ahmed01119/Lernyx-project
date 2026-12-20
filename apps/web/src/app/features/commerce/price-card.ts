@@ -39,7 +39,7 @@ import { LxAccessPipe, LxMoneyPipe } from './price-text';
 import { type PriceOwner, PricingApi } from './pricing.api';
 
 /** Checks a control only while the chosen access kind uses it. */
-const whenKind =
+export const whenKind =
   (kind: AccessKind, check: (value: string) => string | null): ValidatorFn =>
   (c: AbstractControl) => {
     const chosen = c.parent?.get('kind')?.value as AccessKind | undefined;
@@ -48,7 +48,7 @@ const whenKind =
     return code ? { code } : null;
   };
 
-const wholeBetween = (value: string, min: number, max: number): string | null => {
+export const wholeBetween = (value: string, min: number, max: number): string | null => {
   if (!value) return 'REQUIRED';
   const n = Number(value);
   if (!Number.isInteger(n)) return 'INVALID';

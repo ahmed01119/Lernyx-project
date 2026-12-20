@@ -34,7 +34,8 @@
     "publicPage": "Public page",
     "settings": "Settings",
     "books": "Books",
-    "students": "Students"
+    "students": "Students",
+    "codes": "Codes"
   },
   "auth": {
     "login": {
@@ -724,7 +725,11 @@
         "commerce_price_remove": "Stopped selling an item",
         "commerce_access_grant": "Gave a student access",
         "commerce_access_update": "Changed when access ends",
-        "commerce_access_revoke": "Revoked a student's access"
+        "commerce_access_revoke": "Revoked a student's access",
+        "commerce_codes_generate": "Made a batch of codes",
+        "commerce_codes_export": "Printed or downloaded a batch's codes",
+        "commerce_codes_disable": "Stopped a batch's codes",
+        "commerce_code_disable": "Stopped a code"
       }
     }
   },
@@ -801,7 +806,11 @@
     "ACCESS_EXISTS": "This student already has access to this. Change its end in the students list.",
     "ACCESS_NOT_FOUND": "This access no longer exists. Refresh the page.",
     "COURSE_HAS_BUYERS": "Students have access to this course, so it cannot go back to draft or be deleted. You can archive it.",
-    "BOOK_HAS_BUYERS": "Students have access to this book, so it cannot go back to draft or be deleted. You can archive it."
+    "BOOK_HAS_BUYERS": "Students have access to this book, so it cannot go back to draft or be deleted. You can archive it.",
+    "CODE_BATCH_NOT_FOUND": "This batch does not exist.",
+    "ACCESS_CODE_NOT_FOUND": "This code is no longer available. Refresh the page.",
+    "COURSE_HAS_CODES": "This course has unused codes, so it cannot be deleted. Stop the codes first.",
+    "BOOK_HAS_CODES": "This book has unused codes, so it cannot be deleted. Stop the codes first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1221,6 +1230,77 @@
       "note": "Note",
       "noteHint": "For example: paid cash at the centre. Students do not see it.",
       "submit": "Give access"
+    }
+  },
+  "codes": {
+    "title": "Codes",
+    "subtitle": "Prepaid codes you sell to your students; each one opens a course or book.",
+    "add": "Make a batch of codes",
+    "addHint": "Once made, the codes print as cut-out cards or download as a file.",
+    "emptyTitle": "No codes yet",
+    "emptyBody": "Make a batch of codes for a course or book, and print them as cards to sell at the centre or send to your students.",
+    "expired": "Past its last day",
+    "redeemedCount": {
+      "zero": "None used",
+      "one": "1 used",
+      "other": "{{n}} used"
+    },
+    "availableCount": {
+      "zero": "None available",
+      "one": "1 available",
+      "other": "{{n}} available"
+    },
+    "disabledCount": {
+      "zero": "None stopped",
+      "one": "1 stopped",
+      "other": "{{n}} stopped"
+    },
+    "codeCount": {
+      "zero": "No codes",
+      "one": "1 code",
+      "other": "{{n}} codes"
+    },
+    "back": "All batches",
+    "noLimit": "No last day",
+    "usage": "Use",
+    "usedOf": "{{used}} of {{count}} used",
+    "made": "Made",
+    "file": "Download file",
+    "hiddenHint": "Only the last 4 characters of each code show here. Full codes show only when printing or downloading the file.",
+    "disable": "Stop",
+    "disableConfirm": "Stop the code",
+    "disableAll": "Stop every available code",
+    "disableAllConfirm": {
+      "one": "1 unused code will stop and no longer work for a student.",
+      "other": "{{n}} unused codes will stop and no longer work for a student."
+    },
+    "state": {
+      "AVAILABLE": "Available",
+      "REDEEMED": "Used",
+      "DISABLED": "Stopped"
+    },
+    "print": {
+      "action": "Print cards",
+      "redeemBy": "Use before {{date}}"
+    },
+    "csv": {
+      "code": "Code",
+      "state": "State",
+      "target": "Course or book",
+      "batch": "Batch"
+    },
+    "form": {
+      "target": "Course or book",
+      "count": "Number of codes",
+      "countHint": "Up to {{max}} codes in a batch.",
+      "label": "Batch name",
+      "labelHint": "To know where you sold it, for example: Haram centre - December.",
+      "access": "Access a code gives",
+      "daysHint": "Counted from the day the student uses the code.",
+      "limited": "Set a last day to use the codes",
+      "redeemBy": "Last day to use a code",
+      "redeemByHint": "After it a code no longer works. Students who used one before keep their access.",
+      "submit": "Make the codes"
     }
   }
 }

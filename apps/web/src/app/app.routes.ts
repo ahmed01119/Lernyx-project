@@ -166,6 +166,22 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/students/students.page').then((m) => m.StudentsPage),
       },
+      // Prepaid access codes (M2.2a).
+      {
+        path: 'codes',
+        canActivate: [permissionGuard('commerce.code.view')],
+        children: [
+          {
+            path: '',
+            loadComponent: () => import('./features/codes/codes.page').then((m) => m.CodesPage),
+          },
+          {
+            path: ':batchId',
+            loadComponent: () =>
+              import('./features/codes/code-batch.page').then((m) => m.CodeBatchPage),
+          },
+        ],
+      },
       {
         path: 'public-page',
         canActivate: [permissionGuard('workspace.public_page.edit')],

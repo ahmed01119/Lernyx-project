@@ -11,7 +11,7 @@ describe('platform addresses', () => {
 
   it('refuses names the platform uses itself', () => {
     for (const word of ['admin', 'www', 'api', 'cdn', 'staging', 'mail']) {
-      expect(platformAddressSchema.safeParse(word).error?.issues[0].message).toBe('SLUG_RESERVED');
+      expect(platformAddressSchema.safeParse(word).error?.issues[0]?.message).toBe('SLUG_RESERVED');
     }
   });
 

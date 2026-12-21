@@ -47,6 +47,8 @@ export const platformPlanVersions = pgTable(
     maxStudents: integer().notNull(),
     maxStorageGb: integer().notNull(),
     maxAssistants: integer().notNull(),
+    // A platform under the teacher's own name (M2.5, D84).
+    ownPlatform: boolean().notNull().default(false),
     // Trial length; null for paid plans (their length is the period bought).
     trialMonths: integer(),
     prices: jsonb().$type<PlanPrices>().notNull().default({}),

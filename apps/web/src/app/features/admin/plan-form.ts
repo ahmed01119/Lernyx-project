@@ -142,6 +142,23 @@ function piasters(text: string): number | null {
         </div>
       }
 
+      @if (mode() !== 'details') {
+        <div class="flex items-start gap-2.5 text-caption">
+          <input
+            #ownBox
+            id="plan-own-platform"
+            type="checkbox"
+            class="lx-checkbox mt-px"
+            [checked]="ownPlatform()"
+            (change)="ownPlatform.set(ownBox.checked)"
+          />
+          <label for="plan-own-platform" class="flex cursor-pointer flex-col gap-0.5">
+            <span class="font-medium">{{ 'admin.plans.form.ownPlatform' | transloco }}</span>
+            <span class="text-muted">{{ 'admin.plans.form.ownPlatformHint' | transloco }}</span>
+          </label>
+        </div>
+      }
+
       @if (mode() === 'details' && !isTrial()) {
         <div class="flex items-start gap-2.5 text-caption">
           <input
@@ -327,6 +344,7 @@ export class PlanForm implements OnInit {
   protected readonly nameEn = signal('');
   protected readonly sortOrder = signal('0');
   protected readonly isActive = signal(true);
+  protected readonly ownPlatform = signal(false);
   protected readonly maxStudents = signal('');
   protected readonly maxStorageGb = signal('');
   protected readonly maxAssistants = signal('');
@@ -356,6 +374,7 @@ export class PlanForm implements OnInit {
     this.nameEn.set(plan.nameEn);
     this.sortOrder.set(String(plan.sortOrder));
     this.isActive.set(plan.isActive);
+    this.ownPlatform.set(plan.limits.ownPlatform);
     this.maxStudents.set(String(plan.limits.maxStudents));
     this.maxStorageGb.set(String(plan.limits.maxStorageGb));
     this.maxAssistants.set(String(plan.limits.maxAssistants));
@@ -457,6 +476,7 @@ export class PlanForm implements OnInit {
       maxStudents: this.students()!,
       maxStorageGb: this.storage()!,
       maxAssistants: this.assistants()!,
+      ownPlatform: this.ownPlatform(),
       prices: this.isTrial() ? {} : prices,
       ...(this.isTrial() ? { trialMonths: this.months()! } : {}),
     };

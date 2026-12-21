@@ -133,6 +133,14 @@ interface Editing {
                 </div>
               </dl>
 
+              @if (plan.limits.ownPlatform) {
+                <span
+                  class="flex items-center gap-1.5 self-start rounded-full bg-row px-3 py-1.5 text-caption"
+                  ><app-icon name="globe" [size]="14" />{{
+                    'admin.plans.ownPlatform' | transloco
+                  }}</span
+                >
+              }
               @if (plan.isTrial) {
                 <p class="num m-0 text-caption">
                   {{ 'admin.plans.trialLength' | transloco }}:

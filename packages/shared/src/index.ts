@@ -20,5 +20,6 @@ export * from './commerce/codes.schemas.js';
 export * from './commerce/pricing.schemas.js';
 export * from './commerce/transfers.schemas.js';
 export * from './public-page/public-page.schemas.js';
+export * from './public-page/own-platform.schemas.js';
 export * from './learning/learning.schemas.js';
 export * from './reviews/review.schemas.js';

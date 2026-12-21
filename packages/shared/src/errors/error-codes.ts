@@ -137,6 +137,14 @@ export const ERROR_CODES = [
   'REVIEW_NOT_ALLOWED',
   'REVIEW_HIDDEN',
   'REVIEW_REPORTED',
+  // A teacher's own platform (M2.5).
+  'PLATFORM_NOT_ALLOWED',
+  'PLATFORM_NOT_FOUND',
+  'PLATFORM_ADDRESS_TAKEN',
+  'PLATFORM_LOGO_NEEDED',
+  'PLATFORM_LOGO_INVALID',
+  'PLATFORM_NO_REQUEST',
+  'PLATFORM_SUSPENDED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

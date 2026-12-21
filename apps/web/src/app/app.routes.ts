@@ -246,6 +246,13 @@ export const routes: Routes = [
         canActivate: [permissionGuard('reviews.reply')],
         loadComponent: () => import('./features/reviews/reviews.page').then((m) => m.ReviewsPage),
       },
+      // The teacher's own platform (M2.5a): the owner's alone.
+      {
+        path: 'public-page/platform',
+        canActivate: [permissionGuard('workspace.own_platform.manage')],
+        loadComponent: () =>
+          import('./features/own-platform/own-platform.page').then((m) => m.OwnPlatformPage),
+      },
       {
         path: 'public-page',
         canActivate: [permissionGuard('workspace.public_page.edit')],
@@ -313,6 +320,11 @@ export const routes: Routes = [
         path: 'reviews',
         loadComponent: () =>
           import('./features/admin/admin-reviews.page').then((m) => m.AdminReviewsPage),
+      },
+      {
+        path: 'platforms',
+        loadComponent: () =>
+          import('./features/admin/admin-platforms.page').then((m) => m.AdminPlatformsPage),
       },
       {
         path: 'audit',

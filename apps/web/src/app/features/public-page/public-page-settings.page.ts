@@ -19,8 +19,10 @@ import {
   SOCIAL_NETWORKS,
   type SocialNetwork,
 } from '@edu/shared';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { ApiError, toApiError } from '../../core/api/api-error';
+import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
@@ -71,6 +73,7 @@ const EXAMPLES: Record<SocialNetwork, string> = {
     ErrorState,
     SkeletonRows,
     PhotoCropper,
+    RouterLink,
   ],
   template: `
     <div class="mx-auto flex max-w-[1100px] flex-col gap-5">
@@ -78,6 +81,28 @@ const EXAMPLES: Record<SocialNetwork, string> = {
         <h1 class="m-0 text-title font-semibold">{{ 'publicPage.title' | transloco }}</h1>
         <p class="m-0 text-body text-muted">{{ 'publicPage.subtitle' | transloco }}</p>
       </div>
+      @if (canOwnPlatform) {
+        <a
+          routerLink="platform"
+          class="group flex items-center gap-4 rounded-card bg-card p-5 text-fg no-underline shadow-card"
+        >
+          <span
+            class="flex size-11 flex-none items-center justify-center rounded-full bg-accent-soft text-accent-text"
+            ><app-icon name="globe" [size]="20"
+          /></span>
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="text-heading font-semibold">{{
+              'ownPlatform.card.title' | transloco
+            }}</span>
+            <span class="text-caption text-muted">{{ 'ownPlatform.card.body' | transloco }}</span>
+          </span>
+          <app-icon
+            name="arrow-back"
+            [size]="18"
+            class="text-muted transition-transform group-hover:-translate-x-1 ltr:-scale-x-100 ltr:group-hover:translate-x-1"
+          />
+        </a>
+      }
 
       @if (loading()) {
         <section class="rounded-card bg-card p-5 shadow-card">
@@ -362,6 +387,7 @@ const EXAMPLES: Record<SocialNetwork, string> = {
 })
 export class PublicPageSettingsPage implements OnInit {
   private readonly api = inject(PublicPageApi);
+  protected readonly canOwnPlatform = inject(WorkspaceContext).can('workspace.own_platform.manage');
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly headlineMax = HEADLINE_MAX;

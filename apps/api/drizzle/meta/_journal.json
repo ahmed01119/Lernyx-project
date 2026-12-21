@@ -148,6 +148,13 @@
       "when": 1797887149968,
       "tag": "0020_course_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797889698536,
+      "tag": "0021_own_platforms",
+      "breakpoints": true
     }
   ]
 }

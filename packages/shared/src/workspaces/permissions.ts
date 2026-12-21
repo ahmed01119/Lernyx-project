@@ -88,6 +88,8 @@ export const OWNER_ONLY_PERMISSIONS = [
   'billing.manage',
   'ownership.transfer',
   'commerce.transfer_account.manage',
+  // The platform under the teacher's own name (M2.5): their brand, so the owner's alone.
+  'workspace.own_platform.manage',
 ] as const;
 export type OwnerOnlyPermission = (typeof OWNER_ONLY_PERMISSIONS)[number];
 

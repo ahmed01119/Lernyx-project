@@ -17,6 +17,7 @@ import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
 import type { Permission } from '@edu/shared';
+import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { Icon, type IconName } from '../shared/ui/icon';
@@ -71,6 +72,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
+  { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
   { key: 'nav.adminReviews', icon: 'star', path: 'reviews' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -143,11 +145,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
                 <span
                   class="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent max-md:absolute max-md:-top-0.5 max-md:end-0"
                   ><span aria-hidden="true">{{ n > 99 ? '99+' : n }}</span
-                  ><span class="sr-only">{{
-                    n
-                      | lxCount
-                        : (inAdmin() ? 'admin.reviews.waitingCount' : 'receipts.waitingCount')
-                  }}</span></span
+                  ><span class="sr-only">{{ n | lxCount: countKey(item) }}</span></span
                 >
               }
             </a>
@@ -227,6 +225,7 @@ export class AppShell {
   private readonly admin = inject(AdminAccess);
   private readonly receipts = inject(ReceiptsApi);
   private readonly reviews = inject(ReviewsApi);
+  private readonly platforms = inject(OwnPlatformApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
 
@@ -252,7 +251,12 @@ export class AppShell {
     void this.admin.load();
     // Reported ratings waiting for the Super Admin (M2.4c).
     effect(() => {
-      if (this.inAdmin()) untracked(() => void this.reviews.refreshReports());
+      if (this.inAdmin()) {
+        untracked(() => {
+          void this.reviews.refreshReports();
+          void this.platforms.refreshWaiting();
+        });
+      }
     });
     // Receipts waiting for an answer (M2.3): asked when a console opens, and again on moving
     // between its pages, at most twice a minute.
@@ -306,8 +310,17 @@ export class AppShell {
   protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
 
   /** The number beside a menu item: what waits for an answer there. */
+  /** How the number beside a menu item is read out. */
+  protected countKey(item: NavItem): string {
+    if (item.path === 'platforms') return 'admin.platforms.waitingCount';
+    return item.path === 'reviews' ? 'admin.reviews.waitingCount' : 'receipts.waitingCount';
+  }
+
   protected count(item: NavItem): number {
-    if (this.inAdmin()) return item.path === 'reviews' ? this.reviews.openReports() : 0;
+    if (this.inAdmin()) {
+      if (item.path === 'platforms') return this.platforms.waiting();
+      return item.path === 'reviews' ? this.reviews.openReports() : 0;
+    }
     return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
   }
 

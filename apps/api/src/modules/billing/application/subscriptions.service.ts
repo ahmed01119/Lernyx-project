@@ -36,7 +36,12 @@ export interface PlanInForce {
 }
 
 // With no subscription (never approved, or expired), nothing new can be added.
-const NO_LIMITS: PlanLimits = { maxStudents: 0, maxStorageGb: 0, maxAssistants: 0 };
+const NO_LIMITS: PlanLimits = {
+  maxStudents: 0,
+  maxStorageGb: 0,
+  maxAssistants: 0,
+  ownPlatform: false,
+};
 
 /**
  * Workspace subscriptions (D24–D28). Every method runs in the caller's transaction, scoped to
@@ -178,6 +183,7 @@ function limitsOf(sub: { version: SubscriptionWithPlan['version'] }): PlanLimits
     maxStudents: sub.version.maxStudents,
     maxStorageGb: sub.version.maxStorageGb,
     maxAssistants: sub.version.maxAssistants,
+    ownPlatform: sub.version.ownPlatform,
   };
 }
 

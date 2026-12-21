@@ -121,6 +121,7 @@ export class PlansService {
       maxStudents: input.maxStudents,
       maxStorageGb: input.maxStorageGb,
       maxAssistants: input.maxAssistants,
+      ownPlatform: input.ownPlatform,
       trialMonths: input.trialMonths ?? null,
       prices: input.prices,
       createdByUserId: requestContext.get()?.userId ?? null,
@@ -134,6 +135,7 @@ function versionData(v: PlanVersionRow) {
     maxStudents: v.maxStudents,
     maxStorageGb: v.maxStorageGb,
     maxAssistants: v.maxAssistants,
+    ownPlatform: v.ownPlatform,
     trialMonths: v.trialMonths,
     prices: v.prices,
   };
@@ -154,6 +156,7 @@ function toSummary(plan: PlanRow, version: PlanVersionRow, active: number): Plan
       maxStudents: version.maxStudents,
       maxStorageGb: version.maxStorageGb,
       maxAssistants: version.maxAssistants,
+      ownPlatform: version.ownPlatform,
     },
     trialMonths: version.trialMonths,
     prices: version.prices,

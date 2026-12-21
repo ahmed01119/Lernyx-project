@@ -1,5 +1,14 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
+import { BillingModule } from '../billing/billing.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
+import { AdminPlatformsService } from './application/admin-platforms.service.js';
+import { OwnPlatformService } from './application/own-platform.service.js';
+import { OwnPlatformRepository } from './infrastructure/own-platform.repository.js';
+import {
+  AdminPlatformsController,
+  OwnPlatformController,
+} from './interface/own-platform.controller.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { PHOTO_STORAGE } from './application/photo-storage.port.js';
 import { ForgetPublicPage, PublicPageCache } from './application/public-page.cache.js';
@@ -12,16 +21,26 @@ import { PublicPageController } from './interface/public-page.controller.js';
 import { PublicPhotosController } from './interface/public-photos.controller.js';
 import { PublicReadController } from './interface/public-read.controller.js';
 
-// Public page module (M1.4): the teacher's page settings and the public /t/:slug data.
+// Public page module (M1.4): the teacher's page settings and the public /t/:slug data, and the
+// teacher's own platform under their name (M2.5).
 @Module({
-  imports: [AdminModule, WorkspacesModule],
-  controllers: [PublicPageController, PublicPhotosController, PublicReadController],
+  imports: [AdminModule, BillingModule, IdentityModule, WorkspacesModule],
+  controllers: [
+    PublicPageController,
+    PublicPhotosController,
+    PublicReadController,
+    OwnPlatformController,
+    AdminPlatformsController,
+  ],
   providers: [
     PublicPageService,
     PublicPageRepository,
     PublicReadService,
     PublicReadRepository,
     PublicPageCache,
+    OwnPlatformService,
+    AdminPlatformsService,
+    OwnPlatformRepository,
     ForgetPublicPage,
     LocalPhotoStorage,
     // Local disk until a public bucket behind the CDN is set up.

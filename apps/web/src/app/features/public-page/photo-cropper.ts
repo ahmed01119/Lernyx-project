@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { COVER_HEIGHT_PX, COVER_WIDTH_PX, PHOTO_SIZE_PX } from '@edu/shared';
+import { COVER_HEIGHT_PX, COVER_WIDTH_PX, LOGO_SIZE_PX, PHOTO_SIZE_PX } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Button } from '../../shared/ui/button';
 
@@ -19,6 +19,8 @@ const SHAPES = {
   circle: { w: 240, h: 240, outW: PHOTO_SIZE_PX, outH: PHOTO_SIZE_PX },
   // A book's cover: 3:4 (M1.6a).
   book: { w: 192, h: 256, outW: COVER_WIDTH_PX, outH: COVER_HEIGHT_PX },
+  // A teacher platform's logo: a square kept as PNG, so a clear background stays clear (M2.5a).
+  logo: { w: 240, h: 240, outW: LOGO_SIZE_PX, outH: LOGO_SIZE_PX },
 } as const;
 export type CropShape = keyof typeof SHAPES;
 
@@ -39,7 +41,7 @@ export type CropShape = keyof typeof SHAPES;
         tabindex="0"
         role="img"
         [class.rounded-full]="shape() === 'circle'"
-        [class.rounded-row]="shape() === 'book'"
+        [class.rounded-row]="shape() !== 'circle'"
         [attr.aria-label]="frameLabel() | transloco"
         [style.width.px]="box().w"
         [style.height.px]="box().h"
@@ -207,6 +209,11 @@ export class PhotoCropper implements OnInit {
       box.outW,
       box.outH,
     );
+    if (this.shape() === 'logo') {
+      const png = await toBlob(canvas, 'image/png', 1);
+      if (png) this.cropped.emit(png);
+      return;
+    }
     const webp = await toBlob(canvas, 'image/webp', 0.86);
     // Browsers that cannot write WebP hand back PNG instead; JPEG is much smaller for photos.
     const blob = webp?.type === 'image/webp' ? webp : await toBlob(canvas, 'image/jpeg', 0.88);

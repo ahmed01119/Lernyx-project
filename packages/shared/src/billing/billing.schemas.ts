@@ -17,6 +17,8 @@ const limitsSchema = z.object({
   maxStudents: z.number().int().min(1).max(1_000_000),
   maxStorageGb: z.number().int().min(0).max(100_000),
   maxAssistants: z.number().int().min(0).max(1_000),
+  // A platform under the teacher's own name (M2.5, D84 decision 1).
+  ownPlatform: z.boolean().default(false),
 });
 
 /** Prices in piasters (1 EGP = 100 piasters) per period in months; omit a period not offered. */
@@ -81,6 +83,7 @@ export interface PlanLimits {
   maxStudents: number;
   maxStorageGb: number;
   maxAssistants: number;
+  ownPlatform: boolean;
 }
 
 export interface PlanSummary {

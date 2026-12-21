@@ -107,6 +107,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D83 | The book reader (M2.4b) | (1) One watermark switch for videos and books, off by default. (2) Books cannot be downloaded, for every book. (3) The free sample opens in the same reader, without signing in and without a mark. (4) New libraries: `pdfjs-dist` (web, loaded only when a book opens) and `fontkit` (API, lays out the name). (5) A book is cut into pages in private storage at upload; the cut copy is not counted in the teacher's storage. | 2026-12-21 |
 | D84 | A teacher's own platform (white label) | The same deployment and database, shown under the teacher's name, logo and colour when opened from the teacher's address; no copy per teacher. Students there see only that teacher's courses, books and payments, and codes are sent in the teacher platform's name. The teacher asks for it in the console (name, address, logo, colour, preview) and the Super Admin accepts or refuses with a reason. (1) The address is a subdomain of the Lernyx domain; a custom domain (F6 in 17.2) comes later. (2) One student account behind all of them: an existing Lernyx account signs in with the same details. (3) A small "Powered by Lernyx" line; hiding it is a higher paid option. (4) Highest plan only, and every request is approved by hand. (5) When the teacher's subscription ends, the address redirects to the teacher's normal page; no student loses access. (6) Colours come from a ready set tested in light and dark. | 2026-12-21 |
 | D85 | Ratings and one video at a time (M2.4c) | (1) A student's name is shown as the first name and the first letter of the next. (2) Courses only; books are not rated. (3) Students given access by hand may rate. (4) A rating stays, and can be edited, after access ends. (5) The teacher replies, and may give the permission to an assistant. (6) One video at a time (SEC1) is a workspace setting, off by default. | 2026-12-21 |
+| D86 | A teacher's own platform, details (M2.5) | (1) The feature is a switch on each plan version ("own platform"), set by the Super Admin, not tied to the most expensive plan. (2) Once live, the logo and the colour change at once; a new name or address waits for review while the old one keeps working, and a changed address forwards to the new one for 90 days. (3) Students sign in separately on each address, with the same account details. (4) A student of that teacher still sees the teacher's courses in "My courses" on Lernyx itself. (5) Hiding "Powered by Lernyx" is not built now; it may come later as a paid option. (6) The feature gets a landing section once the address itself works (M2.5b). Only the workspace owner manages it (owner-only permission `workspace.own_platform.manage`). | 2026-12-22 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1223,6 +1224,15 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - **One video at a time:** when the setting is on, a player's report (every 15 seconds) learns that a newer watch session of the same account plays a video of the same teacher, and stops with "continue here", which makes this device the newest. Previews by the team do not count. It is a deterrent: the check is made by the player's own reports.
 - Not included: a screen to give `reviews.reply` to an assistant (staff screens, M4), ratings of books or teachers.
 
+### 10.25 Implementation Notes (M2.5a: own platform, request and review)
+
+- Owner's page `/w/:slug/public-page/platform`, linked from "My public page": name, address `<address>.<domain>` (the domain comes from `APP_URL`: `localhost:4200` locally), a square logo (cropped in the browser, kept as a 512 px PNG, at least 256 px, no SVG), one of 8 tested colours (`PLATFORM_COLORS`), and a live preview in the current theme.
+- API: `GET/PUT /workspace/own-platform`, `GET /workspace/own-platform/address?address=` (free or not while typing), `PUT /workspace/own-platform/logo`; Super Admin `GET /admin/platforms?state=pending|live|all`, `GET /admin/platforms/summary`, `POST /admin/platforms/:workspaceId/decide`, `POST /admin/platforms/:workspaceId/suspend`.
+- `own_platforms` (one row per workspace): what is live, the waiting request, colour, logo, suspension. `platform_addresses`: who holds each address (LIVE, REQUESTED or OLD until a date); the address is the key, so two teachers can never hold one. Anyone may read it, like page addresses. Another teacher's page address (`/t/<slug>`) can never become an address.
+- A refused request gives its address back. Approving a new address keeps the old one as OLD for 90 days (forwarding comes in M2.5b). A suspended platform cannot be changed until resumed.
+- Audit actions: `platform.logo`, `platform.color`, `platform.request`, `platform.approve`, `platform.reject`, `platform.suspend`, `platform.resume`.
+- Not included yet: the address itself (M2.5b), telling the teacher of a decision by email or WhatsApp (the page shows it).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1601,7 +1611,7 @@ work it reuses.
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
 | M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); ratings (D80), one video at a time (SEC1) (M2.4c, see 10.24) | Done 2026-12-21 |
-| M2.5 | A teacher's own platform (D84): request, review and preview (M2.5a); the address itself: look, sign-in, only that teacher's content (M2.5b); custom domain later. Needs pending item 1 (domain) before going live | Planned, after M2.4c |
+| M2.5 | A teacher's own platform (D84, D86): request, review and preview (M2.5a, done 2026-12-22, see 10.25); the address itself: look, sign-in, only that teacher's content (M2.5b); custom domain later. Needs pending item 1 (domain) before going live | In progress |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

@@ -41,7 +41,8 @@
     "payments": "My payments",
     "library": "My courses",
     "reviews": "Ratings",
-    "adminReviews": "Reports"
+    "adminReviews": "Reports",
+    "adminPlatforms": "Platforms"
   },
   "auth": {
     "login": {
@@ -570,8 +571,11 @@
           "create": "Add plan",
           "details": "Save",
           "terms": "Save new version"
-        }
-      }
+        },
+        "ownPlatform": "Own platform under the teacher's name",
+        "ownPlatformHint": "The teacher can ask for a platform at their own address with their name and logo; the team approves it."
+      },
+      "ownPlatform": "Own platform"
     },
     "taxonomy": {
       "title": "Systems, grades and subjects",
@@ -658,7 +662,8 @@
         "user": "Accounts",
         "auth": "Sign-in and devices",
         "admin": "Admin sign-in",
-        "review": "Ratings"
+        "review": "Ratings",
+        "platform": "Own platforms"
       },
       "inWorkspace": "In workspace",
       "workspace": "workspace",
@@ -751,7 +756,14 @@
         "review_reply": "Replied to a rating",
         "review_report": "Reported a rating",
         "review_hide": "Hid a rating",
-        "review_keep": "Kept a reported rating"
+        "review_keep": "Kept a reported rating",
+        "platform_logo": "Changed their platform logo",
+        "platform_color": "Changed their platform colour",
+        "platform_request": "Asked for an own platform or a change to it",
+        "platform_approve": "Approved an own platform",
+        "platform_reject": "Turned down an own platform request",
+        "platform_suspend": "Stopped an own platform",
+        "platform_resume": "Started an own platform again"
       }
     },
     "reviews": {
@@ -776,6 +788,43 @@
       "waitingCount": {
         "one": "1 report waiting",
         "other": "{{n}} reports waiting"
+      }
+    },
+    "platforms": {
+      "title": "Own platforms",
+      "subtitle": "Teachers' requests for a platform under their name. Check the name, address and logo before it goes live.",
+      "view": {
+        "pending": "Waiting",
+        "live": "Live",
+        "all": "All"
+      },
+      "planMissing": "Not in their plan",
+      "live": "Live now",
+      "asked": {
+        "PENDING": "Asked for",
+        "REJECTED": "Turned down"
+      },
+      "suspendedFor": "Stopped. Reason:",
+      "why": {
+        "reject": "Reason for turning down",
+        "suspend": "Reason for stopping"
+      },
+      "whyHint": "The teacher sees it.",
+      "whyNeeded": "Write the reason.",
+      "do": {
+        "approve": "Approve and go live",
+        "reject": "Turn down",
+        "suspend": "Stop platform",
+        "resume": "Start it again"
+      },
+      "empty": {
+        "pending": "No requests waiting",
+        "live": "No live platforms",
+        "all": "No platforms yet"
+      },
+      "waitingCount": {
+        "one": "1 request waiting",
+        "other": "{{n}} requests waiting"
       }
     }
   },
@@ -884,7 +933,14 @@
     "REVIEW_NOT_FOUND": "This rating no longer exists.",
     "REVIEW_NOT_ALLOWED": "You can rate after joining the course and finishing part of it.",
     "REVIEW_HIDDEN": "The platform hid this rating, so it cannot be changed.",
-    "REVIEW_REPORTED": "This rating was already reported."
+    "REVIEW_REPORTED": "This rating was already reported.",
+    "PLATFORM_NOT_ALLOWED": "An own platform is not in your plan.",
+    "PLATFORM_NOT_FOUND": "This teacher has no own platform.",
+    "PLATFORM_ADDRESS_TAKEN": "This address is taken. Choose another.",
+    "PLATFORM_LOGO_NEEDED": "Upload the logo first.",
+    "PLATFORM_LOGO_INVALID": "The logo must be a square picture of at least 256 pixels.",
+    "PLATFORM_NO_REQUEST": "No request is waiting. Refresh the page.",
+    "PLATFORM_SUSPENDED": "Your platform is stopped, so it cannot be changed now."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -913,7 +969,8 @@
     "STUDENT_NOT_FOUND": "No student account has this number or email.",
     "INVALID_CODE": "A code is 12 letters and digits. Check it against your card.",
     "INVALID_ACCOUNT": "Enter an Egyptian mobile number, or an InstaPay address like name@instapay.",
-    "INVALID_REFERENCE": "6 to 40 letters or digits. Copy it from the receipt."
+    "INVALID_REFERENCE": "6 to 40 letters or digits. Copy it from the receipt.",
+    "PLATFORM_TAKEN": "This address belongs to another teacher. Choose another."
   },
   "landing": {
     "nav": {
@@ -1735,6 +1792,76 @@
       "OPEN": "You reported it; the platform is reviewing it.",
       "DISMISSED": "The platform reviewed it and kept it.",
       "UPHELD": "Hidden by the platform."
+    }
+  },
+  "ownPlatform": {
+    "title": "My own platform",
+    "subtitle": "A platform with your name, logo and colour at your own address. Your students sign in there and see only your courses and books.",
+    "state": {
+      "LIVE": "Your platform is live at",
+      "PENDING": "Your request was sent; the Lernyx team is reviewing it. You can still change it.",
+      "REJECTED": "The Lernyx team turned your request down. Reason:",
+      "SUSPENDED": "The Lernyx team stopped your platform. Reason:"
+    },
+    "change": {
+      "PENDING": "Change waiting for review:",
+      "REJECTED": "Change turned down:"
+    },
+    "badge": {
+      "NONE": "Not asked",
+      "PENDING": "Waiting",
+      "REJECTED": "Turned down",
+      "LIVE": "Live",
+      "SUSPENDED": "Stopped"
+    },
+    "notAllowed": {
+      "title": "Not in your plan",
+      "body": "An own platform comes with the plans that include it. Contact the Lernyx team to upgrade."
+    },
+    "logo": {
+      "title": "Logo",
+      "pick": "Choose a picture",
+      "change": "Change logo",
+      "hint": "A square picture, at least {{min}} pixels. Shown at the top of the platform and as the browser icon; changes at once.",
+      "frame": "Logo crop area"
+    },
+    "name": "Platform name",
+    "nameHint": "Shown beside the logo, in the page title and in sign-in code messages.",
+    "address": "Address",
+    "addressHint": "Lower-case English letters, digits and hyphens, 3 to 30.",
+    "addressFree": "This address is free.",
+    "color": "Colour",
+    "colorHint": "Used for buttons and links. Every colour is tested in light and dark mode.",
+    "colors": {
+      "red": "Red",
+      "blue": "Blue",
+      "indigo": "Indigo",
+      "purple": "Purple",
+      "pink": "Pink",
+      "orange": "Orange",
+      "green": "Green",
+      "teal": "Teal"
+    },
+    "send": "Send request",
+    "sendChange": "Send change for review",
+    "reviewNote": "The Lernyx team checks the name and address before they go live.",
+    "sent": "Sent. The decision will show here.",
+    "savedColor": "Colour saved and live on your platform.",
+    "sentOn": "Sent on",
+    "poweredBy": "Powered by Lernyx",
+    "preview": {
+      "title": "Preview",
+      "caption": "This is how your platform looks at",
+      "signIn": "Sign in",
+      "course": "Chemistry, year 3",
+      "lessons": "12 lessons",
+      "watch": "Watch",
+      "welcome": "Welcome",
+      "enter": "Sign in"
+    },
+    "card": {
+      "title": "Your own platform, under your name",
+      "body": "Your own address, logo and colour; your students see only your courses."
     }
   }
 }

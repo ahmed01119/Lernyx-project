@@ -191,3 +191,32 @@ export interface ContinueItem {
   total: number;
   updatedAt: string;
 }
+
+// ---- M2.4a ----
+
+/**
+ * - `OPEN`: the student can use it now.
+ * - `SOON`: held, but it opens to students on `opensAt`.
+ * - `UNAVAILABLE`: held, but the teacher does not show it now.
+ * - `ENDED`: its last day passed.
+ */
+export type LibraryState = 'OPEN' | 'SOON' | 'UNAVAILABLE' | 'ENDED';
+
+/** A course or book the student holds, or held, with any teacher. */
+export interface LibraryItem {
+  kind: 'COURSE' | 'BOOK';
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  teacher: { slug: string; name: string };
+  state: LibraryState;
+  /** The last day of access; null when it never ends. */
+  endsOn: string | null;
+  opensAt: string | null;
+  /** It has a public page now, where it can be renewed. */
+  onPage: boolean;
+  /** Courses: lessons done, and lessons the student can open. */
+  progress: { done: number; total: number } | null;
+  /** The lesson to open next: where they stopped, or the first one. Only while `OPEN`. */
+  next: { id: string; title: string; percent: number } | null;
+}

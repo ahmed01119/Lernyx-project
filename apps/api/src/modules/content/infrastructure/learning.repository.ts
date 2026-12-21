@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+import { type BookRow, books } from './book.schema.js';
+import { type CourseRow, courses, courseUnits, type LessonRow, lessons } from './content.schema.js';
 import {
   type LessonProgressRow,
   lessonProgress,
@@ -70,6 +72,50 @@ export class LearningRepository {
       .where(eq(lessonProgress.userId, userId))
       .orderBy(desc(lessonProgress.updatedAt))
       .limit(limit);
+  }
+
+  /** Courses with their lessons in the order students see them, in a few queries (M2.4a). */
+  async coursesWithLessons(
+    tx: Tx,
+    ids: string[],
+  ): Promise<{ course: CourseRow; lessons: LessonRow[] }[]> {
+    if (!ids.length) return [];
+    const found = await tx
+      .select()
+      .from(courses)
+      .where(and(inArray(courses.id, ids), isNull(courses.deletedAt)));
+    const rows = await tx
+      .select({ lesson: lessons })
+      .from(lessons)
+      .innerJoin(courseUnits, eq(courseUnits.id, lessons.unitId))
+      .where(inArray(lessons.courseId, ids))
+      .orderBy(
+        asc(courseUnits.position),
+        asc(courseUnits.id),
+        asc(lessons.position),
+        asc(lessons.id),
+      );
+    return found.map((course) => ({
+      course,
+      lessons: rows.map((r) => r.lesson).filter((l) => l.courseId === course.id),
+    }));
+  }
+
+  async booksByIds(tx: Tx, ids: string[]): Promise<BookRow[]> {
+    if (!ids.length) return [];
+    return tx
+      .select()
+      .from(books)
+      .where(and(inArray(books.id, ids), isNull(books.deletedAt)));
+  }
+
+  /** Any workspace's name and address, active or not. */
+  async workspaceById(tx: Tx, id: string) {
+    const [row] = await tx
+      .select({ name: workspaces.name, slug: workspaces.slug, status: workspaces.status })
+      .from(workspaces)
+      .where(and(eq(workspaces.id, id), isNull(workspaces.deletedAt)));
+    return row;
   }
 
   /** Students who opened and who finished each lesson of a course. */

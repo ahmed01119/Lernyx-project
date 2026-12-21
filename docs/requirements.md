@@ -1189,6 +1189,15 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Landing: a main feature with a look of its own (a receipt printed, then stamped).
 - Switching the language now waits for its texts, so labels computed in code never show raw keys.
 
+### 10.22 Implementation Notes (M2.4a: my courses and books)
+
+- `GET /learn/library`: every course and book the student holds or held with any teacher, once each, however it was given. What the teacher took back is left out.
+- States: `OPEN`; `SOON` (held, opens to students at `opensAt`); `UNAVAILABLE` (draft, or the workspace is not active); `ENDED` (can be renewed from its public page while it has one). Archived courses stay `OPEN` to their holders.
+- Order: opened last, then given last; ended ones at the end. `next` is the lesson to open: where the student stopped, else one not done, else the first.
+- Row-level security: students read their own grants across teachers (migration 0018), only outside a workspace scope. Inside one, queries keep seeing that workspace's grants alone, so another teacher's access never counts towards plan limits or held courses.
+- Screens: "My courses" in the student menu (`/learn/library`); the student home also lists held courses and books not started yet, and says "no courses yet" only when that is true. With five sections, the phone menu shows icons with their names under them.
+- Held books show their access; reading them arrives with the reader (M2.4b).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1566,7 +1575,7 @@ work it reuses.
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
-| M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |
+| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | In progress |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

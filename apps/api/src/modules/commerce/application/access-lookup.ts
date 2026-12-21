@@ -6,6 +6,15 @@ import { AccessRepository } from '../infrastructure/access.repository.js';
 import { CodeRepository } from '../infrastructure/code.repository.js';
 import { PaymentRepository } from '../infrastructure/payment.repository.js';
 
+export interface StudentHolding {
+  workspaceId: string;
+  target: AccessTarget;
+  /** Its last day; null when it never ends. */
+  endsOn: string | null;
+  /** Not ended. */
+  current: boolean;
+}
+
 /**
  * What other modules may ask about access (section 7.1): whether a student holds a course, whether
  * a course or book has holders, and how many active students a workspace has. Methods run in the
@@ -27,6 +36,27 @@ export class AccessLookup implements StudentUsage {
   ): Promise<{ endsOn: string | null } | undefined> {
     const grant = await this.repo.currentFor(tx, studentUserId, target);
     return grant ? { endsOn: grant.endsOn } : undefined;
+  }
+
+  /**
+   * Everything a student holds or held with any teacher, once each, newest first (M2.4a). Runs in
+   * the student's own scope, outside any workspace.
+   */
+  async everythingOf(tx: Tx, studentUserId: string, limit: number): Promise<StudentHolding[]> {
+    const found = new Map<string, StudentHolding>();
+    for (const g of await this.repo.ofStudent(tx, studentUserId, limit)) {
+      const target: AccessTarget = g.courseId
+        ? { kind: 'COURSE', id: g.courseId }
+        : { kind: 'BOOK', id: g.bookId! };
+      const seen = found.get(target.id);
+      const { workspaceId, endsOn, current } = g;
+      if (!seen) found.set(target.id, { workspaceId, target, endsOn, current });
+      // Given again after it ended: the live one counts, else the one that lasted longest.
+      else if (!seen.current && (current || (endsOn ?? '') > (seen.endsOn ?? ''))) {
+        Object.assign(seen, { endsOn, current });
+      }
+    }
+    return [...found.values()];
   }
 
   /** True once anyone was given the target and not revoked: it can no longer go back to draft. */

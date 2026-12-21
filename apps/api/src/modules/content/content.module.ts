@@ -6,6 +6,7 @@ import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { BooksService } from './application/books.service.js';
 import { CoursesService } from './application/courses.service.js';
+import { LibraryService } from './application/library.service.js';
 import { LearningService } from './application/learning.service.js';
 import { TeachingInsightsService } from './application/teaching-insights.service.js';
 import { MEDIA_STORAGE } from './application/media-storage.port.js';
@@ -41,6 +42,7 @@ import { MediaController } from './interface/media.controller.js';
     ContentRepository,
     MediaService,
     LearningService,
+    LibraryService,
     BooksService,
     BookRepository,
     TeachingInsightsService,

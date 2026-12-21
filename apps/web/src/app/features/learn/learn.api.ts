@@ -7,6 +7,7 @@ import type {
   Heartbeat,
   HeartbeatResult,
   LearnLesson,
+  LibraryItem,
   PlayTicket,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
@@ -27,6 +28,12 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** Every course and book the student holds or held, with every teacher (M2.4a). */
+  async library(): Promise<LibraryItem[]> {
+    const url = `${API}/learn/library`;
+    return (await firstValueFrom(this.http.get<{ data: LibraryItem[] }>(url))).data;
   }
 
   /** What the student holds for a course (M2.1b); null when nothing. */

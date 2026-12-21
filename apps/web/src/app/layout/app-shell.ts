@@ -57,6 +57,7 @@ const NAV: NavItem[] = [
     permission: 'workspace.public_page.edit',
   },
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
+  { key: 'nav.library', icon: 'book', path: 'library', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -107,15 +108,24 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
               [routerLink]="link(item)"
               [attr.aria-current]="i === activeIndex() ? 'page' : null"
               [attr.title]="compact() ? (item.key | transloco) : null"
-              class="relative flex h-9 items-center justify-center gap-2 rounded-full px-4 max-md:px-2 text-caption whitespace-nowrap no-underline transition-colors duration-150"
+              class="relative flex items-center justify-center gap-2 rounded-full px-4 max-md:px-1 text-caption whitespace-nowrap no-underline transition-colors duration-150"
               [class]="
-                i === activeIndex() ? 'font-semibold text-on-ink' : 'text-muted hover:text-fg'
+                (stacked() ? 'h-9 max-md:h-12 ' : 'h-9 ') +
+                (i === activeIndex() ? 'font-semibold text-on-ink' : 'text-muted hover:text-fg')
               "
             >
               @if (compact()) {
                 <!-- Too many sections for a phone: icons there, names from md up. -->
                 <app-icon [name]="item.icon" [size]="17" class="md:hidden" />
                 <span class="max-md:sr-only">{{ item.key | transloco }}</span>
+              } @else if (stacked()) {
+                <!-- Five fit a phone with their names under their icons. -->
+                <span class="flex min-w-0 flex-col items-center gap-0.5">
+                  <app-icon [name]="item.icon" [size]="17" class="md:hidden" />
+                  <span class="max-md:text-[10.5px] max-md:leading-tight">{{
+                    item.key | transloco
+                  }}</span>
+                </span>
               } @else {
                 {{ item.key | transloco }}
               }
@@ -208,6 +218,7 @@ export class AppShell {
   /** Items for this area: workspace items need the console and their permission. */
   /** More sections than fit as words across a phone. */
   protected readonly compact = computed(() => this.items().length > 5);
+  protected readonly stacked = computed(() => this.items().length === 5);
   protected readonly items = computed(() => {
     if (this.inAdmin()) return ADMIN_NAV;
     this.workspace.access();

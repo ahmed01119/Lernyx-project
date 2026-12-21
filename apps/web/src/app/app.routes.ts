@@ -87,6 +87,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/home/home.pages').then((m) => m.StudentHomePage),
       },
       {
+        path: 'library',
+        loadComponent: () => import('./features/library/library.page').then((m) => m.LibraryPage),
+      },
+      {
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
       },

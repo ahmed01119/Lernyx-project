@@ -118,6 +118,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     milestone: 'M2.3',
     spotlight: 'slip',
   },
+  {
+    key: 'library',
+    icon: 'layers',
+    audience: 'student',
+    shippedOn: '2026-12-21',
+    milestone: 'M2.4',
+  },
 ];
 
 /** Number of points each main feature shows (`landing.items.<key>.points.N`). */

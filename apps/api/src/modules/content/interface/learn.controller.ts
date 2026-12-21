@@ -6,9 +6,11 @@ import {
   heartbeatSchema,
   type HeartbeatResult,
   type LearnLesson,
+  type LibraryItem,
   type PlayTicket,
 } from '@edu/shared';
 import { z } from 'zod';
+import { LibraryService } from '../application/library.service.js';
 import { LearningService } from '../application/learning.service.js';
 
 const slugSchema = z
@@ -94,7 +96,16 @@ export class LearnController {
 /** The signed-in student's own watching across teachers (M1.5b). */
 @Controller('learn')
 export class MyLearningController {
-  constructor(private readonly learning: LearningService) {}
+  constructor(
+    private readonly learning: LearningService,
+    private readonly library: LibraryService,
+  ) {}
+
+  /** Every course and book the student holds or held (M2.4a). */
+  @Get('library')
+  async mine(): Promise<{ data: LibraryItem[] }> {
+    return { data: await this.library.mine() };
+  }
 
   @Get('continue')
   async continueWatching(): Promise<{ data: ContinueItem[] }> {

@@ -38,7 +38,8 @@
     "codes": "Codes",
     "redeem": "Use a code",
     "receipts": "Receipts",
-    "payments": "My payments"
+    "payments": "My payments",
+    "library": "My courses"
   },
   "auth": {
     "login": {
@@ -114,8 +115,8 @@
     "title": "Home",
     "workspaceEmptyTitle": "Your workspace is ready",
     "workspaceEmptyBody": "Student, view and assignment figures appear here once you add your first course and students start.",
-    "studentEmptyTitle": "You have not joined a course yet",
-    "studentEmptyBody": "Once you join a course, today's work and where to continue appear here.",
+    "studentEmptyTitle": "You have no courses yet",
+    "studentEmptyBody": "A course or book shows here once you have it, with where you stopped.",
     "subscription": {
       "TRIAL": "Trial",
       "ACTIVE": "Active plan",
@@ -132,7 +133,11 @@
     "continue": "Continue where you stopped",
     "lessonsDone": "{{done}} of {{total}} done",
     "resume": "Continue",
-    "start": "Start"
+    "start": "Start",
+    "held": "Your courses and books",
+    "allHeld": "See all",
+    "endedTitle": "Nothing is open for you now",
+    "endedBody": "Your access has ended. You can renew it from the page of each course or book."
   },
   "account": {
     "title": "Account",
@@ -980,6 +985,10 @@
           "2": "The teacher is warned when an operation number or a picture comes back.",
           "3": "A refusal says why, and the student can send another receipt."
         }
+      },
+      "library": {
+        "title": "All your courses and books on one page",
+        "body": "Students find everything they have with every teacher in one place: what they finished, the next lesson, and the last day of each course."
       }
     },
     "steps": {
@@ -1548,5 +1557,30 @@
       "emptyTitle": "No accounts yet",
       "emptyBody": "Add an InstaPay address or a Vodafone Cash number, and paying by transfer shows on every course and book with a price."
     }
+  },
+  "library": {
+    "title": "My courses and books",
+    "subtitle": "Everything your teachers opened for you, and until when.",
+    "courses": "Courses",
+    "books": "Books",
+    "endedTitle": "Ended",
+    "kind": {
+      "COURSE": "Course",
+      "BOOK": "Book"
+    },
+    "until": "Open until {{date}}",
+    "ended": "Ended on {{date}}",
+    "forever": "Open for good",
+    "next": "Next:",
+    "again": "Review lessons",
+    "soon": "Opens on {{date}}",
+    "unavailable": "Not available now. Contact your teacher.",
+    "endedAway": "No longer offered. Contact your teacher.",
+    "renew": "Renew access",
+    "bookPage": "The book's page",
+    "reader": "Reading on the platform is being prepared.",
+    "noLessons": "No lessons in this course yet.",
+    "emptyTitle": "No courses or books yet",
+    "emptyBody": "What you buy with a code or a transfer, or your teacher opens for you, shows here."
   }
 }

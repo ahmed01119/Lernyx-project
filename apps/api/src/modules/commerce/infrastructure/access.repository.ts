@@ -60,6 +60,25 @@ export class AccessRepository {
     return row;
   }
 
+  /**
+   * What a student was given by every teacher and not taken back, newest first. Read in the
+   * student's own scope, outside any workspace.
+   */
+  async ofStudent(tx: Tx, studentUserId: string, limit: number) {
+    return tx
+      .select({
+        workspaceId: accessGrants.workspaceId,
+        courseId: accessGrants.courseId,
+        bookId: accessGrants.bookId,
+        endsOn: accessGrants.endsOn,
+        current: sql<boolean>`${current!}`,
+      })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.studentUserId, studentUserId), isNull(accessGrants.revokedAt)))
+      .orderBy(desc(accessGrants.id))
+      .limit(limit);
+  }
+
   /** Whether the student holds any live grant in the workspace. */
   async isActiveStudent(tx: Tx, studentUserId: string): Promise<boolean> {
     const [row] = await tx

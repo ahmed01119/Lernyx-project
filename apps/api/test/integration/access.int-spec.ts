@@ -7,6 +7,7 @@ import {
   type CourseAccess,
   type CourseDetail,
   type LearnLesson,
+  type LibraryItem,
   type StudentAccess,
   type WorkspaceBilling,
 } from '@edu/shared';
@@ -432,6 +433,122 @@ describe('access grants', () => {
       'commerce.access.update',
       'commerce.access.revoke',
     ]);
+  });
+
+  it('lists what a student holds with every teacher, and what ended', async () => {
+    const [a, b] = [await liveCourse(), await liveCourse()];
+    const student = await signUp('STUDENT');
+    const library = async (token = student.token) =>
+      (await http.get('/api/v1/learn/library').set(as(token)).expect(200)).body
+        .data as LibraryItem[];
+    const give = async (
+      headers: Record<string, string>,
+      target: { kind: 'COURSE' | 'BOOK'; id: string },
+      endsOn: string | null,
+    ) =>
+      (
+        await http
+          .post(`${api}/access`)
+          .set(headers)
+          .send({ identifier: student.email, target, endsOn })
+          .expect(201)
+      ).body.data as AccessGrant;
+    expect(await library()).toEqual([]);
+
+    const until = inDays(30);
+    const grantA = await give(a.teacher.headers, { kind: 'COURSE', id: a.course.id }, until);
+    await give(b.teacher.headers, { kind: 'COURSE', id: b.course.id }, null);
+    const book = (
+      await http
+        .post(`${api}/books`)
+        .set(b.teacher.headers)
+        .send({ title: 'Physics notes', gradeLevelId, subjectId })
+        .expect(201)
+    ).body.data as BookDetail;
+    await give(b.teacher.headers, { kind: 'BOOK', id: book.id }, null);
+
+    // Newest first; the hidden lesson is not counted; a draft book is held but not shown yet.
+    let mine = await library();
+    expect(mine.map((i) => [i.id, i.state, i.endsOn])).toEqual([
+      [book.id, 'UNAVAILABLE', null],
+      [b.course.id, 'OPEN', null],
+      [a.course.id, 'OPEN', until],
+    ]);
+    expect(mine[2]).toMatchObject({
+      kind: 'COURSE',
+      teacher: { slug: a.slug },
+      onPage: true,
+      progress: { done: 0, total: 3 },
+      next: { id: a.speed.id, title: 'Speed', percent: 0 },
+    });
+
+    // The one opened last comes first and continues from there.
+    await http
+      .post(`${learn(a.slug)}/lessons/${a.notes.id}/complete`)
+      .set(as(student.token))
+      .expect(200);
+    mine = await library();
+    expect(mine[0]).toMatchObject({
+      id: a.course.id,
+      progress: { done: 1, total: 3 },
+      next: { id: a.speed.id },
+    });
+
+    // Someone else sees none of it, and inside a workspace only its own grants show.
+    expect(await library((await signUp('STUDENT')).token)).toEqual([]);
+    const seen = async (workspaceId: string) => {
+      const client = await appDb.pool.connect();
+      try {
+        await client.query('begin');
+        await client.query(
+          `select set_config('app.user_id', $1, true), set_config('app.workspace_id', $2, true)`,
+          [student.userId, workspaceId],
+        );
+        return (await client.query(`select id from access_grants`)).rowCount;
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    };
+    expect(await seen('')).toBe(3);
+    expect(await seen(a.teacher.workspaceId)).toBe(1);
+    expect(await seen(b.teacher.workspaceId)).toBe(2);
+
+    // Not open yet, archived, ended, taken back.
+    const course = (sql: string, id: string) =>
+      owner.pool.query(`update courses set ${sql} where id = $1`, [id]);
+    await course(`publish_at = now() + interval '2 days'`, b.course.id);
+    const waiting = (await library()).find((i) => i.id === b.course.id)!;
+    expect(waiting).toMatchObject({ state: 'SOON', next: null, onPage: false });
+    expect(waiting.opensAt).toBeTruthy();
+    await course(`status = 'ARCHIVED', publish_at = now()`, b.course.id);
+    expect((await library()).find((i) => i.id === b.course.id)).toMatchObject({
+      state: 'OPEN',
+      onPage: false,
+      next: { id: b.speed.id },
+    });
+    await owner.pool.query(`update access_grants set ends_on = $2 where id = $1`, [
+      grantA.id,
+      inDays(-1),
+    ]);
+    mine = await library();
+    expect(mine.at(-1)).toMatchObject({
+      id: a.course.id,
+      state: 'ENDED',
+      next: null,
+      onPage: true,
+    });
+    // Given again: once, and open.
+    await give(a.teacher.headers, { kind: 'COURSE', id: a.course.id }, null);
+    mine = await library();
+    expect(mine.filter((i) => i.id === a.course.id)).toEqual([
+      expect.objectContaining({ state: 'OPEN', endsOn: null }),
+    ]);
+    await owner.pool.query(
+      `update access_grants set revoked_at = now() where student_user_id = $1 and course_id = $2`,
+      [student.userId, a.course.id],
+    );
+    expect((await library()).map((i) => i.id)).toEqual([book.id, b.course.id]);
   });
 
   it('ends access after its last day, holds to the plan limit, and keeps held books', async () => {

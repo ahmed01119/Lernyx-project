@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ContinueItem, CourseSummary } from '@edu/shared';
+import type { ContinueItem, CourseSummary, LibraryItem } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -18,6 +18,10 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CoursesApi } from '../courses/courses.api';
 import { LearnApi } from '../learn/learn.api';
+import { LibraryCard } from '../library/library-card';
+
+/** Courses and books shown on the student home; the rest are a tap away. */
+const HELD_ON_HOME = 6;
 
 /**
  * Workspace console home. Round 6 cards (engagement, weekly bars, follow-up, ...) arrive with the
@@ -176,7 +180,16 @@ export class WorkspaceHomePage implements OnInit {
 @Component({
   selector: 'app-student-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, RouterLink, Button, EmptyState, ErrorState, SkeletonRows, Icon],
+  imports: [
+    TranslocoPipe,
+    RouterLink,
+    Button,
+    EmptyState,
+    ErrorState,
+    SkeletonRows,
+    Icon,
+    LibraryCard,
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'home.title' | transloco }}</h1>
@@ -188,63 +201,86 @@ export class WorkspaceHomePage implements OnInit {
         <section class="rounded-card bg-card shadow-card">
           <app-error-state [messageKey]="e" (retry)="load()" />
         </section>
-      } @else if (items()!.length) {
-        <section class="flex flex-col gap-4">
-          <h2 class="m-0 text-heading font-semibold">{{ 'home.continue' | transloco }}</h2>
-          <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
-            @for (item of items(); track item.course.id) {
-              <li class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
-                <span class="text-caption text-muted"
-                  ><bdi>{{ item.teacher.name }}</bdi> · <bdi>{{ item.course.title }}</bdi></span
-                >
-                <strong class="text-body font-semibold"
-                  ><bdi>{{ item.lesson.title }}</bdi></strong
-                >
-                <div class="flex items-center gap-3">
-                  <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-row">
-                    <span
-                      class="block h-full rounded-full bg-positive"
-                      [style.width.%]="item.lesson.percent"
-                    ></span>
-                  </span>
-                  <span class="num text-tag text-muted">{{ item.lesson.percent }}%</span>
-                </div>
-                <div class="mt-auto flex items-center justify-between gap-3">
-                  <span class="num text-tag text-muted">{{
-                    'home.lessonsDone' | transloco: { done: item.done, total: item.total }
-                  }}</span>
-                  <a
-                    class="lx-pill-link bg-ink text-on-ink"
-                    [routerLink]="[
-                      '/t',
-                      item.teacher.slug,
-                      'c',
-                      item.course.id,
-                      'l',
-                      item.lesson.id,
-                    ]"
-                  >
-                    <app-icon name="play" [size]="14" />{{
-                      (item.lesson.percent ? 'home.resume' : 'home.start') | transloco
-                    }}
-                  </a>
-                </div>
-              </li>
-            }
-          </ul>
-        </section>
       } @else {
-        <section class="rounded-card bg-card shadow-card">
-          <app-empty-state
-            icon="book"
-            [title]="'home.studentEmptyTitle' | transloco"
-            [body]="'home.studentEmptyBody' | transloco"
-          >
-            <a appButton variant="accent" routerLink="redeem" class="mt-2">
-              <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
-            </a>
-          </app-empty-state>
-        </section>
+        @if (items()!.length) {
+          <section class="flex flex-col gap-4">
+            <h2 class="m-0 text-heading font-semibold">{{ 'home.continue' | transloco }}</h2>
+            <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+              @for (item of items(); track item.course.id) {
+                <li class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+                  <span class="text-caption text-muted"
+                    ><bdi>{{ item.teacher.name }}</bdi> · <bdi>{{ item.course.title }}</bdi></span
+                  >
+                  <strong class="text-body font-semibold"
+                    ><bdi>{{ item.lesson.title }}</bdi></strong
+                  >
+                  <div class="flex items-center gap-3">
+                    <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-row">
+                      <span
+                        class="block h-full rounded-full bg-positive"
+                        [style.width.%]="item.lesson.percent"
+                      ></span>
+                    </span>
+                    <span class="num text-tag text-muted">{{ item.lesson.percent }}%</span>
+                  </div>
+                  <div class="mt-auto flex items-center justify-between gap-3">
+                    <span class="num text-tag text-muted">{{
+                      'home.lessonsDone' | transloco: { done: item.done, total: item.total }
+                    }}</span>
+                    <a
+                      class="lx-pill-link bg-ink text-on-ink"
+                      [routerLink]="[
+                        '/t',
+                        item.teacher.slug,
+                        'c',
+                        item.course.id,
+                        'l',
+                        item.lesson.id,
+                      ]"
+                    >
+                      <app-icon name="play" [size]="14" />{{
+                        (item.lesson.percent ? 'home.resume' : 'home.start') | transloco
+                      }}
+                    </a>
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (more().length) {
+          <section class="flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="m-0 text-heading font-semibold">{{ 'home.held' | transloco }}</h2>
+              <a routerLink="library" class="text-caption font-medium text-fg">{{
+                'home.allHeld' | transloco
+              }}</a>
+            </div>
+            <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+              @for (item of more(); track item.id) {
+                <li><app-library-card [item]="item" /></li>
+              }
+            </ul>
+          </section>
+        }
+        @if (!items()!.length && !more().length) {
+          <section class="rounded-card bg-card shadow-card">
+            <app-empty-state
+              icon="book"
+              [title]="(held().length ? 'home.endedTitle' : 'home.studentEmptyTitle') | transloco"
+              [body]="(held().length ? 'home.endedBody' : 'home.studentEmptyBody') | transloco"
+            >
+              @if (held().length) {
+                <a appButton variant="outline" routerLink="library" class="mt-2">{{
+                  'library.title' | transloco
+                }}</a>
+              }
+              <a appButton variant="accent" routerLink="redeem" class="mt-2">
+                <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
+              </a>
+            </app-empty-state>
+          </section>
+        }
       }
     </div>
   `,
@@ -253,6 +289,15 @@ export class StudentHomePage implements OnInit {
   private readonly learn = inject(LearnApi);
   /** Null while loading. */
   protected readonly items = signal<ContinueItem[] | null>(null);
+  /** Everything held or ended (M2.4a). */
+  protected readonly held = signal<LibraryItem[]>([]);
+  /** Held now and not already shown above. */
+  protected readonly more = computed(() => {
+    const above = new Set(this.items()?.map((i) => i.course.id));
+    return this.held()
+      .filter((i) => i.state !== 'ENDED' && !above.has(i.id))
+      .slice(0, HELD_ON_HOME);
+  });
   protected readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -263,7 +308,12 @@ export class StudentHomePage implements OnInit {
     this.items.set(null);
     this.loadError.set(null);
     try {
-      this.items.set(await this.learn.continueWatching());
+      const [items, held] = await Promise.all([
+        this.learn.continueWatching(),
+        this.learn.library(),
+      ]);
+      this.held.set(held);
+      this.items.set(items);
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
       this.items.set([]);

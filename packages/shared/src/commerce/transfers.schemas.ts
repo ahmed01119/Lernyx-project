@@ -1,0 +1,231 @@
+import { z } from 'zod';
+import { normalizeEgyptianMobile, toAsciiDigits } from '../auth/identifier.js';
+import type { UsageItem } from '../billing/billing.schemas.js';
+import { accessTargetSchema } from './access.schemas.js';
+import {
+  type AccessTerms,
+  PRICE_MAX_PIASTERS,
+  PRICE_MIN_PIASTERS,
+  type PublicPrice,
+} from './pricing.schemas.js';
+
+// Manual transfers (D8, M2.3). A student sends the money straight to the teacher (D4) with InstaPay
+// or Vodafone Cash and uploads the receipt; the teacher or an assistant checks it and accepts or
+// refuses it. The platform never holds the money and cannot tell that it arrived.
+
+export const TRANSFER_METHODS = ['INSTAPAY', 'VODAFONE_CASH'] as const;
+export type TransferMethod = (typeof TRANSFER_METHODS)[number];
+
+/** Most transfer accounts one workspace keeps, closed ones included. */
+export const TRANSFER_ACCOUNTS_MAX = 10;
+export const TRANSFER_HOLDER_MAX = 80;
+/** Largest receipt picture, after the browser has made a big photo smaller. */
+export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+export const RECEIPT_REFERENCE_MIN = 6;
+export const RECEIPT_REFERENCE_MAX = 40;
+export const RECEIPT_SENDER_MAX = 80;
+export const RECEIPT_NOTE_MAX = 300;
+/** Reviewed receipts listed at once, newest first; and a student's own payments. */
+export const RECEIPT_LIST_MAX = 200;
+export const MY_PAYMENTS_MAX = 50;
+
+const INSTAPAY_ADDRESS = /^[a-z0-9][a-z0-9._-]{1,49}@instapay$/;
+
+/**
+ * A transfer account as stored: an Egyptian mobile (`01012345678`), or for InstaPay also an address
+ * (`name@instapay`). Null when it is neither.
+ */
+export function normalizeTransferAccount(method: TransferMethod, input: string): string | null {
+  const typed = input.trim();
+  if (method === 'INSTAPAY' && typed.includes('@')) {
+    const address = typed.toLowerCase();
+    return INSTAPAY_ADDRESS.test(address) ? address : null;
+  }
+  const mobile = normalizeEgyptianMobile(typed);
+  return mobile ? `0${mobile.slice(3)}` : null;
+}
+
+/** An operation number as typed, without spaces or dashes; null when it cannot be one. */
+export function normalizeReference(input: string): string | null {
+  const plain = toAsciiDigits(input).replace(/[\s-]/g, '').toUpperCase();
+  const fits = plain.length >= RECEIPT_REFERENCE_MIN && plain.length <= RECEIPT_REFERENCE_MAX;
+  return fits && /^[A-Z0-9]+$/.test(plain) ? plain : null;
+}
+
+const accountFields = {
+  method: z.enum(TRANSFER_METHODS, 'INVALID'),
+  account: z.string().trim().min(1, 'REQUIRED').max(80, 'TOO_LONG'),
+  /** The name the student sees in their app before sending, to be sure it is the teacher. */
+  holderName: z.string().trim().min(1, 'REQUIRED').max(TRANSFER_HOLDER_MAX, 'TOO_LONG'),
+};
+
+function normalizeAccount<T extends { method: TransferMethod; account: string }>(
+  value: T,
+  ctx: z.RefinementCtx,
+): T {
+  const account = normalizeTransferAccount(value.method, value.account);
+  if (account) return { ...value, account };
+  ctx.addIssue({ code: 'custom', path: ['account'], message: 'INVALID_ACCOUNT' });
+  return z.NEVER;
+}
+
+export const createTransferAccountSchema = z.object(accountFields).transform(normalizeAccount);
+
+export const updateTransferAccountSchema = z
+  .object({
+    ...accountFields,
+    /** Students are offered open accounts only. */
+    active: z.boolean(),
+    version: z.number().int().min(1),
+  })
+  .transform(normalizeAccount);
+
+/** An account as its owner manages it. */
+export interface TransferAccount {
+  id: string;
+  method: TransferMethod;
+  account: string;
+  holderName: string;
+  active: boolean;
+  version: number;
+}
+
+/** An account as a student sees it, to send money to. */
+export type TransferAccountOption = Pick<
+  TransferAccount,
+  'id' | 'method' | 'account' | 'holderName'
+>;
+
+/** The fields sent with the receipt's picture (`multipart/form-data`, so numbers come as text). */
+export const submitReceiptSchema = z.object({
+  kind: accessTargetSchema.shape.kind,
+  targetId: accessTargetSchema.shape.id,
+  accountId: z.uuid('REQUIRED'),
+  /** The price the student saw: a changed one is refused, so nobody agrees to it unseen. */
+  pricePiasters: z.coerce.number().int().min(PRICE_MIN_PIASTERS).max(PRICE_MAX_PIASTERS),
+  reference: z
+    .string()
+    .max(80, 'INVALID_REFERENCE')
+    .transform((value, ctx) => {
+      const plain = normalizeReference(value);
+      if (plain) return plain;
+      ctx.addIssue({ code: 'custom', message: value.trim() ? 'INVALID_REFERENCE' : 'REQUIRED' });
+      return z.NEVER;
+    }),
+  sender: z.string().trim().min(3, 'REQUIRED').max(RECEIPT_SENDER_MAX, 'TOO_LONG'),
+});
+
+export const PAYMENT_STATES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type PaymentState = (typeof PAYMENT_STATES)[number];
+
+export const REJECT_REASONS = ['AMOUNT_SHORT', 'UNCLEAR', 'NOT_RECEIVED', 'OTHER'] as const;
+export type RejectReason = (typeof REJECT_REASONS)[number];
+
+export const rejectReceiptSchema = z
+  .object({
+    version: z.number().int().min(1),
+    reason: z.enum(REJECT_REASONS, 'REQUIRED'),
+    /** The student reads it. */
+    note: z.string().trim().max(RECEIPT_NOTE_MAX, 'TOO_LONG').optional(),
+  })
+  .refine((v) => v.reason !== 'OTHER' || !!v.note, { path: ['note'], message: 'REQUIRED' });
+
+interface PaymentTarget {
+  kind: 'COURSE' | 'BOOK';
+  id: string;
+  title: string;
+}
+
+/** A student's own payment. The price and access are those in force when it was sent. */
+export interface StudentPayment {
+  id: string;
+  target: PaymentTarget;
+  teacher: { slug: string; name: string };
+  pricePiasters: number;
+  access: AccessTerms;
+  method: TransferMethod;
+  paidTo: string;
+  reference: string;
+  state: PaymentState;
+  rejectReason: RejectReason | null;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  version: number;
+}
+
+/**
+ * Whether a transfer can be made now. The student hears it before sending money:
+ * - `NOT_OFFERED`: not for sale, or the teacher has no open account;
+ * - `UNAVAILABLE`: the teacher's plan ended or is full for a new student (the reason is theirs);
+ * - `HELD`: the access they have is already as long;
+ * - `STUDENTS_ONLY`: a teacher's or assistant's account.
+ */
+export const CHECKOUT_STATES = [
+  'OPEN',
+  'NOT_OFFERED',
+  'UNAVAILABLE',
+  'HELD',
+  'STUDENTS_ONLY',
+] as const;
+export type CheckoutState = (typeof CHECKOUT_STATES)[number];
+
+/** What the payment page shows a signed-in student. */
+export interface TransferCheckout {
+  state: CheckoutState;
+  target: PaymentTarget;
+  teacher: { slug: string; name: string };
+  price: PublicPrice | null;
+  /** Empty unless the state is `OPEN`. */
+  accounts: TransferAccountOption[];
+  /** The student's last payment for this course or book, if any. */
+  latest: StudentPayment | null;
+}
+
+/** A receipt in the review list. */
+export interface ReceiptItem {
+  id: string;
+  student: { id: string; fullName: string };
+  target: PaymentTarget;
+  pricePiasters: number;
+  method: TransferMethod;
+  state: PaymentState;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+/** Another receipt that looks like this one. */
+export interface ReceiptMatch {
+  id: string;
+  /** Same operation number, or a picture almost the same. */
+  why: 'REFERENCE' | 'IMAGE';
+  student: { id: string; fullName: string };
+  target: PaymentTarget;
+  state: PaymentState;
+  createdAt: string;
+}
+
+/** A receipt as its reviewer sees it. */
+export interface ReceiptDetail extends Omit<ReceiptItem, 'student'> {
+  student: { id: string; fullName: string; phone: string | null; email: string | null };
+  access: AccessTerms;
+  paidTo: string;
+  sender: string;
+  reference: string;
+  /** Short-lived address of the picture. */
+  imageUrl: string;
+  /** What the student holds now; null: nothing. */
+  held: { endsOn: string | null } | null;
+  matches: ReceiptMatch[];
+  rejectReason: RejectReason | null;
+  reviewNote: string | null;
+  reviewedBy: string | null;
+  version: number;
+}
+
+/** For the review page and the count in the menu. */
+export interface ReceiptSummary {
+  pending: number;
+  /** Active students against the plan's limit: past it, new students cannot be accepted. */
+  students: UsageItem;
+}

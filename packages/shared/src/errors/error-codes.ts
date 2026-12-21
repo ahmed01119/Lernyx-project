@@ -112,6 +112,22 @@ export const ERROR_CODES = [
   'TEACHER_UNAVAILABLE',
   'STUDENT_BANNED',
   'STUDENT_ACCOUNT_REQUIRED',
+  // Manual transfers (M2.3)
+  'TRANSFER_ACCOUNT_NOT_FOUND',
+  'TRANSFER_ACCOUNTS_LIMIT',
+  'TRANSFER_ACCOUNT_EXISTS',
+  'PAYMENT_NOT_FOUND',
+  // Sending a receipt: the price moved, nothing to buy here now, or one is already waiting.
+  'PRICE_CHANGED',
+  'PAYMENT_NOT_OFFERED',
+  'PAYMENT_PENDING',
+  // The teacher already accepted a payment with this operation number.
+  'RECEIPT_REFERENCE_USED',
+  // Reviewing: someone answered it first, or its access would add nothing to what the student has.
+  'PAYMENT_REVIEWED',
+  'PAYMENT_ADDS_NOTHING',
+  'COURSE_HAS_RECEIPTS',
+  'BOOK_HAS_RECEIPTS',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -138,6 +154,9 @@ export const FIELD_ERROR_CODES = [
   'INVALID_LINK',
   // Not 12 letters and digits of an access code (M2.2b).
   'INVALID_CODE',
+  // Not a mobile number or InstaPay address; not an operation number (M2.3).
+  'INVALID_ACCOUNT',
+  'INVALID_REFERENCE',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

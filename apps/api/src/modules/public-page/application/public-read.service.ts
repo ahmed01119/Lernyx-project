@@ -17,6 +17,7 @@ import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/d
 import { PublicPageRepository } from '../infrastructure/public-page.repository.js';
 import { PublicReadRepository } from '../infrastructure/public-read.repository.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
 
 type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
@@ -35,6 +36,7 @@ export class PublicReadService {
     private readonly read: PublicReadRepository,
     private readonly profiles: PublicPageRepository,
     private readonly cache: PublicPageCache,
+    private readonly sales: AccessLookup,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -97,6 +99,7 @@ export class PublicReadService {
         ...card(course, units.length, lessons),
         units,
         teacher: await this.summary(tx, workspace),
+        transfer: await this.transfer(tx, workspace.id, course),
         books: (await this.read.liveBooks(tx, { courseId: course.id })).map((b) =>
           this.bookCard(b),
         ),
@@ -118,6 +121,7 @@ export class PublicReadService {
         description: book.description,
         courses,
         teacher: await this.summary(tx, workspace),
+        transfer: await this.transfer(tx, workspace.id, book),
       };
     });
   }
@@ -140,6 +144,10 @@ export class PublicReadService {
       }
       return { workspaceId: workspace.id, assetId: book.sampleAssetId };
     }, {});
+  }
+
+  private async transfer(tx: Tx, workspaceId: string, row: PriceColumns): Promise<boolean> {
+    return publicPrice(row) !== null && (await this.sales.takesTransfers(tx, workspaceId));
   }
 
   private bookCard(b: BookRow): PublicBookCard {

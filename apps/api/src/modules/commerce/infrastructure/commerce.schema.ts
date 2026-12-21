@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bit,
   boolean,
   check,
   date,
@@ -208,6 +209,144 @@ export const accessCodes = pgTable(
   ],
 );
 
+export const transferMethod = pgEnum('transfer_method', ['INSTAPAY', 'VODAFONE_CASH']);
+
+/**
+ * Where a teacher's students send money (M2.3). Only the owner changes them. An account is closed,
+ * never deleted: a student may have sent money to it just before.
+ */
+export const transferAccounts = pgTable(
+  'transfer_accounts',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    method: transferMethod().notNull(),
+    account: text().notNull(),
+    holderName: text().notNull(),
+    active: boolean().notNull().default(true),
+    version: integer().notNull().default(1),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('transfer_accounts_once').on(t.workspaceId, t.method, t.account),
+    index().on(t.createdByUserId),
+    check('transfer_accounts_account', sql`char_length(${t.account}) between 1 and 80`),
+    check('transfer_accounts_holder', sql`char_length(${t.holderName}) between 1 and 80`),
+  ],
+);
+
+export const paymentState = pgEnum('payment_state', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+  'CANCELLED',
+]);
+export const rejectReason = pgEnum('payment_reject_reason', [
+  'AMOUNT_SHORT',
+  'UNCLEAR',
+  'NOT_RECEIVED',
+  'OTHER',
+]);
+
+/** Size of each half of a receipt picture's fingerprint; see `domain/receipt-image.ts`. */
+export const FINGERPRINT_BITS = 128 * 192;
+
+/**
+ * A student's payment by transfer (M2.3): the price and access terms when it was sent, where the
+ * money went, the receipt, and the team's answer. One row for the order, the payment and the
+ * receipt together; they part ways when online payment comes (M8).
+ */
+export const paymentRequests = pgTable(
+  'payment_requests',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: productKind().notNull(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    productId: uuid()
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    pricePiasters: integer().notNull(),
+    accessKind: accessKind().notNull(),
+    accessUntil: date({ mode: 'string' }),
+    accessDays: integer(),
+    transferAccountId: uuid()
+      .notNull()
+      .references(() => transferAccounts.id, { onDelete: 'restrict' }),
+    // Copied from the account, which its owner may change later.
+    method: transferMethod().notNull(),
+    paidTo: text().notNull(),
+    sender: text().notNull(),
+    reference: text().notNull(),
+    // The picture's key in the private media storage, and its fingerprint to find near copies:
+    // clear edges, and the faint ones around them.
+    imageRef: text().notNull(),
+    imageBytes: integer().notNull(),
+    imageMarks: bit({ dimensions: FINGERPRINT_BITS }).notNull(),
+    imageFaint: bit({ dimensions: FINGERPRINT_BITS }).notNull(),
+    state: paymentState().notNull().default('PENDING'),
+    rejectReason: rejectReason(),
+    reviewNote: text(),
+    reviewedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    reviewedAt: timestamptz(),
+    grantId: uuid().references(() => accessGrants.id, { onDelete: 'restrict' }),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index('payment_requests_by_state').on(t.workspaceId, t.state, t.id),
+    index('payment_requests_by_student').on(t.studentUserId, t.id.desc()),
+    index('payment_requests_by_reference').on(t.workspaceId, t.reference),
+    uniqueIndex('payment_requests_reference_once')
+      .on(t.workspaceId, t.reference)
+      .where(sql`${t.state} = 'APPROVED'`),
+    uniqueIndex('payment_requests_one_pending_course')
+      .on(t.studentUserId, t.courseId)
+      .where(sql`${t.state} = 'PENDING' and ${t.courseId} is not null`),
+    uniqueIndex('payment_requests_one_pending_book')
+      .on(t.studentUserId, t.bookId)
+      .where(sql`${t.state} = 'PENDING' and ${t.bookId} is not null`),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    index().on(t.productId),
+    index().on(t.transferAccountId),
+    index().on(t.reviewedByUserId),
+    index().on(t.grantId),
+    check(
+      'payment_requests_target',
+      sql`(${t.kind} = 'COURSE' and ${t.courseId} is not null and ${t.bookId} is null)
+        or (${t.kind} = 'BOOK' and ${t.bookId} is not null and ${t.courseId} is null)`,
+    ),
+    check(
+      'payment_requests_access',
+      sql`(${t.accessKind} = 'UNTIL_DATE' and ${t.accessUntil} is not null and ${t.accessDays} is null)
+        or (${t.accessKind} = 'DAYS' and ${t.accessDays} between 1 and 1095 and ${t.accessUntil} is null)
+        or (${t.accessKind} = 'FOREVER' and ${t.accessUntil} is null and ${t.accessDays} is null)`,
+    ),
+    check(
+      'payment_requests_state',
+      sql`(${t.state} in ('APPROVED', 'REJECTED')) = (${t.reviewedAt} is not null and ${t.reviewedByUserId} is not null)
+        and (${t.state} = 'APPROVED') = (${t.grantId} is not null)
+        and (${t.state} = 'REJECTED') = (${t.rejectReason} is not null)`,
+    ),
+    check(
+      'payment_requests_texts',
+      sql`char_length(${t.reference}) between 6 and 40
+        and char_length(${t.sender}) between 3 and 80
+        and char_length(coalesce(${t.reviewNote}, '')) <= 300`,
+    ),
+  ],
+);
+
+export type TransferAccountRow = typeof transferAccounts.$inferSelect;
+export type PaymentRequestRow = typeof paymentRequests.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;
 export type AccessCodeBatchRow = typeof accessCodeBatches.$inferSelect;
 export type AccessCodeRow = typeof accessCodes.$inferSelect;

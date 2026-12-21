@@ -46,6 +46,14 @@ export class WorkspacesRepository {
     return row;
   }
 
+  async findBySlug(tx: Tx, slug: string): Promise<WorkspaceRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(workspaces)
+      .where(and(eq(workspaces.slug, slug), isNull(workspaces.deletedAt)));
+    return row;
+  }
+
   async findTeacherWorkspaceOf(tx: Tx, ownerUserId: string): Promise<WorkspaceRow | undefined> {
     const [row] = await tx
       .select()

@@ -361,6 +361,9 @@ export class BooksService {
     if (await this.holdings.hasOpenCodes(tx, { kind: 'BOOK', id: bookId })) {
       throw new AppError('BOOK_HAS_CODES', HttpStatus.CONFLICT);
     }
+    if (await this.holdings.hasPendingReceipts(tx, { kind: 'BOOK', id: bookId })) {
+      throw new AppError('BOOK_HAS_RECEIPTS', HttpStatus.CONFLICT);
+    }
   }
 
   /** A book anyone was given (and not revoked) keeps its buyers: no draft, no delete. */

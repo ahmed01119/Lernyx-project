@@ -413,6 +413,9 @@ export class CoursesService {
     if (await this.holdings.hasOpenCodes(tx, { kind: 'COURSE', id: courseId })) {
       throw new AppError('COURSE_HAS_CODES', HttpStatus.CONFLICT);
     }
+    if (await this.holdings.hasPendingReceipts(tx, { kind: 'COURSE', id: courseId })) {
+      throw new AppError('COURSE_HAS_RECEIPTS', HttpStatus.CONFLICT);
+    }
   }
 
   /** A course anyone was given (and not revoked) keeps its buyers: no draft, no delete. */

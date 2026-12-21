@@ -120,6 +120,13 @@
       "when": 1797851175242,
       "tag": "0016_redeem_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797856513101,
+      "tag": "0017_transfers",
+      "breakpoints": true
     }
   ]
 }

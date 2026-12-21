@@ -79,6 +79,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-white/85',
     chip: 'bg-white/15',
   },
+  // The green of an accepted transfer, the same in both themes.
+  slip: {
+    section: 'bg-[#0d4f33] text-white',
+    card: '',
+    icon: 'bg-white text-[#0d4f33]',
+    muted: 'text-white/85',
+    chip: 'bg-white/15',
+  },
 };
 
 /**

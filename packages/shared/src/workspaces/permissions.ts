@@ -80,8 +80,15 @@ export const PERMISSION_GROUPS = {
 export type PermissionGroup = keyof typeof PERMISSION_GROUPS;
 export type GrantablePermission = (typeof PERMISSION_GROUPS)[PermissionGroup][number];
 
-/** Held only by the workspace owner; never grantable to staff (section 10.3). */
-export const OWNER_ONLY_PERMISSIONS = ['billing.manage', 'ownership.transfer'] as const;
+/**
+ * Held only by the workspace owner; never grantable to staff (section 10.3). The accounts students
+ * send money to are among them, so nobody else can put their own number there (M2.3).
+ */
+export const OWNER_ONLY_PERMISSIONS = [
+  'billing.manage',
+  'ownership.transfer',
+  'commerce.transfer_account.manage',
+] as const;
 export type OwnerOnlyPermission = (typeof OWNER_ONLY_PERMISSIONS)[number];
 
 export type Permission = GrantablePermission | OwnerOnlyPermission;

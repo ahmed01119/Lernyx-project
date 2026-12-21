@@ -1,0 +1,245 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  cairoToday,
+  type ReceiptDetail,
+  type ReceiptItem,
+  type ReceiptSummary,
+  RECEIPT_LIST_MAX,
+  type rejectReceiptSchema,
+} from '@edu/shared';
+import type { z } from 'zod';
+import { AppError } from '../../../common/errors/app-error.js';
+import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/media-storage.port.js';
+import { AccountDirectory } from '../../identity/application/account-directory.js';
+import { actingMember } from '../../workspaces/application/acting-member.js';
+import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
+import { lastDayAfter, termsOf } from '../domain/access-terms.js';
+import { AccessRepository } from '../infrastructure/access.repository.js';
+import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
+import { AccessService } from './access.service.js';
+import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
+import { StudentPlaces } from './student-places.js';
+
+type Reject = z.output<typeof rejectReceiptSchema>;
+
+/**
+ * The team reviews receipts (M2.3). Accepting one opens its course or book, or makes the access
+ * held longer; days count from the day it is accepted. The platform only warns about look-alikes:
+ * whether the money arrived is for the reviewer to check in the teacher's own account.
+ */
+@Injectable()
+export class ReceiptsService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly payments: PaymentRepository,
+    private readonly grants: AccessRepository,
+    private readonly accounts: AccountDirectory,
+    private readonly students: WorkspaceStudents,
+    private readonly places: StudentPlaces,
+    private readonly access: AccessService,
+    private readonly audit: AuditLogWriter,
+    @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+  ) {}
+
+  async summary(): Promise<ReceiptSummary> {
+    const { workspaceId } = actingMember();
+    const pending = await this.database.transaction((tx) =>
+      this.payments.countPending(tx, workspaceId),
+    );
+    return { pending, students: await this.access.studentUsage() };
+  }
+
+  /** Waiting receipts, oldest first; or the answered ones, newest first. */
+  async list(waiting: boolean): Promise<ReceiptItem[]> {
+    const { workspaceId } = actingMember();
+    return this.database.transaction(async (tx) => {
+      const rows = await this.payments.list(tx, workspaceId, waiting, RECEIPT_LIST_MAX);
+      const people = await this.accounts.findMany(
+        tx,
+        rows.map((r) => r.payment.studentUserId),
+      );
+      return rows.map(({ payment, title }) => ({
+        id: payment.id,
+        student: person(people, payment.studentUserId),
+        target: { ...targetOf(payment), title },
+        pricePiasters: payment.pricePiasters,
+        method: payment.method,
+        state: payment.state,
+        createdAt: payment.createdAt.toISOString(),
+        reviewedAt: payment.reviewedAt?.toISOString() ?? null,
+      }));
+    });
+  }
+
+  async detail(id: string): Promise<ReceiptDetail> {
+    const { workspaceId } = actingMember();
+    return this.database.transaction(async (tx) => {
+      const payment = await this.payments.find(tx, workspaceId, id);
+      if (!payment) throw missing();
+      return this.describe(tx, payment);
+    });
+  }
+
+  async approve(id: string, version: number): Promise<ReceiptDetail> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      // One grant at a time per workspace, then the receipt itself.
+      await this.grants.lockWorkspace(tx, actor.workspaceId);
+      const payment = await this.waiting(tx, id, version);
+      const { studentUserId } = payment;
+      const target = targetOf(payment);
+      if (await this.payments.referenceUsed(tx, actor.workspaceId, payment.reference)) {
+        throw new AppError('RECEIPT_REFERENCE_USED', HttpStatus.CONFLICT);
+      }
+      if (await this.students.isBanned(tx, actor.workspaceId, studentUserId)) {
+        throw new AppError('STUDENT_BANNED', HttpStatus.FORBIDDEN);
+      }
+      const place = await this.places.check(tx, actor.workspaceId, studentUserId);
+      if (place.state === 'ENDED') {
+        throw new AppError('SUBSCRIPTION_INACTIVE', HttpStatus.FORBIDDEN);
+      }
+      if (place.state === 'FULL') {
+        throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
+          extensions: { resource: 'students', used: place.used, limit: place.limit },
+        });
+      }
+      const held = await this.grants.currentFor(tx, studentUserId, target);
+      const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
+      if (endsOn === undefined) throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
+
+      await this.students.enrol(tx, actor.workspaceId, studentUserId);
+      const grant = held
+        ? await this.grants.update(tx, held.id, { endsOn, version: held.version + 1 })
+        : await this.grants.insert(tx, {
+            workspaceId: actor.workspaceId,
+            studentUserId,
+            target,
+            endsOn,
+            source: 'RECEIPT',
+            productId: payment.productId,
+            note: null,
+            grantedByUserId: actor.userId,
+          });
+      await this.payments.answer(tx, payment, {
+        state: 'APPROVED',
+        grantId: grant.id,
+        reviewedByUserId: actor.userId,
+        reviewedAt: new Date(),
+      });
+      await this.audit.record(tx, {
+        action: 'commerce.payment.approve',
+        entityType: 'payment_request',
+        entityId: id,
+        before: held ? { endsOn: held.endsOn } : undefined,
+        after: {
+          studentUserId,
+          target,
+          pricePiasters: payment.pricePiasters,
+          reference: payment.reference,
+          grantId: grant.id,
+          endsOn,
+        },
+      });
+      return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
+    });
+  }
+
+  async reject(id: string, input: Reject): Promise<ReceiptDetail> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      const payment = await this.waiting(tx, id, input.version);
+      await this.payments.answer(tx, payment, {
+        state: 'REJECTED',
+        rejectReason: input.reason,
+        reviewNote: input.note || null,
+        reviewedByUserId: actor.userId,
+        reviewedAt: new Date(),
+      });
+      await this.audit.record(tx, {
+        action: 'commerce.payment.reject',
+        entityType: 'payment_request',
+        entityId: id,
+        after: {
+          studentUserId: payment.studentUserId,
+          reference: payment.reference,
+          reason: input.reason,
+          note: input.note || null,
+        },
+      });
+      return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
+    });
+  }
+
+  /** The receipt, locked, while it still waits; answered or withdrawn meanwhile is a conflict. */
+  private async waiting(tx: Tx, id: string, version: number): Promise<PaymentRow> {
+    const payment = await this.payments.find(tx, actingMember().workspaceId, id, true);
+    if (!payment) throw missing();
+    if (payment.state !== 'PENDING' || payment.version !== version) {
+      throw new AppError('PAYMENT_REVIEWED', HttpStatus.CONFLICT);
+    }
+    return payment;
+  }
+
+  private async describe(tx: Tx, payment: PaymentRow): Promise<ReceiptDetail> {
+    const target = targetOf(payment);
+    const matches = await this.payments.matches(tx, payment);
+    const titles = await this.payments.titles(tx, [payment, ...matches.map((m) => m.payment)]);
+    const people = await this.accounts.findMany(tx, [
+      payment.studentUserId,
+      ...matches.map((m) => m.payment.studentUserId),
+      ...(payment.reviewedByUserId ? [payment.reviewedByUserId] : []),
+    ]);
+    const student = people.get(payment.studentUserId);
+    const held = await this.grants.currentFor(tx, payment.studentUserId, target);
+    return {
+      id: payment.id,
+      student: {
+        ...person(people, payment.studentUserId),
+        phone: student?.phone ?? null,
+        email: student?.email ?? null,
+      },
+      target: { ...target, title: titles.get(target.id) ?? '' },
+      pricePiasters: payment.pricePiasters,
+      access: termsOf(payment),
+      method: payment.method,
+      paidTo: payment.paidTo,
+      sender: payment.sender,
+      reference: payment.reference,
+      imageUrl: await this.storage.fileUrl(receiptFile(payment), RECEIPT_URL_SECONDS),
+      held: held ? { endsOn: held.endsOn } : null,
+      matches: matches.map((m) => {
+        const other = targetOf(m.payment);
+        return {
+          id: m.payment.id,
+          why: m.sameReference ? ('REFERENCE' as const) : ('IMAGE' as const),
+          student: person(people, m.payment.studentUserId),
+          target: { ...other, title: titles.get(other.id) ?? '' },
+          state: m.payment.state,
+          createdAt: m.payment.createdAt.toISOString(),
+        };
+      }),
+      state: payment.state,
+      rejectReason: payment.rejectReason,
+      reviewNote: payment.reviewNote,
+      reviewedBy:
+        (payment.reviewedByUserId && people.get(payment.reviewedByUserId)?.fullName) || null,
+      createdAt: payment.createdAt.toISOString(),
+      reviewedAt: payment.reviewedAt?.toISOString() ?? null,
+      version: payment.version,
+    };
+  }
+}
+
+function missing(): AppError {
+  return new AppError('PAYMENT_NOT_FOUND', HttpStatus.NOT_FOUND);
+}
+
+function targetOf(row: PaymentRow) {
+  return { kind: row.kind, id: (row.courseId ?? row.bookId)! };
+}
+
+function person(people: Map<string, { id: string; fullName: string }>, id: string) {
+  return { id, fullName: people.get(id)?.fullName ?? '' };
+}

@@ -103,6 +103,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D79 | Teacher-attracting ideas go into the future plan | Seven ideas aimed at what teachers pay for (more income, less work, protected content) are recorded in 16.7 as future work. None is scheduled yet; each gets its own decision and milestone before it is built. We have not researched the market, so none is claimed as unique | 2026-12-18 |
 | D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
 | D81 | M2 sales plan | M2 is built in four steps, each with its screens: **M2.1** prices, access terms and access grants (manual grants, lessons open for holders, students list, plan student limit); **M2.2** access codes; **M2.3** manual-transfer receipts; **M2.4** the student's "my courses and books" page, the book reader with a PDF watermark, ratings (D80) and an optional one-stream-at-a-time setting (SEC1). Every way of paying ends in one access grant (D38). Access terms per course or book: until a day, a number of days from buying, or always; new prices default to the end of the current academic year. Uploading a receipt needs a signed-in student. The monthly student subscription (D32) is deferred until after M2. Refunds are handled by the teacher by hand (revoke access); coupons, instalments and online payment come in M8 | 2026-12-19 |
+| D82 | Paying by transfer (M2.3) | (1) Only the workspace owner adds, edits or closes transfer accounts. (2) The operation number is required with every receipt. (3) Receipt pictures are private, opened by short-lived links, not counted in the teacher's storage, pictures only, up to 5 MB. (4) `sharp` reads and re-encodes the pictures. (5) One table, `payment_requests`, holds transfer payments now; the `orders` and `payments` tables of section 8 arrive with online payment in M8. Not included: notifications (M4), refunds (by hand), paying the platform's own subscription | 2026-12-21 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -365,7 +366,8 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - `products` — type (`COURSE`, `BOOK`, `STUDENT_SUBSCRIPTION`, `BUNDLE`, `EXAM`, `LIVE_TICKET`, `GROUP_MONTHLY`, `SESSION_PACK`), access duration.
 - `product_items` — what a product unlocks (typed FKs: course / book / lesson / exam / group).
 - `product_prices` — price history.
-- `orders` → `order_items`; `payments` (method, status, gateway refs, commission amount); `payment_receipts` (→ `media_assets`, reviewer); `refunds`.
+- `orders` → `order_items`; `payments` (method, status, gateway refs, commission amount); `refunds`. All M8 (D82).
+- `transfer_accounts` → `payment_requests` (M2.3): a transfer to the teacher, its receipt picture, reviewer and resulting grant.
 - `access_code_batches` → `access_codes` (hashed code, status, redeemed by/at). Gift codes reuse this.
 - **`access_grants`** — single source of truth: student × target (typed FKs) × `starts_at`/`ends_at`, source (order, code, subscription, manual, group).
 - `student_subscriptions` — monthly student subscription periods.
@@ -733,7 +735,7 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 
 **Permissions (D66, D67)**
 - Catalog: `packages/shared/src/workspaces/permissions.ts`, codes `module.resource.action` for every module of the full scope.
-- `billing.manage` and `ownership.transfer` are owner-only and cannot be granted.
+- `billing.manage`, `ownership.transfer` and `commerce.transfer_account.manage` (D82) are owner-only and cannot be granted.
 - Effective permissions: the owner holds all of them; a member holds the union of their roles and extra permissions.
 - Preset roles are created with each workspace and stay editable: Support, Finance, Grading, Content, Student affairs, Supervisor.
 - Least privilege, checked on the server:
@@ -1149,6 +1151,44 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Cards and batches say days count "from the day the code is used", and "last day to use".
 - Landing: the main feature "Open a course with a code from your teacher", with a look of its own (a card scratched open).
 
+### 10.21 Implementation Notes (M2.3: paying by transfer)
+
+**Transfer accounts**
+- InstaPay address or Vodafone Cash number, with the holder's name (D82: owner only). An account is closed, not deleted: receipts keep pointing at it. Without an open one, students are not offered a transfer.
+
+**Sending a receipt**
+- The page `/learn/pay/:slug/:kind/:targetId` shows the price, the access terms and the accounts before any money moves. If the plan is full (D25) or ended (D26), or the student is banned, it says not to transfer and hides the accounts.
+- Required: picture, operation number, sender. Price and terms are fixed on the request when it is sent. A price that changed since the page was opened gives `PRICE_CHANGED`, and the student sees the new one.
+- One pending request per student for each course or book (`PAYMENT_PENDING`), and 10 uploads an hour per student. The student may withdraw a pending one.
+- A receipt is taken even if the plan filled up or the account closed after the page was opened: the money may already have moved. It waits in the queue until there is room.
+
+**Pictures**
+- `sharp` turns the picture upright, limits it to 2400 px and saves it as JPEG without its metadata (location, device). Links last 15 minutes.
+
+**Duplicates**
+- An operation number already accepted by the same teacher is refused at upload (`RECEIPT_REFERENCE_USED`), and a partial unique index keeps two such requests from both being accepted.
+- The same number on another request, or a near-identical picture, is a warning to the reviewer with a link; it never decides. Pictures are compared by a fingerprint of their marks with the workspace's latest 2000 receipts, so a resized or re-saved copy is still found.
+- The platform cannot see the teacher's bank account. The review page says to check that the money arrived.
+
+**Review**
+- Waiting receipts, oldest first, with their count in the menu. Accepting gives a grant with source `RECEIPT`, days counted from acceptance; current access is extended from its last day. Reviews in one workspace run one at a time.
+- Accepting is refused, and the receipt keeps waiting, when the plan is full, or when it would add nothing (`PAYMENT_ADDS_NOTHING`: a fixed day that passed, or longer access already held).
+- A receipt may be accepted for a course that is not published now, because it was already paid for.
+- Refusing needs a reason: `AMOUNT_SHORT`, `UNCLEAR`, `NOT_RECEIVED` or `OTHER` (with a note). The student sees it and may send another.
+- A course or book with waiting receipts cannot be deleted (`COURSE_HAS_RECEIPTS`, `BOOK_HAS_RECEIPTS`).
+- Audited: `commerce.transfer_account.create|update`, `commerce.payment.submit|cancel|approve|reject`.
+
+**API**
+- `GET|POST /workspace/transfer-accounts`, `PUT /workspace/transfer-accounts/:id`.
+- `GET /workspace/receipts?state=waiting|answered`, `/summary`, `/:id`; `POST /workspace/receipts/:id/approve|reject`.
+- `GET /learn/t/:slug/courses|books/:id/checkout`, `POST /learn/t/:slug/payments` (multipart, file field `receipt`).
+- `GET /learn/payments`, `/:id/image`, `POST /learn/payments/:id/cancel`.
+
+**Screens**
+- "Pay by transfer" on course and book pages, "My payments" in the student menu (all teachers), "Receipts" and "Transfer accounts" for the teacher.
+- Landing: a main feature with a look of its own (a receipt printed, then stamped).
+- Switching the language now waits for its texts, so labels computed in code never show raw keys.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1525,7 +1565,7 @@ work it reuses.
 |---|---|---|
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
-| M2.3 | Manual-transfer receipts: payment accounts, upload, review queue, duplicate checks | Pending |
+| M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
 | M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

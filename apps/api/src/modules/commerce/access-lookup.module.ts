@@ -3,6 +3,7 @@ import { STUDENT_USAGE } from '../workspaces/application/student-usage.port.js';
 import { AccessLookup } from './application/access-lookup.js';
 import { AccessRepository } from './infrastructure/access.repository.js';
 import { CodeRepository } from './infrastructure/code.repository.js';
+import { PaymentRepository } from './infrastructure/payment.repository.js';
 
 /**
  * Global so content (lessons, course and book states) and workspaces (plan usage) can ask about
@@ -13,9 +14,10 @@ import { CodeRepository } from './infrastructure/code.repository.js';
   providers: [
     AccessRepository,
     CodeRepository,
+    PaymentRepository,
     AccessLookup,
     { provide: STUDENT_USAGE, useExisting: AccessLookup },
   ],
-  exports: [AccessRepository, CodeRepository, AccessLookup, STUDENT_USAGE],
+  exports: [AccessRepository, CodeRepository, PaymentRepository, AccessLookup, STUDENT_USAGE],
 })
 export class AccessLookupModule {}

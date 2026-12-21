@@ -5,7 +5,6 @@ import {
   REDEEM_TRIES,
   REDEEM_WINDOW_MINUTES,
   type RedeemResult,
-  subscriptionAllowsWrites,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -14,7 +13,6 @@ import type { Env } from '../../../config/env.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { type RateLimit, RateLimiter } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
-import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
@@ -23,6 +21,7 @@ import { CodeVault } from '../domain/code-vault.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { CodeRepository } from '../infrastructure/code.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { StudentPlaces } from './student-places.js';
 
 const tries = (name: string): RateLimit => ({
   name,
@@ -50,7 +49,7 @@ export class RedeemService {
     private readonly products: ProductRepository,
     private readonly accounts: AccountDirectory,
     private readonly students: WorkspaceStudents,
-    private readonly subscriptions: SubscriptionsService,
+    private readonly places: StudentPlaces,
     private readonly limiter: RateLimiter,
     private readonly audit: AuditLogWriter,
     @Inject(ENV) env: Env,
@@ -134,7 +133,9 @@ export class RedeemService {
     if (!item?.live) throw refuse('CODE_NOT_OPEN');
     const endsOn = lastDayAfter(terms, today, held);
     if (endsOn === undefined) throw refuse('CODE_ADDS_NOTHING');
-    await this.checkPlan(tx, workspaceId, userId);
+    // The plan ended (D26), or is full for a new student (D25).
+    const place = await this.places.check(tx, workspaceId, userId);
+    if (place.state !== 'OK') throw refuse('TEACHER_UNAVAILABLE');
 
     await this.students.enrol(tx, workspaceId, userId);
     const grant = held
@@ -158,16 +159,6 @@ export class RedeemService {
       after: { batchId: batch.id, tail: code.tail, target, grantId: grant.id, endsOn },
     });
     return answer(endsOn, !!held);
-  }
-
-  /** Selling stops when the plan ended (D26), and for new students when it is full (D25). */
-  private async checkPlan(tx: Tx, workspaceId: string, userId: string): Promise<void> {
-    const plan = await this.subscriptions.planInForce(tx, workspaceId);
-    if (!subscriptionAllowsWrites(plan.state)) throw refuse('TEACHER_UNAVAILABLE');
-    if (await this.access.isActiveStudent(tx, userId)) return;
-    if ((await this.access.countActiveStudents(tx, workspaceId)) >= plan.limits.maxStudents) {
-      throw refuse('TEACHER_UNAVAILABLE');
-    }
   }
 
   /** Counts this try as wrong until proven otherwise; returns the higher count so far. */

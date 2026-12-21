@@ -2,6 +2,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { computed, inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import { DEFAULT_LOCALE, isLocale, type Locale, LOCALE_DIRECTION } from '@edu/shared';
+import { take } from 'rxjs';
 
 /** localStorage key; index.html reads it before the first paint. */
 export const LANG_STORAGE_KEY = 'lx.lang';
@@ -21,14 +22,31 @@ export class LanguageService {
   /** Intl locale: Arabic text with Western digits (D69). */
   readonly intlLocale = computed(() => (this.lang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'));
 
+  private wanted = this.lang();
+
   constructor() {
     this.apply(this.lang());
   }
 
+  /**
+   * Switches once the texts are here. Labels computed in code follow `lang`, so changing it before
+   * the file arrives would leave them showing raw keys. If the file cannot load, nothing changes.
+   */
   set(lang: Locale): void {
-    this.lang.set(lang);
-    this.apply(lang);
-    if (this.browser) localStorage.setItem(LANG_STORAGE_KEY, lang);
+    this.wanted = lang;
+    this.transloco
+      .load(lang)
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          // A later choice made while this one was loading wins.
+          if (this.wanted !== lang) return;
+          this.lang.set(lang);
+          this.apply(lang);
+          if (this.browser) localStorage.setItem(LANG_STORAGE_KEY, lang);
+        },
+        error: () => undefined,
+      });
   }
 
   toggle(): void {

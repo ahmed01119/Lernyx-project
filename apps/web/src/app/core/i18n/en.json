@@ -36,7 +36,9 @@
     "books": "Books",
     "students": "Students",
     "codes": "Codes",
-    "redeem": "Use a code"
+    "redeem": "Use a code",
+    "receipts": "Receipts",
+    "payments": "My payments"
   },
   "auth": {
     "login": {
@@ -731,7 +733,13 @@
         "commerce_codes_export": "Printed or downloaded a batch's codes",
         "commerce_codes_disable": "Stopped a batch's codes",
         "commerce_code_disable": "Stopped a code",
-        "commerce_code_redeem": "Used a code"
+        "commerce_code_redeem": "Used a code",
+        "commerce_transfer_account_create": "Added a transfer account",
+        "commerce_transfer_account_update": "Changed a transfer account",
+        "commerce_payment_submit": "Sent a transfer receipt",
+        "commerce_payment_cancel": "Withdrew a transfer receipt",
+        "commerce_payment_approve": "Accepted a transfer receipt",
+        "commerce_payment_reject": "Refused a transfer receipt"
       }
     }
   },
@@ -795,7 +803,7 @@
     "COURSE_EMPTY": "Add at least one lesson before publishing the course.",
     "COURSE_STATUS_CONFLICT": "The course’s state changed elsewhere. The page now shows the current state.",
     "PHOTO_INVALID": "This file is not a JPG, PNG or WebP picture.",
-    "PHOTO_TOO_LARGE": "The cropped photo is too large. Try another picture.",
+    "PHOTO_TOO_LARGE": "The picture is too large. Try another one.",
     "LESSON_LOCKED": "This lesson is for subscribers.",
     "LESSON_HAS_VIDEO": "This lesson has a video; it is finished by watching it.",
     "BOOK_NOT_FOUND": "The book does not exist or was deleted.",
@@ -821,8 +829,20 @@
     "CODE_NOT_OPEN": "What this code opens is not available now. Your code is still valid: try later or contact the teacher.",
     "CODE_ADDS_NOTHING": "You already have access that this code would not make longer. The code was not used and is still valid.",
     "TEACHER_UNAVAILABLE": "The code cannot be used now. It is still valid: contact the teacher.",
-    "STUDENT_BANNED": "You cannot use this teacher's codes. Contact them.",
-    "STUDENT_ACCOUNT_REQUIRED": "Codes are for student accounts only. Sign in with a student account."
+    "STUDENT_BANNED": "You cannot buy from this teacher. Contact them.",
+    "STUDENT_ACCOUNT_REQUIRED": "This is for student accounts only. Sign in with a student account.",
+    "TRANSFER_ACCOUNT_NOT_FOUND": "This account does not exist. Reload the page.",
+    "TRANSFER_ACCOUNTS_LIMIT": "You have the most transfer accounts allowed. Change an existing one.",
+    "TRANSFER_ACCOUNT_EXISTS": "This account is already added. If it is closed, open it from the list.",
+    "PAYMENT_NOT_FOUND": "This receipt does not exist.",
+    "PRICE_CHANGED": "The teacher has just changed the price. Check the new price above, then send the receipt again.",
+    "PAYMENT_NOT_OFFERED": "This is no longer on sale. If you already sent the money, contact the teacher.",
+    "PAYMENT_PENDING": "You already have a receipt under review for this. Wait for its answer first.",
+    "RECEIPT_REFERENCE_USED": "This operation number was used for an earlier payment. Check the number on your receipt.",
+    "PAYMENT_REVIEWED": "This receipt was answered or withdrawn a moment ago.",
+    "PAYMENT_ADDS_NOTHING": "You already have access as long as this price gives. If you already sent the money, contact the teacher.",
+    "COURSE_HAS_RECEIPTS": "This course has receipts waiting for an answer, so it cannot be deleted. Answer them first.",
+    "BOOK_HAS_RECEIPTS": "This book has receipts waiting for an answer, so it cannot be deleted. Answer them first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -849,7 +869,9 @@
     "TOO_MANY": "The number is above the maximum.",
     "PAST": "Choose a day that has not passed.",
     "STUDENT_NOT_FOUND": "No student account has this number or email.",
-    "INVALID_CODE": "A code is 12 letters and digits. Check it against your card."
+    "INVALID_CODE": "A code is 12 letters and digits. Check it against your card.",
+    "INVALID_ACCOUNT": "Enter an Egyptian mobile number, or an InstaPay address like name@instapay.",
+    "INVALID_REFERENCE": "6 to 40 letters or digits. Copy it from the receipt."
   },
   "landing": {
     "nav": {
@@ -948,6 +970,15 @@
           "1": "The QR on the card opens the page with the code already typed.",
           "2": "A new code on a course you have adds to your time; no day is lost.",
           "3": "Teachers print the cards themselves and stop a lost one."
+        }
+      },
+      "transfers": {
+        "title": "Pay from your phone, and the course opens after review",
+        "body": "Students send money straight to the teacher with InstaPay or Vodafone Cash, send a picture of the receipt from the course page, and follow the answer.",
+        "points": {
+          "1": "The money goes straight to the teacher's account, with no one in between.",
+          "2": "The teacher is warned when an operation number or a picture comes back.",
+          "3": "A refusal says why, and the student can send another receipt."
         }
       }
     },
@@ -1211,7 +1242,8 @@
       "UNTIL_DATE": "Access until {{date}}",
       "DAYS": "Access for {{days}} from purchase",
       "FOREVER": "Lifetime access",
-      "CODE_DAYS": "Access for {{days}} from the day the code is used"
+      "CODE_DAYS": "Access for {{days}} from the day the code is used",
+      "RECEIPT_DAYS": "Access for {{days}} from the day the receipt is accepted"
     },
     "dayCount": {
       "one": "1 day",
@@ -1351,6 +1383,170 @@
     "limit": {
       "NEAR_LIMIT": "You are close to your plan's student limit: {{used}} of {{limit}}. At the limit, codes stop working for new students until you move to a larger plan.",
       "AT_LIMIT": "You reached your plan's student limit: {{used}} of {{limit}}. Codes do not work for new students now; they stay valid until you move to a larger plan."
+    }
+  },
+  "payments": {
+    "pay": "Pay by transfer",
+    "renew": "Add time by transfer",
+    "yourReceipt": "Your receipt",
+    "title": "Pay by transfer",
+    "back": {
+      "COURSE": "Course page",
+      "BOOK": "Book page"
+    },
+    "step": {
+      "send": "Send {{amount}}",
+      "sendHint": "From InstaPay or your wallet, to the account you choose. The money goes straight to the teacher.",
+      "receipt": "Send the receipt",
+      "receiptHint": "A picture of the app's success screen, with the details written on it."
+    },
+    "sendTo": "The account you will send to",
+    "method": {
+      "INSTAPAY": "InstaPay",
+      "VODAFONE_CASH": "Vodafone Cash"
+    },
+    "copy": "Copy",
+    "copied": "Copied",
+    "checkName": "Before you confirm, check that the name your app shows is the account holder's.",
+    "picture": "Picture of the receipt",
+    "choosePicture": "Choose the receipt",
+    "pictureHint": "JPG, PNG or WebP",
+    "changePicture": "Change the picture",
+    "pictureNeeded": "Add a picture of the receipt.",
+    "reference": "Operation number",
+    "referenceHint": "On the receipt or in the confirmation message.",
+    "sender": "Sent from",
+    "senderHint": "The wallet number or InstaPay address you sent from.",
+    "submit": "Send the receipt for review",
+    "state": {
+      "PENDING": "Under review",
+      "APPROVED": "Accepted",
+      "REJECTED": "Refused",
+      "CANCELLED": "Withdrawn"
+    },
+    "pendingBody": "Your receipt reached the teacher. It opens for you as soon as they accept, and the answer shows here.",
+    "approvedBody": "The teacher accepted your receipt, and it is open for you.",
+    "reason": {
+      "AMOUNT_SHORT": "The amount is less than the price",
+      "UNCLEAR": "The picture is not clear",
+      "NOT_RECEIVED": "The transfer did not arrive",
+      "OTHER": "Another reason"
+    },
+    "amount": "Price",
+    "sentAt": "Sent on",
+    "seePicture": "Receipt picture",
+    "again": "Send another receipt",
+    "cancel": "Withdraw",
+    "cancelConfirm": "The teacher will not review it after that.",
+    "cancelYes": "Withdraw it",
+    "cancelNo": "Back",
+    "closed": {
+      "NOT_OFFERED": {
+        "title": "Transfers are not available",
+        "body": "The teacher does not take transfers for this now. Contact them, or use a code if you have one."
+      },
+      "UNAVAILABLE": {
+        "title": "Do not send any money now",
+        "body": "This cannot be opened for you at the moment. Contact the teacher before paying."
+      },
+      "HELD": {
+        "title": "It is already open for you",
+        "body": "You have access as long as this price gives, so there is nothing to pay."
+      },
+      "STUDENTS_ONLY": {
+        "title": "Payments are for student accounts",
+        "body": "This is not a student account. Students see the transfer accounts here and send their receipt."
+      }
+    },
+    "mine": "My payments",
+    "mineHint": "The receipts you sent, and the teacher's answer to each.",
+    "emptyTitle": "No payments yet",
+    "emptyBody": "When you pay for a course or book by transfer, you follow the receipt from here."
+  },
+  "receipts": {
+    "title": "Receipts",
+    "subtitle": "Students' transfers waiting for your review.",
+    "waitingCount": {
+      "zero": "No receipts waiting",
+      "one": "1 receipt waiting",
+      "other": "{{n}} receipts waiting"
+    },
+    "noAccount": "You have no open transfer account, so students are not offered transfers. Add your number or InstaPay address to start.",
+    "limit": {
+      "NEAR_LIMIT": "You are close to your plan's student limit: {{used}} of {{limit}}. At the limit you cannot accept new students' receipts until you move to a larger plan.",
+      "AT_LIMIT": "You reached your plan's student limit: {{used}} of {{limit}}. New students' receipts keep waiting until you move to a larger plan."
+    },
+    "view": {
+      "waiting": "Waiting",
+      "answered": "Answered"
+    },
+    "empty": {
+      "waiting": {
+        "title": "No receipts waiting",
+        "body": "Every receipt a student sends after a transfer shows here."
+      },
+      "answered": {
+        "title": "No answered receipts yet",
+        "body": "Accepted and refused receipts stay here, with who answered them."
+      }
+    },
+    "zoomIn": "Enlarge the picture",
+    "zoomOut": "Shrink the picture",
+    "openPicture": "Open the picture by itself",
+    "shouldBe": "Amount due",
+    "student": "Student",
+    "from": "Sent from",
+    "to": "To",
+    "gives": "Opens",
+    "holdsUntil": "Has access until {{date}} now; this adds to it.",
+    "holdsForever": "Has access for good now.",
+    "matches": "It looks like other receipts. Check them before accepting.",
+    "why": {
+      "REFERENCE": "Same operation number",
+      "IMAGE": "Almost the same picture"
+    },
+    "checkFirst": "First make sure the money is in your account. The platform cannot know, and a picture alone is not proof.",
+    "approve": "Money arrived, open it",
+    "reject": "Refuse",
+    "whyReject": "Why refuse it?",
+    "chooseReason": "Choose a reason.",
+    "note": "Note to the student",
+    "noteHint": "The student reads it with the reason.",
+    "rejectConfirm": "Refuse the receipt",
+    "answeredBy": {
+      "APPROVED": "Accepted by {{name}} on {{date}}",
+      "REJECTED": "Refused by {{name}} on {{date}}"
+    },
+    "withdrawn": "The student withdrew this receipt.",
+    "next": "Next receipt",
+    "refused": {
+      "STUDENT_BANNED": "You banned this student, so nothing can be opened for them.",
+      "PLAN_LIMIT_REACHED": "You reached your plan's student limit. The receipt keeps waiting until you move to a larger plan.",
+      "PAYMENT_ADDS_NOTHING": "The student already has access as long as this gives, or its last day has passed. Change their last day on the students page, or refuse the receipt.",
+      "RECEIPT_REFERENCE_USED": "You already accepted a receipt with this operation number, so it is not accepted again."
+    },
+    "accounts": {
+      "title": "Transfer accounts",
+      "subtitle": "Where your students send money. Only the workspace owner can change them.",
+      "add": "Add an account",
+      "edit": "Change the account",
+      "method": "Kind of account",
+      "number": {
+        "INSTAPAY": "InstaPay address or mobile number",
+        "VODAFONE_CASH": "Wallet number"
+      },
+      "numberHint": {
+        "INSTAPAY": "Like name@instapay. Check it letter by letter.",
+        "VODAFONE_CASH": "Like 01012345678. Check it digit by digit."
+      },
+      "holder": "Account holder's name",
+      "holderHint": "As a sender sees it, so students know it is yours.",
+      "closed": "Closed",
+      "close": "Close",
+      "open": "Open",
+      "note": "Students do not see a closed account; its earlier receipts are kept.",
+      "emptyTitle": "No accounts yet",
+      "emptyBody": "Add an InstaPay address or a Vodafone Cash number, and paying by transfer shows on every course and book with a price."
     }
   }
 }

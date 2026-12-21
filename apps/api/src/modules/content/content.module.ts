@@ -49,5 +49,7 @@ import { MediaController } from './interface/media.controller.js';
     // Local disk until Bunny Stream / S3 storage are set up (D77).
     { provide: MEDIA_STORAGE, useExisting: LocalMediaStorage },
   ],
+  // Receipts are kept in the same private storage (M2.3), outside the teacher's plan storage.
+  exports: [MEDIA_STORAGE],
 })
 export class ContentModule {}

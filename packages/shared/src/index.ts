@@ -18,5 +18,6 @@ export * from './content/book.schemas.js';
 export * from './commerce/access.schemas.js';
 export * from './commerce/codes.schemas.js';
 export * from './commerce/pricing.schemas.js';
+export * from './commerce/transfers.schemas.js';
 export * from './public-page/public-page.schemas.js';
 export * from './learning/learning.schemas.js';

@@ -25,8 +25,14 @@ export class LxAccessPipe implements PipeTransform {
   private readonly transloco = inject(TranslocoService);
   private readonly count = new LxCountPipe();
 
-  /** `from`: what days are counted from, buying it (a price) or using a code (`CODE`). */
-  transform(terms: AccessTerms | null | undefined, from: 'PRICE' | 'CODE' = 'PRICE'): string {
+  /**
+   * `from`: what days are counted from: buying it (a price), using a code (`CODE`), or the team
+   * accepting a receipt (`RECEIPT`).
+   */
+  transform(
+    terms: AccessTerms | null | undefined,
+    from: 'PRICE' | 'CODE' | 'RECEIPT' = 'PRICE',
+  ): string {
     if (!terms) return '';
     this.language.lang();
     switch (terms.kind) {
@@ -40,7 +46,7 @@ export class LxAccessPipe implements PipeTransform {
         });
       case 'DAYS':
         return this.transloco.translate(
-          `pricing.access.${from === 'CODE' ? 'CODE_DAYS' : 'DAYS'}`,
+          `pricing.access.${from === 'PRICE' ? 'DAYS' : `${from}_DAYS`}`,
           {
             days: this.count.transform(terms.days, 'pricing.dayCount'),
           },

@@ -22,7 +22,8 @@ describe('access codes', () => {
   });
 
   it('checks a typed code before looking it up', () => {
-    const message = (code: string) => redeemCodeSchema.safeParse({ code }).error?.issues[0].message;
+    const message = (code: string) =>
+      redeemCodeSchema.safeParse({ code }).error?.issues[0]?.message;
     expect(redeemCodeSchema.parse({ code: 'abcd-efgh-jkmn' })).toEqual({ code: 'ABCDEFGHJKMN' });
     expect(message(' ')).toBe('REQUIRED');
     expect(message('ABCD')).toBe('INVALID_CODE');

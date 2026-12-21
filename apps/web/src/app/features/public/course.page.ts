@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { LearnApi } from '../learn/learn.api';
+import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
@@ -52,6 +53,7 @@ import { nameIn, whatsappWith } from './public-text';
     LxDatePipe,
     Button,
     RedeemForm,
+    PayLink,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -254,6 +256,15 @@ import { nameIn, whatsappWith } from './public-text';
                 <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
               </div>
             }
+            <!-- Paying by transfer, or for more time (M2.3) -->
+            <app-pay-link
+              [slug]="c.teacher.slug"
+              kind="COURSE"
+              [targetId]="c.id"
+              [price]="c.price"
+              [transfer]="c.transfer"
+              [held]="holding()"
+            />
             @if (!holding()) {
               <!-- A code bought from the teacher (M2.2b) -->
               <div class="flex flex-col gap-3 border-t border-line pt-4">
@@ -261,7 +272,12 @@ import { nameIn, whatsappWith } from './public-text';
                   <app-redeem-form (redeemed)="redeemed($event)" />
                 } @else {
                   <!-- A link, so it also works on the server's page before the app starts. -->
-                  <a appButton variant="accent" href="/redeem" (click)="openCodeBox($event)">
+                  <a
+                    appButton
+                    [variant]="c.transfer && c.price ? 'outline' : 'accent'"
+                    href="/redeem"
+                    (click)="openCodeBox($event)"
+                  >
                     <app-icon name="ticket" [size]="16" />{{ 'redeem.have' | transloco }}
                   </a>
                 }

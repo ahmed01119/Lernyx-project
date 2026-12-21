@@ -30,4 +30,24 @@ export class WorkspaceStudents {
       ? { slug: workspace.slug, name: workspace.name }
       : undefined;
   }
+
+  /** The same by the teacher's address, with the workspace's id. */
+  async openWorkspaceBySlug(
+    tx: Tx,
+    slug: string,
+  ): Promise<{ id: string; slug: string; name: string } | undefined> {
+    const workspace = await this.repo.findBySlug(tx, slug.toLowerCase());
+    return workspace?.status === 'ACTIVE'
+      ? { id: workspace.id, slug: workspace.slug, name: workspace.name }
+      : undefined;
+  }
+
+  /** The teacher's name and address whatever the workspace's state, for a student's own records. */
+  async workspaceName(
+    tx: Tx,
+    workspaceId: string,
+  ): Promise<{ slug: string; name: string } | undefined> {
+    const workspace = await this.repo.findWorkspace(tx, workspaceId);
+    return workspace && { slug: workspace.slug, name: workspace.name };
+  }
 }

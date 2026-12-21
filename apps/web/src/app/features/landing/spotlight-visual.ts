@@ -105,6 +105,107 @@ import type { SpotlightLook } from './feature-catalogue';
         opacity: 0;
       }
     }
+    /* A receipt comes out of the slot, a line runs over it, then the stamp lands. */
+    @keyframes sv-feed {
+      0%,
+      6% {
+        transform: translateY(-96%);
+      }
+      18% {
+        transform: translateY(-62%);
+      }
+      24% {
+        transform: translateY(-62%);
+      }
+      40%,
+      94% {
+        transform: none;
+      }
+      100% {
+        transform: translateY(-96%);
+      }
+    }
+    @keyframes sv-read {
+      0%,
+      42% {
+        opacity: 0;
+        top: 6%;
+      }
+      45% {
+        opacity: 1;
+      }
+      62% {
+        opacity: 1;
+        top: 92%;
+      }
+      65%,
+      100% {
+        opacity: 0;
+        top: 92%;
+      }
+    }
+    @keyframes sv-stamp {
+      0%,
+      66% {
+        opacity: 0;
+        transform: rotate(-14deg) scale(1.9);
+      }
+      72%,
+      92% {
+        opacity: 1;
+        transform: rotate(-14deg) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: rotate(-14deg) scale(1);
+      }
+    }
+    .sv-slip {
+      animation: sv-feed 8s var(--ease-lx) infinite;
+      clip-path: polygon(
+        0 0,
+        100% 0,
+        100% 96%,
+        93% 100%,
+        86% 96%,
+        79% 100%,
+        72% 96%,
+        65% 100%,
+        58% 96%,
+        51% 100%,
+        44% 96%,
+        37% 100%,
+        30% 96%,
+        23% 100%,
+        16% 96%,
+        8% 100%,
+        0 96%
+      );
+    }
+    .sv-read {
+      animation: sv-read 8s linear infinite;
+    }
+    .sv-stamp {
+      animation: sv-stamp 8s var(--ease-lx) infinite;
+      transform: rotate(-14deg);
+    }
+    .sv-slot {
+      transition: transform 600ms var(--ease-lx);
+    }
+    :host-context(.group:hover) .sv-slot {
+      transform: translateY(-6px);
+    }
+    /* Standing still: the receipt is out and stamped. */
+    @media (prefers-reduced-motion: reduce) {
+      .sv-slip,
+      .sv-stamp {
+        animation: none !important;
+      }
+      .sv-read {
+        animation: none !important;
+        opacity: 0;
+      }
+    }
     .sv-silver {
       background: repeating-linear-gradient(115deg, #b9bcbc 0 7px, #cfd2d2 7px 14px);
       animation: sv-scratch 7s linear infinite;
@@ -323,6 +424,46 @@ import type { SpotlightLook } from './feature-catalogue';
             </span>
             <span class="block h-1.5 w-20 rounded-full bg-white/60"></span>
           </span>
+        </div>
+      }
+      @case ('slip') {
+        <!-- A transfer receipt that is read, then accepted. -->
+        <div class="sv-slot relative mx-auto w-full max-w-[340px]" dir="ltr">
+          <span
+            class="relative z-10 block h-7 rounded-full bg-[#072d1d] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
+          >
+            <span class="absolute inset-x-6 top-3 block h-1 rounded-full bg-black/60"></span>
+          </span>
+          <div class="-mt-3.5 h-[320px] overflow-hidden px-9">
+            <div class="sv-slip relative flex h-[300px] flex-col gap-5 bg-white px-6 pt-10 pb-8">
+              <span class="flex items-center gap-3">
+                <span
+                  class="flex size-10 flex-none items-center justify-center rounded-full bg-[#0d4f33] text-white"
+                >
+                  <app-icon name="wallet" [size]="18" />
+                </span>
+                <span class="flex flex-1 flex-col gap-1.5">
+                  <span class="block h-2 w-3/4 rounded-full bg-black/25"></span>
+                  <span class="block h-1.5 w-1/2 rounded-full bg-black/12"></span>
+                </span>
+              </span>
+              <span class="block h-5 w-2/5 rounded-full bg-[#111212]"></span>
+              @for (w of ['w-2/3', 'w-1/2', 'w-3/5']; track w) {
+                <span class="flex items-center justify-between gap-6">
+                  <span class="block h-1.5 w-14 rounded-full bg-black/12"></span>
+                  <span class="flex flex-1 justify-end"
+                    ><span class="block h-1.5 rounded-full bg-black/30" [class]="w"></span
+                  ></span>
+                </span>
+              }
+              <span class="sv-read absolute inset-x-3 h-0.5 rounded-full bg-[#1f8a5b]"></span>
+              <span
+                class="sv-stamp absolute end-5 bottom-9 flex size-20 items-center justify-center rounded-full border-4 border-[#1f8a5b] text-[#1f8a5b]"
+              >
+                <app-icon name="check" [size]="38" [stroke]="2.6" />
+              </span>
+            </div>
+          </div>
         </div>
       }
       @case ('shelf') {

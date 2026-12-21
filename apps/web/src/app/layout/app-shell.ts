@@ -1,14 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AdminAccess } from '../core/admin/admin-access';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
+import { LxCountPipe } from '../core/i18n/count.pipe';
 import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
 import type { Permission } from '@edu/shared';
+import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { Icon, type IconName } from '../shared/ui/icon';
 import { Logo, TopTools } from './top-tools';
 
@@ -36,6 +45,12 @@ const NAV: NavItem[] = [
   { key: 'nav.students', icon: 'users', path: 'students', permission: 'students.view' },
   { key: 'nav.codes', icon: 'ticket', path: 'codes', permission: 'commerce.code.view' },
   {
+    key: 'nav.receipts',
+    icon: 'receipt',
+    path: 'receipts',
+    permission: 'commerce.receipt.view',
+  },
+  {
     key: 'nav.publicPage',
     icon: 'globe',
     path: 'public-page',
@@ -43,6 +58,7 @@ const NAV: NavItem[] = [
   },
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
+  { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 
@@ -67,7 +83,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
 @Component({
   selector: 'app-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, TranslocoPipe, Icon, Logo, TopTools],
+  imports: [RouterOutlet, RouterLink, TranslocoPipe, LxCountPipe, Icon, Logo, TopTools],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
       <!-- The top bar keeps the Arabic arrangement in both languages (D73); only its labels change.
@@ -102,6 +118,13 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
                 <span class="max-md:sr-only">{{ item.key | transloco }}</span>
               } @else {
                 {{ item.key | transloco }}
+              }
+              @if (count(item); as n) {
+                <span
+                  class="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent max-md:absolute max-md:-top-0.5 max-md:end-0"
+                  ><span aria-hidden="true">{{ n > 99 ? '99+' : n }}</span
+                  ><span class="sr-only">{{ n | lxCount: 'receipts.waitingCount' }}</span></span
+                >
               }
             </a>
           }
@@ -178,6 +201,7 @@ export class AppShell {
   private readonly auth = inject(AuthService);
   private readonly workspace = inject(WorkspaceContext);
   private readonly admin = inject(AdminAccess);
+  private readonly receipts = inject(ReceiptsApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
 
@@ -200,7 +224,23 @@ export class AppShell {
   constructor() {
     // Asked once per account: whether to offer the admin area in the bar.
     void this.admin.load();
+    // Receipts waiting for an answer (M2.3): asked when a console opens, and again on moving
+    // between its pages, at most twice a minute.
+    effect(() => {
+      this.url();
+      const id = this.workspace.id();
+      if (!id || !this.base().startsWith('/w/') || !this.workspace.can('commerce.receipt.view')) {
+        return;
+      }
+      untracked(() => {
+        if (id !== this.countedFor.id) this.receipts.summary.set(null);
+        else if (Date.now() - this.countedFor.at < 30_000) return;
+        this.countedFor = { id, at: Date.now() };
+        void this.receipts.refreshSummary();
+      });
+    });
   }
+  private countedFor = { id: '', at: 0 };
   protected readonly user = this.auth.user;
   protected readonly initial = computed(() => this.user()?.fullName.trim().charAt(0) ?? '');
   protected readonly workspaceName = computed(() => this.workspace.access()?.workspace.name ?? '');
@@ -234,6 +274,11 @@ export class AppShell {
 
   /** The bar is always right-to-left (D73), so the indicator moves towards the left. */
   protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
+
+  /** The number beside a menu item: receipts waiting for an answer. */
+  protected count(item: NavItem): number {
+    return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
+  }
 
   protected link(item: NavItem): string {
     if (item.href) return item.href;

@@ -90,6 +90,17 @@ export const routes: Routes = [
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
       },
+      // Paying by transfer (M2.3); `kind` is `c` or `b`, as in public addresses.
+      {
+        path: 'pay/:slug/:kind/:targetId',
+        loadComponent: () =>
+          import('./features/payments/checkout.page').then((m) => m.CheckoutPage),
+      },
+      {
+        path: 'payments',
+        loadComponent: () =>
+          import('./features/payments/my-payments.page').then((m) => m.MyPaymentsPage),
+      },
       accountRoute,
     ],
   },
@@ -185,6 +196,32 @@ export const routes: Routes = [
             path: ':batchId',
             loadComponent: () =>
               import('./features/codes/code-batch.page').then((m) => m.CodeBatchPage),
+          },
+        ],
+      },
+      // Transfer receipts (M2.3). The accounts come first: `:receiptId` would otherwise claim them.
+      {
+        path: 'receipts',
+        canActivate: [permissionGuard('commerce.receipt.view')],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./features/receipts/receipts.page').then((m) => m.ReceiptsPage),
+          },
+          {
+            path: 'accounts',
+            canActivate: [permissionGuard('commerce.transfer_account.manage')],
+            loadComponent: () =>
+              import('./features/receipts/transfer-accounts.page').then(
+                (m) => m.TransferAccountsPage,
+              ),
+          },
+          {
+            path: ':receiptId',
+            loadComponent: () =>
+              import('./features/receipts/receipt.page').then((m) => m.ReceiptPage),
           },
         ],
       },

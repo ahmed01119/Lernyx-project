@@ -184,6 +184,8 @@ export interface PublicUnit {
 export interface PublicCourse extends PublicCourseCard {
   units: PublicUnit[];
   teacher: PublicTeacherSummary;
+  /** Can be paid for by transfer (M2.3): it has a price and the teacher has an open account. */
+  transfer: boolean;
   /** Published books the teacher linked to this course ("the course's book", M1.6b). */
   books: PublicBookCard[];
 }
@@ -212,4 +214,6 @@ export interface PublicBook extends PublicBookCard {
   /** Live courses the book goes with. */
   courses: { id: string; title: string }[];
   teacher: PublicTeacherSummary;
+  /** Can be paid for by transfer (M2.3). */
+  transfer: boolean;
 }

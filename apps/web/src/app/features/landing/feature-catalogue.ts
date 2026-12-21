@@ -6,7 +6,7 @@ export type FeatureAudience = 'all' | 'student' | 'teacher';
  * The look of a main feature's own section on the landing page. Each main feature gets a look
  * of its own; a new main feature adds a new look here and in the landing page.
  */
-export type SpotlightLook = 'player' | 'page' | 'roster' | 'shelf' | 'card';
+export type SpotlightLook = 'player' | 'page' | 'roster' | 'shelf' | 'card' | 'slip';
 
 /** A feature that is live on the platform and announced on the landing page (D75). */
 export interface ShippedFeature {
@@ -109,6 +109,14 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-21',
     milestone: 'M2.2',
     spotlight: 'card',
+  },
+  {
+    key: 'transfers',
+    icon: 'receipt',
+    audience: 'all',
+    shippedOn: '2026-12-21',
+    milestone: 'M2.3',
+    spotlight: 'slip',
   },
 ];
 

@@ -232,6 +232,35 @@ import type { SpotlightLook } from './feature-catalogue';
         transform: none;
       }
     }
+    /* Five stars light up one after the other, then the written ratings slide in under them. */
+    @keyframes sv-light {
+      0%,
+      6% {
+        opacity: 0;
+        transform: var(--from);
+      }
+      14%,
+      90% {
+        opacity: 1;
+        transform: none;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+    .sv-light {
+      --from: scale(0.4) rotate(-40deg);
+      transform-origin: center;
+      animation: sv-light 8s var(--ease-lx) calc(var(--n) * 260ms) infinite backwards;
+    }
+    .sv-note {
+      --from: translateY(26px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sv-light {
+        animation: none !important;
+      }
+    }
     .sv-stage {
       perspective: 1400px;
       transition: transform 600ms var(--ease-lx);
@@ -521,6 +550,49 @@ import type { SpotlightLook } from './feature-catalogue';
           </div>
         </div>
       }
+      @case ('stars') {
+        <!-- Stars light up; notes from students, and one answer, come in under them. -->
+        <div class="mx-auto flex w-full max-w-[420px] flex-col items-center gap-7 py-2">
+          <span class="flex gap-2" dir="ltr">
+            @for (n of [0, 1, 2, 3, 4]; track n) {
+              <svg viewBox="0 0 24 24" class="w-[clamp(44px,13vw,64px)]">
+                <path [attr.d]="starShape" fill="rgb(255 255 255 / 0.12)" />
+                <path
+                  [attr.d]="starShape"
+                  fill="#f4bd3f"
+                  class="sv-light [transform-box:fill-box]"
+                  [style.--n]="n"
+                />
+              </svg>
+            }
+          </span>
+          <div class="flex w-full flex-col gap-3">
+            @for (n of [0, 1, 2]; track n) {
+              <span class="sv-light sv-note block" [style.--n]="n + 6">
+                <span
+                  class="flex transition-transform duration-500 ease-lx group-hover:-translate-y-1.5 items-center gap-3 rounded-[18px] p-4"
+                  [class]="
+                    n === 1 ? 'ms-10 bg-[#f4bd3f] text-[#16233f]' : 'me-10 bg-white/10 text-white'
+                  "
+                  [style.transition-delay.ms]="n * 60"
+                >
+                  <span class="size-9 flex-none rounded-full bg-current opacity-25"></span>
+                  <span class="flex flex-1 flex-col gap-2">
+                    <span
+                      class="block h-1.5 rounded-full bg-current opacity-70"
+                      [style.width.%]="[82, 64, 90][n]"
+                    ></span>
+                    <span
+                      class="block h-1.5 rounded-full bg-current opacity-35"
+                      [style.width.%]="[56, 80, 48][n]"
+                    ></span>
+                  </span>
+                </span>
+              </span>
+            }
+          </div>
+        </div>
+      }
       @case ('leaf') {
         <!-- An open book whose page turns; a name is printed faintly across it. -->
         <div class="sv-stage relative mx-auto w-full max-w-[460px]" dir="ltr">
@@ -599,6 +671,8 @@ import type { SpotlightLook } from './feature-catalogue';
 })
 export class SpotlightVisual {
   readonly look = input.required<SpotlightLook>();
+  protected readonly starShape =
+    'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z';
   /** Widths of the lines on a page, in percent. */
   protected readonly lines = [92, 78, 88, 64, 84, 70, 90, 76, 86, 52];
   /** A pattern that reads as a QR square; it leads nowhere. */

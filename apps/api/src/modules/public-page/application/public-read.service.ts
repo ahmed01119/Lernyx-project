@@ -8,6 +8,8 @@ import {
   type PublicBookCard,
   type PublicCourse,
   type PublicCourseCard,
+  type CourseRating,
+  type PublicReviewPage,
   type PublicPrice,
   type PublicTeacher,
   type PublicTeacherSummary,
@@ -18,6 +20,7 @@ import { PublicPageRepository } from '../infrastructure/public-page.repository.j
 import { PublicReadRepository } from '../infrastructure/public-read.repository.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
+import { ReviewLookup } from '../../reviews/application/review-lookup.js';
 import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
 
 type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
@@ -37,6 +40,7 @@ export class PublicReadService {
     private readonly profiles: PublicPageRepository,
     private readonly cache: PublicPageCache,
     private readonly sales: AccessLookup,
+    private readonly reviews: ReviewLookup,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -53,11 +57,13 @@ export class PublicReadService {
         tx,
         live.map((c) => c.id),
       );
+      const ratings = await this.reviews.publicRatings(tx, workspace.id);
       const cards = live.map((c) =>
         card(
           c,
           units.filter((u) => u.courseId === c.id).length,
           lessons.filter((l) => l.courseId === c.id && released(c, l, now)),
+          ratings.get(c.id) ?? null,
         ),
       );
       const books = (await this.read.liveBooks(tx)).map((b) => this.bookCard(b));
@@ -95,15 +101,29 @@ export class PublicReadService {
         }))
         // A unit with nothing to show yet is left out, as students would find it empty.
         .filter((u) => u.lessons.length);
+      const rating = (await this.reviews.publicRatings(tx, workspace.id)).get(course.id) ?? null;
       return {
-        ...card(course, units.length, lessons),
+        ...card(course, units.length, lessons, rating),
         units,
         teacher: await this.summary(tx, workspace),
         transfer: await this.transfer(tx, workspace.id, course),
         books: (await this.read.liveBooks(tx, { courseId: course.id })).map((b) =>
           this.bookCard(b),
         ),
+        reviews: rating
+          ? await this.reviews.written(tx, course.id)
+          : { data: [], nextCursor: null },
       };
+    });
+  }
+
+  /** More of a live course's written ratings (M2.4c), past the ones on its page. */
+  async courseReviews(slug: string, courseId: string, cursor: string): Promise<PublicReviewPage> {
+    return this.cached(slug, `reviews:${courseId}:${cursor}`, async (tx, workspace, now) => {
+      const [course] = await this.read.liveCourses(tx, now, courseId);
+      if (!course) throw new AppError('COURSE_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const shown = (await this.reviews.publicRatings(tx, workspace.id)).has(course.id);
+      return shown ? this.reviews.written(tx, course.id, cursor) : { data: [], nextCursor: null };
     });
   }
 
@@ -208,7 +228,12 @@ function released(course: LiveCourse, lesson: LessonRow, now: Date): boolean {
   return isLessonReleased(course, lesson, now);
 }
 
-function card(c: LiveCourse, unitCount: number, shown: LessonRow[]): PublicCourseCard {
+function card(
+  c: LiveCourse,
+  unitCount: number,
+  shown: LessonRow[],
+  rating: CourseRating | null,
+): PublicCourseCard {
   return {
     id: c.id,
     title: c.title,
@@ -221,6 +246,7 @@ function card(c: LiveCourse, unitCount: number, shown: LessonRow[]): PublicCours
     freeLessonCount: shown.filter((l) => l.isFreePreview).length,
     publishedAt: c.publishAt!.toISOString(),
     price: publicPrice(c),
+    rating,
   };
 }
 

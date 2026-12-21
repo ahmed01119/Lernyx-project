@@ -17,6 +17,7 @@ import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
 import type { Permission } from '@edu/shared';
+import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { Icon, type IconName } from '../shared/ui/icon';
 import { Logo, TopTools } from './top-tools';
@@ -50,6 +51,7 @@ const NAV: NavItem[] = [
     path: 'receipts',
     permission: 'commerce.receipt.view',
   },
+  { key: 'nav.reviews', icon: 'star', path: 'reviews', permission: 'reviews.reply' },
   {
     key: 'nav.publicPage',
     icon: 'globe',
@@ -69,6 +71,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
+  { key: 'nav.adminReviews', icon: 'star', path: 'reviews' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
@@ -92,9 +95,15 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
       <header dir="rtl" class="flex flex-wrap items-center justify-between gap-4">
         <app-logo class="min-w-[150px]" [height]="24" />
 
+        <!-- A long menu needs a wide screen to stand beside the name; until then it has its own row. -->
         <nav
           [attr.aria-label]="'nav.sections' | transloco"
-          class="relative order-last grid w-full rounded-full bg-card p-1 shadow-card md:order-none md:w-auto md:min-w-[320px]"
+          class="relative order-last grid w-full rounded-full bg-card p-1 shadow-card"
+          [class]="
+            compact()
+              ? 'min-[1360px]:order-none min-[1360px]:w-auto'
+              : 'md:order-none md:w-auto md:min-w-[320px]'
+          "
           [style.grid-template-columns]="'repeat(' + items().length + ', minmax(0, 1fr))'"
         >
           <span
@@ -108,9 +117,10 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
               [routerLink]="link(item)"
               [attr.aria-current]="i === activeIndex() ? 'page' : null"
               [attr.title]="compact() ? (item.key | transloco) : null"
-              class="relative flex items-center justify-center gap-2 rounded-full px-4 max-md:px-1 text-caption whitespace-nowrap no-underline transition-colors duration-150"
+              class="relative flex items-center justify-center gap-2 rounded-full max-md:px-1 text-caption whitespace-nowrap no-underline transition-colors duration-150"
               [class]="
                 (stacked() ? 'h-9 max-md:h-12 ' : 'h-9 ') +
+                (compact() ? 'px-2 ' : 'px-4 ') +
                 (i === activeIndex() ? 'font-semibold text-on-ink' : 'text-muted hover:text-fg')
               "
             >
@@ -133,7 +143,11 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
                 <span
                   class="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent max-md:absolute max-md:-top-0.5 max-md:end-0"
                   ><span aria-hidden="true">{{ n > 99 ? '99+' : n }}</span
-                  ><span class="sr-only">{{ n | lxCount: 'receipts.waitingCount' }}</span></span
+                  ><span class="sr-only">{{
+                    n
+                      | lxCount
+                        : (inAdmin() ? 'admin.reviews.waitingCount' : 'receipts.waitingCount')
+                  }}</span></span
                 >
               }
             </a>
@@ -144,13 +158,13 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
           <app-top-tools class="md:hidden" />
           @if (user(); as u) {
             <span class="hidden flex-col items-end leading-tight sm:flex">
-              <bdi class="max-w-[180px] truncate text-caption font-medium" [title]="u.fullName">{{
+              <bdi class="max-w-[150px] truncate text-caption font-medium" [title]="u.fullName">{{
                 u.fullName
               }}</bdi>
               @if (inAdmin()) {
                 <span class="text-tag text-muted">{{ 'admin.areaName' | transloco }}</span>
               } @else if (workspaceName()) {
-                <bdi class="max-w-[180px] truncate text-tag text-muted">{{ workspaceName() }}</bdi>
+                <bdi class="max-w-[150px] truncate text-tag text-muted">{{ workspaceName() }}</bdi>
               }
             </span>
             <span
@@ -212,6 +226,7 @@ export class AppShell {
   private readonly workspace = inject(WorkspaceContext);
   private readonly admin = inject(AdminAccess);
   private readonly receipts = inject(ReceiptsApi);
+  private readonly reviews = inject(ReviewsApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
 
@@ -235,6 +250,10 @@ export class AppShell {
   constructor() {
     // Asked once per account: whether to offer the admin area in the bar.
     void this.admin.load();
+    // Reported ratings waiting for the Super Admin (M2.4c).
+    effect(() => {
+      if (this.inAdmin()) untracked(() => void this.reviews.refreshReports());
+    });
     // Receipts waiting for an answer (M2.3): asked when a console opens, and again on moving
     // between its pages, at most twice a minute.
     effect(() => {
@@ -286,8 +305,9 @@ export class AppShell {
   /** The bar is always right-to-left (D73), so the indicator moves towards the left. */
   protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
 
-  /** The number beside a menu item: receipts waiting for an answer. */
+  /** The number beside a menu item: what waits for an answer there. */
   protected count(item: NavItem): number {
+    if (this.inAdmin()) return item.path === 'reviews' ? this.reviews.openReports() : 0;
     return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
   }
 

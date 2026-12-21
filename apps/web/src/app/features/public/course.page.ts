@@ -20,6 +20,9 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { Stars } from '../../shared/ui/stars';
+import { CourseReviews } from '../reviews/course-reviews';
+import { RateCourse } from '../reviews/rate-course';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { LearnApi } from '../learn/learn.api';
@@ -54,6 +57,9 @@ import { nameIn, whatsappWith } from './public-text';
     Button,
     RedeemForm,
     PayLink,
+    Stars,
+    CourseReviews,
+    RateCourse,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -118,6 +124,13 @@ import { nameIn, whatsappWith } from './public-text';
                   }}</span>
                 }
               </p>
+              @if (c.rating; as rating) {
+                <span class="num flex items-center gap-2 text-caption">
+                  <app-stars [value]="rating.average" />
+                  <strong class="font-semibold">{{ rating.average }}</strong>
+                  <span class="text-muted">{{ rating.count | lxCount: 'reviews.count' }}</span>
+                </span>
+              }
               @if (c.description) {
                 <p class="m-0 max-w-3xl text-body whitespace-pre-line">
                   <bdi>{{ c.description }}</bdi>
@@ -190,6 +203,23 @@ import { nameIn, whatsappWith } from './public-text';
                 }
               </ol>
             </section>
+
+            <!-- Ratings (M2.4c): the student's own, then everyone's once there are enough. -->
+            @if (signedIn()) {
+              <app-rate-course
+                [slug]="c.teacher.slug"
+                [courseId]="c.id"
+                (changed)="refresh(c.teacher.slug, c.id)"
+              />
+            }
+            @if (c.rating; as rating) {
+              <app-course-reviews
+                [slug]="c.teacher.slug"
+                [courseId]="c.id"
+                [rating]="rating"
+                [first]="c.reviews"
+              />
+            }
           </div>
 
           <!-- Teacher and how to join -->
@@ -355,6 +385,8 @@ export class PublicCoursePage {
   protected readonly firstLessonId = computed(
     () => this.course()?.units[0]?.lessons[0]?.id ?? null,
   );
+  /** In the browser only: the server renders for everyone. */
+  protected readonly signedIn = computed(() => this.auth.status() === 'authenticated');
   /** The code box is open. */
   protected readonly redeeming = signal(false);
   protected readonly loading = signal(true);
@@ -398,6 +430,16 @@ export class PublicCoursePage {
     } catch {
       // Not knowing only means the page shows the course as for anyone.
       this.holding.set(null);
+    }
+  }
+
+  /** The average may have changed: read again without the loading state. */
+  protected async refresh(slug: string, id: string): Promise<void> {
+    try {
+      const c = await this.api.course(slug, id);
+      if (id === this.courseId()) this.course.set(c);
+    } catch {
+      // The page keeps what it shows.
     }
   }
 

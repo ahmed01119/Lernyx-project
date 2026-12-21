@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { normalizeEgyptianMobile } from '../auth/identifier.js';
 import type { PublicPrice } from '../commerce/pricing.schemas.js';
+import type { CourseRating, PublicReviewPage } from '../reviews/review.schemas.js';
 
 // A teacher's public page (M1.4): what the teacher writes about themselves and how students reach
 // them. Shown at /t/:slug to anyone, without signing in.
@@ -146,6 +147,8 @@ export interface PublicCourseCard {
   publishedAt: string;
   /** Null when the course is not for sale (M2.1). */
   price: PublicPrice | null;
+  /** Null until enough students rated it (M2.4c). */
+  rating: CourseRating | null;
 }
 
 export interface PublicTeacherSummary {
@@ -188,6 +191,8 @@ export interface PublicCourse extends PublicCourseCard {
   transfer: boolean;
   /** Published books the teacher linked to this course ("the course's book", M1.6b). */
   books: PublicBookCard[];
+  /** The latest written ratings; empty while `rating` is null (M2.4c). */
+  reviews: PublicReviewPage;
 }
 
 // ---- Books on the public pages (M1.6b) ----

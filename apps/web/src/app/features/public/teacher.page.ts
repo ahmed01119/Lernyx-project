@@ -17,6 +17,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { Stars } from '../../shared/ui/stars';
 import { BookCover } from '../books/book-cover';
 import { LxMoneyPipe } from '../commerce/price-text';
 import { PageMeta } from './page-meta';
@@ -43,6 +44,7 @@ import { nameIn, whatsappWith } from './public-text';
     PublicFrame,
     BookCover,
     LxMoneyPipe,
+    Stars,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -191,6 +193,13 @@ import { nameIn, whatsappWith } from './public-text';
                     <span class="text-caption text-muted"
                       >{{ name(c.grade) }} · {{ name(c.subject) }}</span
                     >
+                    @if (c.rating; as rating) {
+                      <span class="num flex items-center gap-1.5 text-caption">
+                        <app-stars [value]="rating.average" [size]="14" />
+                        <strong class="font-semibold">{{ rating.average }}</strong>
+                        <span class="text-muted">({{ rating.count }})</span>
+                      </span>
+                    }
                     <span class="mt-auto flex flex-wrap items-baseline justify-between gap-2">
                       <span class="num text-caption text-muted">
                         {{ c.unitCount | lxCount: 'courses.unitCount' }} ·

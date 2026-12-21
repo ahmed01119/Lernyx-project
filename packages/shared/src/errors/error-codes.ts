@@ -131,6 +131,12 @@ export const ERROR_CODES = [
   'PAYMENT_ADDS_NOTHING',
   'COURSE_HAS_RECEIPTS',
   'BOOK_HAS_RECEIPTS',
+  // Course ratings (M2.4c)
+  'REVIEW_NOT_FOUND',
+  // Not a student of the course, or not enough lessons finished yet.
+  'REVIEW_NOT_ALLOWED',
+  'REVIEW_HIDDEN',
+  'REVIEW_REPORTED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -38,6 +38,7 @@
   --color-accent-text: var(--lx-accent-text);
   --color-accent-soft: var(--lx-accent-soft);
   --color-accent-deep: var(--lx-accent-deep);
+  --color-star: var(--lx-star);
   --color-positive: var(--lx-positive);
   --color-positive-soft: var(--lx-positive-soft);
 
@@ -86,6 +87,8 @@
   --lx-accent-soft: rgba(229, 56, 59, 0.1);
   /* Shade of the accent for the folded part of the logo's x. */
   --lx-accent-deep: #a3161c;
+  /* Rating stars. */
+  --lx-star: #e39a0b;
   --lx-positive: #14a05a;
   --lx-positive-soft: rgba(20, 160, 90, 0.1);
   --lx-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
@@ -111,6 +114,7 @@
   --lx-accent-text: #ff5a5f;
   --lx-accent-soft: rgba(255, 90, 95, 0.14);
   --lx-accent-deep: #b8262c;
+  --lx-star: #f4bd3f;
   --lx-positive: #3dd68c;
   --lx-positive-soft: rgba(61, 214, 140, 0.14);
   --lx-shadow: none;

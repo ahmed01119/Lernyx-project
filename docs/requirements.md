@@ -104,7 +104,9 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
 | D81 | M2 sales plan | M2 is built in four steps, each with its screens: **M2.1** prices, access terms and access grants (manual grants, lessons open for holders, students list, plan student limit); **M2.2** access codes; **M2.3** manual-transfer receipts; **M2.4** the student's "my courses and books" page, the book reader with a PDF watermark, ratings (D80) and an optional one-stream-at-a-time setting (SEC1). Every way of paying ends in one access grant (D38). Access terms per course or book: until a day, a number of days from buying, or always; new prices default to the end of the current academic year. Uploading a receipt needs a signed-in student. The monthly student subscription (D32) is deferred until after M2. Refunds are handled by the teacher by hand (revoke access); coupons, instalments and online payment come in M8 | 2026-12-19 |
 | D82 | Paying by transfer (M2.3) | (1) Only the workspace owner adds, edits or closes transfer accounts. (2) The operation number is required with every receipt. (3) Receipt pictures are private, opened by short-lived links, not counted in the teacher's storage, pictures only, up to 5 MB. (4) `sharp` reads and re-encodes the pictures. (5) One table, `payment_requests`, holds transfer payments now; the `orders` and `payments` tables of section 8 arrive with online payment in M8. Not included: notifications (M4), refunds (by hand), paying the platform's own subscription | 2026-12-21 |
-| D83 | The book reader (M2.4b) | (1) One watermark switch for videos and books, off by default. (2) Books cannot be downloaded, for every book. (3) The free sample opens in the same reader, without signing in and without a mark. (4) New libraries: `pdfjs-dist` (web, loaded only when a book opens) and `fontkit` (API, lays out the name). (5) A book is cut into pages in private storage at upload; the cut copy is not counted in the teacher's storage. |
+| D83 | The book reader (M2.4b) | (1) One watermark switch for videos and books, off by default. (2) Books cannot be downloaded, for every book. (3) The free sample opens in the same reader, without signing in and without a mark. (4) New libraries: `pdfjs-dist` (web, loaded only when a book opens) and `fontkit` (API, lays out the name). (5) A book is cut into pages in private storage at upload; the cut copy is not counted in the teacher's storage. | 2026-12-21 |
+| D84 | A teacher's own platform (white label) | The same deployment and database, shown under the teacher's name, logo and colour when opened from the teacher's address; no copy per teacher. Students there see only that teacher's courses, books and payments, and codes are sent in the teacher platform's name. The teacher asks for it in the console (name, address, logo, colour, preview) and the Super Admin accepts or refuses with a reason. (1) The address is a subdomain of the Lernyx domain; a custom domain (F6 in 17.2) comes later. (2) One student account behind all of them: an existing Lernyx account signs in with the same details. (3) A small "Powered by Lernyx" line; hiding it is a higher paid option. (4) Highest plan only, and every request is approved by hand. (5) When the teacher's subscription ends, the address redirects to the teacher's normal page; no student loses access. (6) Colours come from a ready set tested in light and dark. | 2026-12-21 |
+| D85 | Ratings and one video at a time (M2.4c) | (1) A student's name is shown as the first name and the first letter of the next. (2) Courses only; books are not rated. (3) Students given access by hand may rate. (4) A rating stays, and can be edited, after access ends. (5) The teacher replies, and may give the permission to an assistant. (6) One video at a time (SEC1) is a workspace setting, off by default. | 2026-12-21 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1211,6 +1213,16 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The web keeps about 10 pages drawn and the bytes of 30, so long books stay light on phones. pdf.js files are served from `/pdfjs` (copied from the package by `angular.json`).
 - Not included: search inside a book, highlights and notes, offline reading, reading statistics for the teacher.
 
+### 10.24 Implementation Notes (M2.4c: ratings, one video at a time)
+
+- **Who may rate:** a student who holds or held the course and finished 3 of its lessons (all of them in a shorter course). The team never rates. One rating per course (`course_reviews`), 1 to 5 stars and an optional comment of 500 characters.
+- **Shown to anyone** from the 5th visible rating (`RATING_MIN_SHOWN`): average, spread and comments on the course page, average on the teacher's page. Hidden ratings are not counted, so an average can disappear again.
+- API: `GET/PUT/DELETE /learn/t/:slug/courses/:id/review` (own), `GET /public/teachers/:slug/courses/:id/reviews` (more comments), `/workspace/reviews` (list, summary, reply, report; permission `reviews.reply`), `/admin/reviews` (reports, decide).
+- **Teacher** (`/w/:slug/reviews`): sees the short name only, like everyone, so students can write freely. One editable reply each; cannot delete; reports with a reason.
+- **Super Admin** (`/admin/reviews`): sees the full name, hides with a reason (shown to the student and the teacher) or keeps it; may change the decision later. A hidden rating cannot be edited or deleted by its student. A dismissed report can be made again only after the comment changes. Replies, reports and decisions are in the audit log.
+- **One video at a time:** when the setting is on, a player's report (every 15 seconds) learns that a newer watch session of the same account plays a video of the same teacher, and stops with "continue here", which makes this device the newest. Previews by the team do not count. It is a deterrent: the check is made by the player's own reports.
+- Not included: a screen to give `reviews.reply` to an assistant (staff screens, M4), ratings of books or teachers.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1462,7 +1474,7 @@ Scalability: see 11.5 and 11.8.
 - External penetration test before public launch (SEC3).
 
 ### 14.5 Questions
-- **SEC1** Allow only **one video playing at a time** per student account (stops 4 friends sharing one account on 4 registered devices simultaneously).
+- **SEC1** Allow only **one video playing at a time** per student account (stops 4 friends sharing one account on 4 registered devices simultaneously). Built in M2.4c as a workspace setting, off by default (D85, 10.24).
 - **SEC2** Retention periods: raw watch events 12 months (aggregates kept); audit & security logs 3 years; deleted accounts anonymized after 30 days; financial records 5 years (to be confirmed legally).
 - **SEC3** External penetration test before public launch (paid service).
 
@@ -1588,7 +1600,8 @@ work it reuses.
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
-| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); M2.4c: ratings (D80), one stream at a time (SEC1) | In progress |
+| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); ratings (D80), one video at a time (SEC1) (M2.4c, see 10.24) | Done 2026-12-21 |
+| M2.5 | A teacher's own platform (D84): request, review and preview (M2.5a); the address itself: look, sign-in, only that teacher's content (M2.5b); custom domain later. Needs pending item 1 (domain) before going live | Planned, after M2.4c |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

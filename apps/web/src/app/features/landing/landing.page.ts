@@ -87,6 +87,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-[#4b4a44]',
     chip: 'bg-black/10',
   },
+  // Deep blue night, the same in both themes: the stars light up on it.
+  stars: {
+    section: 'bg-[#16233f] text-white',
+    card: '',
+    icon: 'bg-[#f4bd3f] text-[#16233f]',
+    muted: 'text-white/80',
+    chip: 'bg-white/12',
+  },
   // The green of an accepted transfer, the same in both themes.
   slip: {
     section: 'bg-[#0d4f33] text-white',
@@ -261,7 +269,7 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
                 <a
                   appButton
                   class="mt-2"
-                  [variant]="f.spotlight === 'player' ? 'accent' : 'ink'"
+                  [variant]="f.spotlight === 'player' || f.spotlight === 'stars' ? 'accent' : 'ink'"
                   routerLink="/auth/register"
                   [queryParams]="f.audience === 'teacher' ? { type: 'teacher' } : null"
                 >

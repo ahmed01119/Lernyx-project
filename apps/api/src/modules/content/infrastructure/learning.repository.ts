@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { STREAM_IDLE_SECONDS, type VideoSettings } from '@edu/shared';
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
@@ -29,7 +30,7 @@ export class LearningRepository {
           isNull(workspaces.deletedAt),
         ),
       );
-    return row && withWatermark(row);
+    return row && withSettings(row);
   }
 
   async activeWorkspaceById(tx: Tx, id: string): Promise<WatchWorkspace | undefined> {
@@ -39,15 +40,15 @@ export class LearningRepository {
       .where(
         and(eq(workspaces.id, id), eq(workspaces.status, 'ACTIVE'), isNull(workspaces.deletedAt)),
       );
-    return row && withWatermark(row);
+    return row && withSettings(row);
   }
 
   /** The workspace's video settings live in its settings document. */
-  async setWatermark(tx: Tx, workspaceId: string, on: boolean): Promise<void> {
+  async setVideoSettings(tx: Tx, workspaceId: string, values: VideoSettings): Promise<void> {
     await tx
       .update(workspaces)
       .set({
-        settings: sql`jsonb_set(${workspaces.settings}, '{watermark}', to_jsonb(${on}::boolean))`,
+        settings: sql`${workspaces.settings} || ${JSON.stringify(values)}::jsonb`,
       })
       .where(eq(workspaces.id, workspaceId));
   }
@@ -219,6 +220,31 @@ export class LearningRepository {
     return saved;
   }
 
+  /**
+   * Whether the same student opened another video after this one, with the same teacher, and is
+   * still playing it (SEC1). The team's previews do not count.
+   */
+  async playsElsewhere(tx: Tx, session: WatchSessionRow): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: watchSessions.id })
+      .from(watchSessions)
+      .where(
+        and(
+          eq(watchSessions.userId, session.userId),
+          eq(watchSessions.workspaceId, session.workspaceId),
+          eq(watchSessions.isStaff, false),
+          // Ids grow with time; `started_at` read here has lost its microseconds.
+          gt(watchSessions.id, session.id),
+          gt(
+            watchSessions.lastSeenAt,
+            sql`now() - make_interval(secs => ${sql.raw(String(STREAM_IDLE_SECONDS))})`,
+          ),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   /** The caller's own session, locked for the report. */
   async lockSession(tx: Tx, id: string, userId: string): Promise<WatchSessionRow | undefined> {
     const [row] = await tx
@@ -246,6 +272,8 @@ export interface WatchWorkspace {
   slug: string;
   /** The video watermark is on (D10); off unless the teacher turns it on. */
   watermark: boolean;
+  /** One video at a time for each student (SEC1); off unless turned on. */
+  singleStream: boolean;
 }
 
 const WORKSPACE_FIELDS = {
@@ -255,7 +283,13 @@ const WORKSPACE_FIELDS = {
   settings: workspaces.settings,
 };
 
-function withWatermark(row: { id: string; name: string; slug: string; settings: unknown }) {
-  const settings = (row.settings ?? {}) as { watermark?: unknown };
-  return { id: row.id, name: row.name, slug: row.slug, watermark: settings.watermark === true };
+function withSettings(row: { id: string; name: string; slug: string; settings: unknown }) {
+  const settings = (row.settings ?? {}) as { watermark?: unknown; singleStream?: unknown };
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    watermark: settings.watermark === true,
+    singleStream: settings.singleStream === true,
+  };
 }

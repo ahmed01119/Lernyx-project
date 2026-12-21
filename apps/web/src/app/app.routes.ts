@@ -240,6 +240,12 @@ export const routes: Routes = [
           },
         ],
       },
+      // Course ratings (M2.4c).
+      {
+        path: 'reviews',
+        canActivate: [permissionGuard('reviews.reply')],
+        loadComponent: () => import('./features/reviews/reviews.page').then((m) => m.ReviewsPage),
+      },
       {
         path: 'public-page',
         canActivate: [permissionGuard('workspace.public_page.edit')],
@@ -302,6 +308,11 @@ export const routes: Routes = [
         path: 'taxonomy',
         loadComponent: () =>
           import('./features/admin/admin-taxonomy.page').then((m) => m.AdminTaxonomyPage),
+      },
+      {
+        path: 'reviews',
+        loadComponent: () =>
+          import('./features/admin/admin-reviews.page').then((m) => m.AdminReviewsPage),
       },
       {
         path: 'audit',

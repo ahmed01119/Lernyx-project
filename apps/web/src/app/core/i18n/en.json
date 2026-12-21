@@ -39,7 +39,9 @@
     "redeem": "Use a code",
     "receipts": "Receipts",
     "payments": "My payments",
-    "library": "My courses"
+    "library": "My courses",
+    "reviews": "Ratings",
+    "adminReviews": "Reports"
   },
   "auth": {
     "login": {
@@ -655,7 +657,8 @@
         "content": "Content",
         "user": "Accounts",
         "auth": "Sign-in and devices",
-        "admin": "Admin sign-in"
+        "admin": "Admin sign-in",
+        "review": "Ratings"
       },
       "inWorkspace": "In workspace",
       "workspace": "workspace",
@@ -744,7 +747,35 @@
         "commerce_payment_submit": "Sent a transfer receipt",
         "commerce_payment_cancel": "Withdrew a transfer receipt",
         "commerce_payment_approve": "Accepted a transfer receipt",
-        "commerce_payment_reject": "Refused a transfer receipt"
+        "commerce_payment_reject": "Refused a transfer receipt",
+        "review_reply": "Replied to a rating",
+        "review_report": "Reported a rating",
+        "review_hide": "Hid a rating",
+        "review_keep": "Kept a reported rating"
+      }
+    },
+    "reviews": {
+      "title": "Reported ratings",
+      "subtitle": "Ratings reported by teachers. Hide abusive ones only, not negative ones.",
+      "view": {
+        "open": "Waiting",
+        "answered": "Reviewed"
+      },
+      "reported": "Reported for:",
+      "hidden": "Hidden. Reason:",
+      "hide": "Hide rating",
+      "keep": "Keep it visible",
+      "restore": "Show it again",
+      "why": "Reason for hiding",
+      "whyHint": "The student and the teacher see it.",
+      "whyNeeded": "Write the reason for hiding.",
+      "empty": {
+        "open": "No reports waiting",
+        "answered": "No earlier reports"
+      },
+      "waitingCount": {
+        "one": "1 report waiting",
+        "other": "{{n}} reports waiting"
       }
     }
   },
@@ -849,7 +880,11 @@
     "COURSE_HAS_RECEIPTS": "This course has receipts waiting for an answer, so it cannot be deleted. Answer them first.",
     "BOOK_HAS_RECEIPTS": "This book has receipts waiting for an answer, so it cannot be deleted. Answer them first.",
     "BOOK_LOCKED": "This book is for subscribers.",
-    "BOOK_FILE_CHANGED": "The teacher uploaded a new version of the book. Refresh the page."
+    "BOOK_FILE_CHANGED": "The teacher uploaded a new version of the book. Refresh the page.",
+    "REVIEW_NOT_FOUND": "This rating no longer exists.",
+    "REVIEW_NOT_ALLOWED": "You can rate after joining the course and finishing part of it.",
+    "REVIEW_HIDDEN": "The platform hid this rating, so it cannot be changed.",
+    "REVIEW_REPORTED": "This rating was already reported."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1000,6 +1035,19 @@
           "2": "It remembers the last page you reached, on all your devices.",
           "3": "Teachers can print the student's name on every page, to know who leaked it."
         }
+      },
+      "ratings": {
+        "title": "Ratings from students who really watched",
+        "body": "Students rate a course after joining it and finishing part of its lessons, so those who come next know what to expect.",
+        "points": {
+          "1": "No rating without joining and watching.",
+          "2": "Teachers reply to any rating, and cannot delete it.",
+          "3": "The average shows from 5 ratings, so it means something."
+        }
+      },
+      "singleStream": {
+        "title": "One video per account",
+        "body": "Teachers can allow only one video at a time for each student, so accounts are shared less between friends."
       }
     },
     "steps": {
@@ -1149,7 +1197,10 @@
     "locked": "This lesson is for subscribers",
     "lockedBody": "Free lessons can be watched now. Ask the teacher how to join the course.",
     "missing": "Lesson not found",
-    "missingBody": "The lesson may have been removed or is not shown yet."
+    "missingBody": "The lesson may have been removed or is not shown yet.",
+    "takenOver": "Another video is playing with your account on a second device",
+    "takenOverHint": "Your teacher allows one video at a time. If this is not you, change your password.",
+    "continueHere": "Continue here"
   },
   "settings": {
     "title": "Workspace settings",
@@ -1158,11 +1209,13 @@
     "readOnly": "You can see the settings; the workspace owner changes them.",
     "video": {
       "title": "Content protection",
-      "intro": "Helps you find out who leaked a recording of your lessons or a page of your books.",
+      "intro": "Helps protect your lessons and books from leaks and shared accounts.",
       "watermark": "Show the student's name and number on videos and book pages",
       "watermarkHint": "The student's name and the last 4 digits of their number show faintly: moving over the video every 20 seconds, and printed on every book page they read. Your team sees it in previews too.",
       "previewOn": "What a student sees (the number is an example).",
-      "previewOff": "The mark is off: nothing shows on videos or books."
+      "previewOff": "The mark is off: nothing shows on videos or books.",
+      "singleStream": "Allow each student one video at a time",
+      "singleStreamHint": "If a video starts with the same account on another device, the first one stops within seconds. It makes sharing an account harder."
     }
   },
   "books": {
@@ -1611,5 +1664,77 @@
     "locked": "This book is for subscribers",
     "lockedBody": "Your access may have ended. The book's page shows how to subscribe or renew.",
     "changed": "The teacher uploaded a new version of the book; it is the one you see now."
+  },
+  "reviews": {
+    "title": "Ratings",
+    "subtitle": "What students wrote about your courses. You can reply or report; a rating cannot be deleted.",
+    "outOf5": "{{n}} out of 5",
+    "yourStars": "Your stars",
+    "word": {
+      "1": "Poor",
+      "2": "Fair",
+      "3": "Good",
+      "4": "Very good",
+      "5": "Excellent"
+    },
+    "rate": "Rate the course",
+    "yours": "Your rating",
+    "comment": "Your comment",
+    "commentPlaceholder": "What helped you in this course? What is missing?",
+    "nameHint": "Only your first name and the next initial are shown.",
+    "send": "Send rating",
+    "pickStars": "Choose the stars first.",
+    "edit": "Edit",
+    "remove": "Delete rating",
+    "removeConfirm": "Delete your rating?",
+    "lessonsLeft": {
+      "one": "Finish one more lesson to rate the course.",
+      "other": "Finish {{n}} more lessons to rate the course."
+    },
+    "hiddenYours": "The platform hid your rating. Reason:",
+    "hiddenTeam": "Hidden by the platform and left out of the average. Reason:",
+    "teacherReply": "Teacher's reply",
+    "yourReply": "Your reply",
+    "reply": "Reply",
+    "editReply": "Edit reply",
+    "removeReply": "Delete reply",
+    "replyHint": "Your reply shows under the rating on the course page.",
+    "count": {
+      "one": "1 rating",
+      "other": "{{n}} ratings"
+    },
+    "starCount": {
+      "one": "1 star",
+      "other": "{{n}} stars"
+    },
+    "more": "Show more",
+    "noComment": "Stars without a comment.",
+    "byCourse": "Course",
+    "byStars": "Stars",
+    "all": "All",
+    "noMatch": "No ratings match",
+    "emptyTitle": "No ratings yet",
+    "emptyBody": "Students can rate a course after finishing 3 of its lessons. The average shows on the course page from 5 ratings.",
+    "notShownYet": {
+      "one": "One course's rating is not shown to students yet: it appears from 5 ratings.",
+      "other": "{{n}} courses' ratings are not shown to students yet: they appear from 5 ratings."
+    },
+    "report": "Report",
+    "reportWhy": "What is wrong with this rating?",
+    "reason": {
+      "ABUSE": "Insults or bad language",
+      "PRIVATE_INFO": "Personal information",
+      "UNRELATED": "Advertising or unrelated to the course",
+      "OTHER": "Another reason"
+    },
+    "reportNote": "Details",
+    "reportHint": "The platform reviews it. The rating stays visible until then, and is not hidden just for being negative.",
+    "sendReport": "Send report",
+    "noteNeeded": "Write the reason in the details.",
+    "reportState": {
+      "OPEN": "You reported it; the platform is reviewing it.",
+      "DISMISSED": "The platform reviewed it and kept it.",
+      "UPHELD": "Hidden by the platform."
+    }
   }
 }

@@ -60,6 +60,22 @@ export class AccessRepository {
     return row;
   }
 
+  /** Whether the student was ever given the course or book and it was not taken back. */
+  async everHeld(tx: Tx, studentUserId: string, target: AccessTarget): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: accessGrants.id })
+      .from(accessGrants)
+      .where(
+        and(
+          eq(accessGrants.studentUserId, studentUserId),
+          this.of(target),
+          isNull(accessGrants.revokedAt),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   /**
    * What a student was given by every teacher and not taken back, newest first. Read in the
    * student's own scope, outside any workspace.

@@ -474,12 +474,16 @@ describe('watching', () => {
     expect((await play()).watermark).toBeNull();
     expect(
       (await http.get(`${api}/video-settings`).set(c.teacher.headers).expect(200)).body.data,
-    ).toEqual({ watermark: false });
-    await http.put(`${api}/video-settings`).set(me).send({ watermark: true }).expect(400);
+    ).toEqual({ watermark: false, singleStream: false });
+    await http
+      .put(`${api}/video-settings`)
+      .set(me)
+      .send({ watermark: true, singleStream: false })
+      .expect(400);
     await http
       .put(`${api}/video-settings`)
       .set(c.teacher.headers)
-      .send({ watermark: true })
+      .send({ watermark: true, singleStream: false })
       .expect(200);
     const ticket = await play();
     expect(ticket.watermark).toMatch(/^User \d+ · use\*\*\*@example\.com$/);
@@ -526,5 +530,56 @@ describe('watching', () => {
     expect(
       (await http.get('/api/v1/learn/continue').set(as(other.token)).expect(200)).body.data,
     ).toEqual([]);
+  });
+
+  it('plays one video at a time when the teacher asks for it', async () => {
+    const c = await liveCourse();
+    const student = await signUp('STUDENT');
+    const play = async (token: string) =>
+      (
+        await http
+          .post(`${learn(c.slug)}/media/${c.speedVideo}/play`)
+          .set(as(token))
+          .expect(200)
+      ).body.data as PlayTicket;
+    const beat = async (ticket: PlayTicket, token: string) =>
+      (
+        (
+          await http
+            .post(`${learn(c.slug)}/sessions/${ticket.sessionId}/heartbeat`)
+            .set(as(token))
+            .send({ positionSeconds: 5, ranges: [[0, 5]] })
+            .expect(200)
+        ).body.data as HeartbeatResult
+      ).takenOver;
+
+    // Off: two at once are fine.
+    const first = await play(student.token);
+    const second = await play(student.token);
+    expect(await beat(first, student.token)).toBe(false);
+
+    await http
+      .put(`${api}/video-settings`)
+      .set(c.teacher.headers)
+      .send({ watermark: false, singleStream: true })
+      .expect(200);
+    // The latest one keeps playing; "continue here" on the first makes it the latest.
+    expect(await beat(first, student.token)).toBe(true);
+    expect(await beat(second, student.token)).toBe(false);
+    const again = await play(student.token);
+    expect(await beat(second, student.token)).toBe(true);
+    expect(await beat(again, student.token)).toBe(false);
+    // The other one was closed a while ago: nothing to stop for.
+    await age(again.sessionId, 60);
+    expect(await beat(second, student.token)).toBe(false);
+
+    // Other students and the team are never affected.
+    const other = await signUp('STUDENT');
+    const theirs = await play(other.token);
+    await play(student.token);
+    expect(await beat(theirs, other.token)).toBe(false);
+    const staff = await play(c.teacher.token);
+    await play(c.teacher.token);
+    expect(await beat(staff, c.teacher.token)).toBe(false);
   });
 });

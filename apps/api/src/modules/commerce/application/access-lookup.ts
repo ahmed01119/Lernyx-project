@@ -38,6 +38,11 @@ export class AccessLookup implements StudentUsage {
     return grant ? { endsOn: grant.endsOn } : undefined;
   }
 
+  /** True once the student was given the target, ended or not, unless it was taken back. */
+  everHeld(tx: Tx, studentUserId: string, target: AccessTarget): Promise<boolean> {
+    return this.repo.everHeld(tx, studentUserId, target);
+  }
+
   /**
    * Everything a student holds or held with any teacher, once each, newest first (M2.4a). Runs in
    * the student's own scope, outside any workspace.

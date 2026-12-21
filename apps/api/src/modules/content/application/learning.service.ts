@@ -220,7 +220,11 @@ export class LearningService {
         session.id,
         accepted ? Math.min(claimed, elapsed + REPORT_SLACK_SECONDS) : 0,
       );
-      if (session.isStaff) return { videoPercent: 0, lessonPercent: 0, lessonCompleted: false };
+      if (session.isStaff) {
+        return { videoPercent: 0, lessonPercent: 0, lessonCompleted: false, takenOver: false };
+      }
+      const takenOver =
+        scope.workspace.singleStream && (await this.learning.playsElsewhere(tx, session));
 
       const [before] = await this.learning.mediaProgress(tx, scope.userId, [asset.id]);
       const pieces = markPieces(before?.watchedPieces ?? '', accepted ? ranges : [], duration);
@@ -235,7 +239,7 @@ export class LearningService {
         positionSeconds: Math.round(Math.min(input.positionSeconds, duration)),
       });
       const lesson = await this.lessonTotals(tx, scope, session.lessonId, asset.id);
-      return { videoPercent: percentOf(watched, duration), ...lesson };
+      return { videoPercent: percentOf(watched, duration), ...lesson, takenOver };
     });
   }
 
@@ -248,7 +252,13 @@ export class LearningService {
       if (files.some((f) => f.asset.kind === 'VIDEO' && f.asset.status === 'READY')) {
         throw new AppError('LESSON_HAS_VIDEO', HttpStatus.CONFLICT);
       }
-      if (scope.staff) return { videoPercent: 0, lessonPercent: 100, lessonCompleted: true };
+      const finished = {
+        videoPercent: 0,
+        lessonPercent: 100,
+        lessonCompleted: true,
+        takenOver: false,
+      };
+      if (scope.staff) return finished;
       await this.learning.saveLessonProgress(tx, {
         userId: scope.userId,
         lessonId: lesson.id,
@@ -258,7 +268,7 @@ export class LearningService {
         lastMediaId: null,
         completedAt: new Date(),
       });
-      return { videoPercent: 0, lessonPercent: 100, lessonCompleted: true };
+      return finished;
     });
   }
 

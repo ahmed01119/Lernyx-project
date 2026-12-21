@@ -1,5 +1,5 @@
-import { Controller, Get, Param } from '@nestjs/common';
-import type { PublicBook, PublicCourse, PublicTeacher } from '@edu/shared';
+import { Controller, Get, Param, Query } from '@nestjs/common';
+import type { PublicBook, PublicCourse, PublicReviewPage, PublicTeacher } from '@edu/shared';
 import { z } from 'zod';
 import { Public } from '../../../common/auth/public.decorator.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -40,6 +40,17 @@ export class PublicReadController {
   ): Promise<{ data: PublicCourse }> {
     await this.limit();
     return { data: await this.pages.course(slug, id) };
+  }
+
+  /** The written ratings after `cursor` (M2.4c). */
+  @Get(':slug/courses/:id/reviews')
+  async reviews(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: z.object({ cursor: idSchema }) }) query: { cursor: string },
+  ): Promise<PublicReviewPage> {
+    await this.limit();
+    return this.pages.courseReviews(slug, id, query.cursor);
   }
 
   @Get(':slug/books/:id')

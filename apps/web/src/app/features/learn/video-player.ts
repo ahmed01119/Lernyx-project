@@ -124,6 +124,27 @@ const MARK_PLACES = [
         </div>
       }
 
+      @if (takenOver()) {
+        <!-- The account plays on another device and the teacher allows one at a time (SEC1). -->
+        <div
+          role="alert"
+          class="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/95 p-4 text-center text-white"
+          [attr.dir]="dir()"
+        >
+          <p class="m-0 text-body font-medium">{{ 'learn.takenOver' | transloco }}</p>
+          <p class="m-0 max-w-md text-caption text-white/75">
+            {{ 'learn.takenOverHint' | transloco }}
+          </p>
+          <button
+            type="button"
+            class="cursor-pointer rounded-full border-0 bg-white px-4 py-2 text-caption font-medium text-black"
+            (click)="takeBack()"
+          >
+            {{ 'learn.continueHere' | transloco }}
+          </button>
+        </div>
+      }
+
       @if (errorKey(); as e) {
         <div
           class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 p-4 text-center text-white"
@@ -265,6 +286,8 @@ export class VideoPlayer {
   protected readonly buffering = signal(false);
   protected readonly resumeAt = signal(0);
   protected readonly errorKey = signal<string | null>(null);
+  /** Stopped: another video of this account plays elsewhere. */
+  protected readonly takenOver = signal(false);
   protected readonly time = signal(0);
   protected readonly duration = signal(0);
   protected readonly rate = signal(1);
@@ -339,7 +362,14 @@ export class VideoPlayer {
     if (this.ticket()) await this.resume(at);
   }
 
+  /** "Continue here": a new session makes this device the one that plays. */
+  protected async takeBack(): Promise<void> {
+    this.takenOver.set(false);
+    await this.reload();
+  }
+
   protected toggle(): void {
+    if (this.takenOver()) return;
     if (!this.started()) {
       void this.start();
       return;
@@ -421,7 +451,7 @@ export class VideoPlayer {
       f: () => this.fullscreen(),
     };
     const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
-    if (!action || !this.started()) return;
+    if (!action || !this.started() || this.takenOver()) return;
     // Sliders keep their own arrow keys.
     if (event.key.startsWith('Arrow') && (event.target as HTMLElement).tagName === 'INPUT') return;
     event.preventDefault();
@@ -441,6 +471,11 @@ export class VideoPlayer {
     this.hideTimer = setTimeout(() => this.showControls.set(false), 2500);
   }
 
+  private stopHere(): void {
+    this.takenOver.set(true);
+    this.player().nativeElement.pause();
+  }
+
   /** Sends what played since the last report. */
   private async report(leaving = false): Promise<void> {
     const ticket = this.ticket();
@@ -454,7 +489,10 @@ export class VideoPlayer {
     }
     this.sending = true;
     try {
-      this.counted.emit(await this.api.heartbeat(this.slug(), ticket.sessionId, body));
+      const result = await this.api.heartbeat(this.slug(), ticket.sessionId, body);
+      this.counted.emit(result);
+      // A late answer about a session this player already replaced says nothing.
+      if (result.takenOver && ticket === this.ticket() && this.playing()) this.stopHere();
     } catch {
       // A lost report is only a few seconds of progress; the next one carries on.
     } finally {

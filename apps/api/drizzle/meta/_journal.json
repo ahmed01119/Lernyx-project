@@ -141,6 +141,13 @@
       "when": 1797878862995,
       "tag": "0019_book_reader",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797887149968,
+      "tag": "0020_course_reviews",
+      "breakpoints": true
     }
   ]
 }

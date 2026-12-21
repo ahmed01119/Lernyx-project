@@ -5,11 +5,11 @@ import { DatabaseService } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
-import { LearningRepository } from '../infrastructure/learning.repository.js';
+import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 
 /**
- * The teacher's side of watching (M1.5b): the video watermark setting (D10, off by default) and
- * how many students opened and finished each lesson.
+ * The teacher's side of watching (M1.5b): the watermark (D10) and one-video-at-a-time
+ * (SEC1) settings, both off by default, and how many students opened and finished each lesson.
  */
 @Injectable()
 export class TeachingInsightsService {
@@ -23,26 +23,25 @@ export class TeachingInsightsService {
   async videoSettings(): Promise<VideoSettings> {
     const { workspaceId } = actingMember();
     return this.database.transaction(async (tx) => {
-      const workspace = await this.learning.activeWorkspaceById(tx, workspaceId);
-      return { watermark: workspace?.watermark ?? false };
+      return settingsOf(await this.learning.activeWorkspaceById(tx, workspaceId));
     });
   }
 
   async saveVideoSettings(input: VideoSettings): Promise<VideoSettings> {
     const { workspaceId } = actingMember();
     return this.database.transaction(async (tx) => {
-      const before = (await this.learning.activeWorkspaceById(tx, workspaceId))?.watermark ?? false;
-      if (before !== input.watermark) {
-        await this.learning.setWatermark(tx, workspaceId, input.watermark);
+      const before = settingsOf(await this.learning.activeWorkspaceById(tx, workspaceId));
+      if (before.watermark !== input.watermark || before.singleStream !== input.singleStream) {
+        await this.learning.setVideoSettings(tx, workspaceId, input);
         await this.audit.record(tx, {
           action: 'workspace.settings.video',
           entityType: 'workspace',
           entityId: workspaceId,
-          before: { watermark: before },
-          after: { watermark: input.watermark },
+          before,
+          after: input,
         });
       }
-      return { watermark: input.watermark };
+      return input;
     });
   }
 
@@ -54,4 +53,11 @@ export class TeachingInsightsService {
       return this.learning.watchStats(tx, courseId);
     });
   }
+}
+
+function settingsOf(workspace: WatchWorkspace | undefined): VideoSettings {
+  return {
+    watermark: workspace?.watermark ?? false,
+    singleStream: workspace?.singleStream ?? false,
+  };
 }

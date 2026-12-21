@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
+import type { VideoSettings } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
@@ -8,8 +9,9 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { TeachingApi } from './settings.api';
 
 /**
- * Workspace settings, /w/:slug/settings (M1.5b). For now one setting: the video watermark (D10),
- * off unless the teacher turns it on. It saves as soon as it changes.
+ * Workspace settings, /w/:slug/settings (M1.5b). Protecting content: the mark with the
+ * student's name (D10) and one video at a time (SEC1), both off unless turned on. Each saves as
+ * soon as it changes.
  */
 @Component({
   selector: 'app-workspace-settings-page',
@@ -38,13 +40,30 @@ import { TeachingApi } from './settings.api';
                   id="watermark"
                   type="checkbox"
                   class="lx-checkbox mt-px"
-                  [checked]="watermark()"
+                  [checked]="settings().watermark"
                   [disabled]="!canEdit || saving()"
-                  (change)="save(box.checked)"
+                  (change)="save({ watermark: box.checked })"
                 />
                 <label for="watermark" class="flex cursor-pointer flex-col gap-0.5">
                   <span class="font-medium">{{ 'settings.video.watermark' | transloco }}</span>
                   <span class="text-muted">{{ 'settings.video.watermarkHint' | transloco }}</span>
+                </label>
+              </div>
+              <div class="flex items-start gap-2.5 text-caption">
+                <input
+                  #one
+                  id="single-stream"
+                  type="checkbox"
+                  class="lx-checkbox mt-px"
+                  [checked]="settings().singleStream"
+                  [disabled]="!canEdit || saving()"
+                  (change)="save({ singleStream: one.checked })"
+                />
+                <label for="single-stream" class="flex cursor-pointer flex-col gap-0.5">
+                  <span class="font-medium">{{ 'settings.video.singleStream' | transloco }}</span>
+                  <span class="text-muted">{{
+                    'settings.video.singleStreamHint' | transloco
+                  }}</span>
                 </label>
               </div>
               <p class="m-0 min-h-5 text-caption" aria-live="polite">
@@ -67,10 +86,10 @@ import { TeachingApi } from './settings.api';
             <figure class="m-0 flex flex-col gap-2">
               <div
                 class="relative flex aspect-video items-center justify-center overflow-hidden rounded-row bg-[#12202e] text-white/20 transition-opacity"
-                [class.opacity-50]="!watermark()"
+                [class.opacity-50]="!settings().watermark"
               >
                 <app-icon name="play" [size]="40" />
-                @if (watermark()) {
+                @if (settings().watermark) {
                   <span
                     dir="auto"
                     class="absolute top-[12%] left-[8%] text-caption font-medium text-white/50 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]"
@@ -80,7 +99,7 @@ import { TeachingApi } from './settings.api';
               </div>
               <figcaption class="text-tag text-muted">
                 {{
-                  (watermark() ? 'settings.video.previewOn' : 'settings.video.previewOff')
+                  (settings().watermark ? 'settings.video.previewOn' : 'settings.video.previewOff')
                     | transloco
                 }}
               </figcaption>
@@ -98,7 +117,7 @@ export class WorkspaceSettingsPage implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly watermark = signal(false);
+  protected readonly settings = signal<VideoSettings>({ watermark: false, singleStream: false });
   protected readonly saving = signal(false);
   protected readonly saved = signal(false);
   protected readonly saveError = signal<string | null>(null);
@@ -114,7 +133,7 @@ export class WorkspaceSettingsPage implements OnInit {
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      this.watermark.set((await this.api.videoSettings()).watermark);
+      this.settings.set(await this.api.videoSettings());
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
     } finally {
@@ -122,16 +141,17 @@ export class WorkspaceSettingsPage implements OnInit {
     }
   }
 
-  protected async save(on: boolean): Promise<void> {
+  protected async save(change: Partial<VideoSettings>): Promise<void> {
+    const before = this.settings();
     this.saving.set(true);
     this.saved.set(false);
     this.saveError.set(null);
-    this.watermark.set(on);
+    this.settings.set({ ...before, ...change });
     try {
-      this.watermark.set((await this.api.saveVideoSettings({ watermark: on })).watermark);
+      this.settings.set(await this.api.saveVideoSettings(this.settings()));
       this.saved.set(true);
     } catch (e) {
-      this.watermark.set(!on);
+      this.settings.set(before);
       this.saveError.set(toApiError(e).messageKey);
     } finally {
       this.saving.set(false);

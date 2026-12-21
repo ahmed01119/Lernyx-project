@@ -60,6 +60,8 @@ const PATHS = {
   unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   chat: 'M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5',
+  star: 'M12 3.2l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 17.25 6.5 20.15l1.05-6.1L3.1 9.7l6.15-.9z',
+  flag: 'M5 21V4M5 4h13l-2.5 4.5L18 13H5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

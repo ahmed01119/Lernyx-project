@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { LibraryItem } from '@edu/shared';
+import { type LibraryItem, mayRate } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { Stars } from '../../shared/ui/stars';
 import { BookCover } from '../books/book-cover';
 
 /** A course or book the student holds, or held (M2.4a): how far, until when, and the way in. */
 @Component({
   selector: 'app-library-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, LxDatePipe, Button, Icon, BookCover],
+  imports: [RouterLink, TranslocoPipe, LxDatePipe, Button, Icon, Stars, BookCover],
   host: { class: 'flex h-full' },
   template: `
     @let i = item();
@@ -82,6 +83,25 @@ import { BookCover } from '../books/book-cover';
           </div>
         }
 
+        <!-- Rating the course (M2.4c), on its page. -->
+        @if (i.stars) {
+          <a
+            [routerLink]="i.onPage ? page() : null"
+            fragment="rate"
+            class="flex items-center gap-2 self-start text-caption text-muted no-underline"
+          >
+            {{ 'reviews.yours' | transloco }} <app-stars [value]="i.stars" [size]="14" />
+          </a>
+        } @else if (canRate()) {
+          <a
+            [routerLink]="page()"
+            fragment="rate"
+            class="flex items-center gap-1.5 self-start rounded-full bg-row px-3 py-1.5 text-caption font-medium text-fg no-underline hover:bg-track"
+          >
+            <app-icon name="star" [size]="14" class="text-star" />{{ 'reviews.rate' | transloco }}
+          </a>
+        }
+
         @switch (i.state) {
           @case ('SOON') {
             <p class="num m-0 text-caption">
@@ -101,7 +121,7 @@ import { BookCover } from '../books/book-cover';
               @if (!finished()) {
                 <p class="m-0 text-caption">
                   <span class="text-muted">{{ 'library.next' | transloco }}</span>
-                  <bdi> {{ next.title }}</bdi>
+                  &ngsp;<bdi>{{ next.title }}</bdi>
                 </p>
               }
             } @else if (i.kind === 'COURSE') {
@@ -162,6 +182,10 @@ export class LibraryCard {
   protected readonly finished = computed(() => {
     const p = this.item().progress;
     return !!p?.total && p.done === p.total;
+  });
+  protected readonly canRate = computed(() => {
+    const { progress, onPage, stars } = this.item();
+    return !!progress && onPage && !stars && mayRate(progress.done, progress.total);
   });
   protected readonly action = computed(() => {
     const i = this.item();

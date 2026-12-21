@@ -9,6 +9,8 @@ export const PROGRESS_PIECE_SECONDS = 5;
 export const COMPLETE_RATIO = 0.9;
 /** How often the player reports while playing. */
 export const HEARTBEAT_SECONDS = 15;
+/** Without a report for this long, a video no longer counts as playing (SEC1). */
+export const STREAM_IDLE_SECONDS = 45;
 /** Fastest playback speed offered; reports cannot claim more watching than this allows. */
 export const MAX_PLAYBACK_RATE = 2;
 
@@ -141,6 +143,8 @@ export interface HeartbeatResult {
   videoPercent: number;
   lessonPercent: number;
   lessonCompleted: boolean;
+  /** The account plays another video now and the teacher allows one at a time (SEC1). */
+  takenOver: boolean;
 }
 
 export interface FileLink {
@@ -170,8 +174,8 @@ export function watermarkText(
   return fullName;
 }
 
-/** The workspace's video settings. */
-export const videoSettingsSchema = z.object({ watermark: z.boolean() });
+/** The workspace's protection settings: the mark (D10), and one video at a time (SEC1). */
+export const videoSettingsSchema = z.object({ watermark: z.boolean(), singleStream: z.boolean() });
 export type VideoSettings = z.infer<typeof videoSettingsSchema>;
 
 /** Students who opened and who finished each lesson of a course (the team is not counted). */
@@ -221,4 +225,6 @@ export interface LibraryItem {
   reading: { page: number; pages: number } | null;
   /** The lesson to open next: where they stopped, or the first one. Only while `OPEN`. */
   next: { id: string; title: string; percent: number } | null;
+  /** Courses: the stars this student gave, or null (M2.4c). */
+  stars: number | null;
 }

@@ -7,6 +7,7 @@ import {
   type PhotoStorage,
 } from '../../public-page/application/photo-storage.port.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { ReviewLookup } from '../../reviews/application/review-lookup.js';
 import { BookRepository } from '../infrastructure/book.repository.js';
 import type { BookRow } from '../infrastructure/book.schema.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
@@ -27,6 +28,7 @@ export class LibraryService {
     private readonly holdings: AccessLookup,
     private readonly learning: LearningRepository,
     private readonly books: BookRepository,
+    private readonly reviews: ReviewLookup,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -82,11 +84,11 @@ export class LibraryService {
         )
       ).map((p) => [p.lessonId, p]),
     );
+    const stars = await this.reviews.ownStars(tx, userId, ids('COURSE'));
     for (const { course, lessons } of courses) {
-      items.set(
-        course.id,
-        this.course(course, lessons, progress, holding.get(course.id)!, teacher, active),
-      );
+      const made = this.course(course, lessons, progress, holding.get(course.id)!, teacher, active);
+      made.item.stars = stars.get(course.id) ?? null;
+      items.set(course.id, made);
     }
     const stopped = new Map(
       (await this.books.positions(tx, userId, ids('BOOK'))).map((p) => [p.bookId, p]),
@@ -143,6 +145,7 @@ export class LibraryService {
               percent: done(next) ? 100 : (progress.get(next.id)?.percent ?? 0),
             }
           : null,
+      stars: null,
     };
     return { item, watchedAt: Math.max(0, ...open.map(at)) };
   }
@@ -170,6 +173,7 @@ export class LibraryService {
           ? { page: Math.min(page, book.pageCount), pages: book.pageCount }
           : null,
       next: null,
+      stars: null,
     };
   }
 }

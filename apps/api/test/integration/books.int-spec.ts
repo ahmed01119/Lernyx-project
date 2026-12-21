@@ -531,7 +531,11 @@ describe('books', () => {
     await page(me, 0, reading.file, 400);
 
     // The teacher's mark goes into the page itself.
-    await http.put(`${api}/video-settings`).set(headers).send({ watermark: true }).expect(200);
+    await http
+      .put(`${api}/video-settings`)
+      .set(headers)
+      .send({ watermark: true, singleStream: false })
+      .expect(200);
     const marked = await page(me, 2, reading.file);
     expect((marked.body as Buffer).length).toBeGreaterThan((plain.body as Buffer).length + 500);
 

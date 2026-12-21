@@ -847,7 +847,9 @@
     "PAYMENT_REVIEWED": "This receipt was answered or withdrawn a moment ago.",
     "PAYMENT_ADDS_NOTHING": "You already have access as long as this price gives. If you already sent the money, contact the teacher.",
     "COURSE_HAS_RECEIPTS": "This course has receipts waiting for an answer, so it cannot be deleted. Answer them first.",
-    "BOOK_HAS_RECEIPTS": "This book has receipts waiting for an answer, so it cannot be deleted. Answer them first."
+    "BOOK_HAS_RECEIPTS": "This book has receipts waiting for an answer, so it cannot be deleted. Answer them first.",
+    "BOOK_LOCKED": "This book is for subscribers.",
+    "BOOK_FILE_CHANGED": "The teacher uploaded a new version of the book. Refresh the page."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -989,6 +991,15 @@
       "library": {
         "title": "All your courses and books on one page",
         "body": "Students find everything they have with every teacher in one place: what they finished, the next lesson, and the last day of each course."
+      },
+      "reader": {
+        "title": "Read your teacher's book on any device",
+        "body": "Students open their book right on the platform and continue from the page they stopped at, while the file stays with the teacher.",
+        "points": {
+          "1": "Pages load one after another, without waiting for the whole book.",
+          "2": "It remembers the last page you reached, on all your devices.",
+          "3": "Teachers can print the student's name on every page, to know who leaked it."
+        }
       }
     },
     "steps": {
@@ -1146,12 +1157,12 @@
     "saved": "Saved",
     "readOnly": "You can see the settings; the workspace owner changes them.",
     "video": {
-      "title": "Video protection",
-      "intro": "Helps you find out who leaked a recording of your lessons.",
-      "watermark": "Show the student's name and number over the video",
-      "watermarkHint": "The student's name and the last 4 digits of their number show faintly and move every 20 seconds. Your team sees it in previews too.",
+      "title": "Content protection",
+      "intro": "Helps you find out who leaked a recording of your lessons or a page of your books.",
+      "watermark": "Show the student's name and number on videos and book pages",
+      "watermarkHint": "The student's name and the last 4 digits of their number show faintly: moving over the video every 20 seconds, and printed on every book page they read. Your team sees it in previews too.",
       "previewOn": "What a student sees (the number is an example).",
-      "previewOff": "The mark is off: nothing shows over the video."
+      "previewOff": "The mark is off: nothing shows on videos or books."
     }
   },
   "books": {
@@ -1198,7 +1209,8 @@
       "add": "Upload a PDF",
       "replace": "Replace the file",
       "open": "Open the book",
-      "reading": "Reading the file's pages…"
+      "reading": "Reading the file's pages…",
+      "preview": "Preview as a student"
     },
     "showing": "On your page",
     "sample": {
@@ -1577,10 +1589,27 @@
     "unavailable": "Not available now. Contact your teacher.",
     "endedAway": "No longer offered. Contact your teacher.",
     "renew": "Renew access",
-    "bookPage": "The book's page",
-    "reader": "Reading on the platform is being prepared.",
     "noLessons": "No lessons in this course yet.",
     "emptyTitle": "No courses or books yet",
-    "emptyBody": "What you buy with a code or a transfer, or your teacher opens for you, shows here."
+    "emptyBody": "What you buy with a code or a transfer, or your teacher opens for you, shows here.",
+    "read": "Read",
+    "readOn": "Continue from page {{page}}",
+    "atPage": "Page {{page}} of {{pages}}"
+  },
+  "reader": {
+    "read": "Read the book",
+    "opening": "Opening the book",
+    "pages": "Book pages",
+    "pageN": "Page {{n}}",
+    "goTo": "Go to page",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "toBook": "The book's page",
+    "preview": "Preview: you are on the teacher's team",
+    "slowDown": "You turned many pages quickly. This one shows in a moment.",
+    "pageFailed": "This page could not be shown.",
+    "locked": "This book is for subscribers",
+    "lockedBody": "Your access may have ended. The book's page shows how to subscribe or renew.",
+    "changed": "The teacher uploaded a new version of the book; it is the one you see now."
   }
 }

@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+  BookReading,
   ContinueItem,
   CourseAccess,
   FileLink,
@@ -11,7 +12,7 @@ import type {
   PlayTicket,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
-import { API } from '../../core/api/api-error';
+import { API, toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
 
 /** Watching lessons (M1.5a), under the teacher's address. */
@@ -46,6 +47,29 @@ export class LearnApi {
   async bookAccess(slug: string, bookId: string): Promise<CourseAccess | null> {
     const url = `${this.base(slug)}/books/${encodeURIComponent(bookId)}/access`;
     return (await firstValueFrom(this.http.get<{ data: CourseAccess | null }>(url))).data;
+  }
+
+  /** Opens a held book in the reader (M2.4b): its pages' sizes and where the student stopped. */
+  async openBook(slug: string, bookId: string): Promise<BookReading> {
+    const url = `${this.base(slug)}/books/${encodeURIComponent(bookId)}/read`;
+    return (await firstValueFrom(this.http.get<{ data: BookReading }>(url))).data;
+  }
+
+  /** One page of a held book, as a PDF of its own. */
+  async bookPage(slug: string, bookId: string, page: number, file: string): Promise<ArrayBuffer> {
+    const url = `${this.base(slug)}/books/${encodeURIComponent(bookId)}/pages/${page}`;
+    try {
+      return await firstValueFrom(
+        this.http.get(url, { params: { file }, responseType: 'arraybuffer' }),
+      );
+    } catch (error) {
+      throw toApiError(readProblem(error));
+    }
+  }
+
+  async saveBookPlace(slug: string, bookId: string, page: number): Promise<void> {
+    const url = `${this.base(slug)}/books/${encodeURIComponent(bookId)}/position`;
+    await firstValueFrom(this.http.put(url, { page }));
   }
 
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
@@ -84,5 +108,18 @@ export class LearnApi {
   async complete(slug: string, lessonId: string): Promise<HeartbeatResult> {
     const url = `${this.base(slug)}/lessons/${encodeURIComponent(lessonId)}/complete`;
     return (await firstValueFrom(this.http.post<{ data: HeartbeatResult }>(url, {}))).data;
+  }
+}
+
+/** A refusal arrives as bytes too when bytes were asked for: turned back into the API's answer. */
+function readProblem(error: unknown): unknown {
+  if (!(error instanceof HttpErrorResponse) || !(error.error instanceof ArrayBuffer)) return error;
+  try {
+    return new HttpErrorResponse({
+      status: error.status,
+      error: JSON.parse(new TextDecoder().decode(error.error)) as unknown,
+    });
+  } catch {
+    return error;
   }
 }

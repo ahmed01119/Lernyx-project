@@ -2,12 +2,14 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type {
   BookDetail,
+  BookReading,
   BookSummary,
   CourseDetail,
   PublicBook,
   PublicCourse,
   PublicTeacher,
   UploadTicket,
+  LibraryItem,
 } from '@edu/shared';
 import { PDFDocument } from 'pdf-lib';
 import request from 'supertest';
@@ -468,5 +470,125 @@ describe('books', () => {
       .expect(200);
     expect(((await http.get(pub).expect(200)).body.data as PublicTeacher).books).toEqual([]);
     await http.get(`${pub}/books/${book.id}/sample`).expect(404);
+  });
+
+  it('lets holders read page by page, marked with their name, and nobody else', async () => {
+    const { headers, workspaceId, token } = await teacherWorkspace();
+    const slug = (
+      await owner.pool.query<{ slug: string }>(`select slug from workspaces where id = $1`, [
+        workspaceId,
+      ])
+    ).rows[0].slug;
+    const book = await newBook(headers);
+    const ready = (await uploadFile(headers, book.id, await pdf(5))).body.data as BookDetail;
+    const student = await signUp('STUDENT');
+    const me = as(student.token);
+    const base = `/api/v1/learn/t/${slug}/books/${book.id}`;
+    const open = (who: Record<string, string>, status = 200) =>
+      http.get(`${base}/read`).set(who).expect(status);
+    const page = (who: Record<string, string>, n: number, file: string, status = 200) =>
+      http
+        .get(`${base}/pages/${n}?file=${file}`)
+        .set(who)
+        .expect(status)
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        });
+    const code = (res: { body: unknown }) =>
+      (JSON.parse(String(res.body)) as { code: string }).code;
+
+    // The team previews a draft; a student does not even see it.
+    expect((await open(as(token))).body.data).toMatchObject({ preview: true, page: 1 });
+    await open(me, 404);
+    await http
+      .post(`${api}/books/${book.id}/publish`)
+      .set(headers)
+      .send({ version: ready.version })
+      .expect(200);
+
+    // Shown to all, read by holders only.
+    expect((await open(me, 403)).body.code).toBe('BOOK_LOCKED');
+    expect(code(await page(me, 1, ready.file!.id, 403))).toBe('BOOK_LOCKED');
+    await http.get(`${base}/read`).expect(401);
+    await http
+      .post(`${api}/access`)
+      .set(headers)
+      .send({ identifier: student.email, target: { kind: 'BOOK', id: book.id }, endsOn: null })
+      .expect(201);
+    const reading = (await open(me)).body.data as BookReading;
+    expect(reading).toMatchObject({ book: { id: book.id }, page: 1, preview: false });
+    expect(reading.pages).toEqual(Array.from({ length: 5 }, () => [200, 300]));
+
+    // One page at a time, never kept by the browser.
+    const plain = await page(me, 2, reading.file);
+    expect(plain.headers['content-type']).toBe('application/pdf');
+    expect(plain.headers['cache-control']).toBe('private, no-store');
+    expect((await PDFDocument.load(plain.body as Buffer)).getPageCount()).toBe(1);
+    await page(me, 6, reading.file, 404);
+    await page(me, 0, reading.file, 400);
+
+    // The teacher's mark goes into the page itself.
+    await http.put(`${api}/video-settings`).set(headers).send({ watermark: true }).expect(200);
+    const marked = await page(me, 2, reading.file);
+    expect((marked.body as Buffer).length).toBeGreaterThan((plain.body as Buffer).length + 500);
+
+    // The place is kept, and shows on the student's shelf.
+    await http.put(`${base}/position`).set(me).send({ page: 4 }).expect(204);
+    expect((await open(me)).body.data.page).toBe(4);
+    const shelf = (await http.get('/api/v1/learn/library').set(me).expect(200)).body
+      .data as LibraryItem[];
+    expect(shelf[0]).toMatchObject({ id: book.id, reading: { page: 4, pages: 5 } });
+    // The team's preview is not.
+    await http.put(`${base}/position`).set(as(token)).send({ page: 3 }).expect(204);
+    expect((await open(as(token))).body.data.page).toBe(1);
+
+    // A book uploaded before pages were cut is cut when first read, once.
+    await owner.pool.query(`delete from book_bundles where media_asset_id = $1`, [reading.file]);
+    await Promise.all([open(me), open(me), page(me, 1, reading.file)]);
+    const bundles = async () =>
+      (
+        await owner.pool.query<{ media_asset_id: string }>(
+          `select media_asset_id from book_bundles where workspace_id = $1`,
+          [workspaceId],
+        )
+      ).rows.map((r) => r.media_asset_id);
+    expect(await bundles()).toEqual([reading.file]);
+    // Not counted in the teacher's storage.
+    const usage = await http.get(`${api}/media/usage`).set(headers).expect(200);
+    expect(usage.body.data.usedBytes).toBe(ready.file!.sizeBytes);
+
+    // A new file: an open reader is told, the old pages are gone, the place still fits.
+    const next = (await uploadFile(headers, book.id, await pdf(3))).body.data as BookDetail;
+    expect(code(await page(me, 1, reading.file, 409))).toBe('BOOK_FILE_CHANGED');
+    expect((await open(me)).body.data).toMatchObject({ file: next.file!.id, page: 3 });
+    expect(await bundles()).toEqual([next.file!.id]);
+
+    // Copying the whole book quickly is stopped.
+    const statuses: number[] = [];
+    for (let i = 0; i < 62; i++) {
+      statuses.push((await http.get(`${base}/pages/1?file=${next.file!.id}`).set(me)).status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+    await app.get(RedisService).client.flushall();
+
+    // Archived stays with its holders; access that ended does not.
+    const now = (await http.get(`${api}/books/${book.id}`).set(headers).expect(200)).body
+      .data as BookDetail;
+    await http
+      .post(`${api}/books/${book.id}/archive`)
+      .set(headers)
+      .send({ version: now.version })
+      .expect(200);
+    await open(me);
+    await owner.pool.query(
+      `update access_grants set ends_on = current_date - 3 where student_user_id = $1`,
+      [student.userId],
+    );
+    await open(me, 403);
+    await page(me, 1, next.file!.id, 403);
+    await http.put(`${base}/position`).set(me).send({ page: 1 }).expect(403);
   });
 });

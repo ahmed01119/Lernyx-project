@@ -20,6 +20,7 @@ const PATHS = {
   chart: 'M3 3v18h18M7 15l4-4 3 3 5-6',
   language: 'M5 8l6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   // Six dots: the handle for dragging an item.
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',

@@ -67,6 +67,17 @@ export const routes: Routes = [
     path: 't/:slug/b/:bookId',
     loadComponent: () => import('./features/public/book.page').then((m) => m.PublicBookPage),
   },
+  // Reading a held book, and its free sample for anyone (M2.4b).
+  {
+    path: 't/:slug/b/:bookId/read',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./features/reader/reader.page').then((m) => m.ReaderPage),
+  },
+  {
+    path: 't/:slug/b/:bookId/sample',
+    data: { mode: 'sample' },
+    loadComponent: () => import('./features/reader/reader.page').then((m) => m.ReaderPage),
+  },
   // Watching a lesson (M1.5a): signed in, even for free lessons.
   {
     path: 't/:slug/c/:courseId/l/:lessonId',

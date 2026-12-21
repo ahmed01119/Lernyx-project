@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, eq, inArray, isNull, max, sql, sum } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { bookBundles } from './book.schema.js';
 import { lessons } from './content.schema.js';
 import { lessonMedia, type MediaAssetRow, mediaAssets } from './media.schema.js';
 
@@ -111,6 +112,11 @@ export class MediaRepository {
       .set({ deletedAt: sql`now()` })
       .where(and(inArray(mediaAssets.id, mediaAssetIds), isNull(mediaAssets.deletedAt)))
       .returning({ ref: mediaAssets.providerRef });
-    return rows.map((r) => r.ref);
+    // What was made from them goes too (a book's separate pages, M2.4b).
+    const made = await tx
+      .delete(bookBundles)
+      .where(inArray(bookBundles.mediaAssetId, mediaAssetIds))
+      .returning({ ref: bookBundles.ref });
+    return [...rows, ...made].map((r) => r.ref);
   }
 }

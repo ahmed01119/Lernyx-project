@@ -25,6 +25,7 @@ import { openPdf, samplePdf } from '../domain/pdf-book.js';
 import { type BookChange, BookRepository } from '../infrastructure/book.repository.js';
 import type { BookRow } from '../infrastructure/book.schema.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
+import { BookPagesService } from './book-pages.service.js';
 import { MediaService } from './media.service.js';
 
 type CreateBook = z.output<typeof createBookSchema>;
@@ -46,6 +47,7 @@ export class BooksService {
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
     private readonly holdings: AccessLookup,
+    private readonly pages: BookPagesService,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -225,6 +227,10 @@ export class BooksService {
     const writes: (() => Promise<void>)[] = [];
     let dropped: string[] = [];
     let refused: string | null = null;
+    let cut: { file: MediaAssetRow; doc: PDFDocument } | null = null as {
+      file: MediaAssetRow;
+      doc: PDFDocument;
+    } | null;
     const detail = await this.database.transaction(async (tx) => {
       const book = await this.repo.lock(tx, id);
       if (!book) throw notFound();
@@ -242,6 +248,7 @@ export class BooksService {
         return null;
       }
       const file = await this.media.markReady(tx, upload.id);
+      cut = { file, doc: pdf.doc };
       const sample = await this.cutSample(tx, book, file, book.samplePages, pdf.doc);
       if (sample.write) writes.push(sample.write);
       dropped = await this.media.releaseAssets(tx, [book.fileAssetId, book.sampleAssetId]);
@@ -262,6 +269,7 @@ export class BooksService {
       return this.detail(tx, saved);
     });
     await this.afterCommit(writes, dropped);
+    if (cut) await this.pages.prepare(cut.file, cut.doc);
     if (refused) {
       // A protected file has its own message: the teacher saves it without the password.
       const code = refused === 'ENCRYPTED' ? 'BOOK_FILE_ENCRYPTED' : 'BOOK_FILE_INVALID';

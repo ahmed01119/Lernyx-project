@@ -79,3 +79,21 @@ export interface BookDetail extends BookSummary {
   uploading: boolean;
   courses: { id: string; title: string }[];
 }
+
+// ---- Reading (M2.4b) ----
+
+/** A book as its reader opens it; pages are asked for one at a time. */
+export interface BookReading {
+  book: { id: string; title: string };
+  teacher: { slug: string; name: string };
+  /** The file being read: sent back with each page, so a replaced file is noticed. */
+  file: string;
+  /** Each page's width and height, in order. */
+  pages: [number, number][];
+  /** The page to open at: where the student stopped, else 1. */
+  page: number;
+  /** On the teacher's team: the place is not remembered. */
+  preview: boolean;
+}
+
+export const readingPositionSchema = z.object({ page: z.number().int().min(1).max(100_000) });

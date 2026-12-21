@@ -206,6 +206,61 @@ import type { SpotlightLook } from './feature-catalogue';
         opacity: 0;
       }
     }
+    /* A page of an open book turns over its spine, again and again. */
+    @keyframes sv-turn {
+      0%,
+      18% {
+        transform: rotateY(0);
+      }
+      52%,
+      88% {
+        transform: rotateY(-180deg);
+        opacity: 1;
+      }
+      100% {
+        transform: rotateY(-180deg);
+        opacity: 0;
+      }
+    }
+    @keyframes sv-ribbon {
+      0%,
+      52% {
+        transform: scaleY(0.35);
+      }
+      66%,
+      100% {
+        transform: none;
+      }
+    }
+    .sv-stage {
+      perspective: 1400px;
+      transition: transform 600ms var(--ease-lx);
+    }
+    :host-context(.group:hover) .sv-stage {
+      transform: rotate(-1.5deg) translateY(-6px);
+    }
+    .sv-leaf {
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      animation: sv-turn 7s var(--ease-lx) infinite;
+    }
+    .sv-face {
+      backface-visibility: hidden;
+    }
+    .sv-back {
+      transform: rotateY(180deg);
+    }
+    .sv-ribbon {
+      transform-origin: top;
+      animation: sv-ribbon 7s var(--ease-lx) infinite;
+    }
+    /* Standing still: open, with the page on its right side. */
+    @media (prefers-reduced-motion: reduce) {
+      .sv-leaf,
+      .sv-ribbon {
+        animation: none !important;
+      }
+    }
     .sv-silver {
       background: repeating-linear-gradient(115deg, #b9bcbc 0 7px, #cfd2d2 7px 14px);
       animation: sv-scratch 7s linear infinite;
@@ -466,6 +521,53 @@ import type { SpotlightLook } from './feature-catalogue';
           </div>
         </div>
       }
+      @case ('leaf') {
+        <!-- An open book whose page turns; a name is printed faintly across it. -->
+        <div class="sv-stage relative mx-auto w-full max-w-[460px]" dir="ltr">
+          <div
+            class="relative flex aspect-[4/3] rounded-[14px] bg-[#a3161c] p-2.5 shadow-[0_26px_50px_rgba(60,40,10,0.3)]"
+          >
+            <div class="relative flex flex-1">
+              @for (side of [0, 1]; track side) {
+                <span
+                  class="flex flex-1 flex-col justify-between bg-white p-6"
+                  [class]="side ? 'rounded-r-[8px]' : 'rounded-l-[8px]'"
+                >
+                  @for (w of lines; track $index) {
+                    <span class="block h-1.5 rounded-full bg-black/12" [style.width.%]="w"></span>
+                  }
+                </span>
+              }
+              <span class="sv-leaf absolute inset-y-0 left-1/2 block w-1/2">
+                @for (face of ['', 'sv-back']; track face) {
+                  <span
+                    class="sv-face absolute inset-0 flex flex-col justify-between overflow-hidden bg-[#fffdf8] p-6"
+                    [class]="face ? face + ' rounded-l-[8px]' : 'rounded-r-[8px]'"
+                  >
+                    <span class="mb-1 block h-3 w-1/2 rounded-full bg-[#1d1f1f]"></span>
+                    @for (w of lines; track $index) {
+                      <span class="block h-1.5 rounded-full bg-black/15" [style.width.%]="w"></span>
+                    }
+                    <span
+                      class="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] gap-2"
+                    >
+                      <span class="block h-3 w-20 rounded-full bg-[#e5383b]/25"></span>
+                      <span class="block h-3 w-9 rounded-full bg-[#e5383b]/25"></span>
+                    </span>
+                  </span>
+                }
+              </span>
+              <span
+                class="absolute inset-y-0 left-1/2 w-8 -translate-x-1/2 bg-linear-to-r from-transparent via-black/15 to-transparent"
+              ></span>
+            </div>
+          </div>
+          <!-- The place is kept. -->
+          <span
+            class="sv-ribbon absolute top-0 right-[14%] block h-24 w-6 bg-[#1d1f1f] [clip-path:polygon(0_0,100%_0,100%_100%,50%_84%,0_100%)]"
+          ></span>
+        </div>
+      }
       @case ('shelf') {
         <!-- Three covers that fan out on hover, and a first page open beside them. -->
         <div class="relative mx-auto flex h-[260px] w-full max-w-[420px] items-end justify-center">
@@ -497,6 +599,8 @@ import type { SpotlightLook } from './feature-catalogue';
 })
 export class SpotlightVisual {
   readonly look = input.required<SpotlightLook>();
+  /** Widths of the lines on a page, in percent. */
+  protected readonly lines = [92, 78, 88, 64, 84, 70, 90, 76, 86, 52];
   /** A pattern that reads as a QR square; it leads nowhere. */
   protected readonly qr = [
     1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1,

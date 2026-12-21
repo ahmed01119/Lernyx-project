@@ -26,7 +26,7 @@ import { LearnApi } from '../learn/learn.api';
 import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
-import { bookSampleUrl, PublicApi } from './public.api';
+import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
 
@@ -121,13 +121,11 @@ import { nameIn, whatsappWith } from './public-text';
                   <bdi>{{ b.description }}</bdi>
                 </p>
               }
-              @if (b.samplePages) {
+              @if (b.samplePages && !holding()) {
                 <div class="mt-2 flex flex-wrap items-center gap-3">
                   <a
                     class="lx-pill-link bg-ink text-on-ink"
-                    [href]="sampleUrl()"
-                    target="_blank"
-                    rel="noopener"
+                    [routerLink]="['/t', b.teacher.slug, 'b', b.id, 'sample']"
                   >
                     <app-icon name="book" [size]="16" />{{ 'publicPages.readSample' | transloco }}
                   </a>
@@ -212,6 +210,9 @@ import { nameIn, whatsappWith } from './public-text';
                     {{ 'pricing.access.FOREVER' | transloco }}
                   }
                 </span>
+                <a appButton variant="ink" [routerLink]="['/t', b.teacher.slug, 'b', b.id, 'read']">
+                  <app-icon name="book" [size]="16" />{{ 'reader.read' | transloco }}
+                </a>
               </div>
             } @else if (b.price; as price) {
               <div class="flex flex-col gap-0.5 border-t border-line pt-4">
@@ -293,10 +294,6 @@ export class PublicBookPage {
   protected readonly missing = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
-  protected readonly sampleUrl = computed(() => {
-    const b = this.book();
-    return b ? bookSampleUrl(b.teacher.slug, b.id) : '';
-  });
   protected readonly chatLink = computed(() => {
     const b = this.book();
     this.language.lang();

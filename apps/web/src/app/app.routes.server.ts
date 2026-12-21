@@ -8,6 +8,9 @@ export const serverRoutes: ServerRoute[] = [
   // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
   // Watching a lesson (M1.5a) needs the session, so it renders in the browser.
   { path: 't/:slug/c/:courseId/l/:lessonId', renderMode: RenderMode.Client },
+  // The book reader (M2.4b) draws pages in the browser.
+  { path: 't/:slug/b/:bookId/read', renderMode: RenderMode.Client },
+  { path: 't/:slug/b/:bookId/sample', renderMode: RenderMode.Client },
   { path: 't/**', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

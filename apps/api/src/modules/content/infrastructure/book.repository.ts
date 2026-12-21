@@ -1,7 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
-import { bookCourses, type BookRow, books } from './book.schema.js';
+import {
+  type BookBundleRow,
+  bookBundles,
+  bookCourses,
+  type BookRow,
+  books,
+  type ReadingProgressRow,
+  readingProgress,
+} from './book.schema.js';
 import { courses } from './content.schema.js';
 
 type NewBook = Pick<
@@ -111,5 +119,47 @@ export class BookRepository {
         .insert(bookCourses)
         .values(courseIds.map((courseId) => ({ workspaceId, bookId, courseId })));
     }
+  }
+
+  // ---- Reading (M2.4b) ----
+
+  async bundle(tx: Tx, mediaAssetId: string): Promise<BookBundleRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(bookBundles)
+      .where(eq(bookBundles.mediaAssetId, mediaAssetId));
+    return row;
+  }
+
+  /** Keeps a bundle; false when another one was made for the file at the same time. */
+  async insertBundle(tx: Tx, row: Omit<BookBundleRow, 'createdAt'>): Promise<boolean> {
+    const kept = await tx
+      .insert(bookBundles)
+      .values(row)
+      .onConflictDoNothing()
+      .returning({ ref: bookBundles.ref });
+    return kept.length > 0;
+  }
+
+  /** Where a student stopped in these books. */
+  async positions(tx: Tx, userId: string, bookIds: string[]): Promise<ReadingProgressRow[]> {
+    if (!bookIds.length) return [];
+    return tx
+      .select()
+      .from(readingProgress)
+      .where(and(eq(readingProgress.userId, userId), inArray(readingProgress.bookId, bookIds)));
+  }
+
+  async savePosition(
+    tx: Tx,
+    row: Pick<ReadingProgressRow, 'userId' | 'bookId' | 'workspaceId' | 'page'>,
+  ): Promise<void> {
+    await tx
+      .insert(readingProgress)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [readingProgress.userId, readingProgress.bookId],
+        set: { page: row.page, updatedAt: sql`now()` },
+      });
   }
 }

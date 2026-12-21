@@ -36,6 +36,9 @@ app.get('/healthz', (_req, res) => {
   res.type('text/plain').set('Cache-Control', 'no-store').send('ok');
 });
 
+// The PDF reader's own files (M2.4b) keep their names between releases, so they are checked again.
+app.use('/pdfjs', express.static(join(browserDistFolder, 'pdfjs'), { maxAge: 0, index: false }));
+
 // Static files (hashed bundles, fonts) are cached for a year; pages go through the handler below.
 app.use(
   express.static(browserDistFolder, {

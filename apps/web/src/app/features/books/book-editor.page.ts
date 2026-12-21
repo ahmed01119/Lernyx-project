@@ -306,6 +306,15 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
                   {{ b.pageCount ?? 0 | lxCount: 'books.pageCount' }}</span
                 >
               </span>
+              <a
+                appButton
+                variant="ghost"
+                size="sm"
+                target="_blank"
+                [routerLink]="['/t', slug, 'b', b.id, 'read']"
+              >
+                <app-icon name="book" [size]="15" />{{ 'books.file.preview' | transloco }}
+              </a>
               <button
                 appButton
                 type="button"
@@ -495,6 +504,11 @@ export class BookEditorPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   protected readonly queue = inject(UploadQueue);
   protected readonly taxonomy = inject(Taxonomy);
+  /** The workspace's public address, from the console's route. */
+  protected readonly slug =
+    inject(ActivatedRoute)
+      .pathFromRoot.map((r) => r.snapshot.paramMap.get('slug'))
+      .find(Boolean) ?? '';
   protected readonly canManage = inject(WorkspaceContext).can('content.book.manage');
   protected readonly canPrice = inject(WorkspaceContext).can('commerce.price.edit');
 

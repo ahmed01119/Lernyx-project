@@ -104,6 +104,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
 | D81 | M2 sales plan | M2 is built in four steps, each with its screens: **M2.1** prices, access terms and access grants (manual grants, lessons open for holders, students list, plan student limit); **M2.2** access codes; **M2.3** manual-transfer receipts; **M2.4** the student's "my courses and books" page, the book reader with a PDF watermark, ratings (D80) and an optional one-stream-at-a-time setting (SEC1). Every way of paying ends in one access grant (D38). Access terms per course or book: until a day, a number of days from buying, or always; new prices default to the end of the current academic year. Uploading a receipt needs a signed-in student. The monthly student subscription (D32) is deferred until after M2. Refunds are handled by the teacher by hand (revoke access); coupons, instalments and online payment come in M8 | 2026-12-19 |
 | D82 | Paying by transfer (M2.3) | (1) Only the workspace owner adds, edits or closes transfer accounts. (2) The operation number is required with every receipt. (3) Receipt pictures are private, opened by short-lived links, not counted in the teacher's storage, pictures only, up to 5 MB. (4) `sharp` reads and re-encodes the pictures. (5) One table, `payment_requests`, holds transfer payments now; the `orders` and `payments` tables of section 8 arrive with online payment in M8. Not included: notifications (M4), refunds (by hand), paying the platform's own subscription | 2026-12-21 |
+| D83 | The book reader (M2.4b) | (1) One watermark switch for videos and books, off by default. (2) Books cannot be downloaded, for every book. (3) The free sample opens in the same reader, without signing in and without a mark. (4) New libraries: `pdfjs-dist` (web, loaded only when a book opens) and `fontkit` (API, lays out the name). (5) A book is cut into pages in private storage at upload; the cut copy is not counted in the teacher's storage. |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1036,7 +1037,7 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 **The file and the sample**
 - The PDF is uploaded through the same upload queue as lesson files (the book is the owner). On completion the server reads it (`pdf-lib`): an unreadable or empty file is refused, and so is a password-protected one, each with its own message; the upload is removed.
 - The server counts the pages and cuts the first N pages into a separate sample file. Changing N cuts a new sample. Students never get the full file; the team opens it through a short-lived link.
-- Reading for students (sample without sign-in, the full book after purchase) uses the browser's PDF viewer for now; a custom reader, a watermark on the PDF and download prevention come with book sales (M2).
+- Reading for students (sample without sign-in, the full book after purchase) uses the platform's own reader since M2.4b (10.23).
 
 **Cover**
 - Picked and cropped in the browser to 3:4 (600 by 800 pixels), stored like the public page photo.
@@ -1091,7 +1092,7 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Giving access finds the student by phone or email among active student accounts (`STUDENT_NOT_FOUND` on the field otherwise) and enrols them in the workspace. Grants for one workspace are taken one at a time (an advisory lock), so the plan's student limit holds.
 - An active student (plan limit, billing, Super Admin view) is now a student holding current access, counted through the `STUDENT_USAGE` port that `commerce` provides to `workspaces` (section 7.1).
 - Holding a course opens all its lessons, and they show in "continue watching". A course or book that students hold cannot go back to draft or be deleted (`COURSE_HAS_BUYERS`, `BOOK_HAS_BUYERS`); it can be archived.
-- Book grants are recorded now; reading a held book arrives with the protected reader in M2.4.
+- Book grants open the book in the reader (M2.4b, 10.23).
 
 **API**
 - `GET /workspace/access` (`students.view`): students with their grants, newest first (500 at most). `GET /workspace/access/targets` (`students.access.manage`): courses and books to choose from, with their access terms, so a finance member needs no course permission.
@@ -1196,7 +1197,19 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Order: opened last, then given last; ended ones at the end. `next` is the lesson to open: where the student stopped, else one not done, else the first.
 - Row-level security: students read their own grants across teachers (migration 0018), only outside a workspace scope. Inside one, queries keep seeing that workspace's grants alone, so another teacher's access never counts towards plan limits or held courses.
 - Screens: "My courses" in the student menu (`/learn/library`); the student home also lists held courses and books not started yet, and says "no courses yet" only when that is true. With five sections, the phone menu shows icons with their names under them.
-- Held books show their access; reading them arrives with the reader (M2.4b).
+- Held books show their access, and since M2.4b a read button and the page reached (10.23).
+
+### 10.23 Implementation Notes (M2.4b: the book reader)
+
+- Pages: `/t/:slug/b/:bookId/read` (signed in: holders, and the team as a preview) and `/t/:slug/b/:bookId/sample` (anyone).
+- API: `GET /learn/t/:slug/books/:id/read` (page sizes, where the reader stopped), `GET .../pages/:number?file=` (one page as a PDF of its own, `private, no-store`), `PUT .../position`.
+- **Protection:** access is checked with every page, and no address of the whole file is ever given. Each page is cut out alone: links and shared pictures or fonts it does not use are removed, so links inside a PDF do not work in the reader. At most 60 pages a minute and 600 an hour for one student; the reader waits and carries on by itself. No download button, and printing gives an empty sheet. A screenshot is still possible: the mark is there to tell who took it.
+- **Mark:** when the workspace's switch is on, the server prints the name and the last 4 digits (or the hidden email) on the page as shapes, with the platform's own fonts (`@fontsource/ibm-plex-sans*` in the API). It is never sent as text the browser could hide.
+- **Bundles:** `book_bundles` holds one private file with all the pages of a book, made at upload, or on first read for books uploaded earlier. It is deleted with the file it came from.
+- A new file reaches readers at once: an open reader gets `BOOK_FILE_CHANGED`, opens the new file and says so. When access ends it gets `BOOK_LOCKED` and closes with a link to the book's page.
+- `reading_progress` keeps the last page of each student, on all devices; previews and samples save nothing.
+- The web keeps about 10 pages drawn and the bytes of 30, so long books stay light on phones. pdf.js files are served from `/pdfjs` (copied from the package by `angular.json`).
+- Not included: search inside a book, highlights and notes, offline reading, reading statistics for the teacher.
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1575,7 +1588,7 @@ work it reuses.
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
-| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | In progress |
+| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); M2.4c: ratings (D80), one stream at a time (SEC1) | In progress |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

@@ -13,12 +13,12 @@ import { z } from 'zod';
 import { LibraryService } from '../application/library.service.js';
 import { LearningService } from '../application/learning.service.js';
 
-const slugSchema = z
+export const slugSchema = z
   .string()
   .min(1)
   .max(64)
   .regex(/^[a-z0-9-]+$/i, 'INVALID');
-const idSchema = z.uuid('INVALID');
+export const idSchema = z.uuid('INVALID');
 
 /**
  * Watching a teacher's lessons (M1.5a), for any signed-in user: students see free lessons of live

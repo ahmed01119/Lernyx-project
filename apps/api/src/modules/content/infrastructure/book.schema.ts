@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -14,6 +15,7 @@ import { primaryId, timestamps, timestamptz, workspaceId } from '../../../databa
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+import type { BundledPage } from '../domain/book-pages.js';
 import { courses } from './content.schema.js';
 import { mediaAssets } from './media.schema.js';
 
@@ -84,4 +86,46 @@ export const bookCourses = pgTable(
   (t) => [primaryKey({ columns: [t.bookId, t.courseId] }), index().on(t.courseId)],
 );
 
+/**
+ * A book's PDF cut into one-page PDFs, kept one after another in one stored file (M2.4b). Made from
+ * the book's file, so it is not counted in the teacher's storage and goes away with that file.
+ */
+export const bookBundles = pgTable(
+  'book_bundles',
+  {
+    mediaAssetId: uuid()
+      .primaryKey()
+      .references(() => mediaAssets.id, { onDelete: 'restrict' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    ref: text().notNull(),
+    pages: jsonb().$type<BundledPage[]>().notNull(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [index().on(t.workspaceId)],
+);
+
+/** Where a student stopped in a book. */
+export const readingProgress = pgTable(
+  'reading_progress',
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    page: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.bookId] }),
+    index().on(t.bookId),
+    index().on(t.workspaceId),
+    check('reading_progress_page', sql`${t.page} >= 1`),
+  ],
+);
+
+export type ReadingProgressRow = typeof readingProgress.$inferSelect;
+export type BookBundleRow = typeof bookBundles.$inferSelect;
 export type BookRow = typeof books.$inferSelect;

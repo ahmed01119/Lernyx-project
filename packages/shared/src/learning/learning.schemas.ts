@@ -217,6 +217,8 @@ export interface LibraryItem {
   onPage: boolean;
   /** Courses: lessons done, and lessons the student can open. */
   progress: { done: number; total: number } | null;
+  /** Books: the page the student stopped at, and how many there are; null until they start. */
+  reading: { page: number; pages: number } | null;
   /** The lesson to open next: where they stopped, or the first one. Only while `OPEN`. */
   next: { id: string; title: string; percent: number } | null;
 }

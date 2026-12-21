@@ -4,6 +4,8 @@ import { BillingModule } from '../billing/billing.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
+import { BookPagesService } from './application/book-pages.service.js';
+import { BookReaderService } from './application/book-reader.service.js';
 import { BooksService } from './application/books.service.js';
 import { CoursesService } from './application/courses.service.js';
 import { LibraryService } from './application/library.service.js';
@@ -15,6 +17,7 @@ import { BookRepository } from './infrastructure/book.repository.js';
 import { ContentRepository } from './infrastructure/content.repository.js';
 import { LearningRepository } from './infrastructure/learning.repository.js';
 import { LocalMediaStorage } from './infrastructure/local-media-storage.js';
+import { BookReaderController } from './interface/book-reader.controller.js';
 import { BooksController } from './interface/books.controller.js';
 import { PublicBookSampleController } from './interface/public-book-sample.controller.js';
 import { CoursesController } from './interface/courses.controller.js';
@@ -32,6 +35,7 @@ import { MediaController } from './interface/media.controller.js';
     MediaController,
     LocalMediaController,
     LearnController,
+    BookReaderController,
     MyLearningController,
     TeachingInsightsController,
     BooksController,
@@ -44,6 +48,8 @@ import { MediaController } from './interface/media.controller.js';
     LearningService,
     LibraryService,
     BooksService,
+    BookPagesService,
+    BookReaderService,
     BookRepository,
     TeachingInsightsService,
     LearningRepository,

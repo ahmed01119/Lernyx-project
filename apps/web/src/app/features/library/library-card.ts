@@ -70,6 +70,18 @@ import { BookCover } from '../books/book-cover';
           }
         }
 
+        @if (i.reading; as r) {
+          <div class="flex items-center gap-3">
+            <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-row" aria-hidden="true">
+              <span
+                class="block h-full rounded-full bg-positive"
+                [style.width.%]="(r.page / r.pages) * 100"
+              ></span>
+            </span>
+            <span class="num text-tag text-muted">{{ 'library.atPage' | transloco: r }}</span>
+          </div>
+        }
+
         @switch (i.state) {
           @case ('SOON') {
             <p class="num m-0 text-caption">
@@ -92,9 +104,9 @@ import { BookCover } from '../books/book-cover';
                   <bdi> {{ next.title }}</bdi>
                 </p>
               }
-            } @else {
+            } @else if (i.kind === 'COURSE') {
               <p class="m-0 text-caption text-muted">
-                {{ (i.kind === 'BOOK' ? 'library.reader' : 'library.noLessons') | transloco }}
+                {{ 'library.noLessons' | transloco }}
               </p>
             }
           }
@@ -104,9 +116,24 @@ import { BookCover } from '../books/book-cover';
           <a appButton variant="ink" size="sm" class="mt-auto self-start" [routerLink]="lesson()">
             <app-icon name="play" [size]="14" />{{ action() | transloco }}
           </a>
-        } @else if (i.onPage && (i.state === 'ENDED' || i.kind === 'BOOK')) {
+        } @else if (i.state === 'OPEN' && i.kind === 'BOOK') {
+          <a
+            appButton
+            variant="ink"
+            size="sm"
+            class="num mt-auto self-start"
+            [routerLink]="['/t', i.teacher.slug, 'b', i.id, 'read']"
+          >
+            <app-icon name="book" [size]="14" />
+            @if (i.reading; as r) {
+              {{ 'library.readOn' | transloco: { page: r.page } }}
+            } @else {
+              {{ 'library.read' | transloco }}
+            }
+          </a>
+        } @else if (i.onPage && i.state === 'ENDED') {
           <a appButton variant="outline" size="sm" class="mt-auto self-start" [routerLink]="page()">
-            {{ (i.state === 'ENDED' ? 'library.renew' : 'library.bookPage') | transloco }}
+            {{ 'library.renew' | transloco }}
           </a>
         }
       </div>

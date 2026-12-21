@@ -29,6 +29,7 @@
     "@jsverse/transloco": "^8.4.1",
     "@sentry/angular": "~11.27.0",
     "express": "^5.1.0",
+    "pdfjs-dist": "^6.5.438",
     "qrcode-generator": "^2.0.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",

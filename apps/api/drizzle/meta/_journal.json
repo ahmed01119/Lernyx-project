@@ -134,6 +134,13 @@
       "when": 1797877172297,
       "tag": "0018_own_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797878862995,
+      "tag": "0019_book_reader",
+      "breakpoints": true
     }
   ]
 }

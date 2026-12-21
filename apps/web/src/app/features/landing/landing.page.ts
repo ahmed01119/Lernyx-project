@@ -79,6 +79,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-white/85',
     chip: 'bg-white/15',
   },
+  // Paper, the same in both themes: it frames an open book.
+  leaf: {
+    section: 'bg-[#efe6d5] text-[#1d1f1f]',
+    card: '',
+    icon: 'bg-[#1d1f1f] text-white',
+    muted: 'text-[#4b4a44]',
+    chip: 'bg-black/10',
+  },
   // The green of an accepted transfer, the same in both themes.
   slip: {
     section: 'bg-[#0d4f33] text-white',

@@ -7,6 +7,7 @@ import {
   type PhotoStorage,
 } from '../../public-page/application/photo-storage.port.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { BookRepository } from '../infrastructure/book.repository.js';
 import type { BookRow } from '../infrastructure/book.schema.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { LearningRepository } from '../infrastructure/learning.repository.js';
@@ -25,6 +26,7 @@ export class LibraryService {
     private readonly database: DatabaseService,
     private readonly holdings: AccessLookup,
     private readonly learning: LearningRepository,
+    private readonly books: BookRepository,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -86,10 +88,14 @@ export class LibraryService {
         this.course(course, lessons, progress, holding.get(course.id)!, teacher, active),
       );
     }
+    const stopped = new Map(
+      (await this.books.positions(tx, userId, ids('BOOK'))).map((p) => [p.bookId, p]),
+    );
     for (const book of await this.learning.booksByIds(tx, ids('BOOK'))) {
+      const at = stopped.get(book.id);
       items.set(book.id, {
-        item: this.book(book, holding.get(book.id)!, teacher, active),
-        watchedAt: 0,
+        item: this.book(book, holding.get(book.id)!, teacher, active, at?.page),
+        watchedAt: at?.updatedAt.getTime() ?? 0,
       });
     }
   }
@@ -128,6 +134,7 @@ export class LibraryService {
       opensAt: state === 'SOON' ? (course.publishAt?.toISOString() ?? null) : null,
       onPage: live,
       progress: { done: open.filter(done).length, total: open.length },
+      reading: null,
       next:
         state === 'OPEN' && next
           ? {
@@ -145,6 +152,7 @@ export class LibraryService {
     { endsOn, current }: StudentHolding,
     teacher: LibraryItem['teacher'],
     active: boolean,
+    page: number | undefined,
   ): LibraryItem {
     return {
       kind: 'BOOK',
@@ -157,6 +165,10 @@ export class LibraryService {
       opensAt: null,
       onPage: active && book.status === 'PUBLISHED',
       progress: null,
+      reading:
+        page && book.pageCount
+          ? { page: Math.min(page, book.pageCount), pages: book.pageCount }
+          : null,
       next: null,
     };
   }

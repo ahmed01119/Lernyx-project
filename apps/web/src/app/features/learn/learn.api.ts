@@ -35,6 +35,12 @@ export class LearnApi {
     return (await firstValueFrom(this.http.get<{ data: CourseAccess | null }>(url))).data;
   }
 
+  /** The same for a book (M2.2b). */
+  async bookAccess(slug: string, bookId: string): Promise<CourseAccess | null> {
+    const url = `${this.base(slug)}/books/${encodeURIComponent(bookId)}/access`;
+    return (await firstValueFrom(this.http.get<{ data: CourseAccess | null }>(url))).data;
+  }
+
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
     const url = `${this.base(slug)}/lessons/${encodeURIComponent(lessonId)}`;
     return (await firstValueFrom(this.http.get<{ data: LearnLesson }>(url))).data;

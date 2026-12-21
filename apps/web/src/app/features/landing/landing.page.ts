@@ -71,6 +71,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-muted',
     chip: 'bg-row',
   },
+  // The red of a prepaid card, the same in both themes.
+  card: {
+    section: 'bg-[#a3161c] text-white',
+    card: '',
+    icon: 'bg-white text-[#a3161c]',
+    muted: 'text-white/85',
+    chip: 'bg-white/15',
+  },
 };
 
 /**

@@ -7,16 +7,27 @@ import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { AccessService } from './application/access.service.js';
 import { CodesService } from './application/codes.service.js';
 import { PricingService } from './application/pricing.service.js';
+import { RedeemService } from './application/redeem.service.js';
 import { ProductRepository } from './infrastructure/product.repository.js';
 import { AccessController } from './interface/access.controller.js';
-import { AccessCodesController, CodeBatchesController } from './interface/codes.controller.js';
+import {
+  AccessCodesController,
+  CodeBatchesController,
+  RedeemController,
+} from './interface/codes.controller.js';
 import { PricingController } from './interface/pricing.controller.js';
 
 // Sales module (M2): prices and access terms, access given by hand (M2.1), prepaid codes (M2.2);
 // receipts follow. Access lookups for other modules live in the global AccessLookupModule.
 @Module({
   imports: [AdminModule, BillingModule, IdentityModule, WorkspacesModule, PublicPageModule],
-  controllers: [PricingController, AccessController, CodeBatchesController, AccessCodesController],
-  providers: [PricingService, AccessService, CodesService, ProductRepository],
+  controllers: [
+    PricingController,
+    AccessController,
+    CodeBatchesController,
+    AccessCodesController,
+    RedeemController,
+  ],
+  providers: [PricingService, AccessService, CodesService, RedeemService, ProductRepository],
 })
 export class CommerceModule {}

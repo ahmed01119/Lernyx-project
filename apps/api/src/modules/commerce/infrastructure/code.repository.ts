@@ -120,6 +120,36 @@ export class CodeRepository {
     return row;
   }
 
+  /**
+   * The code a student typed, whichever workspace it belongs to. Runs before any workspace is
+   * known: row-level security shows only the row whose hash is in the transaction's scope.
+   */
+  async findByHash(tx: Tx, codeHash: string) {
+    const [row] = await tx
+      .select({ id: accessCodes.id, workspaceId: accessCodes.workspaceId })
+      .from(accessCodes)
+      .where(eq(accessCodes.codeHash, codeHash));
+    return row;
+  }
+
+  async redeemCode(
+    tx: Tx,
+    code: AccessCodeRow,
+    studentUserId: string,
+    grantId: string,
+  ): Promise<void> {
+    await tx
+      .update(accessCodes)
+      .set({
+        state: 'REDEEMED',
+        redeemedAt: new Date(),
+        redeemedByUserId: studentUserId,
+        grantId,
+        version: code.version + 1,
+      })
+      .where(eq(accessCodes.id, code.id));
+  }
+
   async disableCode(tx: Tx, code: AccessCodeRow, byUserId: string): Promise<void> {
     await tx
       .update(accessCodes)

@@ -73,6 +73,8 @@ export const routes: Routes = [
     canActivate: [signedInGuard],
     loadComponent: () => import('./features/learn/lesson.page').then((m) => m.LessonPage),
   },
+  // The address on printed cards (M2.2b); `?code=` goes along.
+  { path: 'redeem', pathMatch: 'full', redirectTo: 'learn/redeem' },
   // Student area.
   {
     path: 'learn',
@@ -83,6 +85,10 @@ export const routes: Routes = [
         path: '',
         pathMatch: 'full',
         loadComponent: () => import('./features/home/home.pages').then((m) => m.StudentHomePage),
+      },
+      {
+        path: 'redeem',
+        loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
       },
       accountRoute,
     ],

@@ -45,6 +45,98 @@ import type { SpotlightLook } from './feature-catalogue';
         box-shadow: 0 0 0 10px rgb(229 56 59 / 0);
       }
     }
+    /* A coin rubs the silver strip away, the code shows, then the lock opens. */
+    @keyframes sv-scratch {
+      0%,
+      12% {
+        clip-path: inset(0 0 0 0);
+      }
+      50%,
+      92% {
+        clip-path: inset(0 0 0 100%);
+      }
+      100% {
+        clip-path: inset(0 0 0 0);
+      }
+    }
+    @keyframes sv-coin {
+      0%,
+      12% {
+        left: 0;
+        transform: translate(-50%, 0) rotate(0);
+        opacity: 1;
+      }
+      20% {
+        transform: translate(-50%, -9px) rotate(-14deg);
+      }
+      28% {
+        transform: translate(-50%, 9px) rotate(12deg);
+      }
+      36% {
+        transform: translate(-50%, -9px) rotate(-14deg);
+      }
+      44% {
+        transform: translate(-50%, 9px) rotate(12deg);
+      }
+      50% {
+        left: 100%;
+        transform: translate(-50%, 0) rotate(0);
+        opacity: 1;
+      }
+      58%,
+      100% {
+        left: 100%;
+        transform: translate(-50%, -22px);
+        opacity: 0;
+      }
+    }
+    @keyframes sv-open {
+      0%,
+      52% {
+        opacity: 0;
+        transform: translateY(16px) scale(0.92);
+      }
+      62%,
+      92% {
+        opacity: 1;
+        transform: none;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+    .sv-silver {
+      background: repeating-linear-gradient(115deg, #b9bcbc 0 7px, #cfd2d2 7px 14px);
+      animation: sv-scratch 7s linear infinite;
+    }
+    .sv-coin {
+      animation: sv-coin 7s linear infinite;
+    }
+    .sv-open {
+      animation: sv-open 7s var(--ease-lx) infinite;
+    }
+    .sv-card {
+      transition: transform 600ms var(--ease-lx);
+      transform: rotate(-4deg);
+    }
+    :host-context(.group:hover) .sv-card {
+      transform: rotate(0) translateY(-6px);
+    }
+    /* Standing still: the strip is half scratched and the course is open. */
+    @media (prefers-reduced-motion: reduce) {
+      .sv-silver {
+        animation: none !important;
+        clip-path: inset(0 0 0 55%);
+      }
+      .sv-coin {
+        animation: none !important;
+        left: 55%;
+        transform: translate(-50%, 0);
+      }
+      .sv-open {
+        animation: none !important;
+      }
+    }
     .sv-book {
       transition: transform 600ms var(--ease-lx);
     }
@@ -176,6 +268,63 @@ import type { SpotlightLook } from './feature-catalogue';
           }
         </div>
       }
+      @case ('card') {
+        <!-- A prepaid card scratched open: the code shows and the course unlocks. -->
+        <div class="relative mx-auto w-full max-w-[400px] pb-12" dir="ltr">
+          <div
+            class="sv-card relative flex flex-col gap-5 rounded-[20px] bg-white p-5 shadow-[0_24px_48px_rgba(0,0,0,0.35)]"
+          >
+            <span class="flex items-center gap-3">
+              <span
+                class="flex size-10 flex-none items-center justify-center rounded-full bg-[#a3161c] text-white"
+              >
+                <app-icon name="ticket" [size]="18" />
+              </span>
+              <span class="flex flex-1 flex-col gap-1.5">
+                <span class="block h-2 w-3/5 rounded-full bg-black/25"></span>
+                <span class="block h-1.5 w-2/5 rounded-full bg-black/12"></span>
+              </span>
+            </span>
+            <span class="relative block h-14 rounded-[12px] bg-[#f4f4f2]">
+              <span class="absolute inset-0 flex items-center justify-center gap-4">
+                @for (g of [0, 1, 2]; track g) {
+                  <span class="flex gap-1.5">
+                    @for (d of [0, 1, 2, 3]; track d) {
+                      <span
+                        class="block h-4 w-2.5 rounded-[3px]"
+                        [class]="(g + d) % 3 ? 'bg-[#111212]' : 'bg-[#e5383b]'"
+                      ></span>
+                    }
+                  </span>
+                }
+              </span>
+              <span class="sv-silver absolute inset-0 rounded-[12px]"></span>
+              <span
+                class="sv-coin absolute top-1/2 -mt-5 size-10 rounded-full bg-[#111212] shadow-[0_8px_16px_rgba(0,0,0,0.3)] ring-4 ring-[#3b3d3d] ring-inset"
+              ></span>
+            </span>
+            <span class="flex items-end justify-between gap-4">
+              <span class="flex flex-1 flex-col gap-1.5">
+                <span class="block h-1.5 w-4/5 rounded-full bg-black/12"></span>
+                <span class="block h-1.5 w-1/2 rounded-full bg-black/12"></span>
+              </span>
+              <span class="grid grid-cols-5 gap-[3px]">
+                @for (q of qr; track $index) {
+                  <span class="size-[7px] rounded-[1px]" [class]="q ? 'bg-[#111212]' : ''"></span>
+                }
+              </span>
+            </span>
+          </div>
+          <span
+            class="sv-open absolute end-2 bottom-0 flex items-center gap-3 rounded-full bg-[#111212] py-2.5 ps-2.5 pe-5 text-white shadow-[0_18px_36px_rgba(0,0,0,0.35)]"
+          >
+            <span class="flex size-9 items-center justify-center rounded-full bg-[#1f8a5b]">
+              <app-icon name="unlock" [size]="16" />
+            </span>
+            <span class="block h-1.5 w-20 rounded-full bg-white/60"></span>
+          </span>
+        </div>
+      }
       @case ('shelf') {
         <!-- Three covers that fan out on hover, and a first page open beside them. -->
         <div class="relative mx-auto flex h-[260px] w-full max-w-[420px] items-end justify-center">
@@ -207,4 +356,8 @@ import type { SpotlightLook } from './feature-catalogue';
 })
 export class SpotlightVisual {
   readonly look = input.required<SpotlightLook>();
+  /** A pattern that reads as a QR square; it leads nowhere. */
+  protected readonly qr = [
+    1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1,
+  ];
 }

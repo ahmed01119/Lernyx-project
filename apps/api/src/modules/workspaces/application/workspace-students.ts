@@ -14,4 +14,20 @@ export class WorkspaceStudents {
   async enrol(tx: Tx, workspaceId: string, studentUserId: string): Promise<void> {
     await this.repo.enrolStudent(tx, workspaceId, studentUserId);
   }
+
+  /** True when the teacher banned the student: they cannot buy or use codes there (D50). */
+  async isBanned(tx: Tx, workspaceId: string, studentUserId: string): Promise<boolean> {
+    return (await this.repo.studentStatus(tx, workspaceId, studentUserId)) === 'BANNED';
+  }
+
+  /** The teacher's name and address, while the workspace is active. */
+  async openWorkspace(
+    tx: Tx,
+    workspaceId: string,
+  ): Promise<{ slug: string; name: string } | undefined> {
+    const workspace = await this.repo.findWorkspace(tx, workspaceId);
+    return workspace?.status === 'ACTIVE'
+      ? { slug: workspace.slug, name: workspace.name }
+      : undefined;
+  }
 }

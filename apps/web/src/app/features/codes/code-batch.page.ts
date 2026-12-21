@@ -114,7 +114,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
           <dl class="m-0 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="flex flex-col gap-0.5 rounded-row bg-row p-3">
               <dt class="text-tag text-muted">{{ 'codes.form.access' | transloco }}</dt>
-              <dd class="m-0 text-body">{{ b.access | lxAccess }}</dd>
+              <dd class="m-0 text-body">{{ b.access | lxAccess: 'CODE' }}</dd>
             </div>
             <div class="flex flex-col gap-0.5 rounded-row bg-row p-3">
               <dt class="text-tag text-muted">{{ 'codes.form.redeemBy' | transloco }}</dt>
@@ -323,7 +323,7 @@ export class CodeBatchPage {
       this.sheet.set({
         teacher: this.workspace.access()?.workspace.name ?? '',
         title: b.target.title,
-        access: this.accessText.transform(b.access),
+        access: this.accessText.transform(b.access, 'CODE'),
         redeemBy: b.redeemBy ? this.language.formatDate(b.redeemBy, DAY) : null,
         link: `${origin.replace(/^https?:\/\//, '')}/redeem`,
         cards,

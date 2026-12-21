@@ -175,6 +175,7 @@ type AccountType = 'STUDENT' | 'TEACHER';
       {{ 'auth.register.haveAccount' | transloco }}
       <a
         routerLink="/auth/login"
+        [queryParams]="{ next: next() ?? null }"
         class="font-semibold text-fg underline-offset-4 hover:underline"
         >{{ 'auth.register.login' | transloco }}</a
       >
@@ -213,6 +214,8 @@ export class RegisterPage implements OnInit {
 
   /** `?type=teacher` (from the landing page) opens the form on the teacher tab. */
   readonly type = input<string>();
+  /** Where to go after signing up, e.g. the redeem page with a card's code (M2.2b). */
+  readonly next = input<string>();
 
   ngOnInit(): void {
     if (this.type() === 'teacher') this.form.controls.accountType.setValue('TEACHER');
@@ -234,11 +237,11 @@ export class RegisterPage implements OnInit {
     const ok = await this.state.submit(async () => (status = await this.auth.register(input)));
     if (!ok) return;
     if (status === 'OTP_REQUIRED') {
-      await this.router.navigate(['/auth/verify']);
+      await this.router.navigate(['/auth/verify'], { queryParams: { next: this.next() ?? null } });
       return;
     }
     this.done.set(true);
     await new Promise((r) => setTimeout(r, DONE_PAUSE_MS));
-    await this.landing.go();
+    await this.landing.go(this.next());
   }
 }

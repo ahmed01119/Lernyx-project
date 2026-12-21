@@ -8,6 +8,8 @@ import {
   type CodeExport,
   type CourseDetail,
   normalizeCode,
+  type RedeemResult,
+  type StudentAccess,
 } from '@edu/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -143,16 +145,16 @@ describe('access codes', () => {
     const workspaceId = res.body.data.workspace.id as string;
     await owner.pool.query(`update workspaces set status = 'ACTIVE' where id = $1`, [workspaceId]);
     await owner.pool.query(`
-      insert into platform_plans (code, name_ar, name_en) values ('TEST_TEAM', 'فريق', 'Team')
+      insert into platform_plans (code, name_ar, name_en) values ('CODES_TEAM', 'فريق', 'Team')
       on conflict (code) do nothing`);
     await owner.pool.query(`
       insert into platform_plan_versions (plan_id, version, max_students, max_storage_gb, max_assistants)
-      select id, 1, 1000, 100, 50 from platform_plans where code = 'TEST_TEAM'
+      select id, 1, 1000, 100, 50 from platform_plans where code = 'CODES_TEAM'
       on conflict do nothing`);
     await owner.pool.query(
       `insert into workspace_subscriptions (workspace_id, plan_version_id, starts_at, ends_at)
        select $1, v.id, now(), now() + interval '1 month'
-       from platform_plan_versions v join platform_plans p on p.id = v.plan_id where p.code = 'TEST_TEAM'`,
+       from platform_plan_versions v join platform_plans p on p.id = v.plan_id where p.code = 'CODES_TEAM'`,
       [workspaceId],
     );
     await app.get(RedisService).client.flushall();
@@ -378,5 +380,261 @@ describe('access codes', () => {
       .body.data as CodeBatchDetail;
     expect(expired.expired).toBe(true);
     await http.delete(`${api}/books/${book.id}`).set(a.headers).expect(204);
+  });
+
+  // ---- Using codes (M2.2b) ----
+
+  /** A published course (or a draft) with codes for it, in full. */
+  async function sellCodes(
+    headers: Record<string, string>,
+    options: { count?: number; access?: object; publish?: boolean; courseId?: string } = {},
+  ) {
+    const courseId = options.courseId ?? (await createCourse(headers)).id;
+    if (!options.courseId && options.publish !== false) {
+      await owner.pool.query(
+        `update courses set status = 'PUBLISHED', publish_at = now() - interval '1 minute' where id = $1`,
+        [courseId],
+      );
+    }
+    const batch = (
+      await http
+        .post(`${api}/code-batches`)
+        .set(headers)
+        .send({
+          target: { kind: 'COURSE', id: courseId },
+          count: options.count ?? 3,
+          label: 'Cards',
+          access: options.access ?? { kind: 'DAYS', days: 30 },
+          redeemBy: null,
+        })
+        .expect(201)
+    ).body.data as CodeBatch;
+    const printed = (await http.get(`${api}/code-batches/${batch.id}/export`).set(headers)).body
+      .data as CodeExport;
+    return { courseId, batch, codes: printed.codes.map((c) => c.code) };
+  }
+
+  const redeem = (token: string, code: string) =>
+    http.post('/api/v1/access-codes/redeem').set(as(token)).send({ code });
+  const refused = (status: number, code: string) => (res: request.Response) =>
+    expect([res.status, res.body.code]).toEqual([status, code]);
+
+  it('opens the course for a student, then makes the access longer', async () => {
+    const { headers, workspaceId } = await teacherWorkspace();
+    const { courseId, batch, codes } = await sellCodes(headers);
+    const student = await signUp('STUDENT');
+    const other = await signUp('STUDENT');
+
+    await http.post('/api/v1/access-codes/redeem').send({ code: codes[0] }).expect(401);
+    await redeem(student.token, 'ABCD')
+      .expect(400)
+      .expect((res) => expect(res.body.errors).toEqual([{ field: 'code', code: 'INVALID_CODE' }]));
+
+    // Typed in small letters without dashes; the code itself names the teacher.
+    const first = (
+      await redeem(student.token, codes[0].toLowerCase().replaceAll('-', '')).expect(200)
+    ).body.data as RedeemResult;
+    expect(first).toMatchObject({
+      target: { kind: 'COURSE', id: courseId, title: 'Physics, term one' },
+      teacher: { name: 'Physics with Mr. Hany' },
+      endsOn: inDays(30),
+      extended: false,
+    });
+    const slug = first.teacher.slug;
+    const held = async () =>
+      (
+        await http
+          .get(`/api/v1/learn/t/${slug}/courses/${courseId}/access`)
+          .set(as(student.token))
+          .expect(200)
+      ).body.data as { endsOn: string } | null;
+    expect(await held()).toEqual({ endsOn: inDays(30) });
+
+    // Sent again by the same student: the same answer, nothing added. Anyone else: used.
+    await redeem(student.token, codes[0])
+      .expect(200)
+      .expect((res) => expect(res.body.data).toMatchObject({ endsOn: inDays(30) }));
+    await redeem(other.token, codes[0]).expect(refused(409, 'CODE_USED'));
+
+    // A second code adds its days after the last day held.
+    await redeem(student.token, codes[1])
+      .expect(200)
+      .expect((res) => expect(res.body.data).toMatchObject({ endsOn: inDays(60), extended: true }));
+    expect(await held()).toEqual({ endsOn: inDays(60) });
+
+    // A code that would add nothing stays usable for someone else.
+    const short = await sellCodes(headers, {
+      courseId,
+      access: { kind: 'UNTIL_DATE', until: inDays(20) },
+    });
+    await redeem(student.token, short.codes[0]).expect(refused(409, 'CODE_ADDS_NOTHING'));
+    await redeem(other.token, short.codes[0]).expect(200);
+
+    // The teacher sees who used which code, and the student with one grant.
+    const detail = (await http.get(`${api}/code-batches/${batch.id}`).set(headers)).body
+      .data as CodeBatchDetail;
+    expect(detail).toMatchObject({ redeemed: 2, available: 1 });
+    expect(detail.codes[0].redeemedBy?.id).toBe(student.userId);
+    const students = (await http.get(`${api}/access`).set(headers)).body.data as StudentAccess[];
+    const mine = students.find((s) => s.student.id === student.userId)!;
+    expect(mine.grants).toHaveLength(1);
+    expect(mine.grants[0]).toMatchObject({ source: 'CODE', endsOn: inDays(60) });
+
+    const audited = await owner.pool.query<{ n: number }>(
+      `select count(*)::int as n from audit_logs
+       where workspace_id = $1 and action = 'commerce.code.redeem'`,
+      [workspaceId],
+    );
+    expect(audited.rows[0].n).toBe(3);
+  });
+
+  it('refuses what cannot be used now, without spending the code or a try', async () => {
+    const { headers, workspaceId, token } = await teacherWorkspace();
+    const student = await signUp('STUDENT');
+    const { courseId, batch, codes } = await sellCodes(headers, { publish: false });
+
+    await redeem(token, codes[0]).expect(refused(403, 'STUDENT_ACCOUNT_REQUIRED'));
+    // More refusals than wrong tries allowed: none of them counts.
+    for (let i = 0; i < 6; i++) {
+      await redeem(student.token, codes[0]).expect(refused(409, 'CODE_NOT_OPEN'));
+    }
+    await owner.pool.query(
+      `update courses set status = 'PUBLISHED', publish_at = now() - interval '1 minute' where id = $1`,
+      [courseId],
+    );
+
+    // The plan is full: a new student waits, and the team sees it.
+    const setLimit = (n: number) =>
+      owner.pool.query(
+        `update platform_plan_versions set max_students = $1
+         where plan_id = (select id from platform_plans where code = 'CODES_TEAM')`,
+        [n],
+      );
+    const holder = await signUp('STUDENT');
+    await redeem(holder.token, codes[1]).expect(200);
+    await setLimit(1);
+    try {
+      await redeem(student.token, codes[0]).expect(refused(409, 'TEACHER_UNAVAILABLE'));
+      for (const path of ['access/usage', 'code-batches/usage']) {
+        await http
+          .get(`${api}/${path}`)
+          .set(headers)
+          .expect(200)
+          .expect((res) => expect(res.body.data).toEqual({ used: 1, limit: 1, level: 'AT_LIMIT' }));
+      }
+      // Someone who already counts may still add to their access.
+      await redeem(holder.token, codes[2]).expect(200);
+    } finally {
+      await setLimit(1000);
+    }
+
+    // Banned, plan ended, workspace suspended.
+    await owner.pool.query(
+      `insert into workspace_students (workspace_id, student_user_id, status) values ($1, $2, 'BANNED')`,
+      [workspaceId, student.userId],
+    );
+    await redeem(student.token, codes[0]).expect(refused(403, 'STUDENT_BANNED'));
+    await owner.pool.query(`delete from workspace_students where student_user_id = $1`, [
+      student.userId,
+    ]);
+    await owner.pool.query(
+      `update workspace_subscriptions set starts_at = now() - interval '90 days',
+       ends_at = now() - interval '60 days' where workspace_id = $1`,
+      [workspaceId],
+    );
+    await redeem(student.token, codes[0]).expect(refused(409, 'TEACHER_UNAVAILABLE'));
+    await owner.pool.query(
+      `update workspace_subscriptions set ends_at = now() + interval '30 days' where workspace_id = $1`,
+      [workspaceId],
+    );
+    await owner.pool.query(`update workspaces set status = 'SUSPENDED' where id = $1`, [
+      workspaceId,
+    ]);
+    await redeem(student.token, codes[0]).expect(refused(409, 'TEACHER_UNAVAILABLE'));
+    await owner.pool.query(`update workspaces set status = 'ACTIVE' where id = $1`, [workspaceId]);
+
+    // Past its last day to use.
+    await owner.pool.query(`update access_code_batches set redeem_by = $2 where id = $1`, [
+      batch.id,
+      inDays(-1),
+    ]);
+    await redeem(student.token, codes[0]).expect(refused(409, 'CODE_EXPIRED'));
+    await owner.pool.query(`update access_code_batches set redeem_by = null where id = $1`, [
+      batch.id,
+    ]);
+    // After all that the code still works.
+    await redeem(student.token, codes[0]).expect(200);
+
+    const stopped = await sellCodes(headers, { courseId, count: 1 });
+    await http
+      .post(`${api}/code-batches/${stopped.batch.id}/disable`)
+      .set(headers)
+      .send({ version: stopped.batch.version })
+      .expect(200);
+    await redeem(student.token, stopped.codes[0]).expect(refused(409, 'CODE_DISABLED'));
+  });
+
+  it('gives a code to one of two students using it at once', async () => {
+    const { headers } = await teacherWorkspace();
+    const { codes } = await sellCodes(headers, { count: 1 });
+    const [a, b] = [await signUp('STUDENT'), await signUp('STUDENT')];
+    const results = await Promise.all([redeem(a.token, codes[0]), redeem(b.token, codes[0])]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
+  it('makes a student wait after five wrong codes, on any account of the device', async () => {
+    const { headers } = await teacherWorkspace();
+    const { codes } = await sellCodes(headers);
+    const student = await signUp('STUDENT');
+    const other = await signUp('STUDENT');
+    for (let left = 4; left >= 0; left--) {
+      await redeem(student.token, '2222-2222-2222')
+        .expect(refused(404, 'CODE_NOT_FOUND'))
+        .expect((res) => expect(res.body.triesLeft).toBe(left));
+    }
+    // Even a right code waits now.
+    await redeem(student.token, codes[0])
+      .expect(refused(429, 'CODE_TRIES_EXCEEDED'))
+      .expect((res) => expect(Number(res.headers['retry-after'])).toBeGreaterThan(800));
+    // Another account elsewhere is not affected; on the same device it waits too.
+    await owner.pool.query(`update user_devices set device_key_hash = 'moved' where user_id = $1`, [
+      other.userId,
+    ]);
+    await redeem(other.token, codes[0]).expect(200);
+    await owner.pool.query(
+      `update user_devices set device_key_hash = (
+         select device_key_hash from user_devices where user_id = $1) where user_id = $2`,
+      [student.userId, other.userId],
+    );
+    await redeem(other.token, codes[1]).expect(refused(429, 'CODE_TRIES_EXCEEDED'));
+  });
+
+  it('shows a typed code to the database only by its exact hash', async () => {
+    const { headers } = await teacherWorkspace();
+    const { batch } = await sellCodes(headers, { count: 2 });
+    const { rows } = await owner.pool.query<{ code_hash: string }>(
+      `select code_hash from access_codes where batch_id = $1`,
+      [batch.id],
+    );
+    const client = await appDb.pool.connect();
+    try {
+      await client.query('begin');
+      const visible = async (hash: string) => {
+        await client.query(`select set_config('app.access_code_hash', $1, true)`, [hash]);
+        return (await client.query(`select code_hash from access_codes`)).rows as unknown[];
+      };
+      expect(await visible('')).toEqual([]);
+      expect(await visible(rows[0].code_hash)).toEqual([{ code_hash: rows[0].code_hash }]);
+      expect(await visible('nothing')).toEqual([]);
+      // Seeing is all it allows: nothing changes outside the code's workspace.
+      await client.query(`select set_config('app.access_code_hash', $1, true)`, [
+        rows[0].code_hash,
+      ]);
+      const changed = await client.query(`update access_codes set tail = 'ZZZZ'`);
+      expect(changed.rowCount).toBe(0);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
   });
 });

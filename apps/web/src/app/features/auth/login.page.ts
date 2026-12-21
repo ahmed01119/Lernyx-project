@@ -109,6 +109,7 @@ export const DONE_PAUSE_MS = 380;
       {{ 'auth.login.noAccount' | transloco }}
       <a
         routerLink="/auth/register"
+        [queryParams]="{ next: next() ?? null }"
         class="font-semibold text-fg underline-offset-4 hover:underline"
         >{{ 'auth.login.register' | transloco }}</a
       >

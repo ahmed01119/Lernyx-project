@@ -176,7 +176,7 @@ export class WorkspaceHomePage implements OnInit {
 @Component({
   selector: 'app-student-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, RouterLink, EmptyState, ErrorState, SkeletonRows, Icon],
+  imports: [TranslocoPipe, RouterLink, Button, EmptyState, ErrorState, SkeletonRows, Icon],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'home.title' | transloco }}</h1>
@@ -239,7 +239,11 @@ export class WorkspaceHomePage implements OnInit {
             icon="book"
             [title]="'home.studentEmptyTitle' | transloco"
             [body]="'home.studentEmptyBody' | transloco"
-          />
+          >
+            <a appButton variant="accent" routerLink="redeem" class="mt-2">
+              <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
+            </a>
+          </app-empty-state>
         </section>
       }
     </div>

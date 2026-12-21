@@ -23,7 +23,10 @@ export const CODE_BATCH_LIST_MAX = 200;
  * be a code.
  */
 export function normalizeCode(input: string): string | null {
-  const plain = input.toUpperCase().replace(/[\s-]/g, '');
+  const plain = input
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) // an Arabic keyboard's digits
+    .toUpperCase()
+    .replace(/[\s-]/g, '');
   if (plain.length !== CODE_LENGTH) return null;
   for (const ch of plain) if (!CODE_ALPHABET.includes(ch)) return null;
   return plain;
@@ -32,6 +35,33 @@ export function normalizeCode(input: string): string | null {
 /** A code as printed: `ABCD-EFGH-JKMN`. */
 export function formatCode(plain: string): string {
   return plain.match(/.{1,4}/g)?.join('-') ?? plain;
+}
+
+/** Wrong codes one account, or one device, may try before waiting (section 14). */
+export const REDEEM_TRIES = 5;
+export const REDEEM_WINDOW_MINUTES = 15;
+
+/** A code as a student types it; it reaches the handler normalized. */
+export const redeemCodeSchema = z.object({
+  code: z
+    .string()
+    .max(64, 'INVALID_CODE')
+    .transform((value, ctx) => {
+      const plain = normalizeCode(value);
+      if (plain) return plain;
+      ctx.addIssue({ code: 'custom', message: value.trim() ? 'INVALID_CODE' : 'REQUIRED' });
+      return z.NEVER;
+    }),
+});
+
+/** What a code opened for the student (M2.2b). */
+export interface RedeemResult {
+  target: { kind: 'COURSE' | 'BOOK'; id: string; title: string };
+  teacher: { slug: string; name: string };
+  /** Last day of access; null: it never ends. */
+  endsOn: string | null;
+  /** True when the student already had access and the code made it longer. */
+  extended: boolean;
 }
 
 export const createCodeBatchSchema = z.object({

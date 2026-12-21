@@ -1125,6 +1125,30 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Printing gives A4 cut-out cards, three across and seven down, for the codes not used yet: teacher, course or book, the code, its access, its last day to use, the address to use it, and a QR to `/redeem?code=…` (drawn in the page; the QR library loads only when printing). The file is a CSV of every code with its state (UTF-8 with BOM, for Excel in Arabic).
 - No landing item yet: students use codes in M2.2b, which adds it.
 
+### 10.20 Implementation Notes (M2.2b: using access codes)
+
+**Rules**
+- A student account types a code on `/learn/redeem` (printed cards link to `/redeem?code=…`, which leads there) or on a course or book page. The code itself names the teacher. A card's code is filled in, never sent by itself, and the page says whose account gets the access.
+- Without access, the code gives a grant with source `CODE`: the batch's fixed day, that many days from today, or always. With current access, the same grant gets longer: days are added after its last day, a later fixed day replaces it. `access_codes.grant_id` points at the grant either way.
+- Refused without using up the code: `CODE_ADDS_NOTHING` (the access held is already as long), `CODE_NOT_OPEN` (the course or book is not published now: draft, scheduled or archived), `TEACHER_UNAVAILABLE` (the plan is full for a new student (D25), ended (D26), or the workspace is not active; the student is only told to contact the teacher), `STUDENT_BANNED` (D50), `STUDENT_ACCOUNT_REQUIRED`.
+- Otherwise `CODE_USED`, `CODE_DISABLED`, `CODE_EXPIRED`. The same student sending a used code again gets the same answer, so a lost response does no harm.
+- Wrong codes: 5 per account and 5 per device (any account on it) in 15 minutes, then `CODE_TRIES_EXCEEDED` with `Retry-After`. Only a code that exists nowhere counts; a malformed one is refused before it counts. Tries are counted first and taken back when they were not wrong, so requests sent together cannot pass the limit.
+- Uses in one workspace run one at a time (the grants' advisory lock, then the code's row), so a code is used once and the plan's limit holds.
+
+**Finding a code across workspaces**
+- The teacher is unknown until the code is found, so row-level security gets one more read-only policy (migration 0016): a row of `access_codes` shows when its `code_hash` equals the hash in the transaction's scope (`app.access_code_hash`). The rest runs in the scope of the code's workspace.
+
+**API**
+- `POST /access-codes/redeem` (signed in, no workspace header). Audited in the teacher's workspace as `commerce.code.redeem`.
+- `GET /learn/t/:slug/books/:id/access`: what the student holds for a book, like the one for courses.
+- `GET /workspace/access/usage` (`students.view`) and `GET /workspace/code-batches/usage` (`commerce.code.view`): active students against the plan's limit.
+
+**Screens**
+- "Use a code" in the student menu and on an empty student home; "I have a code" on course and book pages. A visitor's code survives signing in and signing up (`next` now passes through sign-up too).
+- The students and codes pages warn from 80% of the plan's students, and say at the limit that new students' codes are refused.
+- Cards and batches say days count "from the day the code is used", and "last day to use".
+- Landing: the main feature "Open a course with a code from your teacher", with a look of its own (a card scratched open).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1500,7 +1524,7 @@ work it reuses.
 | Step | Contents | Status |
 |---|---|---|
 | M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
-| M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | M2.2a done 2026-12-20 (see 10.19) |
+| M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: payment accounts, upload, review queue, duplicate checks | Pending |
 | M2.4 | Student's courses and books, book reader with PDF watermark, ratings (D80), one stream at a time (SEC1) | Pending |
 

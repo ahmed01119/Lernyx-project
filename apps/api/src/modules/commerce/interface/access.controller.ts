@@ -6,6 +6,7 @@ import {
   revokeAccessSchema,
   type StudentAccess,
   updateAccessSchema,
+  type UsageItem,
 } from '@edu/shared';
 import { z } from 'zod';
 import {
@@ -31,6 +32,13 @@ export class AccessController {
   @RequirePermission('students.view')
   async list(): Promise<{ data: StudentAccess[] }> {
     return { data: await this.access.list() };
+  }
+
+  /** Active students against the plan's limit. */
+  @Get('usage')
+  @RequirePermission('students.view')
+  async usage(): Promise<{ data: UsageItem }> {
+    return { data: await this.access.studentUsage() };
   }
 
   /** The courses and books the form offers; needs no content permission of its own. */

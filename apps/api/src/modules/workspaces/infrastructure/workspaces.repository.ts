@@ -447,6 +447,19 @@ export class WorkspacesRepository {
   }
 
   /** Joins a student to a workspace, or brings back one who was removed (D50). */
+  async studentStatus(tx: Tx, workspaceId: string, studentUserId: string) {
+    const [row] = await tx
+      .select({ status: workspaceStudents.status })
+      .from(workspaceStudents)
+      .where(
+        and(
+          eq(workspaceStudents.workspaceId, workspaceId),
+          eq(workspaceStudents.studentUserId, studentUserId),
+        ),
+      );
+    return row?.status;
+  }
+
   async enrolStudent(tx: Tx, workspaceId: string, studentUserId: string): Promise<void> {
     await tx
       .insert(workspaceStudents)

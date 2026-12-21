@@ -8,6 +8,8 @@ import {
   type revokeAccessSchema,
   type StudentAccess,
   type updateAccessSchema,
+  type UsageItem,
+  usageLevel,
 } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -93,6 +95,16 @@ export class AccessService {
           access: b.product ? termsOf(b.product) : null,
         })),
       ];
+    });
+  }
+
+  /** Active students against the plan's limit, so the team hears before codes are refused. */
+  async studentUsage(): Promise<UsageItem> {
+    const { workspaceId } = actingMember();
+    return this.database.transaction(async (tx) => {
+      const used = await this.repo.countActiveStudents(tx, workspaceId);
+      const limit = (await this.subscriptions.planInForce(tx, workspaceId)).limits.maxStudents;
+      return { used, limit, level: usageLevel(used, limit) };
     });
   }
 

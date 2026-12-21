@@ -14,6 +14,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { StudentLimitNotice } from '../commerce/student-limit-notice';
 import { GrantForm } from './grant-form';
 import { StudentsApi } from './students.api';
 
@@ -38,6 +39,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
     ErrorState,
     SkeletonRows,
     GrantForm,
+    StudentLimitNotice,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -56,6 +58,8 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
           </button>
         }
       </div>
+
+      <app-student-limit-notice from="access" />
 
       @if (adding()) {
         <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">

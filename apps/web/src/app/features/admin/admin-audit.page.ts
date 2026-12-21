@@ -65,6 +65,7 @@ const KNOWN = new Set([
   'commerce.codes.export',
   'commerce.codes.disable',
   'commerce.code.disable',
+  'commerce.code.redeem',
   'content.media.upload',
   'content.media.delete',
   'plan.create',

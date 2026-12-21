@@ -34,7 +34,16 @@ export class LearnController {
     @Param('slug', { schema: slugSchema }) slug: string,
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<{ data: CourseAccess | null }> {
-    return { data: await this.learning.courseAccess(slug, id) };
+    return { data: await this.learning.holding(slug, { kind: 'COURSE', id }) };
+  }
+
+  /** The same for a book (M2.2b). */
+  @Get('books/:id/access')
+  async bookAccess(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: CourseAccess | null }> {
+    return { data: await this.learning.holding(slug, { kind: 'BOOK', id }) };
   }
 
   @Get('lessons/:id')

@@ -16,6 +16,8 @@ export interface TenantScope {
   userId?: string;
   /** Verified email; set only to read the invitations sent to it. */
   userEmail?: string;
+  /** HMAC of a typed access code; set only to find that one code across workspaces (M2.2b). */
+  accessCodeHash?: string;
   /** Super Admin: row-level security lets every workspace through (only after AdminGuard). */
   platformAdmin?: boolean;
 }
@@ -40,6 +42,7 @@ export async function runScoped<T>(
       sql`select set_config('app.workspace_id', ${scope.workspaceId ?? ''}, true),
                  set_config('app.user_id', ${scope.userId ?? ''}, true),
                  set_config('app.user_email', ${scope.userEmail ?? ''}, true),
+                 set_config('app.access_code_hash', ${scope.accessCodeHash ?? ''}, true),
                  set_config('app.platform_admin', ${scope.platformAdmin ? 'on' : ''}, true)`,
     );
     return fn(tx);

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { courseState } from '@edu/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
@@ -24,6 +25,22 @@ export class ProductRepository {
       .from(table)
       .where(and(eq(table.id, target.id), isNull(table.deletedAt)));
     return !!row;
+  }
+
+  /** Title of a course or book, and whether students can see it now (published, its time come). */
+  async shown(tx: Tx, target: PriceTarget): Promise<{ title: string; live: boolean } | undefined> {
+    if (target.kind === 'COURSE') {
+      const [course] = await tx
+        .select({ title: courses.title, status: courses.status, publishAt: courses.publishAt })
+        .from(courses)
+        .where(and(eq(courses.id, target.id), isNull(courses.deletedAt)));
+      return course && { title: course.title, live: courseState(course) === 'PUBLISHED' };
+    }
+    const [book] = await tx
+      .select({ title: books.title, status: books.status })
+      .from(books)
+      .where(and(eq(books.id, target.id), isNull(books.deletedAt)));
+    return book && { title: book.title, live: book.status === 'PUBLISHED' };
   }
 
   /**

@@ -10,6 +10,8 @@ export class ApiError extends Error {
     readonly code: string,
     readonly status: number,
     readonly fieldErrors: { field: string; code: string }[] = [],
+    /** The whole answer, for what a code adds to it (e.g. `triesLeft`). */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(code);
     this.name = 'ApiError';
@@ -36,7 +38,7 @@ export function toApiError(error: unknown): ApiError {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 0) return new ApiError('NETWORK', 0);
     if (isProblem(error.error)) {
-      return new ApiError(error.error.code, error.status, error.error.errors ?? []);
+      return new ApiError(error.error.code, error.status, error.error.errors ?? [], error.error);
     }
     // No API answer at all (a proxy says the server is down or restarting): ask to retry shortly.
     if ([502, 503, 504].includes(error.status)) {

@@ -9,19 +9,21 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { CourseAccess, PublicCourse } from '@edu/shared';
+import { Router, RouterLink } from '@angular/router';
+import type { CourseAccess, PublicCourse, RedeemResult } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
+import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { LearnApi } from '../learn/learn.api';
+import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -29,8 +31,8 @@ import { nameIn, whatsappWith } from './public-text';
 
 /**
  * A live course's public page, /t/:slug/c/:courseId (M1.4b): what it covers, its units and the
- * lessons that show now, free ones marked. Until purchases arrive (M2), students ask the teacher
- * on WhatsApp; free lessons open in the lesson page (M1.5a).
+ * lessons that show now, free ones marked. A student opens it with a code from the teacher
+ * (M2.2b) or asks on WhatsApp; free lessons open in the lesson page (M1.5a).
  */
 @Component({
   selector: 'app-public-course-page',
@@ -48,6 +50,8 @@ import { nameIn, whatsappWith } from './public-text';
     LxMoneyPipe,
     LxAccessPipe,
     LxDatePipe,
+    Button,
+    RedeemForm,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -250,6 +254,19 @@ import { nameIn, whatsappWith } from './public-text';
                 <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
               </div>
             }
+            @if (!holding()) {
+              <!-- A code bought from the teacher (M2.2b) -->
+              <div class="flex flex-col gap-3 border-t border-line pt-4">
+                @if (redeeming()) {
+                  <app-redeem-form (redeemed)="redeemed($event)" />
+                } @else {
+                  <!-- A link, so it also works on the server's page before the app starts. -->
+                  <a appButton variant="accent" href="/redeem" (click)="openCodeBox($event)">
+                    <app-icon name="ticket" [size]="16" />{{ 'redeem.have' | transloco }}
+                  </a>
+                }
+              </div>
+            }
             @if (c.teacher.whatsapp && !holding()) {
               <div class="flex flex-col gap-2 border-t border-line pt-4">
                 <a
@@ -313,6 +330,7 @@ export class PublicCoursePage {
 
   private readonly auth = inject(AuthService);
   private readonly learn = inject(LearnApi);
+  private readonly router = inject(Router);
 
   protected readonly course = signal<PublicCourse | null>(null);
   /** What the signed-in student holds for this course (M2.1b); fetched in the browser only. */
@@ -321,6 +339,8 @@ export class PublicCoursePage {
   protected readonly firstLessonId = computed(
     () => this.course()?.units[0]?.lessons[0]?.id ?? null,
   );
+  /** The code box is open. */
+  protected readonly redeeming = signal(false);
   protected readonly loading = signal(true);
   protected readonly missing = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -362,6 +382,22 @@ export class PublicCoursePage {
     } catch {
       // Not knowing only means the page shows the course as for anyone.
       this.holding.set(null);
+    }
+  }
+
+  protected openCodeBox(event: Event): void {
+    event.preventDefault();
+    this.redeeming.set(true);
+  }
+
+  /** A code may be for something else: then the page of what it opened is shown. */
+  protected redeemed({ target, teacher }: RedeemResult): void {
+    this.redeeming.set(false);
+    if (target.kind === 'COURSE' && target.id === this.courseId()) {
+      void this.loadHolding(teacher.slug, target.id);
+    } else {
+      const part = target.kind === 'COURSE' ? 'c' : 'b';
+      void this.router.navigate(['/t', teacher.slug, part, target.id]);
     }
   }
 

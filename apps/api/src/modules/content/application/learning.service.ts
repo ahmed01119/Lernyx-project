@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+  type AccessTarget,
   COMPLETE_RATIO,
   type ContinueItem,
   type CourseAccess,
@@ -262,13 +263,13 @@ export class LearningService {
   }
 
   /**
-   * What the signed-in student holds for a course (M2.1b), shown on the course's public page:
+   * What the signed-in student holds for a course or book (M2.1b), shown on its public page:
    * `endsOn` is its last day (null: never ends); null when they hold nothing.
    */
-  async courseAccess(slug: string, courseId: string): Promise<CourseAccess | null> {
+  async holding(slug: string, target: AccessTarget): Promise<CourseAccess | null> {
     const scope = await this.scope(slug);
     return this.inScope(scope, async (tx) => {
-      const held = await this.holdings.holding(tx, scope.userId, { kind: 'COURSE', id: courseId });
+      const held = await this.holdings.holding(tx, scope.userId, target);
       return held ? { endsOn: held.endsOn } : null;
     });
   }

@@ -9,16 +9,21 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { PublicBook } from '@edu/shared';
+import { Router, RouterLink } from '@angular/router';
+import type { CourseAccess, PublicBook, RedeemResult } from '@edu/shared';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { AuthService } from '../../core/auth/auth.service';
+import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
+import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LearnApi } from '../learn/learn.api';
+import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
 import { bookSampleUrl, PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
@@ -27,7 +32,7 @@ import { nameIn, whatsappWith } from './public-text';
 /**
  * A published book's page, /t/:slug/b/:bookId (M1.6b): cover, what it covers, the free sample
  * pages anyone can read without signing in, the courses it goes with, and asking the teacher on
- * WhatsApp. Buying it comes with M2. Rendered on the server so a shared link shows the cover.
+ * WhatsApp or using a code bought from them (M2.2b). Rendered on the server so a shared link shows the cover.
  */
 @Component({
   selector: 'app-public-book-page',
@@ -44,6 +49,9 @@ import { nameIn, whatsappWith } from './public-text';
     BookCover,
     LxMoneyPipe,
     LxAccessPipe,
+    LxDatePipe,
+    Button,
+    RedeemForm,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -185,12 +193,43 @@ import { nameIn, whatsappWith } from './public-text';
                 }
               </span>
             </a>
-            @if (b.price; as price) {
+            @if (holding(); as held) {
+              <!-- The signed-in student holds this book (M2.2b). -->
+              <div class="flex flex-col gap-2 border-t border-line pt-4">
+                <span
+                  class="flex items-center gap-1.5 self-start rounded-full bg-positive-soft px-2.5 py-1 text-tag font-medium text-positive"
+                >
+                  <app-icon name="unlock" [size]="13" />{{ 'publicPages.youHaveBook' | transloco }}
+                </span>
+                <span class="num text-caption text-muted">
+                  @if (held.endsOn) {
+                    {{
+                      'publicPages.accessUntil' | transloco: { date: (held.endsOn | lxDate: day) }
+                    }}
+                  } @else {
+                    {{ 'pricing.access.FOREVER' | transloco }}
+                  }
+                </span>
+              </div>
+            } @else if (b.price; as price) {
               <div class="flex flex-col gap-0.5 border-t border-line pt-4">
                 <strong class="num text-title font-semibold">{{
                   price.pricePiasters | lxMoney
                 }}</strong>
                 <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
+              </div>
+            }
+            @if (!holding()) {
+              <!-- A code bought from the teacher (M2.2b) -->
+              <div class="flex flex-col gap-3 border-t border-line pt-4">
+                @if (redeeming()) {
+                  <app-redeem-form (redeemed)="redeemed($event)" />
+                } @else {
+                  <!-- A link, so it also works on the server's page before the app starts. -->
+                  <a appButton variant="accent" href="/redeem" (click)="openCodeBox($event)">
+                    <app-icon name="ticket" [size]="16" />{{ 'redeem.have' | transloco }}
+                  </a>
+                }
               </div>
             }
             @if (b.teacher.whatsapp) {
@@ -220,12 +259,20 @@ export class PublicBookPage {
   private readonly tasks = inject(PendingTasks);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  private readonly auth = inject(AuthService);
+  private readonly learn = inject(LearnApi);
+  private readonly router = inject(Router);
 
   /** Route parameters. */
   readonly slug = input.required<string>();
   readonly bookId = input.required<string>();
 
   protected readonly book = signal<PublicBook | null>(null);
+  /** What the signed-in student holds for this book; fetched in the browser only. */
+  protected readonly holding = signal<CourseAccess | null>(null);
+  protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
+  /** The code box is open. */
+  protected readonly redeeming = signal(false);
   protected readonly loading = signal(true);
   protected readonly missing = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -250,10 +297,44 @@ export class PublicBookPage {
       const [slug, id] = [this.slug(), this.bookId()];
       untracked(() => this.load(slug, id));
     });
+    // Signed in: ask what the student holds. Not on the server, which renders for everyone.
+    effect(() => {
+      const book = this.book();
+      if (!book || this.auth.status() !== 'authenticated') {
+        this.holding.set(null);
+        return;
+      }
+      untracked(() => void this.loadHolding(book.teacher.slug, book.id));
+    });
   }
 
   protected name(n: { ar: string; en: string }): string {
     return nameIn(n, this.language.lang());
+  }
+
+  private async loadHolding(slug: string, bookId: string): Promise<void> {
+    try {
+      this.holding.set(await this.learn.bookAccess(slug, bookId));
+    } catch {
+      // Not knowing only means the page shows the book as for anyone.
+      this.holding.set(null);
+    }
+  }
+
+  protected openCodeBox(event: Event): void {
+    event.preventDefault();
+    this.redeeming.set(true);
+  }
+
+  /** A code may be for something else: then the page of what it opened is shown. */
+  protected redeemed({ target, teacher }: RedeemResult): void {
+    this.redeeming.set(false);
+    if (target.kind === 'BOOK' && target.id === this.bookId()) {
+      void this.loadHolding(teacher.slug, target.id);
+    } else {
+      const part = target.kind === 'COURSE' ? 'c' : 'b';
+      void this.router.navigate(['/t', teacher.slug, part, target.id]);
+    }
   }
 
   protected load(slug: string, id: string): void {

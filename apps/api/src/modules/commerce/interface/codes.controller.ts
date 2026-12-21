@@ -5,6 +5,9 @@ import {
   type CodeBatchDetail,
   type CodeExport,
   createCodeBatchSchema,
+  redeemCodeSchema,
+  type RedeemResult,
+  type UsageItem,
   versionOnlySchema,
 } from '@edu/shared';
 import { z } from 'zod';
@@ -15,6 +18,7 @@ import {
 } from '../../workspaces/interface/workspace-route.decorator.js';
 import { AccessService } from '../application/access.service.js';
 import { CodesService } from '../application/codes.service.js';
+import { RedeemService } from '../application/redeem.service.js';
 
 const idSchema = z.uuid('INVALID');
 
@@ -35,6 +39,13 @@ export class CodeBatchesController {
   @RequirePermission('commerce.code.view')
   async list(): Promise<{ data: CodeBatch[] }> {
     return { data: await this.codes.list() };
+  }
+
+  /** Active students against the plan's limit: past it, new students' codes are refused. */
+  @Get('usage')
+  @RequirePermission('commerce.code.view')
+  async usage(): Promise<{ data: UsageItem }> {
+    return { data: await this.access.studentUsage() };
   }
 
   /** The courses and books a batch can be for, with the access terms of their price. */
@@ -91,5 +102,19 @@ export class AccessCodesController {
     @Body({ schema: versionOnlySchema }) body: z.output<typeof versionOnlySchema>,
   ): Promise<void> {
     await this.codes.disableCode(id, body.version);
+  }
+}
+
+/** A student uses a code they bought (M2.2b). No workspace header: the code names the teacher. */
+@Controller('access-codes')
+export class RedeemController {
+  constructor(private readonly codes: RedeemService) {}
+
+  @Post('redeem')
+  @HttpCode(HttpStatus.OK)
+  async redeem(
+    @Body({ schema: redeemCodeSchema }) body: z.output<typeof redeemCodeSchema>,
+  ): Promise<{ data: RedeemResult }> {
+    return { data: await this.codes.redeem(body.code) };
   }
 }

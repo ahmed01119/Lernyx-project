@@ -51,7 +51,7 @@ export class PublicReadController {
     return { data: await this.pages.book(slug, id) };
   }
 
-  private limit(): Promise<void> {
-    return this.limiter.hit(PUBLIC_READS, requestContext.get()?.ip ?? 'unknown');
+  private async limit(): Promise<void> {
+    await this.limiter.hit(PUBLIC_READS, requestContext.get()?.ip ?? 'unknown');
   }
 }

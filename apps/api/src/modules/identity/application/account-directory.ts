@@ -62,6 +62,11 @@ export class AccountDirectory {
     return this.repo.setStudentGrade(tx, userId, gradeLevelId);
   }
 
+  /** Same for every account signed in on one browser or phone; undefined for an unknown session. */
+  deviceKeyOfSession(tx: Tx, sessionId: string): Promise<string | undefined> {
+    return this.repo.deviceKeyOfSession(tx, sessionId);
+  }
+
   async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
     const devices = await this.repo.listActiveDevices(tx, userId);
     return devices.map((d) => ({

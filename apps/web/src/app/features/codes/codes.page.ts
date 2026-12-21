@@ -11,6 +11,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LxAccessPipe } from '../commerce/price-text';
+import { StudentLimitNotice } from '../commerce/student-limit-notice';
 import { BatchForm } from './batch-form';
 import { CodesApi } from './codes.api';
 
@@ -34,6 +35,7 @@ import { CodesApi } from './codes.api';
     ErrorState,
     SkeletonRows,
     BatchForm,
+    StudentLimitNotice,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -48,6 +50,8 @@ import { CodesApi } from './codes.api';
           </button>
         }
       </div>
+
+      <app-student-limit-notice from="code-batches" />
 
       @if (adding()) {
         <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
@@ -131,7 +135,7 @@ import { CodesApi } from './codes.api';
                 <div
                   class="num mt-auto flex flex-wrap items-center justify-between gap-2 text-tag text-muted"
                 >
-                  <span>{{ b.access | lxAccess }}</span>
+                  <span>{{ b.access | lxAccess: 'CODE' }}</span>
                   <span>{{ b.createdAt | lxDate }}</span>
                 </div>
               </a>

@@ -100,6 +100,18 @@ export const ERROR_CODES = [
   'ACCESS_CODE_NOT_FOUND',
   'COURSE_HAS_CODES',
   'BOOK_HAS_CODES',
+  // Using a code (M2.2b). Only CODE_NOT_FOUND counts as a wrong try.
+  'CODE_NOT_FOUND',
+  'CODE_TRIES_EXCEEDED',
+  'CODE_USED',
+  'CODE_DISABLED',
+  'CODE_EXPIRED',
+  // The code stays usable after these four.
+  'CODE_NOT_OPEN',
+  'CODE_ADDS_NOTHING',
+  'TEACHER_UNAVAILABLE',
+  'STUDENT_BANNED',
+  'STUDENT_ACCOUNT_REQUIRED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -124,6 +136,8 @@ export const FIELD_ERROR_CODES = [
   'FILE_TOO_LARGE',
   // Not a link to the named social network (public page, M1.4).
   'INVALID_LINK',
+  // Not 12 letters and digits of an access code (M2.2b).
+  'INVALID_CODE',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

@@ -143,6 +143,7 @@ const RESEND_WINDOW_S = 60;
           }
           <a
             routerLink="/auth/login"
+            [queryParams]="{ next: next() ?? null }"
             (click)="auth.setPending(null)"
             class="text-muted hover:text-fg"
           >

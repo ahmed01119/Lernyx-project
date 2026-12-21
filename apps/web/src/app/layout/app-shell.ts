@@ -19,6 +19,8 @@ interface NavItem {
   path: string;
   /** Shown only in the workspace console, to members holding this permission. */
   permission?: Permission;
+  /** Shown only in this area. */
+  base?: string;
   /** An address outside the area (e.g. the admin area from a console). */
   href?: string;
 }
@@ -40,6 +42,7 @@ const NAV: NavItem[] = [
     permission: 'workspace.public_page.edit',
   },
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
+  { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 
@@ -186,7 +189,9 @@ export class AppShell {
     this.workspace.access();
     const inWorkspace = this.base().startsWith('/w/');
     const items = NAV.filter(
-      (item) => !item.permission || (inWorkspace && this.workspace.can(item.permission)),
+      (item) =>
+        (!item.base || item.base === this.base()) &&
+        (!item.permission || (inWorkspace && this.workspace.can(item.permission))),
     );
     return this.admin.isAdmin() ? [...items.slice(0, -1), ADMIN_LINK, items.at(-1)!] : items;
   });

@@ -60,7 +60,7 @@ export interface StudentAccess {
   grants: AccessGrant[];
 }
 
-/** What a signed-in student holds for one course (shown on its page). */
+/** What a signed-in student holds for one course or book (shown on its page). */
 export interface CourseAccess {
   endsOn: string | null;
 }

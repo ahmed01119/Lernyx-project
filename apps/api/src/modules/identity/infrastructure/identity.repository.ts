@@ -293,6 +293,15 @@ export class IdentityRepository {
     return device;
   }
 
+  async deviceKeyOfSession(tx: Tx, sessionId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ key: userDevices.deviceKeyHash })
+      .from(userSessions)
+      .innerJoin(userDevices, eq(userDevices.id, userSessions.deviceId))
+      .where(eq(userSessions.id, sessionId));
+    return row?.key;
+  }
+
   /** Soft-removes a device; returns false if it was already removed. */
   async removeDevice(tx: Tx, id: string, removedByUserId: string): Promise<boolean> {
     const removed = await tx

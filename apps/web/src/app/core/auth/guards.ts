@@ -114,6 +114,9 @@ export const onPlatform: CanMatchFn = () => !!inject(PlatformContext).brand();
 /** Routes only Lernyx itself has: the landing page, consoles, the admin area. */
 export const offPlatform: CanMatchFn = () => !inject(PlatformContext).brand();
 
+/** A platform that was stopped or left the plan. */
+export const endedPlatform: CanMatchFn = () => !!inject(PlatformContext).ended();
+
 /** `<address>.<domain>` with no platform behind it. */
 export const unknownPlatform: CanMatchFn = () => inject(PlatformContext).unknown();
 

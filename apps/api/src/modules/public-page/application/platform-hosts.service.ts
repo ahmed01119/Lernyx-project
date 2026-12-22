@@ -91,15 +91,12 @@ export class PlatformHostsService {
       const workspace = await this.repo.activeWorkspace(tx, held.workspaceId);
       if (!workspace) return UNKNOWN;
       const row = await this.repo.platform(tx, workspace.id);
-      // Stopped, or no longer in the plan: the students go to the teacher's page on Lernyx.
-      const page: PlatformHost = {
-        kind: 'MOVED',
-        to: `${this.mainUrl}/t/${workspace.slug}`,
-        keepPath: false,
-      };
-      if (!row?.liveAddress || !row.liveName || row.suspendedAt) return page;
+      if (!row?.liveAddress || !row.liveName) return UNKNOWN;
+      // Stopped, or no longer in the plan: the address says so and sends students to Lernyx.
+      const ended: PlatformHost = { kind: 'ENDED', name: row.liveName, mainUrl: this.mainUrl };
+      if (row.suspendedAt) return ended;
       const plan = await this.subscriptions.planInForce(tx, workspace.id);
-      if (!subscriptionAllowsWrites(plan.state) || !plan.limits.ownPlatform) return page;
+      if (!subscriptionAllowsWrites(plan.state) || !plan.limits.ownPlatform) return ended;
       const origin = `${this.protocol}//${row.liveAddress}.${this.domain}`;
       if (held.kind === 'OLD') return { kind: 'MOVED', to: origin, keepPath: true };
       return {

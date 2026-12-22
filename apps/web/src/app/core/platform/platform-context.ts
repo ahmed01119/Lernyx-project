@@ -44,6 +44,11 @@ export class PlatformContext {
     const a = this.answer();
     return a.kind === 'PLATFORM' ? a.platform : null;
   });
+  /** A platform that was stopped or left the plan: every page says so (D86 decision 7). */
+  readonly ended = computed(() => {
+    const a = this.answer();
+    return a.kind === 'ENDED' ? a : null;
+  });
   /** `<address>.<domain>` with no platform behind it: every page is "not found". */
   readonly unknown = computed(() => this.answer().kind === 'UNKNOWN');
 

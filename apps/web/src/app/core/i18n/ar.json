@@ -1988,6 +1988,15 @@
   },
   "platformSite": {
     "poweredBy": "تعمل على",
-    "console": "لوحة التحكم على Lernyx"
+    "console": "لوحة التحكم على Lernyx",
+    "ended": {
+      "title": "منصة {{name}} لم تعد متاحة",
+      "body": "توقفت هذه المنصة. حسابك وما اشتركت فيه لم يُحذف، وتجده على Lernyx.",
+      "lernyxTitle": "لديك حساب على Lernyx",
+      "lernyxBody": "ادخل عليه من Lernyx كالمعتاد.",
+      "newTitle": "سجلت على منصة {{name}}",
+      "newBody": "حسابك يعمل على Lernyx بنفس البريد أو رقم الموبايل وكلمة المرور.",
+      "go": "الذهاب إلى Lernyx"
+    }
   }
 }

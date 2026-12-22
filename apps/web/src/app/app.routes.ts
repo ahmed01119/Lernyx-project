@@ -3,6 +3,7 @@ import { type Routes } from '@angular/router';
 import {
   adminGuard,
   adminVerifyGuard,
+  endedPlatform,
   offPlatform,
   onPlatform,
   permissionGuard,
@@ -24,6 +25,13 @@ const accountRoute = {
 export const routes: Routes = [
   // A teacher's own platform (M2.5b): an address nobody holds shows "not found" everywhere.
   { path: '**', canMatch: [unknownPlatform], component: NotFoundPage },
+  // A stopped platform, or one no longer in the plan: one page that sends its students to Lernyx.
+  {
+    path: '**',
+    canMatch: [endedPlatform],
+    loadComponent: () =>
+      import('./features/misc/platform-ended.page').then((m) => m.PlatformEndedPage),
+  },
   // On a platform the home page is the teacher's page, for everyone.
   {
     path: '',

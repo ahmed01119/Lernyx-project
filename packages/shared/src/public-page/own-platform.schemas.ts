@@ -186,12 +186,14 @@ export interface PlatformBrand {
 
 /**
  * What a host name opened in the browser is (M2.5b). MAIN: Lernyx itself, or any host that is not
- * `<address>.<domain>`. PLATFORM: a live teacher's platform. MOVED: go to `to`; with `keepPath`
- * the same path follows (an old address, D86 decision 2), else `to` is the teacher's page on
- * Lernyx (platform stopped, or no longer in the plan). UNKNOWN: no platform at that address.
+ * `<address>.<domain>`. PLATFORM: a live teacher's platform. MOVED: an old address (D86 decision
+ * 2); go to `to` with the same path. ENDED: the platform was stopped or its plan no longer
+ * includes it; every page says so and points its students to Lernyx (D86 decision 7). UNKNOWN: no
+ * platform at that address.
  */
 export type PlatformHost =
   | { kind: 'MAIN' }
   | { kind: 'PLATFORM'; platform: PlatformBrand }
   | { kind: 'MOVED'; to: string; keepPath: boolean }
+  | { kind: 'ENDED'; name: string; mainUrl: string }
   | { kind: 'UNKNOWN' };

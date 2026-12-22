@@ -1883,6 +1883,15 @@
   },
   "platformSite": {
     "poweredBy": "Powered by",
-    "console": "Console on Lernyx"
+    "console": "Console on Lernyx",
+    "ended": {
+      "title": "{{name}} is no longer available",
+      "body": "This platform has stopped. Your account and what you joined were not deleted; you will find them on Lernyx.",
+      "lernyxTitle": "You have a Lernyx account",
+      "lernyxBody": "Sign in on Lernyx as usual.",
+      "newTitle": "You signed up on {{name}}",
+      "newBody": "Your account works on Lernyx with the same email or mobile number and password.",
+      "go": "Go to Lernyx"
+    }
   }
 }

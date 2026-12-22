@@ -513,8 +513,8 @@ describe('own platforms', () => {
     });
     expect((await host('nour-two.localhost:4200')).kind).toBe('PLATFORM');
 
-    // Stopped: to the teacher's page on Lernyx.
-    const page = { kind: 'MOVED', to: `http://localhost:4200/t/${slug}`, keepPath: false };
+    // Stopped: the address says it ended and points to Lernyx.
+    const page = { kind: 'ENDED', name: 'Nour', mainUrl: 'http://localhost:4200' };
     const suspend = async (body: object) =>
       http
         .post(`/api/v1/admin/platforms/${t.workspaceId}/suspend`)

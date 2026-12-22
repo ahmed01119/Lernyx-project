@@ -26,3 +26,4 @@ export * from './reviews/review.schemas.js';
 export * from './assessment/exam.schemas.js';
 export * from './assessment/attempt.schemas.js';
 export * from './assessment/grading.schemas.js';
+export * from './assessment/results.schemas.js';

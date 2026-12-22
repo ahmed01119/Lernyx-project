@@ -16,6 +16,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { StudentLimitNotice } from '../commerce/student-limit-notice';
 import { GrantForm } from './grant-form';
+import { StudentMarks } from './student-marks';
 import { StudentsApi } from './students.api';
 
 /** A day on Egypt's calendar shown as that day wherever the page runs. */
@@ -39,6 +40,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
     ErrorState,
     SkeletonRows,
     GrantForm,
+    StudentMarks,
     StudentLimitNotice,
   ],
   template: `
@@ -261,6 +263,9 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
                   </li>
                 }
               </ul>
+              @if (canSeeMarks) {
+                <app-student-marks [userId]="entry.student.id" />
+              }
             </li>
           }
         </ul>
@@ -271,6 +276,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
 export class StudentsPage {
   private readonly api = inject(StudentsApi);
   protected readonly canManage = inject(WorkspaceContext).can('students.access.manage');
+  protected readonly canSeeMarks = inject(WorkspaceContext).can('assessment.result.view');
 
   protected readonly students = signal<StudentAccess[]>([]);
   protected readonly loading = signal(true);

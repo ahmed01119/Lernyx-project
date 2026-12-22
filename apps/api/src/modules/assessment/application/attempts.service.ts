@@ -195,6 +195,20 @@ export class AttemptsService {
     });
   }
 
+  /**
+   * Closes and marks the given attempts of one exam whose time ran out, in the caller's transaction
+   * and scope, so results count them (M3.3b). Others are left as they are.
+   */
+  async closeExpiredOf(tx: Tx, examId: string, rows: ExamAttemptRow[]): Promise<void> {
+    if (!rows.length) return;
+    const found = await this.items.exam(tx, examId);
+    const exam = found && (await this.exams.findExam(tx, examId));
+    if (!found || !exam) return;
+    const loaded = { found, exam, placed: await this.exams.placed(tx, examId), locked: false };
+    const now = new Date();
+    for (const row of rows) await this.closeIfExpired(tx, row, loaded, now);
+  }
+
   // ---- Helpers ----
 
   private async scope(slug: string): Promise<Scope> {

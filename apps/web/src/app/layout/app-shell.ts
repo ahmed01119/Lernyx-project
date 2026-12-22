@@ -64,6 +64,7 @@ const NAV: NavItem[] = [
   },
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
   { key: 'nav.library', icon: 'book', path: 'library', base: '/learn' },
+  { key: 'nav.results', icon: 'exam', path: 'results', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },

@@ -43,7 +43,8 @@
     "reviews": "Ratings",
     "adminReviews": "Reports",
     "adminPlatforms": "Platforms",
-    "grading": "Marking"
+    "grading": "Marking",
+    "results": "My results"
   },
   "auth": {
     "login": {
@@ -1154,6 +1155,10 @@
       "grading": {
         "title": "Mark written answers in one place",
         "body": "Students' written answers wait in one list, oldest first; the teacher or an assistant gives marks and a note that reach the student at once."
+      },
+      "results": {
+        "title": "Every exam's results on one page",
+        "body": "Teachers see the average, the spread, the hardest questions and who hasn't sat it yet; students see their marks with every teacher in My results."
       }
     },
     "steps": {
@@ -1968,7 +1973,8 @@
       "label": "Exam sections",
       "questions": "Questions",
       "settings": "Settings",
-      "preview": "Student view"
+      "preview": "Student view",
+      "results": "Results"
     },
     "empty": {
       "title": "This exam has no questions",
@@ -2170,5 +2176,55 @@
     "save": "Save marks",
     "update": "Change marks",
     "markedBy": "Marked by {{name}} · {{when}}"
+  },
+  "results": {
+    "none": "Nobody has submitted this exam yet",
+    "noneBody": "{{n}} course holders haven't sat it. Results show here once the first student submits.",
+    "sat": "Sat the exam",
+    "average": "Average best mark",
+    "range": "Lowest and highest",
+    "passed": "Reached the pass mark",
+    "attempts": "Attempts",
+    "pendingEssays": {
+      "zero": "No written answers waiting",
+      "one": "One written answer waiting for marking",
+      "other": "{{n}} written answers waiting for marking"
+    },
+    "spread": "Spread of marks",
+    "studentCount": {
+      "zero": "No students",
+      "one": "One student",
+      "other": "{{n}} students"
+    },
+    "questions": "Questions, hardest first",
+    "questionsHint": "The share of each question's marks students earned over all attempts. A blank counts as zero; written answers still waiting are left out.",
+    "studentsTitle": {
+      "zero": "No students",
+      "one": "One student",
+      "other": "{{n}} students"
+    },
+    "col": {
+      "student": "Student",
+      "best": "Best mark",
+      "attempts": "Attempts",
+      "away": "Times away",
+      "last": "Last submitted"
+    },
+    "awayHint": "Times away: how often the student left the exam page while sitting it. For your information only; no penalty.",
+    "notSat": {
+      "zero": "Every course holder has sat it",
+      "one": "One course holder hasn't sat it",
+      "other": "{{n}} course holders haven't sat it"
+    },
+    "failed": "Not passed",
+    "marks": "Exam marks",
+    "noMarks": "No exams submitted yet."
+  },
+  "myResults": {
+    "title": "My results",
+    "subtitle": "Your best mark in every exam you've sat, with all your teachers.",
+    "none": "No exams yet",
+    "noneBody": "When you submit an exam in one of your courses, its mark shows here.",
+    "of": "out of {{max}}"
   }
 }

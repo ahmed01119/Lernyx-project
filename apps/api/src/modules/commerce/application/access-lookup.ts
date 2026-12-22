@@ -64,6 +64,11 @@ export class AccessLookup implements StudentUsage {
     return [...found.values()];
   }
 
+  /** Students holding the target now (M3.3b: who has not sat an exam yet). */
+  holders(tx: Tx, target: AccessTarget): Promise<string[]> {
+    return this.repo.currentHolders(tx, target);
+  }
+
   /** True once anyone was given the target and not revoked: it can no longer go back to draft. */
   hasHolders(tx: Tx, target: AccessTarget): Promise<boolean> {
     return this.repo.hasHolders(tx, target);

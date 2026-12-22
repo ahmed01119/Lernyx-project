@@ -115,6 +115,15 @@ export class AccessRepository {
   }
 
   /** Whether anyone was ever given the course or book and not revoked: its buyers keep it. */
+  /** Students holding the target now, once each. */
+  async currentHolders(tx: Tx, target: AccessTarget): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ id: accessGrants.studentUserId })
+      .from(accessGrants)
+      .where(and(this.of(target), current));
+    return rows.map((r) => r.id);
+  }
+
   async hasHolders(tx: Tx, target: AccessTarget): Promise<boolean> {
     const [row] = await tx
       .select({ id: accessGrants.id })

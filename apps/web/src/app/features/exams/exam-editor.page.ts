@@ -22,11 +22,12 @@ import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LessonRelease } from '../courses/lesson-release';
 import { ExamPreview } from './exam-preview';
+import { ExamResultsView } from './exam-results';
 import { ExamSettings } from './exam-settings';
 import { ExamsApi, type ExamSettingsFields } from './exams.api';
 import { QuestionForm, type QuestionSave } from './question-form';
 
-type Tab = 'questions' | 'settings' | 'preview';
+type Tab = 'questions' | 'settings' | 'preview' | 'results';
 
 /** Codes that mean someone else changed the exam meanwhile: reload and say so. */
 const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FOUND']);
@@ -52,6 +53,7 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
     SkeletonRows,
     LessonRelease,
     ExamPreview,
+    ExamResultsView,
     ExamSettings,
     QuestionForm,
   ],
@@ -97,7 +99,7 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
         </header>
 
         <app-segmented
-          class="max-w-[420px]"
+          class="max-w-[540px]"
           [options]="tabs()"
           [label]="'exams.tabs.label' | transloco"
           [value]="tab()"
@@ -335,6 +337,9 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
               }
             </section>
           }
+          @case ('results') {
+            <app-exam-results [examId]="e.id" />
+          }
           @case ('preview') {
             @if (e.questions.length) {
               <app-exam-preview [exam]="e" />
@@ -362,6 +367,7 @@ export class ExamEditorPage implements OnInit {
 
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canPublish = this.workspace.can('content.lesson.publish');
+  protected readonly canSeeResults = this.workspace.can('assessment.result.view');
 
   protected readonly exam = signal<ExamDetail | null>(null);
   protected readonly loading = signal(true);
@@ -378,7 +384,10 @@ export class ExamEditorPage implements OnInit {
 
   protected readonly tabs = computed<SegmentOption<Tab>[]>(() => {
     this.language.lang();
-    return (['questions', 'settings', 'preview'] as const).map((value) => ({
+    const tabs: Tab[] = ['questions', 'settings', 'preview'];
+    // Results (M3.3b) for those allowed to see them.
+    if (this.canSeeResults) tabs.push('results');
+    return tabs.map((value) => ({
       value,
       label: this.transloco.translate(`exams.tabs.${value}`),
     }));

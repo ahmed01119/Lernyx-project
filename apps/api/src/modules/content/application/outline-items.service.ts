@@ -23,6 +23,14 @@ export class OutlineItems {
     private readonly learning: LearningRepository,
   ) {}
 
+  /** A teacher workspace by id, active or not, for lists across teachers (M3.3b). */
+  workspaceById(
+    tx: Tx,
+    id: string,
+  ): Promise<{ name: string; slug: string; status: string } | undefined> {
+    return this.learning.workspaceById(tx, id);
+  }
+
   /** An active teacher workspace by its page address, for students taking an exam (M3.2). */
   async workspace(tx: Tx, slug: string): Promise<WatchWorkspace | undefined> {
     return this.learning.activeWorkspace(tx, slug);

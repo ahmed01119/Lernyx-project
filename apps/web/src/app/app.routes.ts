@@ -144,6 +144,11 @@ export const routes: Routes = [
         path: 'library',
         loadComponent: () => import('./features/library/library.page').then((m) => m.LibraryPage),
       },
+      // "My results" (M3.3b): marks with every teacher.
+      {
+        path: 'results',
+        loadComponent: () => import('./features/take/my-results.page').then((m) => m.MyResultsPage),
+      },
       {
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),

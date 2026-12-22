@@ -1275,6 +1275,14 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Marks are whole numbers from 0 to the question's points, with an optional note of up to 1000 characters. Marking adds the difference to the attempt's marks and leaves one fewer waiting; marking again replaces the earlier marks. Each marking is in the audit log, with who marked it and when.
 - The note shows in the student's review with the question, under the same reveal rule as the right answers; the marks themselves count at once.
 
+### 10.30 Implementation Notes (M3.3b: results)
+
+- Results count each student's best finished attempt (the later one on a tie); an attempt left open past its time is finished first, as when the student returns. Written answers still waiting count 0 until marked and are shown as waiting.
+- Per exam (`workspace/results/exams/:id`, permission `assessment.result.view`, a Results tab in the exam editor): how many sat it out of the students who can reach it now, the average of best marks (one decimal), lowest and highest, how many reached the pass mark, written answers waiting (linking to marking), the spread of best marks in tenths of the total, each question's share of marks earned over all finished attempts (a blank counts 0, a waiting written answer is left out), each student's best mark, attempts, times away and last hand-in, and who can reach the exam but has not sat it.
+- Per student (`workspace/results/students/:id`): the best mark of every exam the student sat with this teacher, opened from the student's card in the students list.
+- "My results" (`learn/results`, a page in the student's area): the best mark of every exam the student sat, with every teacher whose platform is still shown, newest first (at most 300), each opening the review of that attempt. The student reads only their own attempts across workspaces; titles are read inside each teacher's workspace.
+- Charts use one colour for amounts and keep green and red for passed and not passed; every bar has its number and a hover label.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1661,7 +1669,7 @@ work it reuses.
 | M3.1 | Building an exam (teacher): an exam item in the outline, four question kinds with pictures, points, time, window, attempts, shuffling, when answers show, the student's view (see 10.27) | Done 2026-12-22 |
 | M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page (see 10.28) | Done 2026-12-22 |
 | M3.3a | Marking: an optional pass mark, the teacher's queue for written answers, marks and notes reaching the student's result (D88, see 10.29) | Done 2026-12-22 |
-| M3.3b | Results: per exam (average, spread, hardest questions, who has not sat it, leaving the tab), "My results", marks on the student's page | Planned |
+| M3.3b | Results: per exam (average, spread, hardest questions, who has not sat it, leaving the tab), "My results", marks on the student's page (see 10.30) | Done 2026-12-22 |
 | M3.4 | Course order and exams after a video: a fixed order a teacher may switch on per course, enforced on the server; an exam tied to a video shows in the lesson after it (D88) | Planned |
 | M3.5 | Assignments of two kinds: questions without time, or an answer sheet uploaded as pictures or PDF; a due time, resending until marked, mark and note, late hand-ins (D87 decisions 7 and 8, D88) | Planned |
 

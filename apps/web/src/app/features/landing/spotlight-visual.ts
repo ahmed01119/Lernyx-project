@@ -367,6 +367,53 @@ import type { SpotlightLook } from './feature-catalogue';
     :host-context(.group:hover) .sv-book-2 {
       transform: translateY(-10px);
     }
+    /* An answer sheet: one bubble per row fills in, a tick follows, while the clock ring drains. */
+    @keyframes sv-bubble {
+      0%,
+      4% {
+        transform: scale(0);
+      }
+      10%,
+      88% {
+        transform: none;
+      }
+      96%,
+      100% {
+        transform: scale(0);
+      }
+    }
+    @keyframes sv-drain {
+      from {
+        stroke-dashoffset: 0;
+      }
+      to {
+        stroke-dashoffset: 100;
+      }
+    }
+    .sv-bubble {
+      transform-origin: center;
+      animation: sv-bubble 8s var(--ease-lx) calc(var(--n) * 700ms) infinite backwards;
+    }
+    .sv-drain {
+      animation: sv-drain 8s linear infinite;
+    }
+    .sv-sheet {
+      transition: transform 600ms var(--ease-lx);
+      transform: rotate(2deg);
+    }
+    :host-context(.group:hover) .sv-sheet {
+      transform: rotate(0) translateY(-6px);
+    }
+    /* Standing still: every row answered, the ring a third gone. */
+    @media (prefers-reduced-motion: reduce) {
+      .sv-bubble,
+      .sv-drain {
+        animation: none !important;
+      }
+      .sv-drain {
+        stroke-dashoffset: 33;
+      }
+    }
   `,
   template: `
     @switch (look()) {
@@ -626,6 +673,66 @@ import type { SpotlightLook } from './feature-catalogue';
           </div>
         </div>
       }
+      @case ('sheet') {
+        <!-- An answer sheet: bubbles fill in row by row under a clock ring that drains. -->
+        <div
+          class="sv-sheet mx-auto flex w-full max-w-[400px] flex-col gap-4 rounded-[22px] bg-white/[0.06] p-6 ring-1 ring-white/10"
+        >
+          <div class="flex items-center gap-3">
+            <span class="flex flex-1 flex-col gap-2">
+              <span class="block h-2 w-[62%] rounded-full bg-white/60"></span>
+              <span class="block h-1.5 w-[38%] rounded-full bg-white/25"></span>
+            </span>
+            <svg viewBox="0 0 40 40" class="size-14 -rotate-90">
+              <circle
+                cx="20"
+                cy="20"
+                r="15.9"
+                fill="none"
+                stroke="rgb(255 255 255 / 0.12)"
+                stroke-width="4"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r="15.9"
+                fill="none"
+                stroke="#c6f432"
+                stroke-width="4"
+                stroke-linecap="round"
+                pathLength="100"
+                stroke-dasharray="100"
+                class="sv-drain"
+              />
+            </svg>
+          </div>
+          @for (row of sheet; track $index; let r = $index) {
+            <div class="flex items-center gap-3 border-t border-white/10 pt-3" dir="ltr">
+              <span class="block h-1.5 w-6 flex-none rounded-full bg-white/30"></span>
+              <span class="flex flex-1 justify-between gap-2">
+                @for (b of [0, 1, 2, 3]; track b) {
+                  <span
+                    class="relative grid size-[clamp(26px,7vw,34px)] place-items-center rounded-full ring-2 ring-white/25"
+                  >
+                    @if (b === row) {
+                      <span
+                        class="sv-bubble absolute inset-[3px] rounded-full bg-[#c6f432]"
+                        [style.--n]="r"
+                      ></span>
+                    }
+                  </span>
+                }
+              </span>
+              <span
+                class="sv-bubble grid size-6 flex-none place-items-center rounded-full bg-white text-[#24262b]"
+                [style.--n]="r + 0.5"
+              >
+                <app-icon name="check" [size]="14" [stroke]="2.8" />
+              </span>
+            </div>
+          }
+        </div>
+      }
       @case ('leaf') {
         <!-- An open book whose page turns; a name is printed faintly across it. -->
         <div class="sv-stage relative mx-auto w-full max-w-[460px]" dir="ltr">
@@ -774,6 +881,8 @@ export class SpotlightVisual {
     'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z';
   /** Three of the colours a teacher can pick for their platform (PLATFORM_COLORS). */
   protected readonly skins = ['#0f766e', '#7c3aed', '#c2410c'];
+  /** Which bubble each row of the answer sheet fills. */
+  protected readonly sheet = [1, 3, 0, 2, 1];
   /** Widths of the lines on a page, in percent. */
   protected readonly lines = [92, 78, 88, 64, 84, 70, 90, 76, 86, 52];
   /** A pattern that reads as a QR square; it leads nowhere. */

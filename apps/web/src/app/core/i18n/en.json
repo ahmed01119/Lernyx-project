@@ -954,7 +954,14 @@
     "EXAM_LIMIT_REACHED": "An exam holds at most 200 questions.",
     "QUESTIONS_CHANGED": "The questions changed elsewhere. The list was refreshed.",
     "QUESTION_IMAGE_INVALID": "This file is not a usable picture.",
-    "QUESTION_IMAGE_TOO_LARGE": "The picture is larger than 5 MB."
+    "QUESTION_IMAGE_TOO_LARGE": "The picture is larger than 5 MB.",
+    "EXAM_NOT_OPEN": "The exam hasn't opened yet.",
+    "EXAM_CLOSED": "This exam has closed.",
+    "EXAM_ATTEMPTS_USED": "You've used every attempt for this exam.",
+    "EXAM_LOCKED": "This exam is part of the course. Join the course to sit it.",
+    "EXAM_STAFF_PREVIEW": "The teacher's team can see the exam but not sit it.",
+    "ATTEMPT_NOT_FOUND": "This attempt doesn't exist.",
+    "ATTEMPT_FINISHED": "This attempt has ended."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1131,6 +1138,15 @@
           "1": "Your logo and colour on every page and in the browser tab.",
           "2": "Your students sign up and sign in at your address, and no other teacher's courses show to them.",
           "3": "The Lernyx team reviews the name and address before they go live."
+        }
+      },
+      "exams": {
+        "title": "Exams with the mark right away",
+        "body": "Students sit a unit's exam on phone or computer; every answer is saved the moment it's chosen, and the mark shows as soon as they submit.",
+        "points": {
+          "1": "The server keeps the time and submits when it runs out.",
+          "2": "If the connection drops, answers wait on the device and are sent when it's back.",
+          "3": "Right answers never reach the device before the teacher's chosen time."
         }
       }
     },
@@ -2039,6 +2055,68 @@
       "pickAll": "Pick every right answer",
       "emptyTitle": "Nothing to show yet",
       "emptyBody": "Add a question to see the exam as students do."
-    }
+    },
+    "take": {
+      "open": "Open exam",
+      "openFree": "Free exam",
+      "missing": "This exam isn't available",
+      "missingBody": "It may not be published yet, or the teacher removed it.",
+      "previewNote": "This is the page as students see it. The teacher's team doesn't sit the exam from here.",
+      "opensAt": "Opens {{when}}",
+      "closesAt": "Closes {{when}}",
+      "revealRule": {
+        "AFTER_CLOSE": "Right answers show after the exam closes.",
+        "AFTER_SUBMIT": "Right answers show as soon as you submit.",
+        "NEVER": "Only the mark shows, not the right answers."
+      },
+      "timerNote": "The time starts when you start, and the exam is submitted when it ends.",
+      "locked": "This exam is part of the course. Join the course to sit it.",
+      "start": "Start exam",
+      "resume": "Continue attempt",
+      "attemptsLeft": "Attempts left: {{n}}",
+      "notOpen": "The exam opens {{when}}",
+      "closed": "This exam has closed",
+      "used": "You've used every attempt",
+      "myAttempts": "My attempts",
+      "best": "Best mark: {{score}} of {{max}}",
+      "attemptN": "Attempt {{n}}",
+      "pending": "Awaiting marking",
+      "viewResult": "Result",
+      "going": "In progress",
+      "backToExam": "Exam page",
+      "answered": "{{n}} of {{total}} answered",
+      "timeLeft": "Time left",
+      "sync": {
+        "saved": "Saved",
+        "saving": "Saving",
+        "offline": "Offline",
+        "finished": "Time's up"
+      },
+      "offlineNote": "You're offline. Your answers are kept on this device and will be sent when the connection is back, so keep going.",
+      "submit": "Submit exam",
+      "confirm": "Submit the exam now? You can't change your answers afterwards.",
+      "unanswered": "Unanswered questions:",
+      "submitNow": "Submit now",
+      "keepGoing": "Keep going",
+      "timeUp": "Time's up. The exam is being submitted with your saved answers.",
+      "scoreOf": "{{score}} of {{max}}",
+      "submitted": "Exam submitted",
+      "essayCount": {
+        "zero": "No written answers",
+        "one": "One written answer",
+        "other": "{{n}} written answers"
+      },
+      "pendingNote": "{{n}} awaiting marking; your mark goes up once the teacher marks them.",
+      "byTimer": "Submitted automatically when the time ended.",
+      "revealOn": "Right answers show after the exam closes, {{when}}.",
+      "revealLater": "Right answers show once the teacher sets a closing time.",
+      "revealNever": "The teacher chose not to show the right answers.",
+      "review": "Review",
+      "noAnswer": "No answer written",
+      "yourChoice": "Your choice",
+      "explanation": "Explanation:",
+      "essay": "Write your answer here"
+    },
+    "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked."
   }
 }

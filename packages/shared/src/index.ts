@@ -24,3 +24,4 @@ export * from './public-page/own-platform.schemas.js';
 export * from './learning/learning.schemas.js';
 export * from './reviews/review.schemas.js';
 export * from './assessment/exam.schemas.js';
+export * from './assessment/attempt.schemas.js';

@@ -21,6 +21,7 @@ import { PublicReadRepository } from '../infrastructure/public-read.repository.j
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { ReviewLookup } from '../../reviews/application/review-lookup.js';
+import { EXAM_ITEMS, type ExamItems } from '../../content/application/exam-items.port.js';
 import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
 
 type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
@@ -42,7 +43,17 @@ export class PublicReadService {
     private readonly sales: AccessLookup,
     private readonly reviews: ReviewLookup,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+    @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
+
+  /** Leaves out exams that have no questions yet: students could not take them. */
+  private async withQuestions(tx: Tx, items: LessonRow[]): Promise<LessonRow[]> {
+    const exams = await this.exams.summaries(
+      tx,
+      items.filter((l) => l.kind === 'EXAM').map((l) => l.id),
+    );
+    return items.filter((l) => l.kind === 'LESSON' || (exams.get(l.id)?.questionCount ?? 0) > 0);
+  }
 
   async teacher(slug: string): Promise<PublicTeacher> {
     return this.cached(slug, 'teacher', async (tx, workspace, now) => {
@@ -88,8 +99,9 @@ export class PublicReadService {
     return this.cached(slug, `course:${courseId}`, async (tx, workspace, now) => {
       const [course] = await this.read.liveCourses(tx, now, courseId);
       if (!course) throw new AppError('COURSE_NOT_FOUND', HttpStatus.NOT_FOUND);
-      const lessons = (await this.read.lessons(tx, [course.id])).filter((l) =>
-        released(course, l, now),
+      const lessons = await this.withQuestions(
+        tx,
+        (await this.read.lessons(tx, [course.id])).filter((l) => released(course, l, now)),
       );
       const units = (await this.read.units(tx, [course.id]))
         .map((u) => ({
@@ -97,7 +109,12 @@ export class PublicReadService {
           title: u.title,
           lessons: lessons
             .filter((l) => l.unitId === u.id)
-            .map((l) => ({ id: l.id, title: l.title, isFreePreview: l.isFreePreview })),
+            .map((l) => ({
+              id: l.id,
+              kind: l.kind,
+              title: l.title,
+              isFreePreview: l.isFreePreview,
+            })),
         }))
         // A unit with nothing to show yet is left out, as students would find it empty.
         .filter((u) => u.lessons.length);
@@ -231,9 +248,11 @@ function released(course: LiveCourse, lesson: LessonRow, now: Date): boolean {
 function card(
   c: LiveCourse,
   unitCount: number,
-  shown: LessonRow[],
+  items: LessonRow[],
   rating: CourseRating | null,
 ): PublicCourseCard {
+  // Counts are of lessons; exams show inside the course page (M3.2).
+  const shown = items.filter((l) => l.kind === 'LESSON');
   return {
     id: c.id,
     title: c.title,

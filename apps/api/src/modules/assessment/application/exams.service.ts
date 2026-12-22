@@ -18,6 +18,7 @@ import {
 } from '../../public-page/application/photo-storage.port.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { readQuestionImage } from '../domain/question-image.js';
+import { AttemptRepository } from '../infrastructure/attempt.repository.js';
 import { ExamRepository, type PlacedQuestion } from '../infrastructure/exam.repository.js';
 import type { ExamRow } from '../infrastructure/exam.schema.js';
 import { ExamItemsAdapter } from './exam-items.adapter.js';
@@ -36,6 +37,7 @@ export class ExamsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly repo: ExamRepository,
+    private readonly attempts: AttemptRepository,
     private readonly items: OutlineItems,
     private readonly summaries: ExamItemsAdapter,
     private readonly audit: AuditLogWriter,
@@ -254,6 +256,7 @@ export class ExamsService {
       reveal: fresh.reveal,
       version: fresh.version,
       totalPoints,
+      attemptCount: await this.attempts.finishedCount(tx, exam.lessonId),
       questions: placed.map((p) => this.question(p)),
     };
   }

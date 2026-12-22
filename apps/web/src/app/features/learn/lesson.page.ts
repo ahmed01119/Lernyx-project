@@ -256,20 +256,32 @@ import { VideoPlayer } from './video-player';
                     <li>
                       @if (l.canWatch) {
                         <a
-                          [routerLink]="['/t', slug(), 'c', p.course.id, 'l', l.id]"
+                          [routerLink]="[
+                            '/t',
+                            slug(),
+                            'c',
+                            p.course.id,
+                            l.kind === 'EXAM' ? 'e' : 'l',
+                            l.id,
+                          ]"
                           class="flex items-center gap-2 rounded-row px-2.5 py-2 text-caption text-fg no-underline hover:bg-row"
                           [class.bg-row]="l.id === p.lesson.id"
                           [class.font-semibold]="l.id === p.lesson.id"
                           [attr.aria-current]="l.id === p.lesson.id ? 'page' : null"
                         >
-                          <span
-                            class="flex size-5 flex-none items-center justify-center rounded-full"
-                            [class]="l.completed ? 'bg-positive text-white' : 'ring-1 ring-line'"
-                          >
-                            @if (l.completed) {
-                              <app-icon name="check" [size]="12" [stroke]="2.6" />
-                            }
-                          </span>
+                          @if (l.kind === 'EXAM') {
+                            <!-- An exam opens on its own page (M3.2). -->
+                            <app-icon name="exam" [size]="18" class="flex-none text-muted" />
+                          } @else {
+                            <span
+                              class="flex size-5 flex-none items-center justify-center rounded-full"
+                              [class]="l.completed ? 'bg-positive text-white' : 'ring-1 ring-line'"
+                            >
+                              @if (l.completed) {
+                                <app-icon name="check" [size]="12" [stroke]="2.6" />
+                              }
+                            </span>
+                          }
                           <span class="min-w-0 flex-1"
                             ><bdi>{{ l.title }}</bdi></span
                           >

@@ -81,6 +81,8 @@ export const percentOf = (part: number, whole: number): number =>
 
 export interface LearnLessonItem {
   id: string;
+  /** An exam opens on its own page (M3.2). */
+  kind: 'LESSON' | 'EXAM';
   title: string;
   isFreePreview: boolean;
   /** This viewer may open it now (free lessons until purchases arrive in M2; staff: all). */

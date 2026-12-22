@@ -103,6 +103,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-[#35504c]',
     chip: 'bg-[#0f766e]/10',
   },
+  // Graphite, the same in both themes: an answer sheet filled in with a lime pen.
+  sheet: {
+    section: 'bg-[#24262b] text-white',
+    card: '',
+    icon: 'bg-[#c6f432] text-[#24262b]',
+    muted: 'text-white/80',
+    chip: 'bg-white/12',
+  },
   // The green of an accepted transfer, the same in both themes.
   slip: {
     section: 'bg-[#0d4f33] text-white',
@@ -277,7 +285,11 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
                 <a
                   appButton
                   class="mt-2"
-                  [variant]="f.spotlight === 'player' || f.spotlight === 'stars' ? 'accent' : 'ink'"
+                  [variant]="
+                    f.spotlight === 'player' || f.spotlight === 'stars' || f.spotlight === 'sheet'
+                      ? 'accent'
+                      : 'ink'
+                  "
                   routerLink="/auth/register"
                   [queryParams]="f.audience === 'teacher' ? { type: 'teacher' } : null"
                 >

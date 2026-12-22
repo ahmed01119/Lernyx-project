@@ -162,13 +162,32 @@ import { nameIn, whatsappWith } from './public-text';
                     <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
                       @for (lesson of unit.lessons; track lesson.id; let l = $index) {
                         <li class="flex items-center gap-2 rounded-row bg-card px-3 py-2.5">
-                          <span class="num w-9 flex-none text-caption text-muted"
-                            >{{ u + 1 }}.{{ l + 1 }}</span
-                          >
+                          @if (lesson.kind === 'EXAM') {
+                            <span class="flex w-9 flex-none text-muted"
+                              ><app-icon name="exam" [size]="18"
+                            /></span>
+                          } @else {
+                            <span class="num w-9 flex-none text-caption text-muted"
+                              >{{ u + 1 }}.{{ l + 1 }}</span
+                            >
+                          }
                           <span class="min-w-0 flex-1 text-body"
                             ><bdi>{{ lesson.title }}</bdi></span
                           >
-                          @if (holding()) {
+                          @if (lesson.kind === 'EXAM' && (holding() || lesson.isFreePreview)) {
+                            <!-- Exams open on their own page (M3.2). -->
+                            <a
+                              [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'e', lesson.id]"
+                              class="flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-tag font-medium no-underline hover:brightness-110"
+                              [class]="
+                                holding() ? 'bg-ink text-on-ink' : 'bg-positive-soft text-positive'
+                              "
+                            >
+                              <app-icon name="exam" [size]="12" />{{
+                                (holding() ? 'exams.take.open' : 'exams.take.openFree') | transloco
+                              }}
+                            </a>
+                          } @else if (holding()) {
                             <!-- The student holds the course (M2.1b): every lesson opens. -->
                             <a
                               [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', lesson.id]"
@@ -383,7 +402,10 @@ export class PublicCoursePage {
   protected readonly holding = signal<CourseAccess | null>(null);
   protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   protected readonly firstLessonId = computed(
-    () => this.course()?.units[0]?.lessons[0]?.id ?? null,
+    () =>
+      this.course()
+        ?.units.flatMap((u) => u.lessons)
+        .find((l) => l.kind === 'LESSON')?.id ?? null,
   );
   /** In the browser only: the server renders for everyone. */
   protected readonly signedIn = computed(() => this.auth.status() === 'authenticated');

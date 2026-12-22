@@ -153,6 +153,15 @@ export const ERROR_CODES = [
   'QUESTIONS_CHANGED',
   'QUESTION_IMAGE_INVALID',
   'QUESTION_IMAGE_TOO_LARGE',
+  // Taking an exam (M3.2): before or after its window, no attempts left, the course needed first,
+  // the attempt not the student's, or already over; the teacher's team previews in the console.
+  'EXAM_NOT_OPEN',
+  'EXAM_CLOSED',
+  'EXAM_ATTEMPTS_USED',
+  'EXAM_LOCKED',
+  'EXAM_STAFF_PREVIEW',
+  'ATTEMPT_NOT_FOUND',
+  'ATTEMPT_FINISHED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

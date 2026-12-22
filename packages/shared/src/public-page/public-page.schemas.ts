@@ -173,6 +173,8 @@ export interface PublicTeacher extends PublicTeacherSummary {
 
 export interface PublicLesson {
   id: string;
+  /** Exams are listed with the lessons (M3.2). */
+  kind: 'LESSON' | 'EXAM';
   title: string;
   isFreePreview: boolean;
 }

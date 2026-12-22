@@ -74,24 +74,23 @@ export class PublicReadRepository {
       .orderBy(asc(courseUnits.position));
   }
 
+  /** Lessons and exams of these courses, in order (exams are listed since M3.2). */
   async lessons(tx: Tx, courseIds: string[]) {
     if (!courseIds.length) return [];
-    return (
-      tx
-        .select({
-          id: lessons.id,
-          courseId: lessons.courseId,
-          unitId: lessons.unitId,
-          title: lessons.title,
-          visibility: lessons.visibility,
-          releaseAt: lessons.releaseAt,
-          isFreePreview: lessons.isFreePreview,
-        })
-        .from(lessons)
-        // Lessons only: exams are listed with the course outline from M3.2.
-        .where(and(inArray(lessons.courseId, courseIds), eq(lessons.kind, 'LESSON')))
-        .orderBy(asc(lessons.position))
-    );
+    return tx
+      .select({
+        id: lessons.id,
+        courseId: lessons.courseId,
+        unitId: lessons.unitId,
+        kind: lessons.kind,
+        title: lessons.title,
+        visibility: lessons.visibility,
+        releaseAt: lessons.releaseAt,
+        isFreePreview: lessons.isFreePreview,
+      })
+      .from(lessons)
+      .where(inArray(lessons.courseId, courseIds))
+      .orderBy(asc(lessons.position));
   }
 
   /**

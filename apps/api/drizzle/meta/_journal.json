@@ -162,6 +162,13 @@
       "when": 1797959433811,
       "tag": "0022_exams",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797964913675,
+      "tag": "0023_exam_attempts",
+      "breakpoints": true
     }
   ]
 }

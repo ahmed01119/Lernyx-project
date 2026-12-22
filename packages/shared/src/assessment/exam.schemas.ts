@@ -147,5 +147,7 @@ export interface ExamDetail {
   reveal: AnswerReveal;
   version: number;
   totalPoints: number;
+  /** Attempts students have finished (M3.2): changing questions does not re-mark them. */
+  attemptCount: number;
   questions: ExamQuestion[];
 }

@@ -31,6 +31,7 @@ import { ContentRepository } from '../infrastructure/content.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
+import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
 import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
 import { stored } from './media.service.js';
 
@@ -69,6 +70,7 @@ export class LearningService {
     private readonly limiter: RateLimiter,
     private readonly holdings: AccessLookup,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
 
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
@@ -76,11 +78,17 @@ export class LearningService {
     return this.inScope(scope, async (tx) => {
       const { course, lesson, holds } = await this.viewable(tx, scope, lessonId);
       const units = await this.content.listUnits(tx, course.id);
-      // Exams open on their own page (M3.2).
-      const allLessons = await this.content.listLessons(tx, course.id, 'LESSON');
-      const shown = scope.staff
-        ? allLessons
-        : allLessons.filter((l) => isLessonReleased(course, l));
+      // Exams are listed too and open on their own page (M3.2); one without questions is left out.
+      const allItems = await this.content.listLessons(tx, course.id);
+      const exams = await this.exams.summaries(
+        tx,
+        allItems.filter((l) => l.kind === 'EXAM').map((l) => l.id),
+      );
+      const shown = allItems.filter(
+        (l) =>
+          (scope.staff || isLessonReleased(course, l)) &&
+          (l.kind === 'LESSON' || (exams.get(l.id)?.questionCount ?? 0) > 0),
+      );
       const progress = new Map(
         (
           await this.learning.lessonProgress(
@@ -92,6 +100,7 @@ export class LearningService {
       );
       const item = (l: LessonRow): LearnLessonItem => ({
         id: l.id,
+        kind: l.kind,
         title: l.title,
         isFreePreview: l.isFreePreview,
         canWatch: scope.staff || holds || l.isFreePreview,
@@ -105,7 +114,9 @@ export class LearningService {
           lessons: shown.filter((l) => l.unitId === u.id).map(item),
         }))
         .filter((u) => u.lessons.length);
-      const watchable = outline.flatMap((u) => u.lessons).filter((l) => l.canWatch);
+      const watchable = outline
+        .flatMap((u) => u.lessons)
+        .filter((l) => l.canWatch && l.kind === 'LESSON');
       const at = watchable.findIndex((l) => l.id === lesson.id);
 
       const files = (await this.media.forLessons(tx, [lesson.id]))

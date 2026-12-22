@@ -107,6 +107,18 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
         @if (notice(); as n) {
           <app-alert [tone]="n.tone">{{ n.key | transloco }}</app-alert>
         }
+        @if (e.attemptCount) {
+          <!-- Students have sat it (M3.2): changes apply to new attempts only. -->
+          <p
+            class="m-0 flex items-start gap-2 rounded-row bg-row px-4 py-2.5 text-caption text-muted"
+          >
+            <app-icon name="flag" [size]="15" class="mt-0.5 flex-none" />
+            <span class="num">{{
+              'exams.attemptsTaken'
+                | transloco: { n: (e.attemptCount | lxCount: 'exams.attemptCount') }
+            }}</span>
+          </p>
+        }
 
         @switch (tab()) {
           @case ('questions') {

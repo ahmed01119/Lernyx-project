@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ExamOutlineInfo, LessonOutline } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
+import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { toLesson } from './courses.service.js';
 
@@ -17,7 +18,15 @@ export interface ExamItem {
  */
 @Injectable()
 export class OutlineItems {
-  constructor(private readonly repo: ContentRepository) {}
+  constructor(
+    private readonly repo: ContentRepository,
+    private readonly learning: LearningRepository,
+  ) {}
+
+  /** An active teacher workspace by its page address, for students taking an exam (M3.2). */
+  async workspace(tx: Tx, slug: string): Promise<WatchWorkspace | undefined> {
+    return this.learning.activeWorkspace(tx, slug);
+  }
 
   /**
    * An exam item with its course and unit. With `lock`, the course is locked first, like every

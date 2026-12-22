@@ -7,7 +7,7 @@ export type FeatureAudience = 'all' | 'student' | 'teacher';
  * of its own; a new main feature adds a new look here and in the landing page.
  */
 export type SpotlightLook =
-  'player' | 'page' | 'roster' | 'shelf' | 'card' | 'slip' | 'leaf' | 'stars' | 'skins';
+  'player' | 'page' | 'roster' | 'shelf' | 'card' | 'slip' | 'leaf' | 'stars' | 'skins' | 'sheet';
 
 /** A feature that is live on the platform and announced on the landing page (D75). */
 export interface ShippedFeature {
@@ -156,6 +156,14 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-22',
     milestone: 'M2.5',
     spotlight: 'skins',
+  },
+  {
+    key: 'exams',
+    icon: 'exam',
+    audience: 'all',
+    shippedOn: '2026-12-22',
+    milestone: 'M3.2',
+    spotlight: 'sheet',
   },
 ];
 

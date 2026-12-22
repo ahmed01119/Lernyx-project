@@ -4,6 +4,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -114,7 +115,82 @@ export const examQuestions = pgTable(
   ],
 );
 
+/**
+ * A student's attempt at an exam (M3.2). The question and choice order is fixed when it starts.
+ * `deadline_at` is when the time runs out (the duration, or the exam's closing time if sooner);
+ * null without either. Only one attempt per student and exam is open at a time.
+ */
+export const examAttempts = pgTable(
+  'exam_attempts',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    examId: uuid()
+      .notNull()
+      .references(() => exams.lessonId, { onDelete: 'cascade' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    number: integer().notNull(),
+    questionOrder: uuid().array().notNull(),
+    // Question id → choice ids in this attempt's order.
+    optionOrder: jsonb().$type<Record<string, string[]>>().notNull(),
+    startedAt: timestamptz().notNull().defaultNow(),
+    deadlineAt: timestamptz(),
+    submittedAt: timestamptz(),
+    byTimer: boolean().notNull().default(false),
+    // Set on submitting: marks of the questions marked so far, the total, written answers waiting.
+    score: integer(),
+    maxScore: integer(),
+    pendingEssays: integer().notNull().default(0),
+    // Times the student left the exam's tab: shown to the teacher, never held against them.
+    awayCount: integer().notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('exam_attempts_one_open')
+      .on(t.examId, t.studentUserId)
+      .where(sql`${t.submittedAt} is null`),
+    uniqueIndex().on(t.examId, t.studentUserId, t.number),
+    index().on(t.studentUserId),
+    index().on(t.workspaceId),
+    check('exam_attempts_scored', sql`(${t.submittedAt} is null) = (${t.score} is null)`),
+  ],
+);
+
+/** A saved answer of an attempt, one per question; replaced while the attempt is open. */
+export const attemptAnswers = pgTable(
+  'attempt_answers',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    attemptId: uuid()
+      .notNull()
+      .references(() => examAttempts.id, { onDelete: 'cascade' }),
+    // No foreign key: an answer outlives a question the teacher removes later.
+    questionId: uuid().notNull(),
+    optionIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    answer: boolean(),
+    text: text(),
+    // Null until marked; written answers wait for the teacher (M3.3).
+    earned: integer(),
+    gradedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    gradedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex().on(t.attemptId, t.questionId),
+    index().on(t.workspaceId),
+    index().on(t.gradedByUserId),
+  ],
+);
+
 export type ExamRow = typeof exams.$inferSelect;
+export type ExamAttemptRow = typeof examAttempts.$inferSelect;
+export type AttemptAnswerRow = typeof attemptAnswers.$inferSelect;
 export type QuestionRow = typeof questions.$inferSelect;
 export type QuestionOptionRow = typeof questionOptions.$inferSelect;
 export type ExamQuestionRow = typeof examQuestions.$inferSelect;

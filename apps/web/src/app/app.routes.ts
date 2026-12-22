@@ -111,6 +111,22 @@ export const routes: Routes = [
     canActivate: [platformTeacher, signedInGuard],
     loadComponent: () => import('./features/learn/lesson.page').then((m) => m.LessonPage),
   },
+  // Taking an exam (M3.2): its page, an attempt, and a result.
+  {
+    path: 't/:slug/c/:courseId/e/:examId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () => import('./features/take/exam.page').then((m) => m.StudentExamPage),
+  },
+  {
+    path: 't/:slug/c/:courseId/e/:examId/a/:attemptId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () => import('./features/take/attempt.page').then((m) => m.AttemptPage),
+  },
+  {
+    path: 't/:slug/c/:courseId/e/:examId/r/:attemptId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () => import('./features/take/result.page').then((m) => m.ResultPage),
+  },
   // The address on printed cards (M2.2b); `?code=` goes along.
   { path: 'redeem', pathMatch: 'full', redirectTo: 'learn/redeem' },
   // Student area.

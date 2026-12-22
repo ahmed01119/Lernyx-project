@@ -1252,8 +1252,20 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The assessment module owns those tables. The content module reaches them only through the `EXAM_ITEMS` port (outline counts, creating the settings row, removing questions with an item or unit), provided by a global module; assessment uses the content module's `OutlineItems` service for the item's title, place and lock. Exam edits lock the course row like outline edits.
 - Question kinds: one right choice, several right choices, true or false, and written answers marked by the teacher (M3.3). Choices: 2 to 6. Points: whole numbers from 1 to 100 per question; up to 200 questions per exam. Time: none, or 1 to 300 minutes; attempts 1 to 10. The window and its times are on Cairo's clock in the console.
 - A question's picture is stored as a WebP of at most 1600 px in the public photo storage (from a file of up to 5 MB), like covers: its address is long and random. It is removed with its question, its exam or its unit.
-- Until M3.2, exams stay out of everything students see: the student outline, my courses progress, continue watching, the public page and rating rules count lessons only; an exam takes no video or file uploads.
+- Until M3.2, exams stayed out of everything students see. Since M3.2 they show in the student outline and on the public course page (10.28); my courses progress, continue watching, lesson counts and rating rules still count lessons only. An exam takes no video or file uploads.
 - The console shows exams in the outline with their question count, marks and time; the exam page has three parts: questions, settings (with the release panel), and the exam as students see it, without the right answers.
+
+### 10.28 Implementation Notes (M3.2: taking an exam)
+
+- Students see an exam once it is released (the lesson release rules) and has at least one question. Holders of the course sit it; a free exam is open to any signed-in account (D87 decision 4); others see its page with a lock. The teacher's team sees the page as a preview and cannot start an attempt. Routes: `learn/t/:slug/exams/:id`, `exams/:id/attempts`, `attempts/:id` (resume), `attempts/:id/answers`, `attempts/:id/away`, `attempts/:id/submit`, `attempts/:id/result`.
+- Attempts live in `exam_attempts` (one row per attempt, numbered per student), answers in `attempt_answers` (one row per question, replaced on every change). A partial unique index allows one open attempt per student and exam, and starts are serialised per student and exam with a transaction-level advisory lock, so two taps or two tabs get the same attempt. Each attempt keeps its question and choice order, shuffled at the start when the teacher asked for it.
+- The server keeps the time: the deadline is the start plus the duration, or the closing time if that comes first. Answers that arrive up to 60 seconds after the deadline still count, for a student who lost the connection near the end; later ones are refused (`ATTEMPT_FINISHED`). An attempt left open past its deadline and grace is closed and marked the next time it or its exam page is read, with no background job.
+- Marking on submit: a one-choice or true-or-false question earns its points when right; a several-choice question earns them only when exactly the right choices are picked (no part marks). A written answer waits for the teacher (M3.3) when it is not empty, and earns 0 when empty. The highest attempt counts (D87 decision 2).
+- Right answers and explanations leave the server only in a result, and only when the reveal rule allows: at once (after submitting), after the closing time, or never. Before that the result holds the mark alone.
+- Leaving the exam's tab adds 1 to the attempt's away count, for the teacher (shown in M3.3); there is no penalty.
+- The student's attempt page saves every choice at once. Answers not yet confirmed wait in the browser's local storage, survive a reload, and are sent again every 5 seconds and when the connection comes back; the clock follows the server's time and submits by itself at zero.
+- Changing questions or points after students have sat the exam applies to new attempts only; the exam page in the console says how many attempts were submitted.
+- The landing page announces exams with a section of its own (D75).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
@@ -1639,7 +1651,7 @@ work it reuses.
 | Step | Contents | Status |
 |---|---|---|
 | M3.1 | Building an exam (teacher): an exam item in the outline, four question kinds with pictures, points, time, window, attempts, shuffling, when answers show, the student's view (see 10.27) | Done 2026-12-22 |
-| M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page | Planned |
+| M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page (see 10.28) | Done 2026-12-22 |
 | M3.3 | Marking and results: automatic marking, the teacher's queue for written answers, results per exam (average, spread, hardest questions, who has not sat it), "My results", marks on the student's page | Planned |
 | M3.4 | Assignments: a task in the unit with an optional file and a due time, students upload pictures or PDF and may resend until marked, mark and note, late hand-ins (D87 decisions 7 and 8) | Planned |
 

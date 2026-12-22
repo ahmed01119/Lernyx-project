@@ -11,6 +11,8 @@ import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js
 export const courseKind = pgEnum('course_kind', ['REGULAR', 'REVISION']);
 export const courseStatus = pgEnum('course_status', ['DRAFT', 'PUBLISHED', 'ARCHIVED']);
 export const lessonVisibility = pgEnum('lesson_visibility', ['WITH_COURSE', 'SCHEDULED', 'HIDDEN']);
+/** What an outline item is: a lesson to watch, or an exam (M3.1, its settings in `exams`). */
+export const lessonKind = pgEnum('lesson_kind', ['LESSON', 'EXAM']);
 
 /** A course of one workspace. Removed courses are kept (`deleted_at`) for the audit trail. */
 export const courses = pgTable(
@@ -66,7 +68,10 @@ export const courseUnits = pgTable(
   (t) => [index().on(t.courseId, t.position), index().on(t.workspaceId)],
 );
 
-/** A lesson inside a unit, in `position` order. `course_id` is kept for course-wide queries. */
+/**
+ * An item inside a unit, in `position` order: a lesson, or an exam (M3.1), which shares the order,
+ * the release rules and the free preview. `course_id` is kept for course-wide queries.
+ */
 export const lessons = pgTable(
   'lessons',
   {
@@ -78,6 +83,7 @@ export const lessons = pgTable(
     unitId: uuid()
       .notNull()
       .references(() => courseUnits.id, { onDelete: 'cascade' }),
+    kind: lessonKind().notNull().default('LESSON'),
     title: text().notNull(),
     description: text(),
     position: integer().notNull(),

@@ -4,6 +4,7 @@ import type {
   CourseDetail,
   CourseKind,
   CourseList,
+  LessonKind,
   LessonOutline,
   LessonVisibility,
   UnitOutline,
@@ -76,11 +77,18 @@ export class CoursesApi {
     return this.data(this.http.delete<{ data: CourseDetail }>(`${this.base}/units/${unitId}`));
   }
 
-  addLesson(courseId: string, unitId: string, title: string): Promise<CourseDetail> {
+  /** A lesson, or an exam (M3.1), at the end of the unit. */
+  addLesson(
+    courseId: string,
+    unitId: string,
+    title: string,
+    kind: LessonKind = 'LESSON',
+  ): Promise<CourseDetail> {
     return this.data(
       this.http.post<{ data: CourseDetail }>(`${this.base}/courses/${courseId}/lessons`, {
         unitId,
         title,
+        kind,
       }),
     );
   }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CourseStatus } from '@edu/shared';
+import type { CourseStatus, LessonKind } from '@edu/shared';
 import { and, asc, count, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
@@ -112,26 +112,25 @@ export class ContentRepository {
       .where(eq(courses.id, id));
   }
 
-  /** Unit and lesson counts per course. */
-  async outlineCounts(
-    tx: Tx,
-    courseIds: string[],
-  ): Promise<Map<string, { units: number; lessons: number }>> {
-    const result = new Map<string, { units: number; lessons: number }>();
+  /** Unit, lesson and exam counts per course. */
+  async outlineCounts(tx: Tx, courseIds: string[]): Promise<Map<string, OutlineCounts>> {
+    const result = new Map<string, OutlineCounts>();
     if (courseIds.length === 0) return result;
-    for (const id of courseIds) result.set(id, { units: 0, lessons: 0 });
+    for (const id of courseIds) result.set(id, { units: 0, lessons: 0, exams: 0 });
     const units = await tx
       .select({ courseId: courseUnits.courseId, n: count() })
       .from(courseUnits)
       .where(inArray(courseUnits.courseId, courseIds))
       .groupBy(courseUnits.courseId);
     const lessonRows = await tx
-      .select({ courseId: lessons.courseId, n: count() })
+      .select({ courseId: lessons.courseId, kind: lessons.kind, n: count() })
       .from(lessons)
       .where(inArray(lessons.courseId, courseIds))
-      .groupBy(lessons.courseId);
+      .groupBy(lessons.courseId, lessons.kind);
     for (const u of units) result.get(u.courseId)!.units = u.n;
-    for (const l of lessonRows) result.get(l.courseId)!.lessons = l.n;
+    for (const l of lessonRows) {
+      result.get(l.courseId)![l.kind === 'EXAM' ? 'exams' : 'lessons'] = l.n;
+    }
     return result;
   }
 
@@ -190,16 +189,21 @@ export class ContentRepository {
 
   // ---- Lessons ----
 
-  async listLessons(tx: Tx, courseId: string): Promise<LessonRow[]> {
+  /** The course's outline items in order; only one kind when `kind` is given. */
+  async listLessons(tx: Tx, courseId: string, kind?: LessonKind): Promise<LessonRow[]> {
     return tx
       .select()
       .from(lessons)
-      .where(eq(lessons.courseId, courseId))
+      .where(and(eq(lessons.courseId, courseId), kind ? eq(lessons.kind, kind) : undefined))
       .orderBy(asc(lessons.position), asc(lessons.id));
   }
 
-  async findLesson(tx: Tx, id: string): Promise<LessonRow | undefined> {
-    const [row] = await tx.select().from(lessons).where(eq(lessons.id, id));
+  /** An outline item; only of that kind when `kind` is given. */
+  async findLesson(tx: Tx, id: string, kind?: LessonKind): Promise<LessonRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.id, id), kind ? eq(lessons.kind, kind) : undefined));
     return row;
   }
 
@@ -229,7 +233,7 @@ export class ContentRepository {
 
   async insertLesson(
     tx: Tx,
-    data: Pick<LessonRow, 'workspaceId' | 'courseId' | 'unitId' | 'title' | 'position'>,
+    data: Pick<LessonRow, 'workspaceId' | 'courseId' | 'unitId' | 'kind' | 'title' | 'position'>,
   ): Promise<LessonRow> {
     const [row] = await tx.insert(lessons).values(data).returning();
     return row;
@@ -272,6 +276,12 @@ export class ContentRepository {
         as v(id, unit_id, position)
       where ${lessons.id} = v.id`);
   }
+}
+
+export interface OutlineCounts {
+  units: number;
+  lessons: number;
+  exams: number;
 }
 
 /**

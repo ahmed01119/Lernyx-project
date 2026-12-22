@@ -195,7 +195,11 @@ export class ReviewRepository {
       .from(courses)
       .where(and(eq(courses.id, courseId), isNull(courses.deletedAt)));
     if (!course) return undefined;
-    const all = await tx.select().from(lessons).where(eq(lessons.courseId, courseId));
+    // Watched lessons count towards rating; exams do not.
+    const all = await tx
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.courseId, courseId), eq(lessons.kind, 'LESSON')));
     const done = await tx.$count(
       lessonProgress,
       and(

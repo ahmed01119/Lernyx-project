@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   COURSE_LIMITS,
   courseState,
@@ -10,6 +10,7 @@ import {
   type CourseList,
   type courseListQuerySchema,
   type CourseSummary,
+  type ExamOutlineInfo,
   type createCourseSchema,
   type createLessonSchema,
   type LessonOutline,
@@ -27,7 +28,8 @@ import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { isSameOutline, nextPosition } from '../domain/outline.js';
-import { ContentRepository } from '../infrastructure/content.repository.js';
+import { ContentRepository, type OutlineCounts } from '../infrastructure/content.repository.js';
+import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
 import { MediaService } from './media.service.js';
 import type { CourseRow, LessonRow, UnitRow } from '../infrastructure/content.schema.js';
 
@@ -55,6 +57,7 @@ export class CoursesService {
     private readonly audit: AuditLogWriter,
     private readonly media: MediaService,
     private readonly holdings: AccessLookup,
+    @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
 
   // ---- Courses ----
@@ -93,7 +96,7 @@ export class CoursesService {
         entityId: course.id,
         after: { title: course.title, kind: course.kind },
       });
-      return toDetail(course, [], [], new Map());
+      return toDetail(course, [], [], new Map(), new Map());
     });
   }
 
@@ -257,8 +260,7 @@ export class CoursesService {
           isFreePreview: updated.isFreePreview,
         },
       });
-      const media = await this.media.forLessons(tx, [lessonId]);
-      return toLesson(updated, media.get(lessonId) ?? []);
+      return this.outlineItem(tx, updated);
     });
   }
 
@@ -300,6 +302,7 @@ export class CoursesService {
         .filter((l) => l.unitId === unitId)
         .map((l) => l.id);
       const released = await this.media.releaseForLessons(tx, lessonIds);
+      const images = await this.exams.release(tx, lessonIds);
       await this.repo.deleteUnit(tx, unitId);
       await this.repo.touchCourse(tx, course.id);
       await this.audit.record(tx, {
@@ -308,9 +311,10 @@ export class CoursesService {
         entityId: unitId,
         before: { courseId: course.id, title: unit.title, files: released.length },
       });
-      return { detail: await this.detail(tx, course), refs: released };
+      return { detail: await this.detail(tx, course), refs: { files: released, images } };
     });
-    await this.media.removeBytes(refs);
+    await this.media.removeBytes(refs.files);
+    await this.exams.removeImages(refs.images);
     return detail;
   }
 
@@ -326,13 +330,17 @@ export class CoursesService {
         throw limitReached('lessons', COURSE_LIMITS.lessons);
       }
       const last = await this.repo.lastLessonPosition(tx, unit.id);
-      await this.repo.insertLesson(tx, {
+      const item = await this.repo.insertLesson(tx, {
         workspaceId: actor.workspaceId,
         courseId,
         unitId: unit.id,
+        kind: input.kind,
         title: input.title,
         position: nextPosition(last === null ? [] : [last]),
       });
+      if (item.kind === 'EXAM') {
+        await this.exams.create(tx, { lessonId: item.id, workspaceId: actor.workspaceId });
+      }
       await this.repo.touchCourse(tx, courseId);
       return this.detail(tx, course);
     });
@@ -348,8 +356,7 @@ export class CoursesService {
         version: lesson.version + 1,
       });
       await this.repo.touchCourse(tx, course.id);
-      const media = await this.media.forLessons(tx, [lessonId]);
-      return toLesson(updated, media.get(lessonId) ?? []);
+      return this.outlineItem(tx, updated);
     });
   }
 
@@ -357,17 +364,19 @@ export class CoursesService {
     const { detail, refs } = await this.database.transaction(async (tx) => {
       const { course, lesson } = await this.lockedLesson(tx, lessonId);
       const released = await this.media.releaseForLessons(tx, [lessonId]);
+      const images = await this.exams.release(tx, [lessonId]);
       await this.repo.deleteLesson(tx, lessonId);
       await this.repo.touchCourse(tx, course.id);
       await this.audit.record(tx, {
-        action: 'content.lesson.delete',
+        action: lesson.kind === 'EXAM' ? 'content.exam.delete' : 'content.lesson.delete',
         entityType: 'lesson',
         entityId: lessonId,
         before: { courseId: course.id, title: lesson.title, files: released.length },
       });
-      return { detail: await this.detail(tx, course), refs: released };
+      return { detail: await this.detail(tx, course), refs: { files: released, images } };
     });
-    await this.media.removeBytes(refs);
+    await this.media.removeBytes(refs.files);
+    await this.exams.removeImages(refs.images);
     return detail;
   }
 
@@ -401,11 +410,17 @@ export class CoursesService {
     const fresh = (await this.repo.findCourse(tx, course.id)) ?? course;
     const units = await this.repo.listUnits(tx, course.id);
     const lessonRows = await this.repo.listLessons(tx, course.id);
-    const media = await this.media.forLessons(
-      tx,
-      lessonRows.map((l) => l.id),
-    );
-    return toDetail(fresh, units, lessonRows, media);
+    const ids = lessonRows.map((l) => l.id);
+    const media = await this.media.forLessons(tx, ids);
+    const exams = await this.exams.summaries(tx, ids);
+    return toDetail(fresh, units, lessonRows, media, exams);
+  }
+
+  /** One outline item as the editor shows it. */
+  private async outlineItem(tx: Tx, lesson: LessonRow): Promise<LessonOutline> {
+    const media = await this.media.forLessons(tx, [lesson.id]);
+    const exams = await this.exams.summaries(tx, [lesson.id]);
+    return toLesson(lesson, media.get(lesson.id) ?? [], exams.get(lesson.id) ?? null);
   }
 
   /** A course with codes still usable is not deleted: cards for it may be out there (M2.2). */
@@ -507,7 +522,7 @@ function emptyToNull(text: string | undefined): string | null {
   return text ? text : null;
 }
 
-function toSummary(c: CourseRow, counts: { units: number; lessons: number }): CourseSummary {
+function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
   return {
     id: c.id,
     title: c.title,
@@ -518,16 +533,22 @@ function toSummary(c: CourseRow, counts: { units: number; lessons: number }): Co
     subjectId: c.subjectId,
     unitCount: counts.units,
     lessonCount: counts.lessons,
+    examCount: counts.exams,
     version: c.version,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
   };
 }
 
-function toLesson(l: LessonRow, media: MediaSummary[]): LessonOutline {
+export function toLesson(
+  l: LessonRow,
+  media: MediaSummary[],
+  exam: ExamOutlineInfo | null,
+): LessonOutline {
   return {
     id: l.id,
     unitId: l.unitId,
+    kind: l.kind,
     title: l.title,
     description: l.description,
     visibility: l.visibility,
@@ -535,6 +556,10 @@ function toLesson(l: LessonRow, media: MediaSummary[]): LessonOutline {
     isFreePreview: l.isFreePreview,
     version: l.version,
     media,
+    exam:
+      l.kind === 'EXAM'
+        ? (exam ?? { questionCount: 0, totalPoints: 0, durationMinutes: null })
+        : null,
   };
 }
 
@@ -543,16 +568,22 @@ function toDetail(
   units: UnitRow[],
   lessonRows: LessonRow[],
   media: Map<string, MediaSummary[]>,
+  exams: Map<string, ExamOutlineInfo>,
 ): CourseDetail {
   const outline: UnitOutline[] = units.map((u) => ({
     id: u.id,
     title: u.title,
     lessons: lessonRows
       .filter((l) => l.unitId === u.id)
-      .map((l) => toLesson(l, media.get(l.id) ?? [])),
+      .map((l) => toLesson(l, media.get(l.id) ?? [], exams.get(l.id) ?? null)),
   }));
+  const examItems = lessonRows.filter((l) => l.kind === 'EXAM').length;
   return {
-    ...toSummary(c, { units: units.length, lessons: lessonRows.length }),
+    ...toSummary(c, {
+      units: units.length,
+      lessons: lessonRows.length - examItems,
+      exams: examItems,
+    }),
     description: c.description,
     units: outline,
   };

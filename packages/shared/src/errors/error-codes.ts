@@ -145,6 +145,14 @@ export const ERROR_CODES = [
   'PLATFORM_LOGO_INVALID',
   'PLATFORM_NO_REQUEST',
   'PLATFORM_SUSPENDED',
+  // Exams (M3).
+  'EXAM_NOT_FOUND',
+  'QUESTION_NOT_FOUND',
+  'EXAM_LIMIT_REACHED',
+  // Someone added or removed a question meanwhile.
+  'QUESTIONS_CHANGED',
+  'QUESTION_IMAGE_INVALID',
+  'QUESTION_IMAGE_TOO_LARGE',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -174,6 +182,12 @@ export const FIELD_ERROR_CODES = [
   // Not a mobile number or InstaPay address; not an operation number (M2.3).
   'INVALID_ACCOUNT',
   'INVALID_REFERENCE',
+  // Exams (M3.1): a close time before the open time; too few options; the right answers.
+  'BEFORE_OPEN',
+  'TOO_FEW',
+  'TOO_MANY',
+  'ONE_CORRECT',
+  'NO_CORRECT',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

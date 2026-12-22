@@ -198,6 +198,11 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/courses/course-editor.page').then((m) => m.CourseEditorPage),
           },
+          {
+            path: ':courseId/exams/:examId',
+            loadComponent: () =>
+              import('./features/exams/exam-editor.page').then((m) => m.ExamEditorPage),
+          },
         ],
       },
       {

@@ -948,7 +948,13 @@
     "PLATFORM_LOGO_NEEDED": "Upload the logo first.",
     "PLATFORM_LOGO_INVALID": "The logo must be a square picture of at least 256 pixels.",
     "PLATFORM_NO_REQUEST": "No request is waiting. Refresh the page.",
-    "PLATFORM_SUSPENDED": "Your platform is stopped, so it cannot be changed now."
+    "PLATFORM_SUSPENDED": "Your platform is stopped, so it cannot be changed now.",
+    "EXAM_NOT_FOUND": "Exam not found.",
+    "QUESTION_NOT_FOUND": "Question not found. It may have been deleted.",
+    "EXAM_LIMIT_REACHED": "An exam holds at most 200 questions.",
+    "QUESTIONS_CHANGED": "The questions changed elsewhere. The list was refreshed.",
+    "QUESTION_IMAGE_INVALID": "This file is not a usable picture.",
+    "QUESTION_IMAGE_TOO_LARGE": "The picture is larger than 5 MB."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -978,7 +984,11 @@
     "INVALID_CODE": "A code is 12 letters and digits. Check it against your card.",
     "INVALID_ACCOUNT": "Enter an Egyptian mobile number, or an InstaPay address like name@instapay.",
     "INVALID_REFERENCE": "6 to 40 letters or digits. Copy it from the receipt.",
-    "PLATFORM_TAKEN": "This address belongs to another teacher. Choose another."
+    "PLATFORM_TAKEN": "This address belongs to another teacher. Choose another.",
+    "BEFORE_OPEN": "Must be after the opening time.",
+    "TOO_FEW": "Not enough items.",
+    "ONE_CORRECT": "Mark exactly one right answer.",
+    "NO_CORRECT": "Mark at least one right answer."
   },
   "landing": {
     "nav": {
@@ -1892,6 +1902,143 @@
       "newTitle": "You signed up on {{name}}",
       "newBody": "Your account works on Lernyx with the same email or mobile number and password.",
       "go": "Go to Lernyx"
+    }
+  },
+  "exams": {
+    "item": "Exam",
+    "add": "Add exam",
+    "title": "Exam name",
+    "open": "Open exam",
+    "deleteConfirm": "The exam and all its questions will be deleted.",
+    "count": {
+      "one": "{{n}} exam",
+      "other": "{{n}} exams"
+    },
+    "questionCount": {
+      "one": "{{n}} question",
+      "other": "{{n}} questions"
+    },
+    "pointCount": {
+      "one": "{{n}} mark",
+      "other": "{{n}} marks"
+    },
+    "minuteCount": {
+      "one": "{{n}} minute",
+      "other": "{{n}} minutes"
+    },
+    "attemptCount": {
+      "one": "{{n}} attempt",
+      "other": "{{n}} attempts"
+    },
+    "noQuestionsYet": "No questions yet",
+    "noTimeLimit": "No time limit",
+    "questionN": "Question {{n}}",
+    "true": "True",
+    "false": "False",
+    "backToCourse": "Back to the course",
+    "kinds": {
+      "SINGLE": "Multiple choice",
+      "MULTIPLE": "Several answers",
+      "TRUE_FALSE": "True or false",
+      "ESSAY": "Written answer"
+    },
+    "tabs": {
+      "label": "Exam sections",
+      "questions": "Questions",
+      "settings": "Settings",
+      "preview": "Student view"
+    },
+    "empty": {
+      "title": "This exam has no questions",
+      "body": "Add multiple choice, true or false and written questions. Students don’t see an exam with no questions."
+    },
+    "release": {
+      "title": "When students see this exam",
+      "when": "Shows on",
+      "hint": {
+        "WITH_COURSE": "Shows when the course is published.",
+        "HIDDEN": "Students won’t see it until you change this."
+      },
+      "free": "Free exam",
+      "freeHint": "Anyone with an account can take it, even before buying the course."
+    },
+    "q": {
+      "kind": "Question type",
+      "body": "Question",
+      "addImage": "Add picture",
+      "changeImage": "Change picture",
+      "removeImage": "Remove picture",
+      "imageTooLarge": "The picture is larger than 5 MB.",
+      "options": "Choices",
+      "markRight": {
+        "SINGLE": "mark the right answer",
+        "MULTIPLE": "mark every right answer"
+      },
+      "right": "Right answer",
+      "rightN": "Choice {{n}} is right",
+      "optionN": "Choice {{n}}",
+      "addOption": "Add choice",
+      "removeOption": "Remove choice",
+      "rightAnswer": "Right answer",
+      "points": "Marks",
+      "explanation": "Explanation",
+      "explanationHint": "Students see it with the right answer.",
+      "modelAnswer": "Model answer",
+      "modelAnswerHint": "You see it when marking; students see it with the answers.",
+      "add": "Add question",
+      "save": "Save question",
+      "edit": "Edit question",
+      "delete": "Delete question",
+      "deleteConfirm": "This question will be removed from the exam.",
+      "errors": {
+        "TOO_FEW": "Add at least two choices.",
+        "TOO_MANY": "Six choices at most.",
+        "ONE_CORRECT": "Mark exactly one right answer.",
+        "NO_CORRECT": "Mark at least one right answer.",
+        "EMPTY_OPTION": "Write every choice, or remove the empty one.",
+        "INVALID": "Check the choices.",
+        "PICK": "Pick the right answer.",
+        "POINTS": "Marks from 1 to {{max}}."
+      }
+    },
+    "settings": {
+      "instructions": "Instructions for students",
+      "instructionsHint": "For example: read each question carefully before answering.",
+      "duration": "Time limit",
+      "timed": "Timed",
+      "minutes": "minutes",
+      "durationError": "From 1 to {{max}} minutes.",
+      "untimedHint": "Students take it without a timer.",
+      "attempts": "Attempts",
+      "attemptsHint": "The highest mark counts.",
+      "window": "Opens and closes",
+      "opensAt": "Opens on",
+      "closesAt": "Closes on",
+      "windowHint": "Cairo time. Outside this window nobody starts an attempt.",
+      "closesBeforeOpens": "The closing time must be after the opening time.",
+      "shuffle": "Order",
+      "shuffleQuestions": "Shuffle questions for each student",
+      "shuffleOptions": "Shuffle choices for each student",
+      "reveal": "When students see the right answers",
+      "save": "Save settings"
+    },
+    "reveal": {
+      "AFTER_CLOSE": "After the exam closes",
+      "AFTER_SUBMIT": "Right after submitting",
+      "NEVER": "Never",
+      "hint": {
+        "AFTER_CLOSE": "Best, so answers don’t pass between students.",
+        "AFTER_SUBMIT": "Each student sees the right answers on submitting.",
+        "NEVER": "Students see only their mark."
+      },
+      "needsClose": "No closing time is set, so the answers won’t show until you set one."
+    },
+    "preview": {
+      "shuffled": "Each student gets a shuffled order; here it shows in the original order.",
+      "essay": "The student writes the answer here",
+      "pickAll": "Pick every right answer",
+      "emptyTitle": "Nothing to show yet",
+      "emptyBody": "Add a question to see the exam as students do."
     }
   }
 }

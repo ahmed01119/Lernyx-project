@@ -299,7 +299,8 @@ export class MediaService {
   }
 
   private async lockedLesson(tx: Tx, lessonId: string) {
-    const lesson = await this.content.findLesson(tx, lessonId);
+    // Files belong to lessons; an exam's pictures are kept with its questions (M3.1).
+    const lesson = await this.content.findLesson(tx, lessonId, 'LESSON');
     const course = lesson && (await this.content.lockCourse(tx, lesson.courseId));
     if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
     return lesson;

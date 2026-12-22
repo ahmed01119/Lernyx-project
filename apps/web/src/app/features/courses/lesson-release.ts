@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   type OnInit,
@@ -36,7 +37,7 @@ import { CoursesApi } from './courses.api';
     >
       <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
         <legend class="mb-1.5 p-0 text-caption font-medium">
-          {{ 'courses.release.title' | transloco }}
+          {{ words() + 'title' | transloco }}
         </legend>
         <div class="flex flex-wrap gap-2" role="radiogroup">
           @for (v of visibilities; track v) {
@@ -57,7 +58,7 @@ import { CoursesApi } from './courses.api';
         </div>
         @if (visibility() === 'SCHEDULED') {
           <label class="flex flex-col gap-1.5">
-            <span class="text-caption text-muted">{{ 'courses.release.when' | transloco }}</span>
+            <span class="text-caption text-muted">{{ words() + 'when' | transloco }}</span>
             <input
               #whenBox
               type="datetime-local"
@@ -74,7 +75,7 @@ import { CoursesApi } from './courses.api';
           </label>
         } @else {
           <span class="text-caption text-muted">{{
-            'courses.release.hint.' + visibility() | transloco
+            words() + 'hint.' + visibility() | transloco
           }}</span>
         }
       </fieldset>
@@ -87,8 +88,8 @@ import { CoursesApi } from './courses.api';
           (change)="free.set($any($event.target).checked)"
         />
         <span class="flex flex-col">
-          <span class="text-caption font-medium">{{ 'courses.release.free' | transloco }}</span>
-          <span class="text-caption text-muted">{{ 'courses.release.freeHint' | transloco }}</span>
+          <span class="text-caption font-medium">{{ words() + 'free' | transloco }}</span>
+          <span class="text-caption text-muted">{{ words() + 'freeHint' | transloco }}</span>
         </span>
       </label>
 
@@ -115,6 +116,10 @@ export class LessonRelease implements OnInit {
   private readonly api = inject(CoursesApi);
 
   readonly lesson = input.required<LessonOutline>();
+  /** An exam says "exam" where a lesson says "lesson" (M3.1). */
+  protected readonly words = computed(() =>
+    this.lesson().kind === 'EXAM' ? 'exams.release.' : 'courses.release.',
+  );
   /** The lesson after saving. */
   readonly released = output<LessonOutline>();
   /** Someone else changed the lesson meanwhile: the page reloads the course. */

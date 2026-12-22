@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExamOutlineInfo } from '../assessment/exam.schemas.js';
 import type { MediaSummary } from './media.schemas.js';
 
 // Content contracts (M1): courses, units and lessons (D77). M1.1 structure, M1.2 media,
@@ -16,12 +17,17 @@ export type CourseState = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
 export const LESSON_VISIBILITIES = ['WITH_COURSE', 'SCHEDULED', 'HIDDEN'] as const;
 export type LessonVisibility = (typeof LESSON_VISIBILITIES)[number];
 
+/** An outline item is a lesson or an exam (M3.1). */
+export const LESSON_KINDS = ['LESSON', 'EXAM'] as const;
+export type LessonKind = (typeof LESSON_KINDS)[number];
+
 /** How far ahead a course or lesson may be scheduled. */
 export const MAX_SCHEDULE_DAYS = 365;
 
 /** Upper bounds that keep one course's outline small enough to load and reorder in one go. */
 export const COURSE_LIMITS = {
   units: 100,
+  /** Lessons and exams together. */
   lessons: 500,
 } as const;
 
@@ -85,6 +91,7 @@ export const lessonReleaseSchema = z
 export const createLessonSchema = z.object({
   unitId: id,
   title,
+  kind: z.enum(LESSON_KINDS, 'INVALID').default('LESSON'),
 });
 
 export const updateLessonSchema = z.object({
@@ -121,6 +128,7 @@ export interface CourseSummary {
   subjectId: string;
   unitCount: number;
   lessonCount: number;
+  examCount: number;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -129,6 +137,7 @@ export interface CourseSummary {
 export interface LessonOutline {
   id: string;
   unitId: string;
+  kind: LessonKind;
   title: string;
   description: string | null;
   visibility: LessonVisibility;
@@ -136,8 +145,10 @@ export interface LessonOutline {
   releaseAt: string | null;
   isFreePreview: boolean;
   version: number;
-  /** Videos and files, in order (M1.2). */
+  /** Videos and files, in order (M1.2). Always empty for an exam. */
   media: MediaSummary[];
+  /** Set for an exam (M3.1). */
+  exam: ExamOutlineInfo | null;
 }
 
 export interface UnitOutline {

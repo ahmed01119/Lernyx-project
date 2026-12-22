@@ -1,0 +1,54 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { ExamOutlineInfo } from '@edu/shared';
+import type { Tx } from '../../../database/database.service.js';
+import type { ExamItems } from '../../content/application/exam-items.port.js';
+import {
+  PHOTO_STORAGE,
+  type PhotoStorage,
+} from '../../public-page/application/photo-storage.port.js';
+import { ExamRepository } from '../infrastructure/exam.repository.js';
+
+/** The course outline's view of exams (the content module's EXAM_ITEMS port). */
+@Injectable()
+export class ExamItemsAdapter implements ExamItems {
+  private readonly logger = new Logger(ExamItemsAdapter.name);
+
+  constructor(
+    private readonly repo: ExamRepository,
+    @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+  ) {}
+
+  async create(tx: Tx, item: { lessonId: string; workspaceId: string }): Promise<void> {
+    await this.repo.insertExam(tx, item);
+  }
+
+  async summaries(tx: Tx, lessonIds: string[]): Promise<Map<string, ExamOutlineInfo>> {
+    const found = await this.repo.findExams(tx, lessonIds);
+    const totals = await this.repo.totals(
+      tx,
+      found.map((e) => e.lessonId),
+    );
+    return new Map(
+      found.map((e) => [
+        e.lessonId,
+        {
+          questionCount: totals.get(e.lessonId)?.questionCount ?? 0,
+          totalPoints: totals.get(e.lessonId)?.totalPoints ?? 0,
+          durationMinutes: e.durationMinutes,
+        },
+      ]),
+    );
+  }
+
+  async release(tx: Tx, lessonIds: string[]): Promise<string[]> {
+    return this.repo.deleteQuestions(tx, await this.repo.questionIdsOf(tx, lessonIds));
+  }
+
+  async removeImages(refs: string[]): Promise<void> {
+    for (const ref of refs) {
+      await this.photos.remove(ref).catch((error: unknown) => {
+        this.logger.warn(`Could not remove question picture ${ref}: ${String(error)}`);
+      });
+    }
+  }
+}

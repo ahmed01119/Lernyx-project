@@ -76,19 +76,22 @@ export class PublicReadRepository {
 
   async lessons(tx: Tx, courseIds: string[]) {
     if (!courseIds.length) return [];
-    return tx
-      .select({
-        id: lessons.id,
-        courseId: lessons.courseId,
-        unitId: lessons.unitId,
-        title: lessons.title,
-        visibility: lessons.visibility,
-        releaseAt: lessons.releaseAt,
-        isFreePreview: lessons.isFreePreview,
-      })
-      .from(lessons)
-      .where(inArray(lessons.courseId, courseIds))
-      .orderBy(asc(lessons.position));
+    return (
+      tx
+        .select({
+          id: lessons.id,
+          courseId: lessons.courseId,
+          unitId: lessons.unitId,
+          title: lessons.title,
+          visibility: lessons.visibility,
+          releaseAt: lessons.releaseAt,
+          isFreePreview: lessons.isFreePreview,
+        })
+        .from(lessons)
+        // Lessons only: exams are listed with the course outline from M3.2.
+        .where(and(inArray(lessons.courseId, courseIds), eq(lessons.kind, 'LESSON')))
+        .orderBy(asc(lessons.position))
+    );
   }
 
   /**

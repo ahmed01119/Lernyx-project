@@ -76,7 +76,8 @@ export class LearningService {
     return this.inScope(scope, async (tx) => {
       const { course, lesson, holds } = await this.viewable(tx, scope, lessonId);
       const units = await this.content.listUnits(tx, course.id);
-      const allLessons = await this.content.listLessons(tx, course.id);
+      // Exams open on their own page (M3.2).
+      const allLessons = await this.content.listLessons(tx, course.id, 'LESSON');
       const shown = scope.staff
         ? allLessons
         : allLessons.filter((l) => isLessonReleased(course, l));
@@ -307,7 +308,7 @@ export class LearningService {
           const course = workspace && (await this.content.findCourse(tx, row.courseId));
           if (!workspace || !course) return null;
           const units = await this.content.listUnits(tx, course.id);
-          const lessons = await this.content.listLessons(tx, course.id);
+          const lessons = await this.content.listLessons(tx, course.id, 'LESSON');
           const holds = !!(await this.holdings.holding(tx, userId, {
             kind: 'COURSE',
             id: course.id,
@@ -388,7 +389,7 @@ export class LearningService {
     scope: Scope,
     lessonId: string,
   ): Promise<{ course: CourseRow; lesson: LessonRow; holds: boolean }> {
-    const lesson = await this.content.findLesson(tx, lessonId);
+    const lesson = await this.content.findLesson(tx, lessonId, 'LESSON');
     const course = lesson && (await this.content.findCourse(tx, lesson.courseId));
     if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
     if (scope.staff) return { course, lesson, holds: false };

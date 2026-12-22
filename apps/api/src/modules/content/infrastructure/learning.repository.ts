@@ -89,7 +89,8 @@ export class LearningRepository {
       .select({ lesson: lessons })
       .from(lessons)
       .innerJoin(courseUnits, eq(courseUnits.id, lessons.unitId))
-      .where(inArray(lessons.courseId, ids))
+      // Exams do not count towards watching progress (M3.1).
+      .where(and(inArray(lessons.courseId, ids), eq(lessons.kind, 'LESSON')))
       .orderBy(
         asc(courseUnits.position),
         asc(courseUnits.id),

@@ -108,6 +108,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D84 | A teacher's own platform (white label) | The same deployment and database, shown under the teacher's name, logo and colour when opened from the teacher's address; no copy per teacher. Students there see only that teacher's courses, books and payments, and codes are sent in the teacher platform's name. The teacher asks for it in the console (name, address, logo, colour, preview) and the Super Admin accepts or refuses with a reason. (1) The address is a subdomain of the Lernyx domain; a custom domain (F6 in 17.2) comes later. (2) One student account behind all of them: an existing Lernyx account signs in with the same details. (3) A small "Powered by Lernyx" line; hiding it is a higher paid option. (4) Highest plan only, and every request is approved by hand. (5) When the teacher's subscription ends, the address redirects to the teacher's normal page; no student loses access. (6) Colours come from a ready set tested in light and dark. | 2026-12-21 |
 | D85 | Ratings and one video at a time (M2.4c) | (1) A student's name is shown as the first name and the first letter of the next. (2) Courses only; books are not rated. (3) Students given access by hand may rate. (4) A rating stays, and can be edited, after access ends. (5) The teacher replies, and may give the permission to an assistant. (6) One video at a time (SEC1) is a workspace setting, off by default. | 2026-12-21 |
 | D86 | A teacher's own platform, details (M2.5) | (1) The feature is a switch on each plan version ("own platform"), set by the Super Admin, not tied to the most expensive plan. (2) Once live, the logo and the colour change at once; a new name or address waits for review while the old one keeps working, and a changed address forwards to the new one for 90 days. (3) Students sign in separately on each address, with the same account details. (4) A student of that teacher still sees the teacher's courses in "My courses" on Lernyx itself. (5) Hiding "Powered by Lernyx" is not built now; it may come later as a paid option. (6) The feature gets a landing section once the address itself works (M2.5b). (7) When the subscription no longer includes the platform, or the Super Admin stops it, the address does not forward to the teacher's page: every page there says the platform is no longer available (not found for search engines), tells students who already had a Lernyx account to sign in there as usual and those who signed up on the platform that the same details work on Lernyx, with a button to Lernyx (decided 2026-12-22, replacing D84's forward to the teacher's page). Only the workspace owner manages it (owner-only permission `workspace.own_platform.manage`). | 2026-12-22 |
+| D87 | Exams and assignments (M3) | (1) An exam lives inside a course unit, next to the lessons, and opens to students who hold the course; selling an exam on its own comes with online payment (M8). (2) With several attempts, the highest mark counts. (3) Right answers show after the exam closes by default; the teacher may choose right after submitting, or never. (4) A teacher may make an exam free, open to any signed-in account, like a free lesson. (5) An exam does not lock the lessons after it; that comes with required tasks (M4). (6) Equations are written as text or pictures; an equation editor comes later. (7) An assignment takes up to 5 files of up to 10 MB each, counted in the teacher's storage. (8) Late hand-ins are accepted and marked late; the teacher may close them. M3 comes after M2.5. | 2026-12-22 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -165,7 +166,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 - [x] Multi-tenancy & data isolation → D36.
 - [x] Academic year rollover → P-1 approved with the final summary.
 - [x] Notification channels → P-2 approved with the final summary.
-- [ ] Assignments details → detailed in M3 requirements.
+- [x] Assignments details → D87 (M3).
 - [x] Expected user volume → D54.
 - [x] Minors' privacy / PDPL → D57.
 - [x] Admin approval for teachers → D23.
@@ -1245,6 +1246,15 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Teacher course and book addresses on a platform keep the `/t/<page address>/…` form.
 - Deployment needs a wildcard DNS record and certificate: infra/deploy/README.md.
 
+### 10.27 Implementation Notes (M3.1: building an exam)
+
+- An exam is an outline item: `lessons.kind` is `LESSON` or `EXAM`. It shares the unit order, drag and drop, release rules and the free switch with lessons, and counts towards the 500 items a course holds. Its settings live in `exams` (keyed by the item), its questions in `questions` → `question_options`, placed through `exam_questions` with their points, as in 8.2, so a question bank (M9) can reuse them.
+- The assessment module owns those tables. The content module reaches them only through the `EXAM_ITEMS` port (outline counts, creating the settings row, removing questions with an item or unit), provided by a global module; assessment uses the content module's `OutlineItems` service for the item's title, place and lock. Exam edits lock the course row like outline edits.
+- Question kinds: one right choice, several right choices, true or false, and written answers marked by the teacher (M3.3). Choices: 2 to 6. Points: whole numbers from 1 to 100 per question; up to 200 questions per exam. Time: none, or 1 to 300 minutes; attempts 1 to 10. The window and its times are on Cairo's clock in the console.
+- A question's picture is stored as a WebP of at most 1600 px in the public photo storage (from a file of up to 5 MB), like covers: its address is long and random. It is removed with its question, its exam or its unit.
+- Until M3.2, exams stay out of everything students see: the student outline, my courses progress, continue watching, the public page and rating rules count lessons only; an exam takes no video or file uploads.
+- The console shows exams in the outline with their question count, marks and time; the exam page has three parts: questions, settings (with the release panel), and the exam as students see it, without the right answers.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1625,6 +1635,14 @@ work it reuses.
 | M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); ratings (D80), one video at a time (SEC1) (M2.4c, see 10.24) | Done 2026-12-21 |
 | M2.5 | A teacher's own platform (D84, D86): request, review and preview (M2.5a, see 10.25); the address itself: look, sign-in, only that teacher's content (M2.5b, see 10.26); custom domain later. Needs pending item 1 (domain) and the wildcard certificate before going live | Done 2026-12-22 |
 
+### 16.9 M3 Steps (D87; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M3.1 | Building an exam (teacher): an exam item in the outline, four question kinds with pictures, points, time, window, attempts, shuffling, when answers show, the student's view (see 10.27) | Done 2026-12-22 |
+| M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page | Planned |
+| M3.3 | Marking and results: automatic marking, the teacher's queue for written answers, results per exam (average, spread, hardest questions, who has not sat it), "My results", marks on the student's page | Planned |
+| M3.4 | Assignments: a task in the unit with an optional file and a due time, students upload pictures or PDF and may resend until marked, mark and note, late hand-ins (D87 decisions 7 and 8) | Planned |
+
 ### 16.3 Pending List: External Accounts & Subscriptions
 
 Nothing here blocks development: every external service sits behind an adapter with a local stand-in
@@ -1692,7 +1710,7 @@ Platforms reviewed: Classplus, Teachmint, Wise (India/global coaching tools); Te
 
 **Cross-cutting:** auth & devices (section 10), API conventions (9), performance & capacity (11), UX states (12), security & privacy (14), testing & deployment (15).
 
-**Open, not blocking M0.1–M0.5:** UI design direction, M3 assignment details.
+**Open, not blocking M0.1–M0.5:** UI design direction (assignment details: D87).
 
 ## 19. Proposals Included in Final Approval
 - **P-1 Academic year rollover:** academic years are platform-level. At year end: teachers archive or reuse courses (students keep paid access until it expires); students are prompted at first login of the new year to confirm their grade; centers close old groups and open new ones. Nothing is deleted.

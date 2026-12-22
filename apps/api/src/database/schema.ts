@@ -13,3 +13,4 @@ export * from '../modules/content/infrastructure/learning.schema.js';
 export * from '../modules/content/infrastructure/book.schema.js';
 export * from '../modules/commerce/infrastructure/commerce.schema.js';
 export * from '../modules/reviews/infrastructure/review.schema.js';
+export * from '../modules/assessment/infrastructure/exam.schema.js';

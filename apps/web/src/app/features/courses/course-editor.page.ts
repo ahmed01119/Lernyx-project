@@ -18,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type {
   CourseDetail,
+  LessonKind,
   LessonOutline,
   LessonWatchStats,
   MediaSummary,
@@ -308,7 +309,10 @@ const STALE = new Set([
                       <bdi>{{ unit.title }}</bdi>
                     </h3>
                     <span class="num hidden flex-none text-caption text-muted sm:inline">
-                      {{ unit.lessons.length | lxCount: 'courses.lessonCount' }}
+                      {{ lessonsIn(unit) | lxCount: 'courses.lessonCount' }}
+                      @if (examsIn(unit); as n) {
+                        · {{ n | lxCount: 'exams.count' }}
+                      }
                     </span>
                     @if (canEdit) {
                       <span class="flex flex-none items-center">
@@ -481,11 +485,31 @@ const STALE = new Set([
                           <span class="num w-9 flex-none text-caption text-muted"
                             >{{ u + 1 | lxNumber }}.{{ l + 1 | lxNumber }}</span
                           >
+                          @if (lesson.exam; as exam) {
+                            <span
+                              class="flex size-7 flex-none items-center justify-center rounded-full bg-accent-soft text-accent-text"
+                              [title]="'exams.item' | transloco"
+                            >
+                              <app-icon name="exam" [size]="15" />
+                            </span>
+                          }
                           <span class="flex min-w-0 flex-1 flex-col">
                             <span class="truncate text-body"
                               ><bdi>{{ lesson.title }}</bdi></span
                             >
-                            @if (lesson.description) {
+                            @if (lesson.exam; as exam) {
+                              <span class="num truncate text-caption text-muted">
+                                @if (exam.questionCount) {
+                                  {{ exam.questionCount | lxCount: 'exams.questionCount' }} ·
+                                  {{ exam.totalPoints | lxCount: 'exams.pointCount' }}
+                                  @if (exam.durationMinutes) {
+                                    · {{ exam.durationMinutes | lxCount: 'exams.minuteCount' }}
+                                  }
+                                } @else {
+                                  {{ 'exams.noQuestionsYet' | transloco }}
+                                }
+                              </span>
+                            } @else if (lesson.description) {
                               <span class="truncate text-caption text-muted"
                                 ><bdi>{{ lesson.description }}</bdi></span
                               >
@@ -568,16 +592,28 @@ const STALE = new Set([
                               }
                             </span>
                           }
-                          <!-- Preview as students see it; the team's watching is not counted (M1.5a). -->
-                          <a
-                            class="lx-icon-btn flex-none"
-                            target="_blank"
-                            [routerLink]="['/t', workspaceSlug, 'c', courseId(), 'l', lesson.id]"
-                            [attr.aria-label]="'courses.previewLesson' | transloco"
-                            [title]="'courses.previewLesson' | transloco"
-                          >
-                            <app-icon name="play" [size]="15" />
-                          </a>
+                          @if (lesson.kind === 'EXAM') {
+                            <!-- Settings, questions and the student's view are on the exam's page. -->
+                            <a
+                              class="lx-icon-btn flex-none"
+                              [routerLink]="['..', courseId(), 'exams', lesson.id]"
+                              [attr.aria-label]="'exams.open' | transloco"
+                              [title]="'exams.open' | transloco"
+                            >
+                              <app-icon name="pencil" [size]="16" />
+                            </a>
+                          } @else {
+                            <!-- Preview as students see it; the team's watching is not counted (M1.5a). -->
+                            <a
+                              class="lx-icon-btn flex-none"
+                              target="_blank"
+                              [routerLink]="['/t', workspaceSlug, 'c', courseId(), 'l', lesson.id]"
+                              [attr.aria-label]="'courses.previewLesson' | transloco"
+                              [title]="'courses.previewLesson' | transloco"
+                            >
+                              <app-icon name="play" [size]="15" />
+                            </a>
+                          }
                           @if (canEdit) {
                             <span class="flex flex-none items-center">
                               <button
@@ -600,15 +636,17 @@ const STALE = new Set([
                               >
                                 <app-icon name="chevron-down" [size]="16" />
                               </button>
-                              <button
-                                type="button"
-                                class="lx-icon-btn"
-                                [attr.aria-label]="'courses.editLesson' | transloco"
-                                [title]="'courses.editLesson' | transloco"
-                                (click)="editingLesson.set(lesson.id)"
-                              >
-                                <app-icon name="pencil" [size]="16" />
-                              </button>
+                              @if (lesson.kind === 'LESSON') {
+                                <button
+                                  type="button"
+                                  class="lx-icon-btn"
+                                  [attr.aria-label]="'courses.editLesson' | transloco"
+                                  [title]="'courses.editLesson' | transloco"
+                                  (click)="editingLesson.set(lesson.id)"
+                                >
+                                  <app-icon name="pencil" [size]="16" />
+                                </button>
+                              }
                               <button
                                 type="button"
                                 class="lx-icon-btn"
@@ -626,7 +664,12 @@ const STALE = new Set([
                             class="flex flex-wrap items-center gap-2 rounded-b-row bg-accent-soft px-3 py-2"
                           >
                             <span class="flex flex-1 flex-col text-caption text-accent-text">
-                              <span>{{ 'courses.deleteLessonConfirm' | transloco }}</span>
+                              <span>{{
+                                (lesson.kind === 'EXAM'
+                                  ? 'exams.deleteConfirm'
+                                  : 'courses.deleteLessonConfirm'
+                                ) | transloco
+                              }}</span>
                               @if (watched(lesson.id); as w) {
                                 <span class="num font-medium">{{
                                   'courses.deleteWatchedWarning' | transloco: { n: w.watchers }
@@ -667,8 +710,14 @@ const STALE = new Set([
                         appAutofocus
                         class="lx-input h-9 min-w-0 flex-1 bg-card"
                         maxlength="120"
-                        [placeholder]="'courses.lessonTitle' | transloco"
-                        [attr.aria-label]="'courses.lessonTitle' | transloco"
+                        [placeholder]="
+                          (addingKind() === 'EXAM' ? 'exams.title' : 'courses.lessonTitle')
+                            | transloco
+                        "
+                        [attr.aria-label]="
+                          (addingKind() === 'EXAM' ? 'exams.title' : 'courses.lessonTitle')
+                            | transloco
+                        "
                         (keydown.enter)="addLesson(unit, newLesson)"
                         (keydown.escape)="addingLessonTo.set(null)"
                       />
@@ -693,15 +742,26 @@ const STALE = new Set([
                       </button>
                     </div>
                   } @else {
-                    <button
-                      type="button"
-                      class="flex items-center gap-1.5 self-start rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-card hover:text-fg"
-                      (click)="addingLessonTo.set(unit.id)"
-                    >
-                      <app-icon name="plus" [size]="14" [stroke]="2.2" />{{
-                        'courses.addLesson' | transloco
-                      }}
-                    </button>
+                    <span class="flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-card hover:text-fg"
+                        (click)="startAdding(unit.id, 'LESSON')"
+                      >
+                        <app-icon name="plus" [size]="14" [stroke]="2.2" />{{
+                          'courses.addLesson' | transloco
+                        }}
+                      </button>
+                      <button
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-card hover:text-fg"
+                        (click)="startAdding(unit.id, 'EXAM')"
+                      >
+                        <app-icon name="exam" [size]="14" [stroke]="2.2" />{{
+                          'exams.add' | transloco
+                        }}
+                      </button>
+                    </span>
                   }
                 }
               </li>
@@ -795,6 +855,8 @@ export class CourseEditorPage implements OnInit {
   protected readonly editingDetails = signal(false);
   protected readonly addingUnit = signal(false);
   protected readonly addingLessonTo = signal<string | null>(null);
+  /** What the open add field makes: a lesson or an exam (M3.1). */
+  protected readonly addingKind = signal<LessonKind>('LESSON');
   protected readonly renamingUnit = signal<string | null>(null);
   protected readonly editingLesson = signal<string | null>(null);
   /** What waits for a delete confirmation: 'course', 'unit:<id>' or 'lesson:<id>'. */
@@ -959,11 +1021,40 @@ export class CourseEditorPage implements OnInit {
 
   // ---- Lessons ----
 
+  protected startAdding(unitId: string, kind: LessonKind): void {
+    this.addingKind.set(kind);
+    this.addingLessonTo.set(unitId);
+  }
+
+  protected lessonsIn(unit: UnitOutline): number {
+    return unit.lessons.filter((l) => l.kind === 'LESSON').length;
+  }
+
+  protected examsIn(unit: UnitOutline): number {
+    return unit.lessons.filter((l) => l.kind === 'EXAM').length;
+  }
+
   protected async addLesson(unit: UnitOutline, field: HTMLInputElement): Promise<void> {
     const title = field.value.trim();
     if (!this.validTitle(title)) return;
+    const kind = this.addingKind();
+    const before = new Set(unit.lessons.map((l) => l.id));
     await this.run(async () => {
-      this.course.set(await this.api.addLesson(this.course()!.id, unit.id, title));
+      const course = await this.api.addLesson(this.course()!.id, unit.id, title, kind);
+      this.course.set(course);
+      if (kind === 'EXAM') {
+        // Straight to the new exam's page, to write its questions.
+        const made = course.units
+          .find((u) => u.id === unit.id)
+          ?.lessons.find((l) => !before.has(l.id));
+        // The exam's page sits next to this one under "courses" (route ':courseId/exams/:examId').
+        if (made) {
+          await this.router.navigate(['..', course.id, 'exams', made.id], {
+            relativeTo: this.route,
+          });
+        }
+        return;
+      }
       field.value = '';
       field.focus();
     });

@@ -282,7 +282,7 @@ export class CoursePublish {
     () =>
       this.course()
         .units.flatMap((u) => u.lessons)
-        .filter((l) => !l.media.some((m) => m.status === 'READY')).length,
+        .filter((l) => l.kind === 'LESSON' && !l.media.some((m) => m.status === 'READY')).length,
   );
   protected readonly minLocal = computed(() => isoToCairoLocal(new Date(this.now())));
   protected readonly maxLocal = computed(() =>

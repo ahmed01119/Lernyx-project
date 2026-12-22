@@ -13,6 +13,7 @@ import { LearningService } from './application/learning.service.js';
 import { TeachingInsightsService } from './application/teaching-insights.service.js';
 import { MEDIA_STORAGE } from './application/media-storage.port.js';
 import { MediaService } from './application/media.service.js';
+import { OutlineItems } from './application/outline-items.service.js';
 import { BookRepository } from './infrastructure/book.repository.js';
 import { ContentRepository } from './infrastructure/content.repository.js';
 import { LearningRepository } from './infrastructure/learning.repository.js';
@@ -43,6 +44,7 @@ import { MediaController } from './interface/media.controller.js';
   ],
   providers: [
     CoursesService,
+    OutlineItems,
     ContentRepository,
     MediaService,
     LearningService,
@@ -58,6 +60,7 @@ import { MediaController } from './interface/media.controller.js';
     { provide: MEDIA_STORAGE, useExisting: LocalMediaStorage },
   ],
   // Receipts are kept in the same private storage (M2.3), outside the teacher's plan storage.
-  exports: [MEDIA_STORAGE],
+  // Exams (assessment module, M3.1) are outline items: their title, place and release live here.
+  exports: [MEDIA_STORAGE, OutlineItems],
 })
 export class ContentModule {}

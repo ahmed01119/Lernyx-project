@@ -11,6 +11,8 @@ const lesson = (id: string, unitId: string) => ({
   releaseAt: null,
   isFreePreview: false,
   media: [],
+  kind: 'LESSON' as const,
+  exam: null,
 });
 
 const units: UnitOutline[] = [

@@ -18,6 +18,8 @@ import { AccessLookupModule } from './modules/commerce/access-lookup.module.js';
 import { ReviewLookupModule } from './modules/reviews/review-lookup.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { CommerceModule } from './modules/commerce/commerce.module.js';
+import { ExamItemsModule } from './modules/assessment/exam-items.module.js';
+import { AssessmentModule } from './modules/assessment/assessment.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
 @Module({
@@ -36,10 +38,12 @@ import { CommerceModule } from './modules/commerce/commerce.module.js';
     MediaUsageModule,
     AccessLookupModule,
     ReviewLookupModule,
+    ExamItemsModule,
     ContentModule,
     PublicPageModule,
     CommerceModule,
     ReviewsModule,
+    AssessmentModule,
     HealthModule,
   ],
 })

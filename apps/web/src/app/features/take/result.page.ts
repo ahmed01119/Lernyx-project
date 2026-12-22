@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { AttemptResult, ResultQuestion } from '@edu/shared';
+import { type AttemptResult, passMark, type ResultQuestion } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -104,6 +104,40 @@ import { TakeApi } from './take.api';
               </div>
             </div>
             <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-caption">
+              @if (r.passPercent) {
+                <li
+                  class="flex items-center gap-2 font-medium"
+                  [class]="
+                    r.passed === null
+                      ? 'text-muted'
+                      : r.passed
+                        ? 'text-positive'
+                        : 'text-accent-text'
+                  "
+                >
+                  <app-icon name="flag" [size]="14" />
+                  <span class="num"
+                    >{{
+                      (r.passed === null
+                        ? 'exams.take.passWaiting'
+                        : r.passed
+                          ? 'exams.take.passed'
+                          : 'exams.take.failed'
+                      ) | transloco
+                    }}
+                    ·
+                    {{
+                      'exams.take.passRule'
+                        | transloco
+                          : {
+                              p: (r.passPercent | lxNumber),
+                              n: (needed() | lxNumber),
+                              total: (r.maxScore | lxNumber),
+                            }
+                    }}</span
+                  >
+                </li>
+              }
               @if (r.pendingEssays) {
                 <li class="flex items-center gap-2 text-fg">
                   <app-icon name="pencil" [size]="14" />
@@ -218,6 +252,14 @@ import { TakeApi } from './take.api';
                     </div>
                   }
                 }
+                @if (q.note) {
+                  <p
+                    class="m-0 rounded-row bg-positive-soft px-4 py-3 text-caption whitespace-pre-line text-fg"
+                  >
+                    <span class="font-semibold">{{ 'exams.take.teacherNote' | transloco }} </span>
+                    <bdi>{{ q.note }}</bdi>
+                  </p>
+                }
                 @if (q.explanation) {
                   <p class="m-0 rounded-row bg-row px-4 py-3 text-caption whitespace-pre-line">
                     <span class="font-semibold">{{ 'exams.take.explanation' | transloco }} </span>
@@ -264,6 +306,11 @@ export class ResultPage {
     'e',
     this.examId(),
   ]);
+
+  protected readonly needed = computed(() => {
+    const r = this.result();
+    return r ? passMark(r.maxScore, r.passPercent) : null;
+  });
 
   protected readonly ring = computed(() => {
     const r = this.result();

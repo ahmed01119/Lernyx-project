@@ -14,6 +14,7 @@ export interface ExamSettingsFields {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   reveal: AnswerReveal;
+  passPercent: number | null;
 }
 
 export interface QuestionFields {

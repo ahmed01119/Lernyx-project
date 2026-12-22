@@ -42,6 +42,32 @@ export interface AttemptSummary {
   maxScore: number | null;
   /** Written answers waiting for the teacher (M3.3). */
   pendingEssays: number;
+  /** Null: no pass mark, still going on, or waiting for the teacher to decide it. */
+  passed: boolean | null;
+}
+
+/**
+ * Marks needed to pass: the pass mark in percent of the total, rounded up (D88). Null without a
+ * pass mark.
+ */
+export function passMark(maxScore: number, passPercent: number | null): number | null {
+  return passPercent === null ? null : Math.ceil((maxScore * passPercent) / 100);
+}
+
+/**
+ * Whether a finished attempt passed: yes once its marks reach the pass mark, no once nothing is
+ * left to mark and they fall short, unknown while written answers wait. Null without a pass mark.
+ */
+export function passState(
+  score: number,
+  maxScore: number,
+  pendingEssays: number,
+  passPercent: number | null,
+): boolean | null {
+  const need = passMark(maxScore, passPercent);
+  if (need === null) return null;
+  if (score >= need) return true;
+  return pendingEssays ? null : false;
 }
 
 /** The exam's page for a student, before and between attempts. */
@@ -59,6 +85,7 @@ export interface StudentExam {
   closesAt: string | null;
   maxAttempts: number;
   reveal: AnswerReveal;
+  passPercent: number | null;
   state: ExamWindowState;
   /** Needs the course first (not a free exam). */
   locked: boolean;
@@ -113,6 +140,8 @@ export interface ResultQuestion extends Omit<AttemptQuestion, 'options'> {
   mine: AttemptAnswer | null;
   /** Null: a written answer waiting for the teacher. */
   earned: number | null;
+  /** The teacher's note on a written answer (M3.3). */
+  note: string | null;
 }
 
 export interface AttemptResult {
@@ -126,6 +155,8 @@ export interface AttemptResult {
   score: number;
   maxScore: number;
   pendingEssays: number;
+  passPercent: number | null;
+  passed: boolean | null;
   /** Right answers and the review are shown. */
   revealed: boolean;
   /** When they will show (after the exam closes); null when never or already. */

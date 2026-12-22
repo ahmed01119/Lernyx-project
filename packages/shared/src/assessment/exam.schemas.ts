@@ -50,6 +50,8 @@ export const examSettingsSchema = z
     shuffleQuestions: z.boolean(),
     shuffleOptions: z.boolean(),
     reveal: z.enum(ANSWER_REVEALS, 'INVALID'),
+    /** Optional pass mark in percent of the total (D88); null: submitting is enough. */
+    passPercent: z.number().int().min(1, 'INVALID').max(100, 'INVALID').nullable().default(null),
   })
   .refine((v) => !v.opensAt || !v.closesAt || new Date(v.closesAt) > new Date(v.opensAt), {
     path: ['closesAt'],
@@ -145,6 +147,7 @@ export interface ExamDetail {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   reveal: AnswerReveal;
+  passPercent: number | null;
   version: number;
   totalPoints: number;
   /** Attempts students have finished (M3.2): changing questions does not re-mark them. */

@@ -45,6 +45,26 @@ export class OutlineItems {
     return { course, unitTitle: unit.title, item };
   }
 
+  /** Titles of exam items and their courses, for lists across courses (M3.3a). */
+  async examTitles(
+    tx: Tx,
+    lessonIds: string[],
+  ): Promise<Map<string, { title: string; courseId: string; courseTitle: string }>> {
+    const courses = new Map<string, CourseRow | undefined>();
+    const titles = new Map<string, { title: string; courseId: string; courseTitle: string }>();
+    for (const id of new Set(lessonIds)) {
+      const item = await this.repo.findLesson(tx, id, 'EXAM');
+      if (!item) continue;
+      if (!courses.has(item.courseId)) {
+        courses.set(item.courseId, await this.repo.findCourse(tx, item.courseId));
+      }
+      const course = courses.get(item.courseId);
+      if (course)
+        titles.set(id, { title: item.title, courseId: course.id, courseTitle: course.title });
+    }
+    return titles;
+  }
+
   /** New title and description of an item; its version moves and the course is marked changed. */
   async retitle(
     tx: Tx,

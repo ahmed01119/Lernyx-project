@@ -65,3 +65,17 @@ describe('exam settings', () => {
     expect(wrong.error?.issues.map((i) => i.message)).toEqual(['BEFORE_OPEN']);
   });
 });
+
+describe('pass mark (D88)', () => {
+  it('rounds up, and waits for the teacher when written answers could change it', async () => {
+    const { passMark, passState } = await import('./attempt.schemas.js');
+    expect(passMark(10, 50)).toBe(5);
+    expect(passMark(7, 50)).toBe(4);
+    expect(passMark(10, null)).toBeNull();
+    expect(passState(5, 10, 0, 50)).toBe(true);
+    expect(passState(4, 10, 0, 50)).toBe(false);
+    expect(passState(4, 10, 1, 50)).toBeNull();
+    expect(passState(6, 10, 1, 50)).toBe(true);
+    expect(passState(0, 10, 0, null)).toBeNull();
+  });
+});

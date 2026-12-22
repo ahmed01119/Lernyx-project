@@ -11,6 +11,7 @@ import {
   ANSWER_REVEALS,
   EXAM_LIMITS,
   examSettingsSchema,
+  passMark,
   type AnswerReveal,
   type ExamDetail,
 } from '@edu/shared';
@@ -119,6 +120,50 @@ import type { ExamSettingsFields } from './exams.api';
             'exams.settings.attemptsHint' | transloco
           }}</span>
         </label>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <span class="text-caption font-medium">{{ 'exams.settings.pass' | transloco }}</span>
+        <label class="flex cursor-pointer items-center gap-2 text-caption">
+          <input
+            type="checkbox"
+            class="size-4 accent-current"
+            [checked]="hasPass()"
+            [disabled]="!canEdit()"
+            (change)="hasPass.set($any($event.target).checked)"
+          />
+          {{ 'exams.settings.hasPass' | transloco }}
+        </label>
+        @if (hasPass()) {
+          <span class="flex items-center gap-2">
+            <input
+              type="number"
+              class="lx-input num w-28"
+              dir="ltr"
+              min="1"
+              max="100"
+              [value]="passPercent()"
+              [disabled]="!canEdit()"
+              [attr.aria-label]="'exams.settings.pass' | transloco"
+              (input)="passPercent.set(+$any($event.target).value)"
+              [attr.aria-invalid]="!!error('passPercent') || null"
+            />
+            <span class="text-caption text-muted">%</span>
+            @if (passMarks() !== null) {
+              <span class="num text-caption text-muted">{{
+                'exams.settings.passMarks'
+                  | transloco: { n: passMarks(), total: exam().totalPoints }
+              }}</span>
+            }
+          </span>
+          @if (error('passPercent')) {
+            <span class="text-caption text-accent-text">{{
+              'exams.settings.passError' | transloco
+            }}</span>
+          }
+        } @else {
+          <span class="text-caption text-muted">{{ 'exams.settings.noPassHint' | transloco }}</span>
+        }
       </div>
 
       <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
@@ -252,6 +297,12 @@ export class ExamSettings implements OnInit {
   protected readonly shuffleQuestions = signal(false);
   protected readonly shuffleOptions = signal(false);
   protected readonly reveal = signal<AnswerReveal>('AFTER_CLOSE');
+  protected readonly hasPass = signal(false);
+  protected readonly passPercent = signal(50);
+  /** Marks needed with the current questions. */
+  protected readonly passMarks = computed(() =>
+    this.exam().totalPoints ? passMark(this.exam().totalPoints, this.passPercent()) : null,
+  );
   private readonly checked = signal(false);
 
   private readonly fields = computed<ExamSettingsFields>(() => ({
@@ -264,6 +315,7 @@ export class ExamSettings implements OnInit {
     shuffleQuestions: this.shuffleQuestions(),
     shuffleOptions: this.shuffleOptions(),
     reveal: this.reveal(),
+    passPercent: this.hasPass() ? this.passPercent() : null,
   }));
 
   private readonly clientErrors = computed<Record<string, string>>(() => {
@@ -288,6 +340,8 @@ export class ExamSettings implements OnInit {
     this.shuffleQuestions.set(e.shuffleQuestions);
     this.shuffleOptions.set(e.shuffleOptions);
     this.reveal.set(e.reveal);
+    this.hasPass.set(e.passPercent !== null);
+    if (e.passPercent) this.passPercent.set(e.passPercent);
   }
 
   protected error(field: string): string | null {

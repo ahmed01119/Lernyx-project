@@ -71,6 +71,7 @@ export class ExamsService {
         shuffleQuestions: input.shuffleQuestions,
         shuffleOptions: input.shuffleOptions,
         reveal: input.reveal,
+        passPercent: input.passPercent,
         version: exam.version + 1,
       });
       await this.items.touch(tx, found.course.id);
@@ -254,6 +255,7 @@ export class ExamsService {
       shuffleQuestions: fresh.shuffleQuestions,
       shuffleOptions: fresh.shuffleOptions,
       reveal: fresh.reveal,
+      passPercent: fresh.passPercent,
       version: fresh.version,
       totalPoints,
       attemptCount: await this.attempts.finishedCount(tx, exam.lessonId),
@@ -301,5 +303,6 @@ function settingsOf(exam: ExamRow) {
     shuffleQuestions: exam.shuffleQuestions,
     shuffleOptions: exam.shuffleOptions,
     reveal: exam.reveal,
+    passPercent: exam.passPercent,
   };
 }

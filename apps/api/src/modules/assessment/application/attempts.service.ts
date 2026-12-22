@@ -6,6 +6,7 @@ import {
   type AttemptSummary,
   type AttemptView,
   isLessonReleased,
+  passState,
   type saveAnswersSchema,
   type StudentExam,
 } from '@edu/shared';
@@ -324,6 +325,7 @@ export class AttemptsService {
       closesAt: exam.closesAt?.toISOString() ?? null,
       maxAttempts: exam.maxAttempts,
       reveal: exam.reveal,
+      passPercent: exam.passPercent,
       state,
       locked: loaded.locked,
       preview: scope.staff,
@@ -332,7 +334,7 @@ export class AttemptsService {
         !loaded.locked &&
         (!!open || (state === 'OPEN' && rows.length < exam.maxAttempts)),
       openAttemptId: open?.id ?? null,
-      attempts: rows.map(summary),
+      attempts: rows.map((r) => summary(r, exam.passPercent)),
       bestScore: finished.length ? Math.max(...finished.map((r) => r.score ?? 0)) : null,
     };
   }
@@ -387,6 +389,13 @@ export class AttemptsService {
       score: attempt.score ?? 0,
       maxScore: attempt.maxScore ?? 0,
       pendingEssays: attempt.pendingEssays,
+      passPercent: exam.passPercent,
+      passed: passState(
+        attempt.score ?? 0,
+        attempt.maxScore ?? 0,
+        attempt.pendingEssays,
+        exam.passPercent,
+      ),
       revealed,
       revealAt:
         !revealed && exam.reveal === 'AFTER_CLOSE' && exam.closesAt
@@ -412,6 +421,7 @@ export class AttemptsService {
               mine: mine ? answerOf(mine) : null,
               // No saved answer: nothing earned.
               earned: mine ? mine.earned : 0,
+              note: mine?.note ?? null,
             };
           })
         : [],
@@ -474,7 +484,7 @@ function answerOf(a: AttemptAnswerRow): AttemptAnswer {
   return { questionId: a.questionId, optionIds: a.optionIds, answer: a.answer, text: a.text ?? '' };
 }
 
-function summary(r: ExamAttemptRow): AttemptSummary {
+function summary(r: ExamAttemptRow, passPercent: number | null): AttemptSummary {
   return {
     id: r.id,
     number: r.number,
@@ -483,5 +493,9 @@ function summary(r: ExamAttemptRow): AttemptSummary {
     score: r.score,
     maxScore: r.maxScore,
     pendingEssays: r.pendingEssays,
+    passed:
+      r.submittedAt && r.score !== null && r.maxScore !== null
+        ? passState(r.score, r.maxScore, r.pendingEssays, passPercent)
+        : null,
   };
 }

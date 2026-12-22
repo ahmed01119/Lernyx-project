@@ -162,6 +162,8 @@ export const ERROR_CODES = [
   'EXAM_STAFF_PREVIEW',
   'ATTEMPT_NOT_FOUND',
   'ATTEMPT_FINISHED',
+  // Marking (M3.3a): the answer is not a written answer of a submitted attempt in this workspace.
+  'ANSWER_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -197,6 +199,8 @@ export const FIELD_ERROR_CODES = [
   'TOO_MANY',
   'ONE_CORRECT',
   'NO_CORRECT',
+  // More marks than the question is worth (M3.3a).
+  'TOO_HIGH',
 ] as const;
 
 export type FieldErrorCode = (typeof FIELD_ERROR_CODES)[number];

@@ -29,6 +29,7 @@ type ExamSettings = Partial<
     | 'shuffleQuestions'
     | 'shuffleOptions'
     | 'reveal'
+    | 'passPercent'
     | 'version'
   >
 >;

@@ -39,6 +39,8 @@ export const exams = pgTable(
     shuffleQuestions: boolean().notNull().default(false),
     shuffleOptions: boolean().notNull().default(false),
     reveal: answerReveal().notNull().default('AFTER_CLOSE'),
+    // Optional pass mark in percent (D88).
+    passPercent: integer(),
     version: integer().notNull().default(1),
     ...timestamps,
   },
@@ -47,6 +49,7 @@ export const exams = pgTable(
     check('exams_duration', sql`${t.durationMinutes} between 1 and 300`),
     check('exams_attempts', sql`${t.maxAttempts} between 1 and 10`),
     check('exams_window', sql`${t.closesAt} > ${t.opensAt}`),
+    check('exams_pass', sql`${t.passPercent} between 1 and 100`),
   ],
 );
 
@@ -179,10 +182,16 @@ export const attemptAnswers = pgTable(
     earned: integer(),
     gradedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     gradedAt: timestamptz(),
+    // The teacher's note on a written answer (M3.3a).
+    note: text(),
     ...timestamps,
   },
   (t) => [
     uniqueIndex().on(t.attemptId, t.questionId),
+    // The marking queue: answers still waiting.
+    index('attempt_answers_waiting')
+      .on(t.workspaceId, t.createdAt)
+      .where(sql`${t.earned} is null`),
     index().on(t.workspaceId),
     index().on(t.gradedByUserId),
   ],

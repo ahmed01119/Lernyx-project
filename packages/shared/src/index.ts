@@ -25,3 +25,4 @@ export * from './learning/learning.schemas.js';
 export * from './reviews/review.schemas.js';
 export * from './assessment/exam.schemas.js';
 export * from './assessment/attempt.schemas.js';
+export * from './assessment/grading.schemas.js';

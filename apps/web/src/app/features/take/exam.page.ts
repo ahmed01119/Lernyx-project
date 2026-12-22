@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { StudentExam } from '@edu/shared';
+import { passMark, type StudentExam } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -137,6 +137,20 @@ import { TakeApi } from './take.api';
                   }}</span>
                 </li>
               }
+              @if (x.passPercent) {
+                <li class="flex items-center gap-2">
+                  <app-icon name="flag" [size]="14" />
+                  <span class="num">{{
+                    'exams.take.passRule'
+                      | transloco
+                        : {
+                            p: (x.passPercent | lxNumber),
+                            n: (passMarkOf(x) | lxNumber),
+                            total: (x.totalPoints | lxNumber),
+                          }
+                  }}</span>
+                </li>
+              }
               <li class="flex items-center gap-2">
                 <app-icon name="eye" [size]="14" />{{
                   'exams.take.revealRule.' + x.reveal | transloco
@@ -217,6 +231,19 @@ import { TakeApi } from './take.api';
                       a.startedAt | lxDate: when
                     }}</span>
                     @if (a.submittedAt) {
+                      @if (a.passed !== null) {
+                        <span
+                          class="rounded-full px-2.5 py-0.5 text-tag font-medium"
+                          [class]="
+                            a.passed
+                              ? 'bg-positive-soft text-positive'
+                              : 'bg-accent-soft text-accent-text'
+                          "
+                          >{{
+                            (a.passed ? 'exams.take.passed' : 'exams.take.failed') | transloco
+                          }}</span
+                        >
+                      }
                       @if (a.pendingEssays) {
                         <span
                           class="rounded-full bg-card px-2.5 py-0.5 text-tag font-medium text-muted"
@@ -267,6 +294,7 @@ export class StudentExamPage {
   protected readonly actionError = signal<string | null>(null);
   protected readonly starting = signal(false);
   protected readonly when = { dateStyle: 'medium', timeStyle: 'short' } as const;
+  protected readonly passMarkOf = (x: StudentExam) => passMark(x.totalPoints, x.passPercent);
 
   /** Why the exam cannot be started now. */
   protected readonly reason = computed(() => {

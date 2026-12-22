@@ -42,7 +42,8 @@
     "library": "My courses",
     "reviews": "Ratings",
     "adminReviews": "Reports",
-    "adminPlatforms": "Platforms"
+    "adminPlatforms": "Platforms",
+    "grading": "Marking"
   },
   "auth": {
     "login": {
@@ -961,7 +962,8 @@
     "EXAM_LOCKED": "This exam is part of the course. Join the course to sit it.",
     "EXAM_STAFF_PREVIEW": "The teacher's team can see the exam but not sit it.",
     "ATTEMPT_NOT_FOUND": "This attempt doesn't exist.",
-    "ATTEMPT_FINISHED": "This attempt has ended."
+    "ATTEMPT_FINISHED": "This attempt has ended.",
+    "ANSWER_NOT_FOUND": "This answer doesn't exist or doesn't need marking."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -984,7 +986,7 @@
     "TOO_LATE": "More than a year away.",
     "INVALID_LINK": "This is not a link to a page on this site.",
     "TOO_LOW": "The value is below the minimum.",
-    "TOO_HIGH": "The value is above the maximum.",
+    "TOO_HIGH": "More than allowed.",
     "TOO_MANY": "The number is above the maximum.",
     "PAST": "Choose a day that has not passed.",
     "STUDENT_NOT_FOUND": "No student account has this number or email.",
@@ -1148,6 +1150,10 @@
           "2": "If the connection drops, answers wait on the device and are sent when it's back.",
           "3": "Right answers never reach the device before the teacher's chosen time."
         }
+      },
+      "grading": {
+        "title": "Mark written answers in one place",
+        "body": "Students' written answers wait in one list, oldest first; the teacher or an assistant gives marks and a note that reach the student at once."
       }
     },
     "steps": {
@@ -2036,7 +2042,12 @@
       "shuffleQuestions": "Shuffle questions for each student",
       "shuffleOptions": "Shuffle choices for each student",
       "reveal": "When students see the right answers",
-      "save": "Save settings"
+      "save": "Save settings",
+      "pass": "Pass mark",
+      "hasPass": "Students must reach a pass mark",
+      "passMarks": "That is {{n}} of {{total}} marks",
+      "passError": "Enter a percentage from 1 to 100.",
+      "noPassHint": "Submitting the exam is enough."
     },
     "reveal": {
       "AFTER_CLOSE": "After the exam closes",
@@ -2115,8 +2126,49 @@
       "noAnswer": "No answer written",
       "yourChoice": "Your choice",
       "explanation": "Explanation:",
-      "essay": "Write your answer here"
+      "essay": "Write your answer here",
+      "passed": "Passed",
+      "failed": "Below the pass mark",
+      "passWaiting": "Pass decided after marking",
+      "passRule": "Pass mark {{p}}% ({{n}} of {{total}})",
+      "teacherNote": "Teacher's note:"
     },
     "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked."
+  },
+  "grading": {
+    "title": "Marking",
+    "subtitle": "Written answers waiting for your marks, oldest first. The mark and note reach the student as soon as you save.",
+    "tabs": {
+      "pending": "Waiting",
+      "marked": "Marked"
+    },
+    "byExam": "Exam",
+    "allExams": "All exams",
+    "waiting": {
+      "zero": "Nothing waiting",
+      "one": "One answer waiting",
+      "other": "{{n}} answers waiting"
+    },
+    "markedCount": {
+      "zero": "No marked answers",
+      "one": "One marked answer",
+      "other": "{{n}} marked answers"
+    },
+    "allDone": "Nothing to mark",
+    "allDoneBody": "When a student submits an exam with a written question, the answer shows here.",
+    "noneMarked": "Nothing marked yet",
+    "noneMarkedBody": "Answers you mark show here, so you can change their marks.",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{n}} of {{total}}",
+    "attemptOn": "Attempt {{n}} · {{when}}",
+    "model": "Model answer:",
+    "studentAnswer": "Student's answer",
+    "marks": "Marks",
+    "note": "Note to the student",
+    "notePlaceholder": "Note to the student (optional)",
+    "save": "Save marks",
+    "update": "Change marks",
+    "markedBy": "Marked by {{name}} · {{when}}"
   }
 }

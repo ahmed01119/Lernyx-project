@@ -250,6 +250,12 @@ export const routes: Routes = [
           import('./features/students/students.page').then((m) => m.StudentsPage),
       },
       // Prepaid access codes (M2.2a).
+      // Marking written answers (M3.3a).
+      {
+        path: 'grading',
+        canActivate: [permissionGuard('assessment.grade')],
+        loadComponent: () => import('./features/grading/grading.page').then((m) => m.MarkingPage),
+      },
       {
         path: 'codes',
         canActivate: [permissionGuard('commerce.code.view')],

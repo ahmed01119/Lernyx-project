@@ -1,3 +1,4 @@
+import type { OrderStep } from '../learning/learning.schemas.js';
 import { z } from 'zod';
 import { EXAM_LIMITS, type AnswerReveal, type QuestionKind } from './exam.schemas.js';
 
@@ -89,6 +90,8 @@ export interface StudentExam {
   state: ExamWindowState;
   /** Needs the course first (not a free exam). */
   locked: boolean;
+  /** In a course with a fixed order (M3.4): the lesson or exam to finish first, else null. */
+  waitsFor: OrderStep | null;
   /** The teacher's team: sees the page, takes the exam in the console's student view. */
   preview: boolean;
   /** Attempts left, and the window open. */

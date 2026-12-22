@@ -89,6 +89,7 @@ export class ContentRepository {
         | 'subjectId'
         | 'status'
         | 'publishAt'
+        | 'fixedOrder'
         | 'version'
       >
     >,

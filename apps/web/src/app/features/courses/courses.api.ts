@@ -18,6 +18,8 @@ export interface CourseFields {
   gradeLevelId: string;
   subjectId: string;
   description: string;
+  /** Lessons and exams open one after another (M3.4). */
+  fixedOrder?: boolean;
 }
 
 /** Calls of the course endpoints (M1.1). The active workspace header is added by the interceptor. */

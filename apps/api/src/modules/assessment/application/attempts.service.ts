@@ -4,6 +4,7 @@ import {
   type AttemptAnswer,
   type AttemptResult,
   type AttemptSummary,
+  type OrderStep,
   type AttemptView,
   isLessonReleased,
   passState,
@@ -45,6 +46,8 @@ interface Loaded {
   exam: ExamRow;
   placed: PlacedQuestion[];
   locked: boolean;
+  /** A fixed order (M3.4): the lesson or exam to finish first. */
+  waitsFor: OrderStep | null;
 }
 
 /**
@@ -94,6 +97,11 @@ export class AttemptsService {
       const rows = await this.closeExpired(tx, loaded, scope, now);
       const open = rows.find((r) => !r.submittedAt);
       if (open) return this.view(open, loaded, [], now);
+      if (loaded.waitsFor) {
+        throw new AppError('ORDER_LOCKED', HttpStatus.FORBIDDEN, {
+          extensions: { courseId: loaded.found.course.id, before: loaded.waitsFor },
+        });
+      }
       const state = windowState(loaded.exam, now);
       if (state === 'NOT_OPEN') {
         throw new AppError('EXAM_NOT_OPEN', HttpStatus.CONFLICT, {
@@ -204,7 +212,8 @@ export class AttemptsService {
     const found = await this.items.exam(tx, examId);
     const exam = found && (await this.exams.findExam(tx, examId));
     if (!found || !exam) return;
-    const loaded = { found, exam, placed: await this.exams.placed(tx, examId), locked: false };
+    const placed = await this.exams.placed(tx, examId);
+    const loaded = { found, exam, placed, locked: false, waitsFor: null };
     const now = new Date();
     for (const row of rows) await this.closeIfExpired(tx, row, loaded, now);
   }
@@ -232,7 +241,7 @@ export class AttemptsService {
     const exam = found && (await this.exams.findExam(tx, examId));
     const placed = exam ? await this.exams.placed(tx, examId) : [];
     if (!found || !exam) throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (scope.staff) return { found, exam, placed, locked: false };
+    if (scope.staff) return { found, exam, placed, locked: false, waitsFor: null };
     if (!placed.length || !isLessonReleased(found.course, found.item)) {
       throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
@@ -240,7 +249,15 @@ export class AttemptsService {
       kind: 'COURSE',
       id: found.course.id,
     }));
-    return { found, exam, placed, locked: !holds && !found.item.isFreePreview };
+    const locked = !holds && !found.item.isFreePreview;
+    const waitsFor = locked
+      ? null
+      : await this.items.waitsFor(tx, found.course, examId, {
+          userId: scope.userId,
+          staff: false,
+          holds,
+        });
+    return { found, exam, placed, locked, waitsFor };
   }
 
   /** The student's own attempt and its exam. Others' attempts do not exist for them. */
@@ -253,7 +270,7 @@ export class AttemptsService {
     const exam = found && (await this.exams.findExam(tx, attempt.examId));
     if (!found || !exam) throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
     const placed = await this.exams.placed(tx, attempt.examId);
-    return { attempt, loaded: { found, exam, placed, locked: false } };
+    return { attempt, loaded: { found, exam, placed, locked: false, waitsFor: null } };
   }
 
   /** The student's attempts of this exam, with any left open past its time closed and marked. */
@@ -342,11 +359,13 @@ export class AttemptsService {
       passPercent: exam.passPercent,
       state,
       locked: loaded.locked,
+      waitsFor: loaded.waitsFor,
       preview: scope.staff,
+      // An attempt already going on may always be resumed.
       canStart:
         !scope.staff &&
         !loaded.locked &&
-        (!!open || (state === 'OPEN' && rows.length < exam.maxAttempts)),
+        (!!open || (!loaded.waitsFor && state === 'OPEN' && rows.length < exam.maxAttempts)),
       openAttemptId: open?.id ?? null,
       attempts: rows.map((r) => summary(r, exam.passPercent)),
       bestScore: finished.length ? Math.max(...finished.map((r) => r.score ?? 0)) : null,

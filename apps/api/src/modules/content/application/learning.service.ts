@@ -31,6 +31,7 @@ import { ContentRepository } from '../infrastructure/content.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
+import { CourseOrder, type CoursePlace, orderLocked } from './course-order.service.js';
 import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
 import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
 import { stored } from './media.service.js';
@@ -69,6 +70,7 @@ export class LearningService {
     private readonly access: WorkspaceAccessService,
     private readonly limiter: RateLimiter,
     private readonly holdings: AccessLookup,
+    private readonly order: CourseOrder,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
@@ -76,7 +78,12 @@ export class LearningService {
   async lesson(slug: string, lessonId: string): Promise<LearnLesson> {
     const scope = await this.scope(slug);
     return this.inScope(scope, async (tx) => {
-      const { course, lesson, holds } = await this.viewable(tx, scope, lessonId);
+      const viewed = await this.viewable(tx, scope, lessonId);
+      const { course, lesson, holds } = viewed;
+      // What is finished, and what waits in a fixed order (M3.4).
+      const place =
+        viewed.place ??
+        (await this.order.place(tx, course, { userId: scope.userId, staff: scope.staff, holds }));
       const units = await this.content.listUnits(tx, course.id);
       // Exams are listed too and open on their own page (M3.2); one without questions is left out.
       const allItems = await this.content.listLessons(tx, course.id);
@@ -105,7 +112,8 @@ export class LearningService {
         isFreePreview: l.isFreePreview,
         canWatch: scope.staff || holds || l.isFreePreview,
         percent: progress.get(l.id)?.percent ?? 0,
-        completed: !!progress.get(l.id)?.completedAt,
+        completed: place.finished.has(l.id),
+        orderLocked: place.blocks.has(l.id),
       });
       const outline = units
         .map((u) => ({
@@ -161,6 +169,7 @@ export class LearningService {
         previousId: at > 0 ? watchable[at - 1].id : null,
         nextId: at >= 0 && at < watchable.length - 1 ? watchable[at + 1].id : null,
         preview: scope.staff,
+        fixedOrder: course.fixedOrder,
       };
     });
   }
@@ -399,7 +408,7 @@ export class LearningService {
     tx: Tx,
     scope: Scope,
     lessonId: string,
-  ): Promise<{ course: CourseRow; lesson: LessonRow; holds: boolean }> {
+  ): Promise<{ course: CourseRow; lesson: LessonRow; holds: boolean; place?: CoursePlace }> {
     const lesson = await this.content.findLesson(tx, lessonId, 'LESSON');
     const course = lesson && (await this.content.findCourse(tx, lesson.courseId));
     if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
@@ -416,7 +425,12 @@ export class LearningService {
         extensions: { courseId: course.id },
       });
     }
-    return { course, lesson, holds };
+    // A fixed order (M3.4): an earlier lesson or exam must be finished first.
+    if (!course.fixedOrder) return { course, lesson, holds };
+    const place = await this.order.place(tx, course, { userId: scope.userId, staff: false, holds });
+    const before = place.blocks.get(lesson.id);
+    if (before) throw orderLocked(course.id, before);
+    return { course, lesson, holds, place };
   }
 
   private async file(

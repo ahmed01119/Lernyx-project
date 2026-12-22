@@ -13,6 +13,7 @@ import { LearningService } from './application/learning.service.js';
 import { TeachingInsightsService } from './application/teaching-insights.service.js';
 import { MEDIA_STORAGE } from './application/media-storage.port.js';
 import { MediaService } from './application/media.service.js';
+import { CourseOrder } from './application/course-order.service.js';
 import { OutlineItems } from './application/outline-items.service.js';
 import { BookRepository } from './infrastructure/book.repository.js';
 import { ContentRepository } from './infrastructure/content.repository.js';
@@ -43,6 +44,7 @@ import { MediaController } from './interface/media.controller.js';
     PublicBookSampleController,
   ],
   providers: [
+    CourseOrder,
     CoursesService,
     OutlineItems,
     ContentRepository,

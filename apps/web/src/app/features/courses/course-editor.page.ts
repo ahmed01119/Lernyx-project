@@ -218,6 +218,23 @@ const STALE = new Set([
             }
           </div>
 
+          <!-- Fixed order (M3.4): each item opens after the one before is finished. -->
+          <div class="flex items-start gap-2.5 rounded-row bg-row px-4 py-3 text-caption">
+            <input
+              #orderBox
+              id="course-fixed-order"
+              type="checkbox"
+              class="lx-checkbox mt-px"
+              [checked]="c.fixedOrder"
+              [disabled]="!canEdit || savingOrder()"
+              (change)="setFixedOrder(orderBox.checked)"
+            />
+            <label for="course-fixed-order" class="flex cursor-pointer flex-col gap-0.5">
+              <span class="font-medium">{{ 'courses.fixedOrder' | transloco }}</span>
+              <span class="text-muted">{{ 'courses.fixedOrderHint' | transloco }}</span>
+            </label>
+          </div>
+
           @if (notice(); as n) {
             <app-alert [tone]="n.tone">{{ n.key | transloco }}</app-alert>
           }
@@ -956,6 +973,23 @@ export class CourseEditorPage implements OnInit {
       this.loadError.set(toApiError(e).messageKey);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  protected readonly savingOrder = signal(false);
+
+  protected async setFixedOrder(on: boolean): Promise<void> {
+    const current = this.course()!;
+    this.savingOrder.set(true);
+    this.notice.set(null);
+    try {
+      this.course.set(await this.api.update(current.id, current.version, { fixedOrder: on }));
+    } catch (e) {
+      const error = toApiError(e);
+      if (error.code === 'VERSION_CONFLICT') await this.refresh();
+      this.notice.set({ tone: 'error', key: error.messageKey });
+    } finally {
+      this.savingOrder.set(false);
     }
   }
 

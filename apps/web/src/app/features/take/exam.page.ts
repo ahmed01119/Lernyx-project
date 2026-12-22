@@ -175,6 +175,31 @@ import { TakeApi } from './take.api';
                   [routerLink]="['/t', slug(), 'c', x.course.id]"
                   >{{ 'learn.toCourse' | transloco }}</a
                 >
+              } @else if (x.waitsFor && !x.openAttemptId) {
+                <!-- A fixed order (M3.4): something before the exam is not finished. -->
+                <span class="flex flex-1 items-center gap-2 text-caption text-muted">
+                  <app-icon name="lock" [size]="16" /><span>{{
+                    (x.waitsFor.kind === 'EXAM' ? 'learn.order.bodyExam' : 'learn.order.bodyLesson')
+                      | transloco: { title: x.waitsFor.title }
+                  }}</span>
+                </span>
+                <a
+                  appButton
+                  variant="ink"
+                  size="sm"
+                  [routerLink]="[
+                    '/t',
+                    slug(),
+                    'c',
+                    x.course.id,
+                    x.waitsFor.kind === 'EXAM' ? 'e' : 'l',
+                    x.waitsFor.id,
+                  ]"
+                  >{{
+                    (x.waitsFor.kind === 'EXAM' ? 'learn.order.toExam' : 'learn.order.toLesson')
+                      | transloco
+                  }}</a
+                >
               } @else if (x.canStart) {
                 <button
                   appButton

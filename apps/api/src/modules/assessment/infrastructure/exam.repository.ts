@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, max, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
   type ExamQuestionRow,
   type ExamRow,
+  examAttempts,
   examQuestions,
   exams,
   type QuestionOptionRow,
@@ -54,6 +55,28 @@ export class ExamRepository {
   async findExams(tx: Tx, lessonIds: string[]): Promise<ExamRow[]> {
     if (!lessonIds.length) return [];
     return tx.select().from(exams).where(inArray(exams.lessonId, lessonIds));
+  }
+
+  /** A student's submitted attempts of these exams, with each exam's pass mark (M3.4). */
+  async submittedBy(tx: Tx, userId: string, lessonIds: string[]) {
+    if (!lessonIds.length) return [];
+    return tx
+      .select({
+        examId: examAttempts.examId,
+        score: examAttempts.score,
+        maxScore: examAttempts.maxScore,
+        pendingEssays: examAttempts.pendingEssays,
+        passPercent: exams.passPercent,
+      })
+      .from(examAttempts)
+      .innerJoin(exams, eq(exams.lessonId, examAttempts.examId))
+      .where(
+        and(
+          eq(examAttempts.studentUserId, userId),
+          inArray(examAttempts.examId, lessonIds),
+          isNotNull(examAttempts.submittedAt),
+        ),
+      );
   }
 
   async updateExam(tx: Tx, lessonId: string, data: ExamSettings): Promise<ExamRow> {

@@ -272,6 +272,100 @@ describe('assessment: taking exams', () => {
     ];
   }
 
+  /** A small PDF uploaded to a lesson, so it has something to finish. */
+  async function addPdf(headers: Record<string, string>, lessonId: string) {
+    const bytes = Buffer.alloc(2000, 0x20);
+    bytes.write('%PDF-1.7\n', 0);
+    const ticket = await http
+      .post(`${api}/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind: 'DOCUMENT', fileName: 'notes.pdf', sizeBytes: bytes.length })
+      .expect(201);
+    const { uploadUrl, media } = ticket.body.data as { uploadUrl: string; media: { id: string } };
+    await http
+      .put(uploadUrl)
+      .set('Upload-Offset', '0')
+      .set('Content-Type', 'application/octet-stream')
+      .send(bytes)
+      .expect(200);
+    await http.post(`${api}/media/${media.id}/complete`).set(headers).expect(200);
+  }
+
+  it('keeps a fixed order: each item opens once the one before is finished (M3.4)', async () => {
+    const c = await liveExam({ maxAttempts: 2, passPercent: 50 });
+    const { headers } = c.teacher;
+    const base = `${api}/courses/${c.course.id}`;
+    await addPdf(headers, c.lesson.id);
+    const after = (
+      await http
+        .post(`${base}/lessons`)
+        .set(headers)
+        .send({ unitId: c.lesson.unitId, title: 'Force' })
+        .expect(201)
+    ).body.data as CourseDetail;
+    const force = after.units[0].lessons[2];
+    await addPdf(headers, force.id);
+    const version = (await http.get(base).set(headers)).body.data.version as number;
+    const turned = await http
+      .patch(base)
+      .set(headers)
+      .send({ version, fixedOrder: true })
+      .expect(200);
+    expect((turned.body.data as CourseDetail).fixedOrder).toBe(true);
+
+    const student = await holder(c);
+    const L = learn(c.teacher.slug);
+    const lessonPage = (id: string, as: Record<string, string> = student.headers) =>
+      http.get(`${L}/lessons/${id}`).set(as);
+
+    // Only the first lesson is open; the exam and the next lesson wait for it.
+    const first = (await lessonPage(c.lesson.id).expect(200)).body.data as LearnLesson;
+    expect(first.fixedOrder).toBe(true);
+    const items = first.outline[0].lessons;
+    expect(items.map((l) => l.orderLocked)).toEqual([false, true, true]);
+    let exam = (await http.get(`${L}/exams/${c.examId}`).set(student.headers).expect(200)).body
+      .data as StudentExam;
+    expect(exam.waitsFor?.id).toBe(c.lesson.id);
+    expect(exam.canStart).toBe(false);
+    const refused = await http
+      .post(`${L}/exams/${c.examId}/attempts`)
+      .set(student.headers)
+      .expect(403);
+    expect(refused.body.code).toBe('ORDER_LOCKED');
+    expect(refused.body.before.id).toBe(c.lesson.id);
+    expect((await lessonPage(force.id).expect(403)).body.before.id).toBe(c.lesson.id);
+    // The team is never held back.
+    await lessonPage(force.id, as(c.teacher.token)).expect(200);
+
+    // Finishing the lesson opens the exam; failing it keeps the next lesson closed.
+    await http.post(`${L}/lessons/${c.lesson.id}/complete`).set(student.headers).expect(200);
+    exam = (await http.get(`${L}/exams/${c.examId}`).set(student.headers).expect(200)).body
+      .data as StudentExam;
+    expect(exam.waitsFor).toBeNull();
+    const failed = (
+      await http.post(`${L}/exams/${c.examId}/attempts`).set(student.headers).expect(200)
+    ).body.data as AttemptView;
+    await http.post(`${L}/attempts/${failed.id}/submit`).set(student.headers).expect(200);
+    expect((await lessonPage(force.id).expect(403)).body.before.id).toBe(c.examId);
+
+    // 6 of 10 with the written answer waiting reaches the mark of 5: the next lesson opens.
+    const second = (
+      await http.post(`${L}/exams/${c.examId}/attempts`).set(student.headers).expect(200)
+    ).body.data as AttemptView;
+    await http
+      .put(`${L}/attempts/${second.id}/answers`)
+      .set(student.headers)
+      .send({ answers: rightAnswers(second) })
+      .expect(200);
+    await http.post(`${L}/attempts/${second.id}/submit`).set(student.headers).expect(200);
+    const opened = (await lessonPage(force.id).expect(200)).body.data as LearnLesson;
+    expect(opened.outline[0].lessons.map((l) => [l.completed, l.orderLocked])).toEqual([
+      [true, false],
+      [true, false],
+      [false, false],
+    ]);
+  });
+
   it('opens to holders of the course, never to the team, and lists the exam in the outline', async () => {
     const c = await liveExam();
     const outsider = await signUp('STUDENT');

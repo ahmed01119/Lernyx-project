@@ -317,7 +317,9 @@
     "previewLesson": "Preview the lesson",
     "watchStats": "Watched {{n}} · finished {{m}}",
     "watchStatsTitle": "Students who opened the lesson: {{n}}; finished it: {{m}}",
-    "deleteWatchedWarning": "{{n}} students watched this lesson; their progress in it will be removed."
+    "deleteWatchedWarning": "{{n}} students watched this lesson; their progress in it will be removed.",
+    "fixedOrder": "Fixed order",
+    "fixedOrderHint": "A lesson or exam opens for a student only once the one before it is finished: a lesson at 90% of its videos watched or by \"I finished\", an exam when submitted and, if it has a pass mark, passed. Your team always opens everything."
   },
   "media": {
     "title": "Lesson files",
@@ -964,7 +966,8 @@
     "EXAM_STAFF_PREVIEW": "The teacher's team can see the exam but not sit it.",
     "ATTEMPT_NOT_FOUND": "This attempt doesn't exist.",
     "ATTEMPT_FINISHED": "This attempt has ended.",
-    "ANSWER_NOT_FOUND": "This answer doesn't exist or doesn't need marking."
+    "ANSWER_NOT_FOUND": "This answer doesn't exist or doesn't need marking.",
+    "ORDER_LOCKED": "Finish what comes before it in the course first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1159,6 +1162,10 @@
       "results": {
         "title": "Every exam's results on one page",
         "body": "Teachers see the average, the spread, the hardest questions and who hasn't sat it yet; students see their marks with every teacher in My results."
+      },
+      "courseOrder": {
+        "title": "Courses in the order the teacher sets",
+        "body": "A teacher can switch on a fixed order: each lesson or exam opens only once the one before it is finished, and with a pass mark, only once it is reached."
       }
     },
     "steps": {
@@ -1311,7 +1318,17 @@
     "missingBody": "The lesson may have been removed or is not shown yet.",
     "takenOver": "Another video is playing with your account on a second device",
     "takenOverHint": "Your teacher allows one video at a time. If this is not you, change your password.",
-    "continueHere": "Continue here"
+    "continueHere": "Continue here",
+    "nextExam": "Next exam",
+    "order": {
+      "title": "This lesson isn't open yet",
+      "bodyLesson": "It opens once you finish the lesson \"{{title}}\".",
+      "bodyExam": "It opens once you submit the exam \"{{title}}\", and reach its pass mark if it has one.",
+      "toLesson": "Go to the lesson",
+      "toExam": "Go to the exam",
+      "nextLocked": "Finish this lesson to open the next one",
+      "locked": "Opens once the item before it is finished"
+    }
   },
   "settings": {
     "title": "Workspace settings",

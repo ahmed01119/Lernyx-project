@@ -1283,6 +1283,14 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - "My results" (`learn/results`, a page in the student's area): the best mark of every exam the student sat, with every teacher whose platform is still shown, newest first (at most 300), each opening the review of that attempt. The student reads only their own attempts across workspaces; titles are read inside each teacher's workspace.
 - Charts use one colour for amounts and keep green and red for passed and not passed; every bar has its number and a hover label.
 
+### 10.31 Implementation Notes (M3.4a: course order)
+
+- A course has a fixed order switch (`courses.fixed_order`, off by default), set from the course page by those who edit the course.
+- A lesson is finished when its videos are 90% watched or, with no video, by "I finished". An exam is finished when an attempt is submitted; with a pass mark, when an attempt reached it or still waits for written answers to be marked.
+- With the order on, an item opens for a student only once every earlier item they may open is finished. Items not released yet, items they cannot open (paid ones for someone who has not bought the course) and lessons with no ready video or file hold no one back. The team is never held back.
+- The server refuses a locked item with `ORDER_LOCKED` (403) and names the item to finish first (`before`): the lesson page, its videos and files, "I finished" and starting an exam. An attempt already going on may always be resumed. The student outline marks locked items, and finished exams as done; the exam page says what to finish first.
+- A student who used every attempt without reaching the pass mark stays held at that exam; giving extra attempts is not built yet.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1670,7 +1678,8 @@ work it reuses.
 | M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page (see 10.28) | Done 2026-12-22 |
 | M3.3a | Marking: an optional pass mark, the teacher's queue for written answers, marks and notes reaching the student's result (D88, see 10.29) | Done 2026-12-22 |
 | M3.3b | Results: per exam (average, spread, hardest questions, who has not sat it, leaving the tab), "My results", marks on the student's page (see 10.30) | Done 2026-12-22 |
-| M3.4 | Course order and exams after a video: a fixed order a teacher may switch on per course, enforced on the server; an exam tied to a video shows in the lesson after it (D88) | Planned |
+| M3.4a | Course order: a fixed order a teacher may switch on per course, enforced on the server (D88, see 10.31) | Done 2026-12-22 |
+| M3.4b | Exams after a video: an exam tied to one video of the lesson before it shows in the lesson after that video (D88) | Planned |
 | M3.5 | Assignments of two kinds: questions without time, or an answer sheet uploaded as pictures or PDF; a due time, resending until marked, mark and note, late hand-ins (D87 decisions 7 and 8, D88) | Planned |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

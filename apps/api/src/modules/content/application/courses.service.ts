@@ -123,6 +123,7 @@ export class CoursesService {
         description: input.description === undefined ? undefined : emptyToNull(input.description),
         gradeLevelId,
         subjectId,
+        fixedOrder: input.fixedOrder,
         version: course.version + 1,
       });
       return this.detail(tx, updated);
@@ -534,6 +535,7 @@ function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
     unitCount: counts.units,
     lessonCount: counts.lessons,
     examCount: counts.exams,
+    fixedOrder: c.fixedOrder,
     version: c.version,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),

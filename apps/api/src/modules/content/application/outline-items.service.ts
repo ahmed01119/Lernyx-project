@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { ExamOutlineInfo, LessonOutline } from '@edu/shared';
+import type { ExamOutlineInfo, LessonOutline, OrderStep } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
+import { CourseOrder } from './course-order.service.js';
 import { toLesson } from './courses.service.js';
 
 export interface ExamItem {
@@ -21,7 +22,22 @@ export class OutlineItems {
   constructor(
     private readonly repo: ContentRepository,
     private readonly learning: LearningRepository,
+    private readonly order: CourseOrder,
   ) {}
+
+  /**
+   * In a course with a fixed order (M3.4), the lesson or exam the student must finish before this
+   * item; null when it is open. The team is never held back.
+   */
+  async waitsFor(
+    tx: Tx,
+    course: CourseRow,
+    itemId: string,
+    student: { userId: string; staff: boolean; holds: boolean },
+  ): Promise<OrderStep | null> {
+    if (student.staff || !course.fixedOrder) return null;
+    return (await this.order.place(tx, course, student)).blocks.get(itemId) ?? null;
+  }
 
   /** A teacher workspace by id, active or not, for lists across teachers (M3.3b). */
   workspaceById(

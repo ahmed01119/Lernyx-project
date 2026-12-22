@@ -88,7 +88,17 @@ export interface LearnLessonItem {
   /** This viewer may open it now (free lessons until purchases arrive in M2; staff: all). */
   canWatch: boolean;
   percent: number;
+  /** A lesson watched to 90% or marked finished; an exam submitted, and passed if it has a pass mark. */
   completed: boolean;
+  /** The course keeps a fixed order and something before this item is not finished yet (M3.4). */
+  orderLocked: boolean;
+}
+
+/** What must be finished before an item opens, in a course with a fixed order (M3.4, D88). */
+export interface OrderStep {
+  id: string;
+  kind: 'LESSON' | 'EXAM';
+  title: string;
 }
 
 export interface LearnUnit {
@@ -129,6 +139,8 @@ export interface LearnLesson {
   nextId: string | null;
   /** The viewer is on the teacher's team: watching is not counted. */
   preview: boolean;
+  /** The course keeps a fixed order (M3.4); the team is never held back. */
+  fixedOrder: boolean;
 }
 
 export interface PlayTicket {

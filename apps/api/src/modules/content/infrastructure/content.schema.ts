@@ -26,6 +26,8 @@ export const courses = pgTable(
     publishAt: timestamptz(),
     title: text().notNull(),
     description: text(),
+    // Lessons and exams open one after another for students (M3.4, D88).
+    fixedOrder: boolean().notNull().default(false),
     gradeLevelId: uuid()
       .notNull()
       .references(() => gradeLevels.id, { onDelete: 'restrict' }),

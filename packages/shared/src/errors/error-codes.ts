@@ -164,6 +164,8 @@ export const ERROR_CODES = [
   'ATTEMPT_FINISHED',
   // Marking (M3.3a): the answer is not a written answer of a submitted attempt in this workspace.
   'ANSWER_NOT_FOUND',
+  // Course order (M3.4): an earlier lesson or exam is not finished; `before` names it.
+  'ORDER_LOCKED',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HeartbeatResult, LearnLesson } from '@edu/shared';
+import type { HeartbeatResult, LearnLesson, OrderStep } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxBytesPipe, LxDurationPipe } from '../../core/i18n/format.pipes';
@@ -59,6 +59,37 @@ import { VideoPlayer } from './video-player';
             <a appButton variant="ink" size="sm" [routerLink]="['/t', slug(), 'c', courseId()]">{{
               'learn.toCourse' | transloco
             }}</a>
+          </app-empty-state>
+        </section>
+      } @else if (waitsFor(); as w) {
+        <!-- A fixed order (M3.4): something before this lesson is not finished. -->
+        <section class="mt-10 rounded-card bg-card shadow-card">
+          <app-empty-state
+            icon="lock"
+            [title]="'learn.order.title' | transloco"
+            [body]="
+              (w.kind === 'EXAM' ? 'learn.order.bodyExam' : 'learn.order.bodyLesson')
+                | transloco: { title: w.title }
+            "
+          >
+            <div class="flex flex-wrap justify-center gap-2">
+              <a
+                appButton
+                variant="ink"
+                size="sm"
+                [routerLink]="['/t', slug(), 'c', courseId(), w.kind === 'EXAM' ? 'e' : 'l', w.id]"
+                >{{
+                  (w.kind === 'EXAM' ? 'learn.order.toExam' : 'learn.order.toLesson') | transloco
+                }}</a
+              >
+              <a
+                appButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/t', slug(), 'c', courseId()]"
+                >{{ 'learn.toCourse' | transloco }}</a
+              >
+            </div>
           </app-empty-state>
         </section>
       } @else if (loadError(); as e) {
@@ -227,16 +258,30 @@ import { VideoPlayer } from './video-player';
               } @else {
                 <span></span>
               }
-              @if (p.nextId) {
-                <a
-                  appButton
-                  variant="ink"
-                  size="sm"
-                  [routerLink]="['/t', slug(), 'c', p.course.id, 'l', p.nextId]"
-                >
-                  {{ 'learn.next' | transloco
-                  }}<app-icon name="arrow-back" [size]="15" class="ltr:-scale-x-100" />
-                </a>
+              @if (nextItem(); as n) {
+                @if (n.orderLocked) {
+                  <!-- A fixed order (M3.4): opens once this lesson is finished. -->
+                  <span class="flex items-center gap-1.5 text-caption text-muted">
+                    <app-icon name="lock" [size]="14" />{{ 'learn.order.nextLocked' | transloco }}
+                  </span>
+                } @else {
+                  <a
+                    appButton
+                    variant="ink"
+                    size="sm"
+                    [routerLink]="[
+                      '/t',
+                      slug(),
+                      'c',
+                      p.course.id,
+                      n.kind === 'EXAM' ? 'e' : 'l',
+                      n.id,
+                    ]"
+                  >
+                    {{ (n.kind === 'EXAM' ? 'learn.nextExam' : 'learn.next') | transloco
+                    }}<app-icon name="arrow-back" [size]="15" class="ltr:-scale-x-100" />
+                  </a>
+                }
               }
             </nav>
           </div>
@@ -254,7 +299,7 @@ import { VideoPlayer } from './video-player';
                 <ol class="m-0 flex list-none flex-col gap-0.5 p-0">
                   @for (l of unit.lessons; track l.id) {
                     <li>
-                      @if (l.canWatch) {
+                      @if (l.canWatch && !l.orderLocked) {
                         <a
                           [routerLink]="[
                             '/t',
@@ -271,7 +316,12 @@ import { VideoPlayer } from './video-player';
                         >
                           @if (l.kind === 'EXAM') {
                             <!-- An exam opens on its own page (M3.2). -->
-                            <app-icon name="exam" [size]="18" class="flex-none text-muted" />
+                            <app-icon
+                              name="exam"
+                              [size]="18"
+                              class="flex-none"
+                              [class]="l.completed ? 'text-positive' : 'text-muted'"
+                            />
                           } @else {
                             <span
                               class="flex size-5 flex-none items-center justify-center rounded-full"
@@ -292,7 +342,12 @@ import { VideoPlayer } from './video-player';
                       } @else {
                         <span
                           class="flex items-center gap-2 px-2.5 py-2 text-caption text-muted"
-                          [attr.aria-label]="l.title + ' · ' + ('publicPages.locked' | transloco)"
+                          [attr.aria-label]="
+                            l.title +
+                            ' · ' +
+                            ((l.canWatch ? 'learn.order.locked' : 'publicPages.locked') | transloco)
+                          "
+                          [title]="l.canWatch ? ('learn.order.locked' | transloco) : ''"
                         >
                           <app-icon name="lock" [size]="14" class="flex-none" />
                           <span class="min-w-0 flex-1"
@@ -323,6 +378,8 @@ export class LessonPage {
   protected readonly page = signal<LearnLesson | null>(null);
   protected readonly loading = signal(true);
   protected readonly state = signal<'ok' | 'missing' | 'locked'>('ok');
+  /** A fixed order (M3.4): what to finish before this lesson opens. */
+  protected readonly waitsFor = signal<OrderStep | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
   protected readonly videoId = signal<string | null>(null);
@@ -332,6 +389,15 @@ export class LessonPage {
   protected readonly currentVideo = computed(() => {
     const videos = this.page()?.videos ?? [];
     return videos.find((v) => v.id === this.videoId()) ?? videos[0] ?? null;
+  });
+
+  /** The item after this lesson in the outline that the viewer may open: a lesson or an exam. */
+  protected readonly nextItem = computed(() => {
+    const p = this.page();
+    if (!p) return null;
+    const items = p.outline.flatMap((u) => u.lessons).filter((l) => l.canWatch);
+    const at = items.findIndex((l) => l.id === p.lesson.id);
+    return at >= 0 ? (items[at + 1] ?? null) : null;
   });
 
   protected readonly currentVideos = computed(() => {
@@ -349,6 +415,7 @@ export class LessonPage {
   protected async load(slug: string, id: string): Promise<void> {
     this.loading.set(true);
     this.state.set('ok');
+    this.waitsFor.set(null);
     this.loadError.set(null);
     this.actionError.set(null);
     try {
@@ -360,6 +427,8 @@ export class LessonPage {
       const error = toApiError(e);
       this.page.set(null);
       if (error.code === 'LESSON_LOCKED') this.state.set('locked');
+      else if (error.code === 'ORDER_LOCKED')
+        this.waitsFor.set(error.details['before'] as OrderStep);
       else if (error.status === 404 || error.status === 400) this.state.set('missing');
       else this.loadError.set(error.messageKey);
     } finally {
@@ -408,6 +477,11 @@ export class LessonPage {
   }
 
   private apply(result: HeartbeatResult, videoId?: string): void {
+    const before = this.page();
+    // Just finished in a fixed order: what came after it may open now.
+    if (before?.fixedOrder && !before.lesson.completed && result.lessonCompleted) {
+      void this.refreshOutline();
+    }
     this.page.update((p) => {
       if (!p) return p;
       const id = p.lesson.id;
@@ -427,5 +501,16 @@ export class LessonPage {
         })),
       };
     });
+  }
+
+  private async refreshOutline(): Promise<void> {
+    try {
+      const fresh = await this.api.lesson(this.slug(), this.lessonId());
+      this.page.update((p) =>
+        p && p.lesson.id === fresh.lesson.id ? { ...p, outline: fresh.outline } : p,
+      );
+    } catch {
+      // The outline stays as it was; a reload shows the new state.
+    }
   }
 }

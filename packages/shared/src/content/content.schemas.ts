@@ -51,6 +51,8 @@ export const updateCourseSchema = z.object({
   gradeLevelId: id.optional(),
   subjectId: id.optional(),
   description: description.optional(),
+  /** Each lesson or exam opens only after the one before it is finished (M3.4, D88). */
+  fixedOrder: z.boolean().optional(),
 });
 
 export const courseListQuerySchema = z.object({
@@ -129,6 +131,8 @@ export interface CourseSummary {
   unitCount: number;
   lessonCount: number;
   examCount: number;
+  /** Lessons and exams open one after another (M3.4, D88). */
+  fixedOrder: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;

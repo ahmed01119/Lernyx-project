@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { ExamOutlineInfo } from '@edu/shared';
+import { type ExamOutlineInfo, passState } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import type { ExamItems } from '../../content/application/exam-items.port.js';
 import {
@@ -37,6 +37,17 @@ export class ExamItemsAdapter implements ExamItems {
           durationMinutes: e.durationMinutes,
         },
       ]),
+    );
+  }
+
+  async finished(tx: Tx, userId: string, lessonIds: string[]): Promise<Set<string>> {
+    const rows = await this.repo.submittedBy(tx, userId, lessonIds);
+    return new Set(
+      rows
+        .filter(
+          (r) => passState(r.score ?? 0, r.maxScore ?? 0, r.pendingEssays, r.passPercent) !== false,
+        )
+        .map((r) => r.examId),
     );
   }
 

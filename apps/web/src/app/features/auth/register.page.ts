@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { Landing } from '../../core/auth/guards';
+import { PlatformContext } from '../../core/platform/platform-context';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
@@ -57,6 +58,10 @@ type AccountType = 'STUDENT' | 'TEACHER';
           <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
             'auth.register.teacherNote' | transloco
           }}</span>
+        } @else if (platform.brand(); as b) {
+          <span class="block">{{
+            'auth.register.platformSubtitle' | transloco: { name: b.name }
+          }}</span>
         } @else {
           <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
             'auth.register.subtitle' | transloco
@@ -76,14 +81,17 @@ type AccountType = 'STUDENT' | 'TEACHER';
       [class.lx-shake]="state.shake()"
       novalidate
     >
-      <div class="lx-rise" style="--i: 2">
-        <app-segmented
-          [options]="types()"
-          [label]="'auth.register.accountType' | transloco"
-          [value]="accountType()"
-          (valueChange)="form.controls.accountType.setValue($event)"
-        />
-      </div>
+      <!-- A teacher's platform signs up its students only (M2.5b). -->
+      @if (!platform.brand()) {
+        <div class="lx-rise" style="--i: 2">
+          <app-segmented
+            [options]="types()"
+            [label]="'auth.register.accountType' | transloco"
+            [value]="accountType()"
+            (valueChange)="form.controls.accountType.setValue($event)"
+          />
+        </div>
+      }
 
       <app-field
         class="lx-rise"
@@ -188,6 +196,7 @@ export class RegisterPage implements OnInit {
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  protected readonly platform = inject(PlatformContext);
 
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly form = this.fb.group({
@@ -218,7 +227,8 @@ export class RegisterPage implements OnInit {
   readonly next = input<string>();
 
   ngOnInit(): void {
-    if (this.type() === 'teacher') this.form.controls.accountType.setValue('TEACHER');
+    if (this.type() === 'teacher' && !this.platform.brand())
+      this.form.controls.accountType.setValue('TEACHER');
   }
 
   constructor() {

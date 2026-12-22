@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { shownOnPlatform } from '../../../common/request-context/request-context.js';
 import { courseState, isLessonReleased, type LibraryItem } from '@edu/shared';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { AccessLookup, type StudentHolding } from '../../commerce/application/access-lookup.js';
@@ -37,7 +38,10 @@ export class LibraryService {
     const userId = currentUserId();
     return this.database.transaction(
       async (tx) => {
-        const held = await this.holdings.everythingOf(tx, userId, GRANTS_MAX);
+        // On a teacher's own platform, only that teacher's (M2.5b).
+        const held = (await this.holdings.everythingOf(tx, userId, GRANTS_MAX)).filter((h) =>
+          shownOnPlatform(h.workspaceId),
+        );
         const items = new Map<string, { item: LibraryItem; watchedAt: number }>();
         for (const workspaceId of new Set(held.map((h) => h.workspaceId))) {
           const teacher = await this.learning.workspaceById(tx, workspaceId);

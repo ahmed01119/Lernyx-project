@@ -547,6 +547,7 @@ export class AuthService {
         destination: otp.destination,
         code,
         locale,
+        brand: requestContext.get()?.platform?.name,
       });
     } catch (error) {
       this.logger.error(`OTP delivery failed (${otp.channel}): ${String(error)}`);

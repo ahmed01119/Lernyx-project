@@ -65,4 +65,20 @@ describe('ResendEmailSender', () => {
       subject: '123456 is your Lernyx verification code',
     });
   });
+
+  it("names the teacher's platform the code was asked on", async () => {
+    const fetchFn = fakeFetch();
+    await new ResendEmailSender(
+      { apiKey: 're_x', from: 'Lernyx <no-reply@lernyx.app>' },
+      fetchFn,
+    ).send({
+      channel: 'EMAIL',
+      destination: 'sara@example.com',
+      code: '123456',
+      locale: 'ar',
+      brand: 'أكاديمية هاني',
+    });
+    const body = JSON.parse(fetchFn.mock.calls[0][1]!.body as string);
+    expect(body.subject).toBe('123456 هو كود الدخول لمنصة أكاديمية هاني');
+  });
 });

@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
+import { PlatformContext } from '../../core/platform/platform-context';
+import { PoweredBy } from '../../layout/powered-by';
 import { Logo, TopTools } from '../../layout/top-tools';
 import { Button } from '../../shared/ui/button';
 
@@ -10,7 +12,7 @@ import { Button } from '../../shared/ui/button';
 @Component({
   selector: 'app-public-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, Logo, TopTools, Button],
+  imports: [RouterLink, TranslocoPipe, Logo, TopTools, Button, PoweredBy],
   host: { class: 'flex min-h-dvh flex-col' },
   template: `
     <!-- Top bar keeps the Arabic arrangement in both languages (D73). -->
@@ -65,16 +67,21 @@ import { Button } from '../../shared/ui/button';
       class="border-t border-line py-6 text-center text-caption text-muted"
       [attr.dir]="language.dir()"
     >
-      <a
-        routerLink="/"
-        class="inline-flex items-center gap-2 text-muted no-underline hover:text-fg"
-      >
-        {{ 'publicPages.poweredBy' | transloco }} <app-logo [height]="16" />
-      </a>
+      @if (platform.brand()) {
+        <app-powered-by />
+      } @else {
+        <a
+          routerLink="/"
+          class="inline-flex items-center gap-2 text-muted no-underline hover:text-fg"
+        >
+          {{ 'publicPages.poweredBy' | transloco }} <app-logo [height]="16" />
+        </a>
+      }
     </footer>
   `,
 })
 export class PublicFrame {
   protected readonly auth = inject(AuthService);
   protected readonly language = inject(LanguageService);
+  protected readonly platform = inject(PlatformContext);
 }

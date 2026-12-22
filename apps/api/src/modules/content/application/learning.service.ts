@@ -1,3 +1,4 @@
+import { shownOnPlatform } from '../../../common/request-context/request-context.js';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AccessTarget,
@@ -298,7 +299,7 @@ export class LearningService {
     const seen = new Set<string>();
     for (const row of rows) {
       if (items.length >= CONTINUE_LIMIT) break;
-      if (seen.has(row.courseId)) continue;
+      if (seen.has(row.courseId) || !shownOnPlatform(row.workspaceId)) continue;
       seen.add(row.courseId);
       const item = await this.database.transaction(
         async (tx) => {

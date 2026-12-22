@@ -18,6 +18,7 @@ import type { OwnPlatformRow } from '../infrastructure/own-platform.schema.js';
 import { OwnPlatformRepository } from '../infrastructure/own-platform.repository.js';
 import { platformDomain, platformView } from './own-platform.service.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { PlatformHostsService } from './platform-hosts.service.js';
 
 const DAY_MS = 86_400_000;
 
@@ -31,6 +32,7 @@ export class AdminPlatformsService {
     private readonly repo: OwnPlatformRepository,
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
+    private readonly hosts: PlatformHostsService,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
     @Inject(ENV) env: Env,
   ) {
@@ -52,12 +54,14 @@ export class AdminPlatformsService {
     workspaceId: string,
     input: z.output<typeof decidePlatformSchema>,
   ): Promise<AdminPlatform> {
-    return this.database.transaction(async (tx) => {
+    const touched: (string | null)[] = [];
+    const answer = await this.database.transaction(async (tx) => {
       await this.repo.lockAddresses(tx);
       const row = await this.found(tx, workspaceId, input.version);
       if (row.requestState !== 'PENDING' || !row.requestName || !row.requestAddress) {
         throw new AppError('PLATFORM_NO_REQUEST', HttpStatus.CONFLICT);
       }
+      touched.push(row.liveAddress, row.requestAddress);
       const now = new Date();
       const decided = { decidedAt: now, decidedByUserId: currentUserId() };
       let saved: OwnPlatformRow;
@@ -103,13 +107,15 @@ export class AdminPlatformsService {
       });
       return this.view(tx, saved);
     });
+    await this.hosts.forget(...touched);
+    return answer;
   }
 
   async suspend(
     workspaceId: string,
     input: z.output<typeof suspendPlatformSchema>,
   ): Promise<AdminPlatform> {
-    return this.database.transaction(async (tx) => {
+    const answer = await this.database.transaction(async (tx) => {
       const row = await this.found(tx, workspaceId, input.version);
       if (!row.liveAddress) throw new AppError('PLATFORM_NOT_FOUND', HttpStatus.NOT_FOUND);
       const saved = await this.repo.save(
@@ -131,6 +137,8 @@ export class AdminPlatformsService {
       });
       return this.view(tx, saved);
     });
+    await this.hosts.forget(answer.live?.address);
+    return answer;
   }
 
   private async found(tx: Tx, workspaceId: string, version: number): Promise<OwnPlatformRow> {

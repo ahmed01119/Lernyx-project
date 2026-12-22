@@ -69,7 +69,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D45 | Repository | **Monorepo, pnpm workspaces** (`apps/api`, `apps/web`, `packages/shared`) | 2026-12-07 |
 | D46 | Jobs / cache | **Redis + BullMQ**; separate `api` and `worker` processes | 2026-12-07 |
 | D47 | UI kit | ~~PrimeNG + Tailwind CSS~~ — **superseded by D72** | 2026-12-07 |
-| D48 | Rendering | **SSR for public pages only**; CSR behind login | 2026-12-07 |
+| D48 | Rendering | **SSR for public pages only**; CSR behind login. The home page is rendered per request since M2.5b (on a teacher's own platform it is that teacher's page), no longer prerendered at build time | 2026-12-07 |
 | D49 | Frontend app | **Single Angular app** with lazy role-based areas | 2026-12-07 |
 | D50 | Removing a student from a workspace | Affects **only that workspace**: `workspace_students` status → `REMOVED`; the student account and all other workspaces stay intact. If the student has no other active workspace, they still log in but see an empty state explaining they were removed. History (payments, grades, attendance) is kept, not deleted. **Paid access that is still valid stays visible until it expires.** The teacher chooses **remove** (student may rejoin later by buying / redeeming) or **remove + ban** (student cannot buy, redeem, or rejoin until unbanned). Before removal the teacher sees a warning listing the student's active paid access | 2026-12-07 |
 | D51 | Auth details | AU1 email verified by OTP code; AU2 any workspace where the student is active may remove a device (audited); AU3 TOTP 2FA mandatory for Super Admin, optional for workspace owners; AU4 student sessions 60 days sliding. Section 10 approved | 2026-12-07 |
@@ -1233,6 +1233,17 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Audit actions: `platform.logo`, `platform.color`, `platform.request`, `platform.approve`, `platform.reject`, `platform.suspend`, `platform.resume`.
 - Not included yet: the address itself (M2.5b), telling the teacher of a decision by email or WhatsApp (the page shows it).
 
+### 10.26 Implementation Notes (M2.5b: the platform at its own address)
+
+- The host name decides the site. `GET /public/platform?host=` answers MAIN (Lernyx, or any host that is not `<address>.<domain>`; `www` and the other reserved names count as Lernyx), PLATFORM (name, colour, logo, the teacher's page address), MOVED (an old address: to the new one with the same path; a suspended platform, an inactive workspace, or a plan that no longer includes it or has run out: to the teacher's page on Lernyx), or UNKNOWN. Answers are kept in Redis for 60 seconds; every change to a platform drops them at once, so only a plan running out waits up to a minute.
+- The web server forwards MOVED with a 302 before drawing anything (not 301: an old address is given back after 90 days). The browser asks the same question on start-up and applies the colour (the accent tokens of styles.css, light and dark), the tab title and the tab icon; on the server they are written into the page, so the teacher's page is rendered with them for search engines and link previews.
+- On a platform: the home page is the teacher's page; other teachers' pages, payments to them, the landing page, consoles and the admin area are "not found"; sign-up is for students only; the logo and name replace the Lernyx wordmark; "Powered by Lernyx" stands at the foot and links to Lernyx. A teacher or assistant signed in there sees a link to their console on Lernyx.
+- Sign-in is per address with the same account (D86 decision 3): the session cookie belongs to the host. The browser's device id is kept per site too, so a first sign-in on a platform asks for a code like a new device; a second code within a minute (for example Lernyx right after the platform) waits for the usual resend pause.
+- The API sees the platform from the Host header of the browser's calls (one origin per site) and narrows the student's own lists to that teacher: my courses and books, continue watching, my payments, and codes (another teacher's code there counts as a wrong code). On Lernyx nothing changes (D86 decision 4).
+- The sign-in and reset email names the platform ("كود الدخول لمنصة …"); WhatsApp authentication templates take no added text and stay as they are.
+- Teacher course and book addresses on a platform keep the `/t/<page address>/…` form.
+- Deployment needs a wildcard DNS record and certificate: infra/deploy/README.md.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1611,7 +1622,7 @@ work it reuses.
 | M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
 | M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
 | M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); ratings (D80), one video at a time (SEC1) (M2.4c, see 10.24) | Done 2026-12-21 |
-| M2.5 | A teacher's own platform (D84, D86): request, review and preview (M2.5a, done 2026-12-22, see 10.25); the address itself: look, sign-in, only that teacher's content (M2.5b); custom domain later. Needs pending item 1 (domain) before going live | In progress |
+| M2.5 | A teacher's own platform (D84, D86): request, review and preview (M2.5a, see 10.25); the address itself: look, sign-in, only that teacher's content (M2.5b, see 10.26); custom domain later. Needs pending item 1 (domain) and the wildcard certificate before going live | Done 2026-12-22 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

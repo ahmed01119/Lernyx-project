@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../core/i18n/language.service';
+import { PlatformContext } from '../core/platform/platform-context';
 import { ThemeService } from '../core/theme/theme.service';
 import { LOGO_AR, LOGO_EN } from '../shared/brand/logo-paths';
 import { Icon } from '../shared/ui/icon';
@@ -10,14 +11,38 @@ let logoId = 0;
 /**
  * The Lernyx wordmark: «Lernyx» in English, «لــيرنكــسـ» in Arabic. Letters take the text colour
  * and the accent part (the x, the final seen) the accent colour, so it follows light and dark mode.
- * Source files: docs/brand.
+ * Source files: docs/brand. On a teacher's own platform (M2.5b) the teacher's logo and name show
+ * in its place, except where `lernyx` asks for the wordmark ("Powered by Lernyx").
  */
 @Component({
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex items-center' },
+  host: {
+    class: 'inline-flex items-center',
+    '[style.--lx-accent]': 'ownRed()?.accent',
+    '[style.--lx-accent-deep]': 'ownRed()?.deep',
+  },
   template: `
-    @if (language.lang() === 'ar') {
+    @if (brand(); as b) {
+      <span class="flex min-w-0 items-center gap-2.5">
+        <span
+          class="flex flex-none items-center justify-center overflow-hidden rounded-[10px] bg-row font-semibold text-muted"
+          [style.width.px]="height() * 1.5"
+          [style.height.px]="height() * 1.5"
+        >
+          @if (b.logoUrl) {
+            <img [src]="b.logoUrl" alt="" class="size-full object-cover" />
+          } @else {
+            {{ b.name.charAt(0) }}
+          }
+        </span>
+        <bdi
+          class="truncate font-semibold text-fg"
+          [style.font-size.px]="Math.max(15, height() * 0.75)"
+          >{{ b.name }}</bdi
+        >
+      </span>
+    } @else if (language.lang() === 'ar') {
       <svg
         [attr.viewBox]="'0 0 ' + ar.w + ' ' + ar.h"
         [style.height.px]="height() * 1.18"
@@ -57,8 +82,21 @@ let logoId = 0;
 })
 export class Logo {
   protected readonly language = inject(LanguageService);
+  private readonly platform = inject(PlatformContext);
   /** Height of the English wordmark in px; the Arabic one is sized to look the same. */
   readonly height = input(26);
+  /** Always the Lernyx wordmark, also on a teacher's platform. */
+  readonly lernyx = input(false);
+  protected readonly brand = computed(() => (this.lernyx() ? null : this.platform.brand()));
+  protected readonly Math = Math;
+  private readonly theme = inject(ThemeService);
+  /** The wordmark keeps Lernyx's red on a platform with another colour (styles.css values). */
+  protected readonly ownRed = computed(() => {
+    if (!this.lernyx() || !this.platform.brand()) return null;
+    return this.theme.dark()
+      ? { accent: '#ff5a5f', deep: '#b8262c' }
+      : { accent: '#e5383b', deep: '#a3161c' };
+  });
   protected readonly en = LOGO_EN;
   protected readonly ar = LOGO_AR;
   protected readonly gradientId = `lx-logo-${++logoId}`;

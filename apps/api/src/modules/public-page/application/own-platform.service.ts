@@ -22,6 +22,9 @@ import { readLogo } from '../domain/logo-image.js';
 import type { OwnPlatformRow } from '../infrastructure/own-platform.schema.js';
 import { OwnPlatformRepository } from '../infrastructure/own-platform.repository.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { platformDomain, PlatformHostsService } from './platform-hosts.service.js';
+
+export { platformDomain };
 
 type Input = z.output<typeof ownPlatformSchema>;
 
@@ -61,9 +64,6 @@ export function platformView(
   };
 }
 
-/** The platform's own domain, from the web app's address: `lernyx.com`, `localhost:4200`. */
-export const platformDomain = (env: Env) => new URL(env.APP_URL).host;
-
 /**
  * The owner's side of a teacher's own platform (M2.5a, D84): the form, the logo, and the request
  * to the Super Admin. The colour and the logo change at once; a name or address waits for review.
@@ -78,6 +78,7 @@ export class OwnPlatformService {
     private readonly repo: OwnPlatformRepository,
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
+    private readonly hosts: PlatformHostsService,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
     @Inject(ENV) env: Env,
   ) {
@@ -105,7 +106,7 @@ export class OwnPlatformService {
 
   async save(input: Input): Promise<OwnPlatform> {
     const { workspaceId, userId } = actingMember();
-    return this.database.transaction(async (tx) => {
+    const answer = await this.database.transaction(async (tx) => {
       await this.mustBeAllowed(tx, workspaceId);
       await this.repo.lockAddresses(tx);
       const row = await this.repo.platform(tx, workspaceId, true);
@@ -166,6 +167,9 @@ export class OwnPlatformService {
       });
       return this.view(tx, workspaceId, saved);
     });
+    // The colour shows on the live platform at once.
+    await this.hosts.forget(answer.live?.address);
+    return answer;
   }
 
   /** Replaces the logo with an uploaded square picture; shown at once. */
@@ -196,6 +200,7 @@ export class OwnPlatformService {
         });
         return this.view(tx, workspaceId, saved);
       });
+      await this.hosts.forget(answer.live?.address);
       if (old) {
         await this.photos.remove(old).catch((error: unknown) => {
           this.logger.warn(`Could not remove old logo ${old}: ${String(error)}`);

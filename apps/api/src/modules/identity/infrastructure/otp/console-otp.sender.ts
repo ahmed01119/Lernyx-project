@@ -28,13 +28,16 @@ export class ConsoleOtpSender implements OtpSender {
     : ((root) => (root ? join(root, DEV_OTP_FILE) : null))(repoRoot(process.cwd()));
 
   send(message: OtpMessage): Promise<void> {
-    this.logger.warn(`OTP for ${message.destination} via ${message.channel}: ${message.code}`);
+    const where = message.brand ? ` on ${message.brand}` : '';
+    this.logger.warn(
+      `OTP for ${message.destination}${where} via ${message.channel}: ${message.code}`,
+    );
     if (this.file) this.write(message);
     return Promise.resolve();
   }
 
   private write(message: OtpMessage): void {
-    const line = `${message.code}  ${message.destination}  (${message.channel}, ${new Date().toLocaleString('en-GB')})`;
+    const line = `${message.code}  ${message.destination}  (${message.channel}${message.brand ? `, ${message.brand}` : ''}, ${new Date().toLocaleString('en-GB')})`;
     try {
       const old = existsSync(this.file!) ? readFileSync(this.file!, 'utf8').split(/\r?\n/) : [];
       const kept = old.filter((l) => l && !l.startsWith('#')).slice(0, KEEP - 1);

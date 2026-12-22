@@ -67,7 +67,14 @@ import { PlatformPreview } from './platform-preview';
           @case ('LIVE') {
             <app-alert tone="success">
               {{ 'ownPlatform.state.LIVE' | transloco }}
-              <bdi dir="ltr" class="font-semibold">{{ p.live!.host }}</bdi>
+              <a
+                [href]="siteUrl(p.live!.host)"
+                target="_blank"
+                rel="noopener"
+                dir="ltr"
+                class="font-semibold text-inherit underline underline-offset-2"
+                >{{ p.live!.host }}</a
+              >
             </app-alert>
           }
           @case ('PENDING') {
@@ -491,5 +498,10 @@ export class OwnPlatformPage implements OnDestroy {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** A platform's address, opened in a new tab. */
+  protected siteUrl(host: string): string {
+    return `${location.protocol}//${host}`;
   }
 }

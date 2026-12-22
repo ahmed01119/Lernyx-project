@@ -1,3 +1,4 @@
+import { shownOnPlatform } from '../../../common/request-context/request-context.js';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AccessTarget,
@@ -205,7 +206,9 @@ export class PaymentsService {
     const userId = currentUserId();
     return this.database.transaction(
       async (tx) => {
-        const rows = await this.payments.ofStudent(tx, userId, MY_PAYMENTS_MAX);
+        const rows = (await this.payments.ofStudent(tx, userId, MY_PAYMENTS_MAX)).filter((r) =>
+          shownOnPlatform(r.workspaceId),
+        );
         const told = new Map<string, StudentPayment>();
         for (const workspaceId of new Set(rows.map((r) => r.workspaceId))) {
           const own = rows.filter((r) => r.workspaceId === workspaceId);

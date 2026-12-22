@@ -40,7 +40,7 @@
             "server": "src/main.server.ts",
             "outputMode": "server",
             "security": {
-              "allowedHosts": []
+              "allowedHosts": ["*.localhost"]
             },
             "ssr": {
               "entry": "src/server.ts"
@@ -82,7 +82,8 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "allowedHosts": [".localhost"]
           }
         },
         "test": {

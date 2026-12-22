@@ -1,3 +1,4 @@
+import { shownOnPlatform } from '../../../common/request-context/request-context.js';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AccessTarget,
@@ -70,7 +71,8 @@ export class RedeemService {
             throw new AppError('STUDENT_ACCOUNT_REQUIRED', HttpStatus.FORBIDDEN);
           }
           const found = await this.codes.findByHash(tx, accessCodeHash);
-          if (!found) {
+          // On a teacher's own platform, only that teacher's codes (M2.5b).
+          if (!found || !shownOnPlatform(found.workspaceId)) {
             wrong = true;
             throw new AppError('CODE_NOT_FOUND', HttpStatus.NOT_FOUND, {
               extensions: { triesLeft: REDEEM_TRIES - used },

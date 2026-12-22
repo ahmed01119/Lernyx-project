@@ -1,6 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { AdminPlatform, OwnPlatform } from '@edu/shared';
+import type {
+  AdminPlatform,
+  CourseDetail,
+  LibraryItem,
+  OwnPlatform,
+  PlatformBrand,
+} from '@edu/shared';
 import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -47,6 +53,8 @@ describe('own platforms', () => {
   let otp: Capture<OtpMessage>;
   let owner: TestDatabase;
   let appDb: TestDatabase;
+  let gradeLevelId: string;
+  let subjectId: string;
 
   beforeAll(async () => {
     Object.assign(process.env, {
@@ -71,6 +79,14 @@ describe('own platforms', () => {
     http = request(app.getHttpServer());
     owner = connect(inject('ownerDatabaseUrl'));
     appDb = connect(inject('appDatabaseUrl'));
+    gradeLevelId = (
+      await owner.pool.query<{ id: string }>(
+        `select id from grade_levels where is_active order by sort_order limit 1`,
+      )
+    ).rows[0].id;
+    subjectId = (
+      await owner.pool.query<{ id: string }>(`select id from subjects where code = 'PHYSICS'`)
+    ).rows[0].id;
   });
 
   afterAll(async () => {
@@ -359,5 +375,164 @@ describe('own platforms', () => {
       'platform.suspend',
       'platform.resume',
     ]);
+  });
+
+  /** A published course with one lesson, given to `email`. */
+  async function givenCourse(t: { headers: Record<string, string> }, title: string, email: string) {
+    const api = '/api/v1/workspace';
+    const course = (
+      await http
+        .post(`${api}/courses`)
+        .set(t.headers)
+        .send({ title, gradeLevelId, subjectId })
+        .expect(201)
+    ).body.data as CourseDetail;
+    let detail = (
+      await http
+        .post(`${api}/courses/${course.id}/units`)
+        .set(t.headers)
+        .send({ title: 'Motion' })
+        .expect(201)
+    ).body.data as CourseDetail;
+    detail = (
+      await http
+        .post(`${api}/courses/${course.id}/lessons`)
+        .set(t.headers)
+        .send({ unitId: detail.units[0].id, title: 'One' })
+        .expect(201)
+    ).body.data as CourseDetail;
+    await http
+      .post(`${api}/courses/${course.id}/publish`)
+      .set(t.headers)
+      .send({ version: detail.version })
+      .expect(200);
+    await http
+      .post(`${api}/access`)
+      .set(t.headers)
+      .send({ identifier: email, target: { kind: 'COURSE', id: course.id }, endsOn: null })
+      .expect(201);
+    return course.id;
+  }
+
+  it('opens at its address for that teacher only, and forwards when it moves or stops', async () => {
+    const t = await teacherWorkspace();
+    const other = await teacherWorkspace();
+    const student = await signUp('STUDENT');
+    const own = await givenCourse(t, 'Nour physics', student.email);
+    const theirs = await givenCourse(other, 'Other physics', student.email);
+    const admin = await signedInAdmin();
+    const slug = (
+      await owner.pool.query<{ slug: string }>(`select slug from workspaces where id = $1`, [
+        t.workspaceId,
+      ])
+    ).rows[0].slug;
+    const host = async (name: string) =>
+      (await http.get('/api/v1/public/platform').query({ host: name }).expect(200)).body.data as {
+        kind: string;
+        platform: PlatformBrand;
+      };
+
+    expect(await host('localhost:4200')).toEqual({ kind: 'MAIN' });
+    expect(await host('www.localhost:4200')).toEqual({ kind: 'MAIN' });
+    expect(await host('example.com')).toEqual({ kind: 'MAIN' });
+    expect(await host('nobody-here.localhost:4200')).toEqual({ kind: 'UNKNOWN' });
+    expect(await host('a.b.localhost:4200')).toEqual({ kind: 'UNKNOWN' });
+
+    await upload(t, await logo(512, 512)).expect(200);
+    await send(t, {
+      version: (await mine(t)).version,
+      name: 'Nour',
+      address: 'nour-one',
+      color: 'green',
+    }).expect(200);
+    // Still waiting for the Super Admin.
+    expect(await host('nour-one.localhost:4200')).toEqual({ kind: 'UNKNOWN' });
+    const decide = async (body: object) =>
+      http
+        .post(`/api/v1/admin/platforms/${t.workspaceId}/decide`)
+        .set(admin)
+        .send({ version: (await mine(t)).version, ...body })
+        .expect(200);
+    await decide({ approve: true });
+    const live = await host('NOUR-ONE.localhost:4200');
+    expect(live).toMatchObject({
+      kind: 'PLATFORM',
+      platform: {
+        workspaceId: t.workspaceId,
+        slug,
+        name: 'Nour',
+        address: 'nour-one',
+        host: 'nour-one.localhost:4200',
+        origin: 'http://nour-one.localhost:4200',
+        color: 'green',
+        mainUrl: 'http://localhost:4200',
+      },
+    });
+    expect(live.platform.logoUrl).toMatch(/\.png$/);
+
+    // The colour shows at once, though answers are cached.
+    await send(t, {
+      version: (await mine(t)).version,
+      name: 'Nour',
+      address: 'nour-one',
+      color: 'blue',
+    }).expect(200);
+    expect((await host('nour-one.localhost:4200')).platform.color).toBe('blue');
+
+    // Through the platform the student sees that teacher's courses only; on Lernyx, all of them.
+    const library = async (headers: Record<string, string>) =>
+      (
+        (await http.get('/api/v1/learn/library').set(headers).expect(200)).body
+          .data as LibraryItem[]
+      ).map((i) => i.id);
+    expect((await library(as(student.token))).sort()).toEqual([own, theirs].sort());
+    expect(await library({ ...as(student.token), Host: 'nour-one.localhost:4200' })).toEqual([own]);
+
+    // A code asked for on the platform names it.
+    await http
+      .post('/api/v1/auth/password/forgot')
+      .set('Host', 'nour-one.localhost:4200')
+      .send({ identifier: student.email })
+      .expect(200);
+    expect(otp.sent.at(-1)).toMatchObject({ destination: student.email, brand: 'Nour' });
+    // The sign-up code, asked for on Lernyx, did not.
+    expect(otp.sent.find((m) => m.destination === student.email)?.brand).toBeUndefined();
+
+    // A new address: the old one sends visitors on, with the same path.
+    await send(t, {
+      version: (await mine(t)).version,
+      name: 'Nour',
+      address: 'nour-two',
+      color: 'blue',
+    }).expect(200);
+    await decide({ approve: true });
+    expect(await host('nour-one.localhost:4200')).toEqual({
+      kind: 'MOVED',
+      to: 'http://nour-two.localhost:4200',
+      keepPath: true,
+    });
+    expect((await host('nour-two.localhost:4200')).kind).toBe('PLATFORM');
+
+    // Stopped: to the teacher's page on Lernyx.
+    const page = { kind: 'MOVED', to: `http://localhost:4200/t/${slug}`, keepPath: false };
+    const suspend = async (body: object) =>
+      http
+        .post(`/api/v1/admin/platforms/${t.workspaceId}/suspend`)
+        .set(admin)
+        .send({ version: (await mine(t)).version, ...body })
+        .expect(200);
+    await suspend({ suspend: true, reason: 'Checking the name' });
+    expect(await host('nour-two.localhost:4200')).toEqual(page);
+    await suspend({ suspend: false });
+    expect((await host('nour-two.localhost:4200')).kind).toBe('PLATFORM');
+
+    // The subscription ran out long ago: the same, once the cached answer expires.
+    await owner.pool.query(
+      `update workspace_subscriptions set starts_at = now() - interval '2 years',
+         ends_at = now() - interval '1 year' where workspace_id = $1`,
+      [t.workspaceId],
+    );
+    await app.get(RedisService).client.del('plat:host:nour-two');
+    expect(await host('nour-two.localhost:4200')).toEqual(page);
   });
 });

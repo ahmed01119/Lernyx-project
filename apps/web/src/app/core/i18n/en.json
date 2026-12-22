@@ -73,7 +73,8 @@
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "login": "Sign in",
-      "step": "Takes less than a minute"
+      "step": "Takes less than a minute",
+      "platformSubtitle": "A student account on {{name}}. It also signs you in on Lernyx."
     },
     "verify": {
       "title": "Enter the verification code",
@@ -112,6 +113,13 @@
       "line1": "Protected video for every lesson",
       "line2": "Quizzes graded automatically",
       "line3": "Every student’s progress in view"
+    },
+    "platformPanel": {
+      "titleStart": "Your lessons, books and progress in",
+      "titleMark": "one place",
+      "line1": "Watch your lessons on any device",
+      "line2": "Read your books right here",
+      "line3": "See what you finished in each course"
     }
   },
   "home": {
@@ -1105,6 +1113,15 @@
       "singleStream": {
         "title": "One video per account",
         "body": "Teachers can allow only one video at a time for each student, so accounts are shared less between friends."
+      },
+      "ownPlatform": {
+        "title": "A platform with your name, at your address",
+        "body": "A teacher gets a full platform with their own name, logo and colour at an address of their own; students there see that teacher's courses and books only.",
+        "points": {
+          "1": "Your logo and colour on every page and in the browser tab.",
+          "2": "Your students sign up and sign in at your address, and no other teacher's courses show to them.",
+          "3": "The Lernyx team reviews the name and address before they go live."
+        }
       }
     },
     "steps": {
@@ -1863,5 +1880,9 @@
       "title": "Your own platform, under your name",
       "body": "Your own address, logo and colour; your students see only your courses."
     }
+  },
+  "platformSite": {
+    "poweredBy": "Powered by",
+    "console": "Console on Lernyx"
   }
 }

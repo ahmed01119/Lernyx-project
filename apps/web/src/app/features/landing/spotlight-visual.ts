@@ -322,6 +322,39 @@ import type { SpotlightLook } from './feature-catalogue';
         animation: none !important;
       }
     }
+    /* Three teachers' platforms take turns in one window. */
+    @keyframes sv-skin {
+      0% {
+        opacity: 0;
+      }
+      4%,
+      30% {
+        opacity: 1;
+      }
+      36%,
+      100% {
+        opacity: 0;
+      }
+    }
+    .sv-skin {
+      animation: sv-skin 9s var(--ease-lx) infinite backwards;
+      animation-delay: calc(var(--n) * 3s);
+    }
+    .sv-window {
+      transition: transform 600ms var(--ease-lx);
+    }
+    :host-context(.group:hover) .sv-window {
+      transform: translateY(-6px);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sv-skin {
+        animation: none !important;
+        opacity: 0;
+      }
+      .sv-skin-0 {
+        opacity: 1;
+      }
+    }
     .sv-book {
       transition: transform 600ms var(--ease-lx);
     }
@@ -640,6 +673,72 @@ import type { SpotlightLook } from './feature-catalogue';
           ></span>
         </div>
       }
+      @case ('skins') {
+        <!-- One window, three teachers: each comes with their own logo, colour and address. -->
+        <div
+          class="sv-window relative mx-auto w-full max-w-[440px] overflow-hidden rounded-[16px] bg-white shadow-[0_26px_50px_rgba(11,43,40,0.18)]"
+          dir="ltr"
+        >
+          <div class="flex items-center gap-3 border-b border-black/8 px-4 py-3">
+            <span class="flex gap-1.5">
+              @for (d of [0, 1, 2]; track d) {
+                <span class="size-2.5 rounded-full bg-black/12"></span>
+              }
+            </span>
+            <span class="relative flex h-7 flex-1 items-center gap-2 rounded-full bg-black/5 px-3">
+              <span class="relative block h-2 w-16">
+                @for (c of skins; track c; let n = $index) {
+                  <span
+                    class="sv-skin absolute inset-0 rounded-full"
+                    [class]="'sv-skin-' + n"
+                    [style.--n]="n"
+                    [style.background]="c"
+                  ></span>
+                }
+              </span>
+              <span class="block h-2 w-20 rounded-full bg-black/15"></span>
+            </span>
+          </div>
+          <div class="relative h-[250px]">
+            @for (c of skins; track c; let n = $index) {
+              <div
+                class="sv-skin absolute inset-0 flex flex-col gap-4 p-5"
+                [class]="'sv-skin-' + n"
+                [style.--n]="n"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2.5">
+                    <span
+                      class="flex size-9 items-center justify-center rounded-[10px]"
+                      [style.background]="c"
+                    >
+                      <span class="block size-3.5 rounded-full bg-white/85"></span>
+                    </span>
+                    <span class="block h-2.5 w-24 rounded-full bg-black/70"></span>
+                  </span>
+                  <span class="block h-7 w-16 rounded-full" [style.background]="c"></span>
+                </div>
+                <div class="grid flex-1 grid-cols-2 gap-3">
+                  @for (k of [0, 1]; track k) {
+                    <span class="flex flex-col gap-2 rounded-[12px] bg-black/4 p-3">
+                      <span
+                        class="block flex-1 rounded-[8px] opacity-20"
+                        [style.background]="c"
+                      ></span>
+                      <span class="block h-2 w-3/4 rounded-full bg-black/55"></span>
+                      <span class="flex items-center justify-between">
+                        <span class="block h-1.5 w-1/3 rounded-full bg-black/20"></span>
+                        <span class="block h-1.5 w-1/4 rounded-full" [style.background]="c"></span>
+                      </span>
+                    </span>
+                  }
+                </div>
+                <span class="mx-auto block h-1.5 w-24 rounded-full bg-black/10"></span>
+              </div>
+            }
+          </div>
+        </div>
+      }
       @case ('shelf') {
         <!-- Three covers that fan out on hover, and a first page open beside them. -->
         <div class="relative mx-auto flex h-[260px] w-full max-w-[420px] items-end justify-center">
@@ -673,6 +772,8 @@ export class SpotlightVisual {
   readonly look = input.required<SpotlightLook>();
   protected readonly starShape =
     'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z';
+  /** Three of the colours a teacher can pick for their platform (PLATFORM_COLORS). */
+  protected readonly skins = ['#0f766e', '#7c3aed', '#c2410c'];
   /** Widths of the lines on a page, in percent. */
   protected readonly lines = [92, 78, 88, 64, 84, 70, 90, 76, 86, 52];
   /** A pattern that reads as a QR square; it leads nowhere. */

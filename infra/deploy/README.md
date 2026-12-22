@@ -45,5 +45,24 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `APP_ENV=staging`                          | Allows console OTP delivery; `production` refuses it.                                                                       |
 | `SENTRY_DSN_API`, `SENTRY_DSN_WEB`         | Error reports; empty means off.                                                                                             |
 
+## Teachers' own platforms (M2.5b)
+
+Each teacher's platform is a subdomain, `<address>.<domain>`, of the domain in `PUBLIC_URL`. Before
+the first platform goes live on a real domain:
+
+1. DNS: a wildcard record `*.<domain>` pointing at the server, next to the domain itself (in
+   Cloudflare, proxied like the main record).
+2. HTTPS: one wildcard certificate for `*.<domain>`. Caddy can only obtain it through the DNS
+   challenge, which needs a Caddy build with the Cloudflare DNS module and a Cloudflare API token
+   limited to that zone (a secret, set on the server only). With Cloudflare's proxy in front, its
+   edge certificate covers `*.<domain>` for visitors.
+3. `SITE_ADDRESS` lists both names, e.g. `lernyx.com, *.lernyx.com`, and `SITE_HOSTS` too
+   (`lernyx.com,*.lernyx.com`), so the web server's host check accepts the subdomains.
+4. Caddy and Cloudflare must pass the original `Host` header to the API and the web server (both
+   do by default): it is how they know which teacher's platform was opened.
+
+Locally nothing is needed: browsers send `*.localhost` to this machine, so a platform opens at
+`http://<address>.localhost:4200` with the dev server.
+
 Health: `GET /api/v1/health` (liveness), `GET /api/v1/health/ready` (database and Redis),
 `GET /healthz` (web server).

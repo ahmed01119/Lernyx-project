@@ -17,6 +17,11 @@ export interface RequestContext {
   permissions?: readonly string[];
   /** Set by AdminGuard once the user is a Super Admin with a verified TOTP for this session. */
   platformAdmin?: boolean;
+  /**
+   * The teacher's own platform the request came through (M2.5b), found from its host name by the
+   * public page module. Student lists then show that teacher's content only.
+   */
+  platform?: { workspaceId: string; name: string };
   ip?: string;
   userAgent?: string;
 }
@@ -32,6 +37,12 @@ export const requestContext = {
     return storage.getStore();
   },
 };
+
+/** True when a student list should show this workspace: always, except on another teacher's platform. */
+export function shownOnPlatform(workspaceId: string): boolean {
+  const platform = storage.getStore()?.platform;
+  return !platform || platform.workspaceId === workspaceId;
+}
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 

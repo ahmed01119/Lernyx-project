@@ -15,7 +15,7 @@ export const PLATFORM_REJECT_REASON_MAX = 300;
 export const OLD_ADDRESS_DAYS = 90;
 
 /** Names used by the platform's own hosts, on top of the words a page address cannot be. */
-const RESERVED_ADDRESSES: ReadonlySet<string> = new Set([
+export const RESERVED_PLATFORM_ADDRESSES: ReadonlySet<string> = new Set([
   ...RESERVED_SLUGS,
   'cdn',
   'img',
@@ -54,7 +54,7 @@ export const platformAddressSchema = z
   .min(3, 'TOO_SHORT')
   .max(30, 'TOO_LONG')
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'INVALID_SLUG')
-  .refine((address) => !RESERVED_ADDRESSES.has(address), 'SLUG_RESERVED');
+  .refine((address) => !RESERVED_PLATFORM_ADDRESSES.has(address), 'SLUG_RESERVED');
 
 /**
  * Colours a platform may use, each tested for contrast in both themes (D84 decision 6). `text` is
@@ -163,3 +163,35 @@ export interface AdminPlatform {
   version: number;
   updatedAt: string;
 }
+
+export const platformHostQuerySchema = z.object({
+  host: z.string().trim().toLowerCase().min(1).max(253),
+});
+
+/** A live platform as its visitors see it (M2.5b). */
+export interface PlatformBrand {
+  workspaceId: string;
+  /** The teacher's page address: the platform's home is that page. */
+  slug: string;
+  name: string;
+  address: string;
+  host: string;
+  /** `<protocol>//<host>` of the platform. */
+  origin: string;
+  color: PlatformColor;
+  logoUrl: string | null;
+  /** Lernyx itself (`APP_URL`), for "Powered by Lernyx" and the teacher's console. */
+  mainUrl: string;
+}
+
+/**
+ * What a host name opened in the browser is (M2.5b). MAIN: Lernyx itself, or any host that is not
+ * `<address>.<domain>`. PLATFORM: a live teacher's platform. MOVED: go to `to`; with `keepPath`
+ * the same path follows (an old address, D86 decision 2), else `to` is the teacher's page on
+ * Lernyx (platform stopped, or no longer in the plan). UNKNOWN: no platform at that address.
+ */
+export type PlatformHost =
+  | { kind: 'MAIN' }
+  | { kind: 'PLATFORM'; platform: PlatformBrand }
+  | { kind: 'MOVED'; to: string; keepPath: boolean }
+  | { kind: 'UNKNOWN' };

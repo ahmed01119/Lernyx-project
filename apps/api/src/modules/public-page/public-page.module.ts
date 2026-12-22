@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
@@ -20,6 +20,8 @@ import { PublicReadRepository } from './infrastructure/public-read.repository.js
 import { PublicPageController } from './interface/public-page.controller.js';
 import { PublicPhotosController } from './interface/public-photos.controller.js';
 import { PublicReadController } from './interface/public-read.controller.js';
+import { PlatformHostsService } from './application/platform-hosts.service.js';
+import { PlatformHostController, PlatformHostMiddleware } from './interface/platform-host.js';
 
 // Public page module (M1.4): the teacher's page settings and the public /t/:slug data, and the
 // teacher's own platform under their name (M2.5).
@@ -31,6 +33,7 @@ import { PublicReadController } from './interface/public-read.controller.js';
     PublicReadController,
     OwnPlatformController,
     AdminPlatformsController,
+    PlatformHostController,
   ],
   providers: [
     PublicPageService,
@@ -41,6 +44,7 @@ import { PublicReadController } from './interface/public-read.controller.js';
     OwnPlatformService,
     AdminPlatformsService,
     OwnPlatformRepository,
+    PlatformHostsService,
     ForgetPublicPage,
     LocalPhotoStorage,
     // Local disk until a public bucket behind the CDN is set up.
@@ -50,4 +54,8 @@ import { PublicReadController } from './interface/public-read.controller.js';
   // Books keep their covers with the public pictures (M1.6).
   exports: [PublicPageCache, ForgetPublicPage, PHOTO_STORAGE, PublicReadService],
 })
-export class PublicPageModule {}
+export class PublicPageModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(PlatformHostMiddleware).forRoutes('*path');
+  }
+}

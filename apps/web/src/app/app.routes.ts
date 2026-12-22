@@ -3,10 +3,15 @@ import { type Routes } from '@angular/router';
 import {
   adminGuard,
   adminVerifyGuard,
+  offPlatform,
+  onPlatform,
   permissionGuard,
+  platformSlug,
+  platformTeacher,
   publicHomeGuard,
   signedInGuard,
   signedOutGuard,
+  unknownPlatform,
   workspaceGuard,
 } from './core/auth/guards';
 import { NotFoundPage } from './features/misc/not-found.page';
@@ -17,6 +22,16 @@ const accountRoute = {
 };
 
 export const routes: Routes = [
+  // A teacher's own platform (M2.5b): an address nobody holds shows "not found" everywhere.
+  { path: '**', canMatch: [unknownPlatform], component: NotFoundPage },
+  // On a platform the home page is the teacher's page, for everyone.
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [onPlatform],
+    resolve: { slug: platformSlug },
+    loadComponent: () => import('./features/public/teacher.page').then((m) => m.TeacherPage),
+  },
   {
     path: '',
     pathMatch: 'full',
@@ -56,32 +71,36 @@ export const routes: Routes = [
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',
+    canActivate: [platformTeacher],
     loadComponent: () => import('./features/public/teacher.page').then((m) => m.TeacherPage),
   },
   {
     path: 't/:slug/c/:courseId',
+    canActivate: [platformTeacher],
     loadComponent: () => import('./features/public/course.page').then((m) => m.PublicCoursePage),
   },
   // A book's public page (M1.6b); its free sample opens without signing in.
   {
     path: 't/:slug/b/:bookId',
+    canActivate: [platformTeacher],
     loadComponent: () => import('./features/public/book.page').then((m) => m.PublicBookPage),
   },
   // Reading a held book, and its free sample for anyone (M2.4b).
   {
     path: 't/:slug/b/:bookId/read',
-    canActivate: [signedInGuard],
+    canActivate: [platformTeacher, signedInGuard],
     loadComponent: () => import('./features/reader/reader.page').then((m) => m.ReaderPage),
   },
   {
     path: 't/:slug/b/:bookId/sample',
+    canActivate: [platformTeacher],
     data: { mode: 'sample' },
     loadComponent: () => import('./features/reader/reader.page').then((m) => m.ReaderPage),
   },
   // Watching a lesson (M1.5a): signed in, even for free lessons.
   {
     path: 't/:slug/c/:courseId/l/:lessonId',
-    canActivate: [signedInGuard],
+    canActivate: [platformTeacher, signedInGuard],
     loadComponent: () => import('./features/learn/lesson.page').then((m) => m.LessonPage),
   },
   // The address on printed cards (M2.2b); `?code=` goes along.
@@ -108,6 +127,7 @@ export const routes: Routes = [
       // Paying by transfer (M2.3); `kind` is `c` or `b`, as in public addresses.
       {
         path: 'pay/:slug/:kind/:targetId',
+        canActivate: [platformTeacher],
         loadComponent: () =>
           import('./features/payments/checkout.page').then((m) => m.CheckoutPage),
       },
@@ -122,6 +142,7 @@ export const routes: Routes = [
   // A teacher whose workspace is not active yet.
   {
     path: 'teacher',
+    canMatch: [offPlatform],
     canActivate: [signedInGuard],
     loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
     children: [
@@ -139,6 +160,7 @@ export const routes: Routes = [
   // Workspace console (teacher, center, assistants).
   {
     path: 'w/:slug',
+    canMatch: [offPlatform],
     canActivate: [signedInGuard, workspaceGuard],
     loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
     children: [
@@ -275,6 +297,7 @@ export const routes: Routes = [
   // Super Admin (section 10.7). The code page comes first: `admin` would otherwise claim it.
   {
     path: 'admin/verify',
+    canMatch: [offPlatform],
     canActivate: [signedInGuard, adminVerifyGuard],
     loadComponent: () => import('./layout/auth-layout').then((m) => m.AuthLayout),
     children: [
@@ -287,6 +310,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin',
+    canMatch: [offPlatform],
     canActivate: [signedInGuard, adminGuard],
     loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
     children: [

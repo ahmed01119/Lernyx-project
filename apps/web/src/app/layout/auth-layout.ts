@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   PLATFORM_ID,
@@ -11,6 +12,8 @@ import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../core/i18n/language.service';
 import { Icon } from '../shared/ui/icon';
+import { PlatformContext } from '../core/platform/platform-context';
+import { PoweredBy } from './powered-by';
 import { ProductSketch } from './product-sketch';
 import { Logo, TopTools } from './top-tools';
 
@@ -25,7 +28,7 @@ const LINES = 3;
 @Component({
   selector: 'app-auth-layout',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, Logo, TopTools, TranslocoPipe, Icon, ProductSketch],
+  imports: [RouterOutlet, Logo, TopTools, TranslocoPipe, Icon, ProductSketch, PoweredBy],
   template: `
     <div class="flex min-h-dvh flex-col bg-card">
       <!-- The top bar keeps the Arabic arrangement in both languages (D73): logo on the right,
@@ -46,6 +49,9 @@ const LINES = 3;
           <div class="lx-auth-card lx-rise mx-auto w-full max-w-[400px]">
             <router-outlet />
           </div>
+          @if (platform.brand()) {
+            <p class="m-0 mt-8 text-center"><app-powered-by /></p>
+          }
         </main>
 
         <div class="hidden p-3 pt-2 lg:block">
@@ -65,18 +71,22 @@ const LINES = 3;
                 style="--i: 1"
               >
                 <span class="size-1.5 rounded-full bg-accent"></span>
-                {{ 'auth.panel.badge' | transloco }}
+                @if (platform.brand(); as b) {
+                  <bdi>{{ b.name }}</bdi>
+                } @else {
+                  {{ 'auth.panel.badge' | transloco }}
+                }
               </span>
               <h2
                 class="lx-rise m-0 max-w-[460px] text-[clamp(28px,3.2vw,40px)] leading-[1.25] font-semibold"
                 style="--i: 2"
               >
-                {{ 'auth.panel.titleStart' | transloco }}
+                {{ panel() + '.titleStart' | transloco }}
                 <span class="relative inline-block whitespace-nowrap">
                   <span
                     class="absolute inset-x-[-4px] bottom-[6px] h-[0.42em] origin-left rounded-[4px] bg-accent opacity-90 animate-[lx-mark_700ms_var(--ease-lx)_600ms_both] rtl:origin-right"
                   ></span>
-                  <span class="relative">{{ 'auth.panel.titleMark' | transloco }}</span>
+                  <span class="relative">{{ panel() + '.titleMark' | transloco }}</span>
                 </span>
               </h2>
               <!-- What the platform does, one line at a time. -->
@@ -90,7 +100,7 @@ const LINES = 3;
                     [class]="n !== line() ? 'opacity-0' : moving ? swap : ''"
                   >
                     <app-icon name="check" [size]="16" [stroke]="2.2" class="text-accent" />
-                    {{ 'auth.panel.line' + n | transloco }}
+                    {{ panel() + '.line' + n | transloco }}
                   </span>
                 }
               </div>
@@ -105,6 +115,11 @@ const LINES = 3;
 })
 export class AuthLayout {
   protected readonly language = inject(LanguageService);
+  protected readonly platform = inject(PlatformContext);
+  /** On a teacher's platform the panel speaks to its students (M2.5b). */
+  protected readonly panel = computed(() =>
+    this.platform.brand() ? 'auth.platformPanel' : 'auth.panel',
+  );
   protected readonly lines = Array.from({ length: LINES }, (_, i) => i + 1);
   protected readonly line = signal(1);
   protected readonly moving: boolean;

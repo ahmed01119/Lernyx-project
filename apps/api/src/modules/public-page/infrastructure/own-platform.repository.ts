@@ -18,6 +18,17 @@ export class OwnPlatformRepository {
     return row;
   }
 
+  /** The workspace behind a platform, while it is active. */
+  async activeWorkspace(tx: Tx, id: string) {
+    const [row] = await tx
+      .select({ id: workspaces.id, slug: workspaces.slug })
+      .from(workspaces)
+      .where(
+        and(eq(workspaces.id, id), eq(workspaces.status, 'ACTIVE'), isNull(workspaces.deletedAt)),
+      );
+    return row;
+  }
+
   async platform(tx: Tx, workspaceId: string, lock = false): Promise<OwnPlatformRow | undefined> {
     const query = tx.select().from(ownPlatforms).where(eq(ownPlatforms.workspaceId, workspaceId));
     const [row] = lock ? await query.for('update') : await query;

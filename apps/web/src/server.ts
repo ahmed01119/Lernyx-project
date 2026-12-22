@@ -48,7 +48,35 @@ app.use(
   }),
 );
 
-// Everything else: the prerendered page or the browser app shell.
+// A teacher's own platform (M2.5b): an old address, or a platform that stopped, sends the visitor
+// on before any page is drawn. The API answers from its cache; if it cannot be reached, the page
+// is drawn as usual and the browser asks again.
+const apiOrigin = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:3000').replace(/\/$/, '');
+app.use((req, res, next) => {
+  const host = req.headers.host;
+  if (req.method !== 'GET' || !host) {
+    next();
+    return;
+  }
+  const headers: Record<string, string> = {};
+  if (req.ip) headers['x-forwarded-for'] = req.ip;
+  fetch(`${apiOrigin}/api/v1/public/platform?host=${encodeURIComponent(host)}`, {
+    headers,
+    signal: AbortSignal.timeout(3000),
+  })
+    .then((answer) => (answer.ok ? answer.json() : null))
+    .then((body: { data?: { kind: string; to?: string; keepPath?: boolean } } | null) => {
+      const data = body?.data;
+      if (data?.kind === 'MOVED' && data.to) {
+        res.redirect(302, data.keepPath ? data.to + req.originalUrl : data.to);
+        return;
+      }
+      next();
+    })
+    .catch(() => next());
+});
+
+// Everything else: the page rendered here, or the browser app shell.
 app.use((req, res, next) => {
   angularApp
     .handle(req)

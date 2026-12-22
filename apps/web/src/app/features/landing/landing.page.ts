@@ -95,6 +95,14 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-white/80',
     chip: 'bg-white/12',
   },
+  // A pale sea green, the same in both themes: three teachers' colours change on it.
+  skins: {
+    section: 'bg-[#e6f2ef] text-[#0b2b28]',
+    card: '',
+    icon: 'bg-[#0f766e] text-white',
+    muted: 'text-[#35504c]',
+    chip: 'bg-[#0f766e]/10',
+  },
   // The green of an accepted transfer, the same in both themes.
   slip: {
     section: 'bg-[#0d4f33] text-white',

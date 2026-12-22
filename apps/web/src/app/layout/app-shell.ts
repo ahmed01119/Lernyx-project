@@ -21,6 +21,8 @@ import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { Icon, type IconName } from '../shared/ui/icon';
+import { PlatformContext } from '../core/platform/platform-context';
+import { PoweredBy } from './powered-by';
 import { Logo, TopTools } from './top-tools';
 
 interface NavItem {
@@ -89,7 +91,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
 @Component({
   selector: 'app-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, TranslocoPipe, LxCountPipe, Icon, Logo, TopTools],
+  imports: [RouterOutlet, RouterLink, TranslocoPipe, LxCountPipe, Icon, Logo, TopTools, PoweredBy],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
       <!-- The top bar keeps the Arabic arrangement in both languages (D73); only its labels change.
@@ -154,6 +156,16 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
 
         <div class="flex min-w-[150px] items-center justify-end gap-2">
           <app-top-tools class="md:hidden" />
+          @if (consoleUrl(); as url) {
+            <!-- Consoles stay on Lernyx; a teacher who signed in here finds the way (M2.5b). -->
+            <a
+              [href]="url"
+              class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-tag font-medium text-muted no-underline ring-1 ring-line hover:text-fg sm:flex"
+            >
+              {{ 'platformSite.console' | transloco }}
+              <app-icon name="arrow-back" [size]="14" class="ltr:-scale-x-100" />
+            </a>
+          }
           @if (user(); as u) {
             <span class="hidden flex-col items-end leading-tight sm:flex">
               <bdi class="max-w-[150px] truncate text-caption font-medium" [title]="u.fullName">{{
@@ -214,6 +226,9 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
           <router-outlet />
         </main>
       </div>
+      @if (platform.brand()) {
+        <footer class="pt-4 text-center"><app-powered-by /></footer>
+      }
     </div>
   `,
 })
@@ -228,6 +243,13 @@ export class AppShell {
   private readonly platforms = inject(OwnPlatformApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
+  protected readonly platform = inject(PlatformContext);
+  /** On a teacher's platform, Lernyx itself for anyone who also teaches or assists. */
+  protected readonly consoleUrl = computed(() => {
+    const brand = this.platform.brand();
+    const roles = this.auth.user()?.roles ?? [];
+    return brand && roles.some((r) => r !== 'STUDENT') ? brand.mainUrl : null;
+  });
 
   /** Items for this area: workspace items need the console and their permission. */
   /** More sections than fit as words across a phone. */
@@ -242,7 +264,10 @@ export class AppShell {
         (!item.base || item.base === this.base()) &&
         (!item.permission || (inWorkspace && this.workspace.can(item.permission))),
     );
-    return this.admin.isAdmin() ? [...items.slice(0, -1), ADMIN_LINK, items.at(-1)!] : items;
+    // The admin area is on Lernyx only.
+    return this.admin.isAdmin() && !this.platform.brand()
+      ? [...items.slice(0, -1), ADMIN_LINK, items.at(-1)!]
+      : items;
   });
   protected readonly inAdmin = computed(() => this.base() === '/admin');
 

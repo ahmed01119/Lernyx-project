@@ -80,7 +80,14 @@ type Form = { id: string; kind: 'reject' | 'suspend' };
                       <dt class="text-tag text-muted">{{ 'admin.platforms.live' | transloco }}</dt>
                       <dd class="m-0">
                         <bdi class="font-semibold">{{ live.name }}</bdi><br />
-                        <bdi dir="ltr">{{ live.host }}</bdi>
+                        <a
+                          [href]="siteUrl(live.host)"
+                          target="_blank"
+                          rel="noopener"
+                          dir="ltr"
+                          class="text-inherit underline underline-offset-2"
+                          >{{ live.host }}</a
+                        >
                       </dd>
                     </div>
                   }
@@ -317,5 +324,10 @@ export class AdminPlatformsPage {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  /** A platform's address, opened in a new tab. */
+  protected siteUrl(host: string): string {
+    return `${location.protocol}//${host}`;
   }
 }

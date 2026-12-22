@@ -2,9 +2,11 @@ import { RenderMode, type ServerRoute } from '@angular/ssr';
 
 // Rendering per route (D48): public pages are rendered on the server; everything behind login
 // renders in the browser. Public routes (landing, teacher pages, course pages) are added above the
-// catch-all as they are built. The landing page is prerendered at build time.
+// catch-all as they are built.
 export const serverRoutes: ServerRoute[] = [
-  { path: '', renderMode: RenderMode.Prerender },
+  // The home page is rendered per request: on a teacher's own platform (M2.5b) it is that
+  // teacher's page, chosen by the host name, so one file made at build time cannot serve it.
+  { path: '', renderMode: RenderMode.Server },
   // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
   // Watching a lesson (M1.5a) needs the session, so it renders in the browser.
   { path: 't/:slug/c/:courseId/l/:lessonId', renderMode: RenderMode.Client },

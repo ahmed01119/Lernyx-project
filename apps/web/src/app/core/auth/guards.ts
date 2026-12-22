@@ -1,7 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import type { Permission } from '@edu/shared';
-import { type CanActivateFn, RedirectCommand, Router, type UrlTree } from '@angular/router';
+import {
+  type CanActivateFn,
+  type CanMatchFn,
+  RedirectCommand,
+  type ResolveFn,
+  Router,
+  type UrlTree,
+} from '@angular/router';
 import { AdminAccess } from '../admin/admin-access';
+import { PlatformContext } from '../platform/platform-context';
 import { WorkspaceContext } from '../workspace/workspace-context';
 import { AuthService } from './auth.service';
 
@@ -27,8 +35,11 @@ export class Landing {
   private readonly auth = inject(AuthService);
   private readonly workspaces = inject(WorkspaceContext);
   private readonly admin = inject(AdminAccess);
+  private readonly platform = inject(PlatformContext);
 
   async url(): Promise<UrlTree> {
+    // A teacher's own platform has the student area only; consoles stay on Lernyx (M2.5b).
+    if (this.platform.brand()) return this.router.createUrlTree(['/learn']);
     const mine = await this.workspaces.mine().catch(() => []);
     const active = mine.find((w) => w.status === 'ACTIVE');
     if (active) return this.router.createUrlTree(['/w', active.slug]);
@@ -95,6 +106,25 @@ export const adminVerifyGuard: CanActivateFn = async () => {
   const session = await inject(AdminAccess).load(true);
   if (!session.isAdmin) return notFound(router);
   return session.mfaVerified ? router.createUrlTree(['/admin']) : true;
+};
+
+/** Routes only a teacher's own platform has (M2.5b): its home is the teacher's page. */
+export const onPlatform: CanMatchFn = () => !!inject(PlatformContext).brand();
+
+/** Routes only Lernyx itself has: the landing page, consoles, the admin area. */
+export const offPlatform: CanMatchFn = () => !inject(PlatformContext).brand();
+
+/** `<address>.<domain>` with no platform behind it. */
+export const unknownPlatform: CanMatchFn = () => inject(PlatformContext).unknown();
+
+/** The platform's teacher, for its home page. */
+export const platformSlug: ResolveFn<string> = () => inject(PlatformContext).brand()?.slug ?? '';
+
+/** Teacher pages and payments on a platform: that teacher's only; others are "not found". */
+export const platformTeacher: CanActivateFn = (route) => {
+  const brand = inject(PlatformContext).brand();
+  if (!brand || route.paramMap.get('slug')?.toLowerCase() === brand.slug) return true;
+  return notFound(inject(Router));
 };
 
 /** Shows the not-found page while keeping the address the user typed. */

@@ -26,6 +26,16 @@ export class WorkspaceContext {
     ).data;
   }
 
+  /** Whether invitations to a team wait for the signed-in user (M4.1). */
+  async hasInvitations(): Promise<boolean> {
+    try {
+      const res = await firstValueFrom(this.http.get<{ data: unknown[] }>(`${API}/me/invitations`));
+      return res.data.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   /** Opens the workspace with this slug, or returns false if the user cannot use it. */
   async open(slug: string): Promise<boolean> {
     const target = (await this.mine()).find((w) => w.slug === slug && w.status === 'ACTIVE');

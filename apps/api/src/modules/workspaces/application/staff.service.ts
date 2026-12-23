@@ -7,6 +7,7 @@ import type {
   PresetRoleKey,
   roleRequestSchema,
   RoleSummary,
+  StaffSeats,
   WorkspaceSummary,
 } from '@edu/shared';
 import type { z } from 'zod';
@@ -70,6 +71,19 @@ export class StaffService {
     return this.database.transaction(async (tx) => {
       const members = await this.repo.listActiveMembers(tx);
       return this.memberSummaries(tx, members);
+    });
+  }
+
+  /** Assistant places: members and open invitations against the plan in force. */
+  async seats(): Promise<StaffSeats> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      const plan = await this.subscriptions.planInForce(tx, actor.workspaceId);
+      return {
+        used: await this.repo.countStaff(tx, actor.workspaceId),
+        pending: await this.repo.countOpenInvitations(tx),
+        limit: plan.limits.maxAssistants,
+      };
     });
   }
 

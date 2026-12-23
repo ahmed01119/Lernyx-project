@@ -44,7 +44,8 @@
     "adminReviews": "Reports",
     "adminPlatforms": "Platforms",
     "grading": "Marking",
-    "results": "My results"
+    "results": "My results",
+    "team": "Team"
   },
   "auth": {
     "login": {
@@ -775,7 +776,12 @@
         "platform_approve": "Approved an own platform",
         "platform_reject": "Turned down an own platform request",
         "platform_suspend": "Stopped an own platform",
-        "platform_resume": "Started an own platform again"
+        "platform_resume": "Started an own platform again",
+        "assessment_answer_grade": "Graded a written answer",
+        "assessment_assignment_settings": "Changed an assignment’s settings",
+        "assessment_exam_settings": "Changed an exam’s settings",
+        "assessment_hand_in_mark": "Marked an assignment",
+        "assessment_question_delete": "Deleted a question"
       }
     },
     "reviews": {
@@ -978,7 +984,15 @@
     "HAND_IN_FILE_TOO_LARGE": "One of the files is larger than 10 MB.",
     "EXAM_ANSWERS_SEEN": "You asked to see the right answers, so you can't sit this exam again.",
     "ATTEMPT_IN_PROGRESS": "Finish the attempt in progress first.",
-    "ASSIGNMENT_TYPE_LOCKED": "Students have handed this assignment in, so its type can't change."
+    "ASSIGNMENT_TYPE_LOCKED": "Students have handed this assignment in, so its type can't change.",
+    "ALREADY_MEMBER": "This account is already in the team.",
+    "CANNOT_GRANT_UNHELD_PERMISSION": "You can’t give a permission you don’t hold.",
+    "OWNER_IMMUTABLE": "The owner’s access can’t be changed.",
+    "MEMBER_NOT_FOUND": "This member is no longer in the team.",
+    "ROLE_NOT_FOUND": "This role no longer exists.",
+    "INVITATION_NOT_FOUND": "This invitation is no longer open.",
+    "INVITATION_EXPIRED": "This invitation has expired. Ask the teacher to send it again.",
+    "INVITATION_EMAIL_MISMATCH": "Confirm your email on the account page first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1189,6 +1203,10 @@
       "answersOnRequest": {
         "title": "Right answers when the student asks",
         "body": "Students see their mark on submitting and choose when to see the right answers. Once they do, they can't sit the exam again."
+      },
+      "team": {
+        "title": "A team with set permissions",
+        "body": "Invite your assistants by email, give each only what they need, and see what each of them did."
       }
     },
     "steps": {
@@ -2451,6 +2469,240 @@
       "confirm": "Send your answers now?",
       "confirmChange": "You can still change them until the due time.",
       "confirmFinal": "You can't change them after sending."
+    }
+  },
+  "team": {
+    "title": "Team",
+    "subtitle": "The assistants who work with you, and what each of them can do.",
+    "tabs": {
+      "members": "Members",
+      "invitations": "Invitations",
+      "roles": "Roles",
+      "activity": "Activity"
+    },
+    "permCount": {
+      "one": "1 permission",
+      "other": "{{n}} permissions"
+    },
+    "seats": {
+      "line": "Assistants in your plan: {{used}} of {{limit}}",
+      "pending": {
+        "one": "and 1 open invitation holding a place",
+        "other": "and {{n}} open invitations holding places"
+      },
+      "full": "Your plan has no room for another assistant now."
+    },
+    "invite": {
+      "button": "Invite an assistant",
+      "title": "Invite an assistant",
+      "hint": "They get an email, and see the invitation when they sign in with that address. It stays valid for 7 days.",
+      "email": "Email",
+      "emailHint": "The assistant must sign in with this same email and confirm it.",
+      "send": "Send invitation",
+      "sent": "Invitation sent to {{email}}."
+    },
+    "access": {
+      "roles": "Roles",
+      "notHeld": "has permissions you don’t hold",
+      "extra": "Extra permissions",
+      "extraHint": "For what no role covers. What a chosen role gives shows ticked.",
+      "fromRole": "from a role",
+      "total": {
+        "one": "They will be able to do 1 thing",
+        "other": "They will be able to do {{n}} things"
+      }
+    },
+    "members": {
+      "owner": "Owner",
+      "you": "You",
+      "lastActive": "Last active",
+      "neverActive": "Not started yet",
+      "extra": {
+        "one": "1 extra permission",
+        "other": "{{n}} extra permissions"
+      },
+      "noAccess": "No permissions",
+      "joined": "Joined {{date}}",
+      "edit": "Change access",
+      "remove": "Remove from team",
+      "removeConfirm": "They lose access to your console at once.",
+      "aloneTitle": "You work alone for now",
+      "aloneBody": "Invite an assistant to grade, check receipts or follow up students, and give them only what they need."
+    },
+    "invitations": {
+      "sent": "Sent {{date}}",
+      "until": "Valid until {{date}}",
+      "resend": "Send again",
+      "revoke": "Cancel",
+      "status": {
+        "PENDING": "Waiting",
+        "ACCEPTED": "Accepted",
+        "DECLINED": "Declined",
+        "REVOKED": "Cancelled",
+        "EXPIRED": "Expired"
+      },
+      "emptyTitle": "No invitations yet",
+      "emptyBody": "Invitations you send show here with their status."
+    },
+    "roles": {
+      "hint": "A role is a set of permissions you give to several assistants at once. Changing a role reaches everyone who holds it at once.",
+      "new": "New role",
+      "create": "Create role",
+      "edit": "Edit",
+      "delete": "Delete",
+      "show": "Show permissions",
+      "hide": "Hide permissions",
+      "name": "Role name",
+      "description": "Short description",
+      "permissions": "Permissions",
+      "nameTaken": "A role with this name exists.",
+      "members": {
+        "one": "1 member",
+        "other": "{{n}} members"
+      },
+      "affects": {
+        "one": "The change reaches 1 member who holds this role.",
+        "other": "The change reaches {{n}} members who hold this role."
+      },
+      "deleteConfirm": "The role is deleted for good.",
+      "deleteConfirmMembers": {
+        "one": "1 member loses this role’s permissions.",
+        "other": "{{n}} members lose this role’s permissions."
+      }
+    },
+    "activity": {
+      "overview": "Each assistant",
+      "member": "Assistant",
+      "last": "Last active",
+      "days7": "Last 7 days",
+      "days30": "Last 30 days",
+      "top": "Most frequent",
+      "noStaff": "No assistants in the team yet.",
+      "feed": "What the team did",
+      "by": "Assistant",
+      "everyone": "Everyone",
+      "more": "Show more",
+      "emptyTitle": "No activity yet",
+      "emptyBody": "Everything the assistants do is recorded here, newest first."
+    },
+    "picker": {
+      "all": "Select all",
+      "none": "Clear all",
+      "coming": "Coming soon"
+    },
+    "mine": {
+      "title": "Invitations to join a team",
+      "subtitle": "Invitations sent to your email",
+      "noEmail": "Invitations reach the confirmed email of your account, and it has none yet.",
+      "join": "Join the {{name}} team",
+      "what": "Once you accept, the teacher’s console opens with only the permissions they chose for you. Your student account stays as it is.",
+      "accept": "Accept invitation",
+      "decline": "Decline",
+      "emptyTitle": "No invitations for you now",
+      "emptyBody": "If you were invited at another email, add it to your account and confirm it on the account page.",
+      "later": "Later"
+    },
+    "perm": {
+      "workspace_settings_view": "View settings",
+      "workspace_settings_edit": "Edit settings",
+      "workspace_public_page_edit": "Edit the public page",
+      "members_view": "View the team and roles",
+      "members_invite": "Invite new members",
+      "members_edit": "Change members’ access",
+      "members_remove": "Remove members",
+      "roles_manage": "Create and edit roles",
+      "staff_activity_view": "View the team’s activity",
+      "staff_performance_view": "View the team’s numbers",
+      "students_view": "View students",
+      "students_edit": "Edit students’ details",
+      "students_remove": "Remove students",
+      "students_ban": "Ban students",
+      "students_device_view": "View students’ devices",
+      "students_device_remove": "Remove students’ devices",
+      "students_access_manage": "Give courses and books by hand",
+      "students_progress_view": "View students’ progress",
+      "students_notes_manage": "Notes on students",
+      "students_export": "Export the student list",
+      "content_course_view": "View courses",
+      "content_course_create": "Create courses",
+      "content_course_edit": "Edit courses, their lessons and exams",
+      "content_course_delete": "Delete courses",
+      "content_lesson_publish": "Publish lessons",
+      "content_media_upload": "Upload videos and files",
+      "content_book_view": "View books",
+      "content_book_manage": "Manage books",
+      "commerce_product_manage": "Manage products",
+      "commerce_price_edit": "Edit prices",
+      "commerce_code_view": "View codes",
+      "commerce_code_generate": "Create and disable codes",
+      "commerce_code_export": "Print and export codes",
+      "commerce_receipt_view": "View receipts",
+      "commerce_receipt_approve": "Accept and refuse receipts",
+      "commerce_order_view": "View orders",
+      "commerce_refund": "Refunds",
+      "commerce_coupon_manage": "Manage coupons",
+      "assessment_exam_view": "View exams",
+      "assessment_exam_manage": "Manage exams",
+      "assessment_question_manage": "Manage questions",
+      "assessment_assignment_manage": "Manage assignments",
+      "assessment_grade": "Grade answers and assignments",
+      "assessment_result_view": "View results",
+      "learning_task_manage": "Required tasks",
+      "learning_alert_view": "View alerts",
+      "learning_alert_manage": "Set up alerts",
+      "learning_followup_manage": "Follow up students",
+      "support_ticket_view": "View help requests",
+      "support_ticket_reply": "Answer help requests",
+      "support_ticket_assign": "Assign help requests",
+      "support_ticket_close": "Close help requests",
+      "notifications_announcement_send": "Send announcements",
+      "reports_view": "View reports",
+      "reports_export": "Export reports",
+      "reports_financial_view": "View financial reports",
+      "audit_log_view": "View the activity log",
+      "centers_branch_manage": "Manage branches",
+      "centers_group_manage": "Manage groups",
+      "centers_schedule_manage": "Manage schedules",
+      "centers_attendance_mark": "Take attendance",
+      "centers_attendance_edit": "Edit attendance",
+      "centers_import": "Import from Excel",
+      "live_session_manage": "Manage live classes",
+      "reviews_reply": "Answer ratings",
+      "ai_assistant_use": "Use the AI assistant"
+    },
+    "group": {
+      "workspace": "Platform",
+      "members": "Team",
+      "staff": "Team oversight",
+      "students": "Students",
+      "content": "Content",
+      "commerce": "Sales",
+      "assessment": "Exams and assignments",
+      "learning": "Student follow-up",
+      "support": "Help requests",
+      "notifications": "Notifications",
+      "reports": "Reports",
+      "audit": "Log",
+      "centers": "Centers",
+      "live": "Live classes",
+      "reviews": "Ratings",
+      "ai": "AI"
+    },
+    "preset": {
+      "SUPPORT": "Support",
+      "FINANCE": "Finance",
+      "GRADING": "Grading",
+      "CONTENT": "Content",
+      "STUDENT_AFFAIRS": "Student affairs",
+      "SUPERVISOR": "Team supervisor"
+    },
+    "presetHint": {
+      "SUPPORT": "Answers students and checks their devices and progress",
+      "FINANCE": "Receipts, codes and giving courses",
+      "GRADING": "Grades written answers and assignments and sees results",
+      "CONTENT": "Adds and publishes courses, lessons and books",
+      "STUDENT_AFFAIRS": "Students’ details, devices and follow-up",
+      "SUPERVISOR": "Follows the assistants’ work"
     }
   }
 }

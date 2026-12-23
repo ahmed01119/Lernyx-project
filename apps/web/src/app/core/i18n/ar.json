@@ -44,7 +44,8 @@
     "adminReviews": "البلاغات",
     "adminPlatforms": "المنصات",
     "grading": "التصحيح",
-    "results": "نتائجي"
+    "results": "نتائجي",
+    "team": "الفريق"
   },
   "auth": {
     "login": {
@@ -811,7 +812,12 @@
         "platform_approve": "وافق على منصة خاصة",
         "platform_reject": "رفض طلب منصة خاصة",
         "platform_suspend": "أوقف منصة خاصة",
-        "platform_resume": "أعاد تشغيل منصة خاصة"
+        "platform_resume": "أعاد تشغيل منصة خاصة",
+        "assessment_answer_grade": "صحح إجابة مكتوبة",
+        "assessment_assignment_settings": "غيّر إعدادات واجب",
+        "assessment_exam_settings": "غيّر إعدادات امتحان",
+        "assessment_hand_in_mark": "صحح واجبًا",
+        "assessment_question_delete": "حذف سؤالًا"
       }
     },
     "reviews": {
@@ -1022,7 +1028,15 @@
     "HAND_IN_FILE_TOO_LARGE": "أحد الملفات أكبر من 10 ميجابايت.",
     "EXAM_ANSWERS_SEEN": "طلبت عرض الإجابات الصحيحة، فلا يمكنك حل الامتحان مرة أخرى.",
     "ATTEMPT_IN_PROGRESS": "أنهِ المحاولة الجارية أولًا.",
-    "ASSIGNMENT_TYPE_LOCKED": "سلّم طلاب هذا الواجب، فلا يمكن تغيير نوعه."
+    "ASSIGNMENT_TYPE_LOCKED": "سلّم طلاب هذا الواجب، فلا يمكن تغيير نوعه.",
+    "ALREADY_MEMBER": "هذا الحساب عضو في الفريق بالفعل.",
+    "CANNOT_GRANT_UNHELD_PERMISSION": "لا يمكنك إعطاء صلاحية ليست لديك.",
+    "OWNER_IMMUTABLE": "لا يمكن تغيير صلاحيات صاحب المنصة.",
+    "MEMBER_NOT_FOUND": "هذا العضو لم يعد في الفريق.",
+    "ROLE_NOT_FOUND": "هذا الدور لم يعد موجودًا.",
+    "INVITATION_NOT_FOUND": "هذه الدعوة لم تعد متاحة.",
+    "INVITATION_EXPIRED": "انتهت صلاحية هذه الدعوة. اطلب من المدرس إرسالها مرة أخرى.",
+    "INVITATION_EMAIL_MISMATCH": "أكد بريدك من صفحة حسابي أولًا."
   },
   "fields": {
     "REQUIRED": "هذا الحقل مطلوب.",
@@ -1233,6 +1247,10 @@
       "answersOnRequest": {
         "title": "الإجابات الصحيحة حين يطلبها الطالب",
         "body": "يرى الطالب درجته فور التسليم، ويختار متى يرى الإجابات الصحيحة. بعد أن يراها لا يحل الامتحان مرة أخرى."
+      },
+      "team": {
+        "title": "فريق بصلاحيات محددة",
+        "body": "ادعُ مساعديك بالبريد، واختر لكل منهم ما يستطيع فعله فقط، وتابع ما فعله كل واحد."
       }
     },
     "steps": {
@@ -2614,6 +2632,268 @@
       "confirm": "أرسل إجاباتك الآن؟",
       "confirmChange": "يمكنك تعديلها بعد الإرسال حتى موعد التسليم.",
       "confirmFinal": "لا يمكنك تعديلها بعد الإرسال."
+    }
+  },
+  "team": {
+    "title": "الفريق",
+    "subtitle": "المساعدون الذين يعملون معك، وما يستطيع كل منهم فعله.",
+    "tabs": {
+      "members": "الأعضاء",
+      "invitations": "الدعوات",
+      "roles": "الأدوار",
+      "activity": "النشاط"
+    },
+    "permCount": {
+      "zero": "بلا صلاحيات",
+      "one": "صلاحية واحدة",
+      "two": "صلاحيتان",
+      "few": "{{n}} صلاحيات",
+      "many": "{{n}} صلاحية",
+      "other": "{{n}} صلاحية"
+    },
+    "seats": {
+      "line": "المساعدون في باقتك: {{used}} من {{limit}}",
+      "pending": {
+        "zero": "",
+        "one": "ودعوة واحدة مفتوحة تحجز مكانًا",
+        "two": "ودعوتان مفتوحتان تحجزان مكانين",
+        "few": "و{{n}} دعوات مفتوحة تحجز أماكنها",
+        "many": "و{{n}} دعوة مفتوحة تحجز أماكنها",
+        "other": "و{{n}} دعوة مفتوحة تحجز أماكنها"
+      },
+      "full": "لا مكان لمساعد جديد في باقتك الآن."
+    },
+    "invite": {
+      "button": "دعوة مساعد",
+      "title": "دعوة مساعد",
+      "hint": "تصله رسالة على بريده، وتظهر له الدعوة حين يدخل بهذا البريد. تبقى الدعوة صالحة 7 أيام.",
+      "email": "البريد الإلكتروني",
+      "emailHint": "يجب أن يدخل المساعد بهذا البريد نفسه ويؤكده.",
+      "send": "إرسال الدعوة",
+      "sent": "أُرسلت الدعوة إلى {{email}}."
+    },
+    "access": {
+      "roles": "الأدوار",
+      "notHeld": "فيه صلاحيات ليست لديك",
+      "extra": "صلاحيات إضافية",
+      "extraHint": "لما لا يغطيه دور. ما يعطيه دور مختار يظهر مؤشرًا عليه.",
+      "fromRole": "من دور",
+      "total": {
+        "zero": "اختر دورًا أو صلاحية واحدة على الأقل",
+        "one": "سيستطيع فعل شيء واحد",
+        "two": "سيستطيع فعل شيئين",
+        "few": "سيستطيع فعل {{n}} أشياء",
+        "many": "سيستطيع فعل {{n}} شيئًا",
+        "other": "سيستطيع فعل {{n}} شيء"
+      }
+    },
+    "members": {
+      "owner": "صاحب المنصة",
+      "you": "أنت",
+      "lastActive": "آخر نشاط",
+      "neverActive": "لم يبدأ العمل بعد",
+      "extra": {
+        "zero": "",
+        "one": "صلاحية إضافية",
+        "two": "صلاحيتان إضافيتان",
+        "few": "{{n}} صلاحيات إضافية",
+        "many": "{{n}} صلاحية إضافية",
+        "other": "{{n}} صلاحية إضافية"
+      },
+      "noAccess": "بلا صلاحيات",
+      "joined": "انضم في {{date}}",
+      "edit": "تغيير الصلاحيات",
+      "remove": "إزالة من الفريق",
+      "removeConfirm": "يفقد الوصول إلى لوحتك فورًا.",
+      "aloneTitle": "تعمل وحدك الآن",
+      "aloneBody": "ادعُ مساعدًا ليصحح أو يراجع الإيصالات أو يتابع الطلاب، واختر له ما يستطيع فعله فقط."
+    },
+    "invitations": {
+      "sent": "أُرسلت {{date}}",
+      "until": "صالحة حتى {{date}}",
+      "resend": "إرسال مرة أخرى",
+      "revoke": "إلغاء",
+      "status": {
+        "PENDING": "بانتظار الرد",
+        "ACCEPTED": "قُبلت",
+        "DECLINED": "رُفضت",
+        "REVOKED": "أُلغيت",
+        "EXPIRED": "انتهت"
+      },
+      "emptyTitle": "لا دعوات بعد",
+      "emptyBody": "الدعوات التي ترسلها تظهر هنا مع حالتها."
+    },
+    "roles": {
+      "hint": "الدور مجموعة صلاحيات تعطيها لأكثر من مساعد مرة واحدة. تعديل الدور يصل إلى كل من يحمله فورًا.",
+      "new": "دور جديد",
+      "create": "إنشاء الدور",
+      "edit": "تعديل",
+      "delete": "حذف",
+      "show": "عرض الصلاحيات",
+      "hide": "إخفاء الصلاحيات",
+      "name": "اسم الدور",
+      "description": "وصف قصير",
+      "permissions": "الصلاحيات",
+      "nameTaken": "يوجد دور بهذا الاسم.",
+      "members": {
+        "zero": "لا أحد يحمله",
+        "one": "عضو واحد",
+        "two": "عضوان",
+        "few": "{{n}} أعضاء",
+        "many": "{{n}} عضوًا",
+        "other": "{{n}} عضو"
+      },
+      "affects": {
+        "zero": "",
+        "one": "يصل التعديل إلى عضو واحد يحمل هذا الدور.",
+        "two": "يصل التعديل إلى عضوين يحملان هذا الدور.",
+        "few": "يصل التعديل إلى {{n}} أعضاء يحملون هذا الدور.",
+        "many": "يصل التعديل إلى {{n}} عضوًا يحملون هذا الدور.",
+        "other": "يصل التعديل إلى {{n}} عضو يحملون هذا الدور."
+      },
+      "deleteConfirm": "يُحذف الدور نهائيًا.",
+      "deleteConfirmMembers": {
+        "zero": "",
+        "one": "عضو واحد يفقد صلاحيات هذا الدور.",
+        "two": "عضوان يفقدان صلاحيات هذا الدور.",
+        "few": "{{n}} أعضاء يفقدون صلاحيات هذا الدور.",
+        "many": "{{n}} عضوًا يفقدون صلاحيات هذا الدور.",
+        "other": "{{n}} عضو يفقدون صلاحيات هذا الدور."
+      }
+    },
+    "activity": {
+      "overview": "نشاط كل مساعد",
+      "member": "المساعد",
+      "last": "آخر نشاط",
+      "days7": "آخر 7 أيام",
+      "days30": "آخر 30 يومًا",
+      "top": "أكثر ما يفعله",
+      "noStaff": "لا مساعدين في الفريق بعد.",
+      "feed": "ما فعله الفريق",
+      "by": "المساعد",
+      "everyone": "الكل",
+      "more": "عرض المزيد",
+      "emptyTitle": "لا نشاط بعد",
+      "emptyBody": "كل ما يفعله المساعدون يُسجَّل هنا، الأحدث أولًا."
+    },
+    "picker": {
+      "all": "اختيار الكل",
+      "none": "إلغاء الكل",
+      "coming": "قريبًا"
+    },
+    "mine": {
+      "title": "دعوات الانضمام إلى فريق",
+      "subtitle": "الدعوات المرسلة إلى بريدك",
+      "noEmail": "تصل الدعوات إلى البريد المؤكد في حسابك، ولا يوجد بريد مؤكد فيه بعد.",
+      "join": "انضم إلى فريق {{name}}",
+      "what": "بعد القبول تفتح لوحة المدرس بالصلاحيات التي اختارها لك فقط. حسابك كطالب يبقى كما هو.",
+      "accept": "قبول الدعوة",
+      "decline": "رفض",
+      "emptyTitle": "لا دعوات لك الآن",
+      "emptyBody": "إن دُعيت ببريد آخر، أضفه إلى حسابك وأكده من صفحة حسابي.",
+      "later": "لاحقًا"
+    },
+    "perm": {
+      "workspace_settings_view": "عرض الإعدادات",
+      "workspace_settings_edit": "تعديل الإعدادات",
+      "workspace_public_page_edit": "تعديل الصفحة العامة",
+      "members_view": "عرض الفريق والأدوار",
+      "members_invite": "دعوة أعضاء جدد",
+      "members_edit": "تغيير صلاحيات الأعضاء",
+      "members_remove": "إزالة أعضاء",
+      "roles_manage": "إنشاء الأدوار وتعديلها",
+      "staff_activity_view": "عرض نشاط الفريق",
+      "staff_performance_view": "عرض أرقام نشاط الفريق",
+      "students_view": "عرض الطلاب",
+      "students_edit": "تعديل بيانات الطلاب",
+      "students_remove": "إزالة طلاب",
+      "students_ban": "حظر طلاب",
+      "students_device_view": "عرض أجهزة الطلاب",
+      "students_device_remove": "إزالة أجهزة الطلاب",
+      "students_access_manage": "منح الكورسات والكتب يدويًا",
+      "students_progress_view": "عرض تقدم الطلاب",
+      "students_notes_manage": "ملاحظات على الطلاب",
+      "students_export": "تصدير قائمة الطلاب",
+      "content_course_view": "عرض الكورسات",
+      "content_course_create": "إنشاء كورسات",
+      "content_course_edit": "تعديل الكورسات ودروسها وامتحاناتها",
+      "content_course_delete": "حذف الكورسات",
+      "content_lesson_publish": "نشر الدروس",
+      "content_media_upload": "رفع الفيديوهات والملفات",
+      "content_book_view": "عرض الكتب",
+      "content_book_manage": "إدارة الكتب",
+      "commerce_product_manage": "إدارة المنتجات",
+      "commerce_price_edit": "تعديل الأسعار",
+      "commerce_code_view": "عرض الأكواد",
+      "commerce_code_generate": "إنشاء الأكواد وإيقافها",
+      "commerce_code_export": "طباعة الأكواد وتصديرها",
+      "commerce_receipt_view": "عرض الإيصالات",
+      "commerce_receipt_approve": "قبول الإيصالات ورفضها",
+      "commerce_order_view": "عرض الطلبات",
+      "commerce_refund": "رد المبالغ",
+      "commerce_coupon_manage": "إدارة الكوبونات",
+      "assessment_exam_view": "عرض الامتحانات",
+      "assessment_exam_manage": "إدارة الامتحانات",
+      "assessment_question_manage": "إدارة الأسئلة",
+      "assessment_assignment_manage": "إدارة الواجبات",
+      "assessment_grade": "تصحيح الإجابات والواجبات",
+      "assessment_result_view": "عرض النتائج",
+      "learning_task_manage": "المهام المطلوبة",
+      "learning_alert_view": "عرض التنبيهات",
+      "learning_alert_manage": "ضبط التنبيهات",
+      "learning_followup_manage": "متابعة الطلاب",
+      "support_ticket_view": "عرض طلبات المساعدة",
+      "support_ticket_reply": "الرد على طلبات المساعدة",
+      "support_ticket_assign": "توزيع طلبات المساعدة",
+      "support_ticket_close": "إغلاق طلبات المساعدة",
+      "notifications_announcement_send": "إرسال إعلانات",
+      "reports_view": "عرض التقارير",
+      "reports_export": "تصدير التقارير",
+      "reports_financial_view": "عرض التقارير المالية",
+      "audit_log_view": "عرض سجل العمليات",
+      "centers_branch_manage": "إدارة الفروع",
+      "centers_group_manage": "إدارة المجموعات",
+      "centers_schedule_manage": "إدارة المواعيد",
+      "centers_attendance_mark": "تسجيل الحضور",
+      "centers_attendance_edit": "تعديل الحضور",
+      "centers_import": "الاستيراد من Excel",
+      "live_session_manage": "إدارة الحصص المباشرة",
+      "reviews_reply": "الرد على التقييمات",
+      "ai_assistant_use": "استخدام المساعد الذكي"
+    },
+    "group": {
+      "workspace": "المنصة",
+      "members": "الفريق",
+      "staff": "متابعة الفريق",
+      "students": "الطلاب",
+      "content": "المحتوى",
+      "commerce": "المبيعات",
+      "assessment": "الامتحانات والواجبات",
+      "learning": "متابعة الطلاب",
+      "support": "طلبات المساعدة",
+      "notifications": "الإشعارات",
+      "reports": "التقارير",
+      "audit": "السجل",
+      "centers": "السناتر",
+      "live": "الحصص المباشرة",
+      "reviews": "التقييمات",
+      "ai": "الذكاء الاصطناعي"
+    },
+    "preset": {
+      "SUPPORT": "الدعم",
+      "FINANCE": "الحسابات",
+      "GRADING": "التصحيح",
+      "CONTENT": "المحتوى",
+      "STUDENT_AFFAIRS": "شؤون الطلاب",
+      "SUPERVISOR": "مشرف الفريق"
+    },
+    "presetHint": {
+      "SUPPORT": "يرد على الطلاب ويتابع أجهزتهم وتقدمهم",
+      "FINANCE": "الإيصالات والأكواد ومنح الكورسات",
+      "GRADING": "يصحح الإجابات المكتوبة والواجبات ويرى النتائج",
+      "CONTENT": "يضيف الكورسات والدروس والكتب وينشرها",
+      "STUDENT_AFFAIRS": "بيانات الطلاب وأجهزتهم ومتابعتهم",
+      "SUPERVISOR": "يتابع نشاط المساعدين"
     }
   }
 }

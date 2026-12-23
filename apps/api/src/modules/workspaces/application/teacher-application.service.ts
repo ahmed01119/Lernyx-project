@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  PRESET_ROLE_NAMES,
   PRESET_ROLES,
   slugSchema,
   type SlugAvailability,
@@ -18,16 +19,6 @@ import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js
 import { WorkspaceAccessService } from './workspace-access.service.js';
 
 type ApplicationInput = z.output<typeof teacherApplicationSchema>;
-
-// English names stored with the presets; the web app shows a translated name per preset key.
-const PRESET_NAMES: Record<keyof typeof PRESET_ROLES, string> = {
-  SUPPORT: 'Support',
-  FINANCE: 'Finance',
-  GRADING: 'Grading',
-  CONTENT: 'Content',
-  STUDENT_AFFAIRS: 'Student affairs',
-  SUPERVISOR: 'Supervisor',
-};
 
 const slugTaken = () =>
   new AppError('SLUG_TAKEN', HttpStatus.CONFLICT, { errors: [{ field: 'slug', code: 'TAKEN' }] });
@@ -77,7 +68,7 @@ export class TeacherApplicationService {
           tx,
           Object.entries(PRESET_ROLES).map(([key, permissions]) => ({
             workspaceId: workspace.id,
-            name: PRESET_NAMES[key as keyof typeof PRESET_ROLES],
+            name: PRESET_ROLE_NAMES[key as keyof typeof PRESET_ROLES],
             description: null,
             presetKey: key,
             permissions: [...permissions],

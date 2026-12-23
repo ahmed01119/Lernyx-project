@@ -193,6 +193,22 @@ export const routes: Routes = [
       accountRoute,
     ],
   },
+  // Invitations to join a team (M4.1): the address the invitation email links to.
+  {
+    path: 'invitations',
+    canMatch: [offPlatform],
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/team/invitations.page').then((m) => m.InvitationsPage),
+      },
+      accountRoute,
+    ],
+  },
   // Workspace console (teacher, center, assistants).
   {
     path: 'w/:slug',
@@ -336,6 +352,11 @@ export const routes: Routes = [
           import('./features/public-page/public-page-settings.page').then(
             (m) => m.PublicPageSettingsPage,
           ),
+      },
+      {
+        path: 'team',
+        canActivate: [permissionGuard('members.view')],
+        loadComponent: () => import('./features/team/team.page').then((m) => m.TeamPage),
       },
       {
         path: 'settings',

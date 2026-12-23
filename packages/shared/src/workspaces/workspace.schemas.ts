@@ -170,6 +170,13 @@ export interface MemberSummary {
   lastActiveAt: string | null;
 }
 
+/** Assistant places of the plan (M4.1): open invitations hold a place until answered (D68). */
+export interface StaffSeats {
+  used: number;
+  pending: number;
+  limit: number;
+}
+
 export interface InvitationSummary {
   id: string;
   workspace: { id: string; name: string; slug: string };

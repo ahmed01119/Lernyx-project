@@ -43,6 +43,8 @@ export class Landing {
     const mine = await this.workspaces.mine().catch(() => []);
     const active = mine.find((w) => w.status === 'ACTIVE');
     if (active) return this.router.createUrlTree(['/w', active.slug]);
+    // Someone invited to a team, with no console yet, answers the invitation first (M4.1).
+    if (await this.workspaces.hasInvitations()) return this.router.createUrlTree(['/invitations']);
     // A Super Admin with no console of their own opens the admin area.
     if ((await this.admin.load()).isAdmin) return this.router.createUrlTree(['/admin']);
     // A teacher who has not applied yet has no role at all (sign-up as TEACHER does not make a student).

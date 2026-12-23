@@ -160,3 +160,16 @@ export const PRESET_ROLES = {
 } as const satisfies Record<string, readonly GrantablePermission[]>;
 
 export type PresetRoleKey = keyof typeof PRESET_ROLES;
+
+/**
+ * English names stored with the presets. While a preset role keeps its stored name, the web app
+ * shows a translated one for its key; a name the owner changed is shown as written.
+ */
+export const PRESET_ROLE_NAMES: Record<PresetRoleKey, string> = {
+  SUPPORT: 'Support',
+  FINANCE: 'Finance',
+  GRADING: 'Grading',
+  CONTENT: 'Content',
+  STUDENT_AFFAIRS: 'Student affairs',
+  SUPERVISOR: 'Supervisor',
+};

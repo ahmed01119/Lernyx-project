@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { LessonKind } from '../content/content.schemas.js';
 
 // Watching lessons and progress (M1.5). Progress counts what was actually watched: the video is
 // cut into short pieces, and a piece counts once however often it is watched or skipped over.
@@ -81,8 +82,8 @@ export const percentOf = (part: number, whole: number): number =>
 
 export interface LearnLessonItem {
   id: string;
-  /** An exam opens on its own page (M3.2). */
-  kind: 'LESSON' | 'EXAM';
+  /** An exam (M3.2) or an assignment (M3.5) opens on its own page. */
+  kind: LessonKind;
   title: string;
   isFreePreview: boolean;
   /** This viewer may open it now (free lessons until purchases arrive in M2; staff: all). */
@@ -97,7 +98,7 @@ export interface LearnLessonItem {
 /** What must be finished before an item opens, in a course with a fixed order (M3.4, D88). */
 export interface OrderStep {
   id: string;
-  kind: 'LESSON' | 'EXAM';
+  kind: LessonKind;
   title: string;
 }
 

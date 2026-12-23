@@ -13,6 +13,7 @@ const lesson = (id: string, unitId: string) => ({
   media: [],
   kind: 'LESSON' as const,
   exam: null,
+  assignment: null,
 });
 
 const units: UnitOutline[] = [

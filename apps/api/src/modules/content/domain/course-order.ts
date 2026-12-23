@@ -2,7 +2,7 @@
 
 export interface OrderEntry {
   id: string;
-  kind: 'LESSON' | 'EXAM';
+  kind: 'LESSON' | 'EXAM' | 'ASSIGNMENT';
   title: string;
   /** The student may open it apart from the order: released, and held or free. */
   openable: boolean;

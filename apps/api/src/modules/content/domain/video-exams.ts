@@ -2,13 +2,13 @@
 
 interface Item {
   id: string;
-  kind: 'LESSON' | 'EXAM';
+  kind: 'LESSON' | 'EXAM' | 'ASSIGNMENT';
   unitId: string;
 }
 
 /**
  * The lesson an exam may follow a video of: the nearest lesson before it in its unit with only
- * exams between them. Null when there is none (the exam opens the unit, or follows nothing).
+ * exams or assignments between them. Null when there is none (the exam opens the unit, or follows nothing).
  */
 export function lessonBefore<T extends Item>(outline: T[], examId: string): T | null {
   const at = outline.findIndex((i) => i.id === examId);

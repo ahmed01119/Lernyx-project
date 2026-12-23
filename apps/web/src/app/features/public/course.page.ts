@@ -162,9 +162,11 @@ import { nameIn, whatsappWith } from './public-text';
                     <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
                       @for (lesson of unit.lessons; track lesson.id; let l = $index) {
                         <li class="flex items-center gap-2 rounded-row bg-card px-3 py-2.5">
-                          @if (lesson.kind === 'EXAM') {
+                          @if (lesson.kind !== 'LESSON') {
                             <span class="flex w-9 flex-none text-muted"
-                              ><app-icon name="exam" [size]="18"
+                              ><app-icon
+                                [name]="lesson.kind === 'EXAM' ? 'exam' : 'homework'"
+                                [size]="18"
                             /></span>
                           } @else {
                             <span class="num w-9 flex-none text-caption text-muted"
@@ -187,7 +189,22 @@ import { nameIn, whatsappWith } from './public-text';
                                 (holding() ? 'exams.take.open' : 'exams.take.openFree') | transloco
                               }}
                             </a>
-                          } @else if (holding()) {
+                          } @else if (
+                            lesson.kind === 'ASSIGNMENT' && (holding() || lesson.isFreePreview)
+                          ) {
+                            <!-- Assignments open on their own page (M3.5a). -->
+                            <a
+                              [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'h', lesson.id]"
+                              class="flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-tag font-medium no-underline hover:brightness-110"
+                              [class]="
+                                holding() ? 'bg-ink text-on-ink' : 'bg-positive-soft text-positive'
+                              "
+                            >
+                              <app-icon name="homework" [size]="12" />{{
+                                'assignments.take.open' | transloco
+                              }}
+                            </a>
+                          } @else if (holding() && lesson.kind === 'LESSON') {
                             <!-- The student holds the course (M2.1b): every lesson opens. -->
                             <a
                               [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'l', lesson.id]"

@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HeartbeatResult, LearnLesson, OrderStep } from '@edu/shared';
+import type { HeartbeatResult, LearnLesson, LessonKind, OrderStep } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxBytesPipe, LxDurationPipe } from '../../core/i18n/format.pipes';
@@ -19,6 +19,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { PublicFrame } from '../public/public-frame';
 import { LearnApi } from './learn.api';
+import { itemSegment } from './item-path';
 import { VideoPlayer } from './video-player';
 
 /**
@@ -361,16 +362,9 @@ import { VideoPlayer } from './video-player';
                     appButton
                     variant="ink"
                     size="sm"
-                    [routerLink]="[
-                      '/t',
-                      slug(),
-                      'c',
-                      p.course.id,
-                      n.kind === 'EXAM' ? 'e' : 'l',
-                      n.id,
-                    ]"
+                    [routerLink]="['/t', slug(), 'c', p.course.id, seg(n.kind), n.id]"
                   >
-                    {{ (n.kind === 'EXAM' ? 'learn.nextExam' : 'learn.next') | transloco
+                    {{ nextLabel(n.kind) | transloco
                     }}<app-icon name="arrow-back" [size]="15" class="ltr:-scale-x-100" />
                   </a>
                 }
@@ -393,23 +387,16 @@ import { VideoPlayer } from './video-player';
                     <li>
                       @if (l.canWatch && !l.orderLocked) {
                         <a
-                          [routerLink]="[
-                            '/t',
-                            slug(),
-                            'c',
-                            p.course.id,
-                            l.kind === 'EXAM' ? 'e' : 'l',
-                            l.id,
-                          ]"
+                          [routerLink]="['/t', slug(), 'c', p.course.id, seg(l.kind), l.id]"
                           class="flex items-center gap-2 rounded-row px-2.5 py-2 text-caption text-fg no-underline hover:bg-row"
                           [class.bg-row]="l.id === p.lesson.id"
                           [class.font-semibold]="l.id === p.lesson.id"
                           [attr.aria-current]="l.id === p.lesson.id ? 'page' : null"
                         >
-                          @if (l.kind === 'EXAM') {
-                            <!-- An exam opens on its own page (M3.2). -->
+                          @if (l.kind !== 'LESSON') {
+                            <!-- An exam or an assignment opens on its own page (M3.2, M3.5). -->
                             <app-icon
-                              name="exam"
+                              [name]="l.kind === 'EXAM' ? 'exam' : 'homework'"
                               [size]="18"
                               class="flex-none"
                               [class]="l.completed ? 'text-positive' : 'text-muted'"
@@ -484,6 +471,14 @@ export class LessonPage {
   });
 
   /** The item after this lesson in the outline that the viewer may open: a lesson or an exam. */
+  protected readonly seg = itemSegment;
+  protected readonly nextLabel = (kind: LessonKind) =>
+    kind === 'EXAM'
+      ? 'learn.nextExam'
+      : kind === 'ASSIGNMENT'
+        ? 'learn.nextAssignment'
+        : 'learn.next';
+
   protected readonly nextItem = computed(() => {
     const p = this.page();
     if (!p) return null;

@@ -117,7 +117,7 @@ export class ContentRepository {
   async outlineCounts(tx: Tx, courseIds: string[]): Promise<Map<string, OutlineCounts>> {
     const result = new Map<string, OutlineCounts>();
     if (courseIds.length === 0) return result;
-    for (const id of courseIds) result.set(id, { units: 0, lessons: 0, exams: 0 });
+    for (const id of courseIds) result.set(id, { units: 0, lessons: 0, exams: 0, assignments: 0 });
     const units = await tx
       .select({ courseId: courseUnits.courseId, n: count() })
       .from(courseUnits)
@@ -130,7 +130,8 @@ export class ContentRepository {
       .groupBy(lessons.courseId, lessons.kind);
     for (const u of units) result.get(u.courseId)!.units = u.n;
     for (const l of lessonRows) {
-      result.get(l.courseId)![l.kind === 'EXAM' ? 'exams' : 'lessons'] = l.n;
+      const key = l.kind === 'EXAM' ? 'exams' : l.kind === 'ASSIGNMENT' ? 'assignments' : 'lessons';
+      result.get(l.courseId)![key] = l.n;
     }
     return result;
   }
@@ -283,6 +284,7 @@ export interface OutlineCounts {
   units: number;
   lessons: number;
   exams: number;
+  assignments: number;
 }
 
 /**

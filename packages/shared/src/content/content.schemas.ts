@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AssignmentOutlineInfo } from '../assessment/assignment.schemas.js';
 import type { ExamOutlineInfo } from '../assessment/exam.schemas.js';
 import type { MediaSummary } from './media.schemas.js';
 
@@ -18,7 +19,8 @@ export const LESSON_VISIBILITIES = ['WITH_COURSE', 'SCHEDULED', 'HIDDEN'] as con
 export type LessonVisibility = (typeof LESSON_VISIBILITIES)[number];
 
 /** An outline item is a lesson or an exam (M3.1). */
-export const LESSON_KINDS = ['LESSON', 'EXAM'] as const;
+/** An outline item: a lesson, an exam (M3.1) or an assignment (M3.5). */
+export const LESSON_KINDS = ['LESSON', 'EXAM', 'ASSIGNMENT'] as const;
 export type LessonKind = (typeof LESSON_KINDS)[number];
 
 /** How far ahead a course or lesson may be scheduled. */
@@ -131,6 +133,7 @@ export interface CourseSummary {
   unitCount: number;
   lessonCount: number;
   examCount: number;
+  assignmentCount: number;
   /** Lessons and exams open one after another (M3.4, D88). */
   fixedOrder: boolean;
   version: number;
@@ -153,6 +156,8 @@ export interface LessonOutline {
   media: MediaSummary[];
   /** Set for an exam (M3.1). */
   exam: ExamOutlineInfo | null;
+  /** Set for an assignment (M3.5). */
+  assignment: AssignmentOutlineInfo | null;
 }
 
 export interface UnitOutline {

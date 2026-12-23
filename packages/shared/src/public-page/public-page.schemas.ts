@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { LessonKind } from '../content/content.schemas.js';
 import { normalizeEgyptianMobile } from '../auth/identifier.js';
 import type { PublicPrice } from '../commerce/pricing.schemas.js';
 import type { CourseRating, PublicReviewPage } from '../reviews/review.schemas.js';
@@ -173,8 +174,8 @@ export interface PublicTeacher extends PublicTeacherSummary {
 
 export interface PublicLesson {
   id: string;
-  /** Exams are listed with the lessons (M3.2). */
-  kind: 'LESSON' | 'EXAM';
+  /** Exams (M3.2) and assignments (M3.5) are listed with the lessons. */
+  kind: LessonKind;
   title: string;
   isFreePreview: boolean;
 }

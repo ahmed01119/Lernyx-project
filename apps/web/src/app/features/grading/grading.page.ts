@@ -15,14 +15,16 @@ import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { HandInList } from '../assignments/hand-in-list';
 import { GradeCard } from './grade-card';
 import { GradingApi, type GradingFilter } from './grading.api';
 
 type State = 'pending' | 'marked';
+type Kind = 'answers' | 'handIns';
 
 /**
- * Marking written answers (M3.3a), /w/:slug/grading: what waits, oldest first, by exam; and what
- * was marked, to change it.
+ * Marking (M3.3a, M3.5a), /w/:slug/grading: written answers of exams, and assignments' hand-ins.
+ * For each, what waits, oldest first; and what was marked, to change it.
  */
 @Component({
   selector: 'app-grading-page',
@@ -37,106 +39,123 @@ type State = 'pending' | 'marked';
     ErrorState,
     SkeletonRows,
     GradeCard,
+    HandInList,
   ],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-0.5">
         <h1 class="m-0 text-title font-semibold">{{ 'grading.title' | transloco }}</h1>
-        <p class="m-0 text-caption text-muted">{{ 'grading.subtitle' | transloco }}</p>
+        <p class="m-0 text-caption text-muted">
+          {{ (kind() === 'handIns' ? 'grading.subtitleHandIns' : 'grading.subtitle') | transloco }}
+        </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <app-segmented
-          class="w-full max-w-[320px]"
-          [options]="tabs()"
-          [label]="'grading.title' | transloco"
-          [value]="filter().state"
-          (valueChange)="change({ state: $event, page: 1 })"
-        />
-        @if (page(); as p) {
-          @if (p.exams.length) {
-            <label class="flex items-center gap-2 text-caption text-muted">
-              {{ 'grading.byExam' | transloco }}
-              <select
-                class="lx-input h-9 max-w-72"
-                (change)="change({ examId: $any($event.target).value || null, page: 1 })"
+      <app-segmented
+        class="w-full max-w-[360px]"
+        [options]="kinds()"
+        [label]="'grading.kinds.label' | transloco"
+        [value]="kind()"
+        (valueChange)="kind.set($event)"
+      />
+
+      @if (kind() === 'handIns') {
+        <app-hand-in-list />
+      } @else {
+        <div class="flex flex-wrap items-center gap-3">
+          <app-segmented
+            class="w-full max-w-[320px]"
+            [options]="tabs()"
+            [label]="'grading.title' | transloco"
+            [value]="filter().state"
+            (valueChange)="change({ state: $event, page: 1 })"
+          />
+          @if (page(); as p) {
+            @if (p.exams.length) {
+              <label class="flex items-center gap-2 text-caption text-muted">
+                {{ 'grading.byExam' | transloco }}
+                <select
+                  class="lx-input h-9 max-w-72"
+                  (change)="change({ examId: $any($event.target).value || null, page: 1 })"
+                >
+                  <option value="">{{ 'grading.allExams' | transloco }}</option>
+                  @for (e of p.exams; track e.id) {
+                    <option [value]="e.id" [selected]="e.id === filter().examId">
+                      {{ e.title }} · {{ e.courseTitle }} ({{ e.pending | lxNumber }})
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          }
+        </div>
+
+        @if (loadError(); as e) {
+          <section class="rounded-card bg-card shadow-card">
+            <app-error-state [messageKey]="e" (retry)="load()" />
+          </section>
+        } @else if (loading() && !page()) {
+          <section class="rounded-card bg-card p-6 shadow-card">
+            <app-skeleton-rows [rows]="5" />
+          </section>
+        } @else if (page(); as p) {
+          @if (p.total) {
+            <p class="num m-0 text-caption text-muted" aria-live="polite">
+              {{
+                p.total
+                  | lxCount
+                    : (filter().state === 'pending' ? 'grading.waiting' : 'grading.markedCount')
+              }}
+            </p>
+          }
+          <ul class="m-0 flex list-none flex-col gap-4 p-0">
+            @for (a of p.items; track a.answerId) {
+              <li><app-grade-card [item]="a" (marked)="onMarked($event)" /></li>
+            } @empty {
+              <li class="rounded-card bg-card shadow-card">
+                <app-empty-state
+                  icon="check"
+                  [title]="
+                    (filter().state === 'pending' ? 'grading.allDone' : 'grading.noneMarked')
+                      | transloco
+                  "
+                  [body]="
+                    (filter().state === 'pending'
+                      ? 'grading.allDoneBody'
+                      : 'grading.noneMarkedBody'
+                    ) | transloco
+                  "
+                />
+              </li>
+            }
+          </ul>
+          @if (pages() > 1) {
+            <nav class="flex items-center justify-center gap-3">
+              <button
+                appButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                [disabled]="filter().page <= 1"
+                (click)="change({ page: filter().page - 1 })"
               >
-                <option value="">{{ 'grading.allExams' | transloco }}</option>
-                @for (e of p.exams; track e.id) {
-                  <option [value]="e.id" [selected]="e.id === filter().examId">
-                    {{ e.title }} · {{ e.courseTitle }} ({{ e.pending | lxNumber }})
-                  </option>
-                }
-              </select>
-            </label>
+                {{ 'grading.previous' | transloco }}
+              </button>
+              <span class="num text-caption text-muted">{{
+                'grading.pageOf'
+                  | transloco: { n: (filter().page | lxNumber), total: (pages() | lxNumber) }
+              }}</span>
+              <button
+                appButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                [disabled]="filter().page >= pages()"
+                (click)="change({ page: filter().page + 1 })"
+              >
+                {{ 'grading.next' | transloco }}
+              </button>
+            </nav>
           }
-        }
-      </div>
-
-      @if (loadError(); as e) {
-        <section class="rounded-card bg-card shadow-card">
-          <app-error-state [messageKey]="e" (retry)="load()" />
-        </section>
-      } @else if (loading() && !page()) {
-        <section class="rounded-card bg-card p-6 shadow-card">
-          <app-skeleton-rows [rows]="5" />
-        </section>
-      } @else if (page(); as p) {
-        @if (p.total) {
-          <p class="num m-0 text-caption text-muted" aria-live="polite">
-            {{
-              p.total
-                | lxCount
-                  : (filter().state === 'pending' ? 'grading.waiting' : 'grading.markedCount')
-            }}
-          </p>
-        }
-        <ul class="m-0 flex list-none flex-col gap-4 p-0">
-          @for (a of p.items; track a.answerId) {
-            <li><app-grade-card [item]="a" (marked)="onMarked($event)" /></li>
-          } @empty {
-            <li class="rounded-card bg-card shadow-card">
-              <app-empty-state
-                icon="check"
-                [title]="
-                  (filter().state === 'pending' ? 'grading.allDone' : 'grading.noneMarked')
-                    | transloco
-                "
-                [body]="
-                  (filter().state === 'pending' ? 'grading.allDoneBody' : 'grading.noneMarkedBody')
-                    | transloco
-                "
-              />
-            </li>
-          }
-        </ul>
-        @if (pages() > 1) {
-          <nav class="flex items-center justify-center gap-3">
-            <button
-              appButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              [disabled]="filter().page <= 1"
-              (click)="change({ page: filter().page - 1 })"
-            >
-              {{ 'grading.previous' | transloco }}
-            </button>
-            <span class="num text-caption text-muted">{{
-              'grading.pageOf'
-                | transloco: { n: (filter().page | lxNumber), total: (pages() | lxNumber) }
-            }}</span>
-            <button
-              appButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              [disabled]="filter().page >= pages()"
-              (click)="change({ page: filter().page + 1 })"
-            >
-              {{ 'grading.next' | transloco }}
-            </button>
-          </nav>
         }
       }
     </div>
@@ -151,6 +170,15 @@ export class MarkingPage implements OnInit {
   protected readonly page = signal<GradingPage | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
+  protected readonly kind = signal<Kind>('answers');
+
+  protected readonly kinds = computed<SegmentOption<Kind>[]>(() => {
+    this.language.lang();
+    return (['answers', 'handIns'] as const).map((value) => ({
+      value,
+      label: this.transloco.translate(`grading.kinds.${value}`),
+    }));
+  });
 
   protected readonly tabs = computed<SegmentOption<State>[]>(() => {
     this.language.lang();

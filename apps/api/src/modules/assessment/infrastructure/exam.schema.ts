@@ -203,9 +203,100 @@ export const attemptAnswers = pgTable(
   ],
 );
 
+export const assignmentType = pgEnum('assignment_type', ['UPLOAD', 'QUESTIONS']);
+
+/**
+ * The settings of one assignment (M3.5, D89), keyed by its outline item
+ * (`lessons.kind = 'ASSIGNMENT'`). Without a due time nothing is late.
+ */
+export const assignments = pgTable(
+  'assignments',
+  {
+    lessonId: uuid()
+      .primaryKey()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    type: assignmentType().notNull().default('UPLOAD'),
+    maxScore: integer().notNull().default(10),
+    dueAt: timestamptz(),
+    // After the due time: taken and marked late, or refused (D87 decision 8).
+    acceptLate: boolean().notNull().default(true),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    check('assignments_score', sql`${t.maxScore} between 1 and 1000`),
+  ],
+);
+
+/**
+ * A student's hand-in (M3.5a): one per student and assignment, sent again (its files replaced)
+ * until the teacher marks it. `late` says whether the last send came after the due time.
+ */
+export const handIns = pgTable(
+  'hand_ins',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    assignmentId: uuid()
+      .notNull()
+      .references(() => assignments.lessonId, { onDelete: 'cascade' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    submittedAt: timestamptz().notNull(),
+    late: boolean().notNull(),
+    sends: integer().notNull().default(1),
+    // Null until marked.
+    score: integer(),
+    note: text(),
+    markedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    markedAt: timestamptz(),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex().on(t.assignmentId, t.studentUserId),
+    // The marking queue: hand-ins still waiting.
+    index('hand_ins_waiting')
+      .on(t.workspaceId, t.submittedAt)
+      .where(sql`${t.markedAt} is null`),
+    index().on(t.workspaceId),
+    index().on(t.studentUserId),
+    index().on(t.markedByUserId),
+    check('hand_ins_marked', sql`(${t.markedAt} is null) = (${t.score} is null)`),
+  ],
+);
+
+/** The files of a hand-in, in `position` order; their bytes are lesson-media files (D87 decision 7). */
+export const handInFiles = pgTable(
+  'hand_in_files',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    handInId: uuid()
+      .notNull()
+      .references(() => handIns.id, { onDelete: 'cascade' }),
+    mediaAssetId: uuid()
+      .notNull()
+      .references(() => mediaAssets.id, { onDelete: 'restrict' }),
+    position: integer().notNull(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex().on(t.mediaAssetId),
+    index().on(t.handInId, t.position),
+    index().on(t.workspaceId),
+  ],
+);
+
 export type ExamRow = typeof exams.$inferSelect;
 export type ExamAttemptRow = typeof examAttempts.$inferSelect;
 export type AttemptAnswerRow = typeof attemptAnswers.$inferSelect;
 export type QuestionRow = typeof questions.$inferSelect;
 export type QuestionOptionRow = typeof questionOptions.$inferSelect;
 export type ExamQuestionRow = typeof examQuestions.$inferSelect;
+export type AssignmentRow = typeof assignments.$inferSelect;
+export type HandInRow = typeof handIns.$inferSelect;
+export type HandInFileRow = typeof handInFiles.$inferSelect;

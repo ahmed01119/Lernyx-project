@@ -12,7 +12,7 @@ export const courseKind = pgEnum('course_kind', ['REGULAR', 'REVISION']);
 export const courseStatus = pgEnum('course_status', ['DRAFT', 'PUBLISHED', 'ARCHIVED']);
 export const lessonVisibility = pgEnum('lesson_visibility', ['WITH_COURSE', 'SCHEDULED', 'HIDDEN']);
 /** What an outline item is: a lesson to watch, or an exam (M3.1, its settings in `exams`). */
-export const lessonKind = pgEnum('lesson_kind', ['LESSON', 'EXAM']);
+export const lessonKind = pgEnum('lesson_kind', ['LESSON', 'EXAM', 'ASSIGNMENT']);
 
 /** A course of one workspace. Removed courses are kept (`deleted_at`) for the audit trail. */
 export const courses = pgTable(

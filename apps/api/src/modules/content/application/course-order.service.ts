@@ -13,7 +13,10 @@ import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
 
 /** One student's place in a course, for its outline and its fixed order (M3.4, D88). */
 export interface CoursePlace {
-  /** Items finished: lessons watched or marked finished, exams submitted (and passed if needed). */
+  /**
+   * Items finished: lessons watched or marked finished, exams submitted (and passed if needed),
+   * assignments handed in.
+   */
   finished: Set<string>;
   /** Item → what to finish first. Empty without a fixed order. */
   blocks: Map<string, OrderStep>;
@@ -69,13 +72,18 @@ export class CourseOrder {
     const items = outline.filter(
       (l) =>
         isLessonReleased(course, l) &&
-        (l.kind === 'LESSON' || (summaries.get(l.id)?.questionCount ?? 0) > 0),
+        (l.kind !== 'EXAM' || (summaries.get(l.id)?.questionCount ?? 0) > 0),
     );
     const lessonIds = items.filter((l) => l.kind === 'LESSON').map((l) => l.id);
     const progress = await this.learning.lessonProgress(tx, student.userId, lessonIds);
     const finished = new Set([
       ...progress.filter((p) => p.completedAt).map((p) => p.lessonId),
-      ...(await this.exams.finished(tx, student.userId, examIds)),
+      // Exams passed or submitted, and assignments handed in (M3.5).
+      ...(await this.exams.finished(
+        tx,
+        student.userId,
+        items.filter((l) => l.kind !== 'LESSON').map((l) => l.id),
+      )),
     ]);
     if (!course.fixedOrder) return { finished, ...none };
 
@@ -96,7 +104,8 @@ export class CourseOrder {
         kind: l.kind,
         title: l.title,
         openable: student.holds || l.isFreePreview,
-        counts: l.kind === 'EXAM' || withFiles.has(l.id),
+        // An assignment holds no one back (D89).
+        counts: l.kind === 'EXAM' || (l.kind === 'LESSON' && withFiles.has(l.id)),
         finished: finished.has(l.id),
       })),
       ties,

@@ -166,6 +166,16 @@ export const ERROR_CODES = [
   'ANSWER_NOT_FOUND',
   // Course order (M3.4): an earlier lesson or exam is not finished; `before` names it.
   'ORDER_LOCKED',
+  // Assignments (M3.5): not found, handing in after the due time once the teacher closed late
+  // hand-ins, a hand-in already marked, or a file that is not a picture or a PDF.
+  'ASSIGNMENT_NOT_FOUND',
+  'ASSIGNMENT_CLOSED',
+  'ASSIGNMENT_LOCKED',
+  'ASSIGNMENT_STAFF_PREVIEW',
+  'HAND_IN_MARKED',
+  'HAND_IN_NOT_FOUND',
+  'HAND_IN_FILE_INVALID',
+  'HAND_IN_FILE_TOO_LARGE',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

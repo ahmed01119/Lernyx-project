@@ -10,6 +10,7 @@ import {
   type CourseList,
   type courseListQuerySchema,
   type CourseSummary,
+  type AssignmentOutlineInfo,
   type ExamOutlineInfo,
   type createCourseSchema,
   type createLessonSchema,
@@ -96,7 +97,7 @@ export class CoursesService {
         entityId: course.id,
         after: { title: course.title, kind: course.kind },
       });
-      return toDetail(course, [], [], new Map(), new Map());
+      return toDetail(course, [], [], new Map(), new Map(), new Map());
     });
   }
 
@@ -136,7 +137,7 @@ export class CoursesService {
       await this.refuseIfHeld(tx, id);
       await this.refuseIfCodesOpen(tx, id);
       const lessonIds = (await this.repo.listLessons(tx, id)).map((l) => l.id);
-      const released = await this.media.releaseForLessons(tx, lessonIds);
+      const released = await this.releaseFiles(tx, lessonIds);
       await this.repo.softDeleteCourse(tx, id);
       await this.audit.record(tx, {
         action: 'content.course.delete',
@@ -302,7 +303,7 @@ export class CoursesService {
       const lessonIds = (await this.repo.listLessons(tx, course.id))
         .filter((l) => l.unitId === unitId)
         .map((l) => l.id);
-      const released = await this.media.releaseForLessons(tx, lessonIds);
+      const released = await this.releaseFiles(tx, lessonIds);
       const images = await this.exams.release(tx, lessonIds);
       await this.repo.deleteUnit(tx, unitId);
       await this.repo.touchCourse(tx, course.id);
@@ -339,8 +340,12 @@ export class CoursesService {
         title: input.title,
         position: nextPosition(last === null ? [] : [last]),
       });
-      if (item.kind === 'EXAM') {
-        await this.exams.create(tx, { lessonId: item.id, workspaceId: actor.workspaceId });
+      if (item.kind !== 'LESSON') {
+        await this.exams.create(tx, {
+          lessonId: item.id,
+          workspaceId: actor.workspaceId,
+          kind: item.kind,
+        });
       }
       await this.repo.touchCourse(tx, courseId);
       return this.detail(tx, course);
@@ -364,12 +369,12 @@ export class CoursesService {
   async removeLesson(lessonId: string): Promise<CourseDetail> {
     const { detail, refs } = await this.database.transaction(async (tx) => {
       const { course, lesson } = await this.lockedLesson(tx, lessonId);
-      const released = await this.media.releaseForLessons(tx, [lessonId]);
+      const released = await this.releaseFiles(tx, [lessonId]);
       const images = await this.exams.release(tx, [lessonId]);
       await this.repo.deleteLesson(tx, lessonId);
       await this.repo.touchCourse(tx, course.id);
       await this.audit.record(tx, {
-        action: lesson.kind === 'EXAM' ? 'content.exam.delete' : 'content.lesson.delete',
+        action: DELETE_ACTIONS[lesson.kind],
         entityType: 'lesson',
         entityId: lessonId,
         before: { courseId: course.id, title: lesson.title, files: released.length },
@@ -414,14 +419,32 @@ export class CoursesService {
     const ids = lessonRows.map((l) => l.id);
     const media = await this.media.forLessons(tx, ids);
     const exams = await this.exams.summaries(tx, ids);
-    return toDetail(fresh, units, lessonRows, media, exams);
+    const assignments = await this.exams.assignmentSummaries(tx, ids);
+    return toDetail(fresh, units, lessonRows, media, exams, assignments);
   }
 
   /** One outline item as the editor shows it. */
   private async outlineItem(tx: Tx, lesson: LessonRow): Promise<LessonOutline> {
     const media = await this.media.forLessons(tx, [lesson.id]);
     const exams = await this.exams.summaries(tx, [lesson.id]);
-    return toLesson(lesson, media.get(lesson.id) ?? [], exams.get(lesson.id) ?? null);
+    const assignments = await this.exams.assignmentSummaries(tx, [lesson.id]);
+    return toLesson(
+      lesson,
+      media.get(lesson.id) ?? [],
+      exams.get(lesson.id) ?? null,
+      assignments.get(lesson.id) ?? null,
+    );
+  }
+
+  /**
+   * Releases the files of items about to be deleted: lesson media and the files students handed
+   * in for assignments (M3.5a). Returns the keys for `removeBytes` after the commit.
+   */
+  private async releaseFiles(tx: Tx, lessonIds: string[]): Promise<string[]> {
+    return [
+      ...(await this.media.releaseForLessons(tx, lessonIds)),
+      ...(await this.media.releaseAssets(tx, await this.exams.handInFiles(tx, lessonIds))),
+    ];
   }
 
   /** A course with codes still usable is not deleted: cards for it may be out there (M2.2). */
@@ -535,6 +558,7 @@ function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
     unitCount: counts.units,
     lessonCount: counts.lessons,
     examCount: counts.exams,
+    assignmentCount: counts.assignments,
     fixedOrder: c.fixedOrder,
     version: c.version,
     createdAt: c.createdAt.toISOString(),
@@ -542,10 +566,17 @@ function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
   };
 }
 
+const DELETE_ACTIONS: Record<LessonRow['kind'], string> = {
+  LESSON: 'content.lesson.delete',
+  EXAM: 'content.exam.delete',
+  ASSIGNMENT: 'content.assignment.delete',
+};
+
 export function toLesson(
   l: LessonRow,
   media: MediaSummary[],
   exam: ExamOutlineInfo | null,
+  assignment: AssignmentOutlineInfo | null = null,
 ): LessonOutline {
   return {
     id: l.id,
@@ -562,6 +593,10 @@ export function toLesson(
       l.kind === 'EXAM'
         ? (exam ?? { questionCount: 0, totalPoints: 0, durationMinutes: null, afterMediaId: null })
         : null,
+    assignment:
+      l.kind === 'ASSIGNMENT'
+        ? (assignment ?? { type: 'UPLOAD', dueAt: null, maxScore: 10, waiting: 0 })
+        : null,
   };
 }
 
@@ -571,20 +606,24 @@ function toDetail(
   lessonRows: LessonRow[],
   media: Map<string, MediaSummary[]>,
   exams: Map<string, ExamOutlineInfo>,
+  assignments: Map<string, AssignmentOutlineInfo>,
 ): CourseDetail {
   const outline: UnitOutline[] = units.map((u) => ({
     id: u.id,
     title: u.title,
     lessons: lessonRows
       .filter((l) => l.unitId === u.id)
-      .map((l) => toLesson(l, media.get(l.id) ?? [], exams.get(l.id) ?? null)),
+      .map((l) =>
+        toLesson(l, media.get(l.id) ?? [], exams.get(l.id) ?? null, assignments.get(l.id) ?? null),
+      ),
   }));
-  const examItems = lessonRows.filter((l) => l.kind === 'EXAM').length;
+  const of = (kind: LessonRow['kind']) => lessonRows.filter((l) => l.kind === kind).length;
   return {
     ...toSummary(c, {
       units: units.length,
-      lessons: lessonRows.length - examItems,
-      exams: examItems,
+      lessons: of('LESSON'),
+      exams: of('EXAM'),
+      assignments: of('ASSIGNMENT'),
     }),
     description: c.description,
     units: outline,

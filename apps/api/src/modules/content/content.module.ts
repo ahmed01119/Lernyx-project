@@ -14,6 +14,7 @@ import { TeachingInsightsService } from './application/teaching-insights.service
 import { MEDIA_STORAGE } from './application/media-storage.port.js';
 import { MediaService } from './application/media.service.js';
 import { CourseOrder } from './application/course-order.service.js';
+import { HandInStorage } from './application/hand-in-storage.service.js';
 import { OutlineItems } from './application/outline-items.service.js';
 import { BookRepository } from './infrastructure/book.repository.js';
 import { ContentRepository } from './infrastructure/content.repository.js';
@@ -47,6 +48,7 @@ import { MediaController } from './interface/media.controller.js';
     CourseOrder,
     CoursesService,
     OutlineItems,
+    HandInStorage,
     ContentRepository,
     MediaService,
     LearningService,
@@ -62,7 +64,8 @@ import { MediaController } from './interface/media.controller.js';
     { provide: MEDIA_STORAGE, useExisting: LocalMediaStorage },
   ],
   // Receipts are kept in the same private storage (M2.3), outside the teacher's plan storage.
-  // Exams (assessment module, M3.1) are outline items: their title, place and release live here.
-  exports: [MEDIA_STORAGE, OutlineItems],
+  // Exams and assignments (assessment module, M3) are outline items: their title, place and release
+  // live here. Files handed in for assignments are files of the workspace (M3.5a).
+  exports: [MEDIA_STORAGE, OutlineItems, HandInStorage],
 })
 export class ContentModule {}

@@ -967,7 +967,15 @@
     "ATTEMPT_NOT_FOUND": "This attempt doesn't exist.",
     "ATTEMPT_FINISHED": "This attempt has ended.",
     "ANSWER_NOT_FOUND": "This answer doesn't exist or doesn't need marking.",
-    "ORDER_LOCKED": "Finish what comes before it in the course first."
+    "ORDER_LOCKED": "Finish what comes before it in the course first.",
+    "ASSIGNMENT_NOT_FOUND": "The assignment is not available.",
+    "ASSIGNMENT_CLOSED": "The due time has passed and the teacher closed late hand-ins.",
+    "ASSIGNMENT_LOCKED": "This assignment is part of the course. Join the course to hand it in.",
+    "ASSIGNMENT_STAFF_PREVIEW": "The teacher's team can see the assignment but not hand it in.",
+    "HAND_IN_MARKED": "The teacher marked your hand-in, so it can't be sent again.",
+    "HAND_IN_NOT_FOUND": "The hand-in was not found.",
+    "HAND_IN_FILE_INVALID": "One of the files is not a picture or a PDF that can be read.",
+    "HAND_IN_FILE_TOO_LARGE": "One of the files is larger than 10 MB."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1166,6 +1174,10 @@
       "courseOrder": {
         "title": "Courses in the order the teacher sets",
         "body": "A teacher can switch on a fixed order: each lesson or exam opens only once the one before it is finished, and with a pass mark, only once it is reached. An exam can also follow any video of a lesson, and the parts after it wait for it."
+      },
+      "assignments": {
+        "title": "Assignments answered on paper",
+        "body": "Teachers write the task and the due time, students send their answers as pictures or PDF, then get their mark and note. Late hand-ins show to the teacher as late."
       }
     },
     "steps": {
@@ -1334,7 +1346,8 @@
     },
     "examAfterPart": "Exam after this part",
     "examOpen": "Open the exam",
-    "examDone": "Review the exam"
+    "examDone": "Review the exam",
+    "nextAssignment": "Next assignment"
   },
   "settings": {
     "title": "Workspace settings",
@@ -2204,7 +2217,13 @@
     "notePlaceholder": "Note to the student (optional)",
     "save": "Save marks",
     "update": "Change marks",
-    "markedBy": "Marked by {{name}} · {{when}}"
+    "markedBy": "Marked by {{name}} · {{when}}",
+    "kinds": {
+      "label": "What to mark",
+      "answers": "Written answers",
+      "handIns": "Assignments"
+    },
+    "subtitleHandIns": "Assignment hand-ins waiting for your marks, oldest first. The mark and note reach the student as soon as you save."
   },
   "results": {
     "none": "Nobody has submitted this exam yet",
@@ -2255,5 +2274,111 @@
     "none": "No exams yet",
     "noneBody": "When you submit an exam in one of your courses, its mark shows here.",
     "of": "out of {{max}}"
+  },
+  "assignments": {
+    "item": "Assignment",
+    "add": "Add assignment",
+    "title": "Assignment title",
+    "open": "Open the assignment",
+    "count": {
+      "one": "{{n}} assignment",
+      "other": "{{n}} assignments"
+    },
+    "deleteConfirm": "The assignment and everything students handed in for it will be deleted.",
+    "dueShort": "Due {{date}}",
+    "dueOn": "Due {{when}}",
+    "noDue": "No due time",
+    "waitingTitle": "Hand-ins waiting to be marked: {{n}}",
+    "late": "Late",
+    "sentTimes": "Sent {{n}} times",
+    "sentOn": "Sent {{when}}",
+    "openFile": "Open file {{n}}",
+    "fileN": "File {{n}}",
+    "filesError": "Some files could not be opened. Reload the page.",
+    "handIns": "Hand-ins",
+    "byAssignment": "Assignment",
+    "allAssignments": "All assignments",
+    "waitingCount": {
+      "zero": "No hand-ins waiting",
+      "one": "{{n}} hand-in waiting",
+      "other": "{{n}} hand-ins waiting"
+    },
+    "markedCount": {
+      "zero": "No hand-ins marked",
+      "one": "{{n}} hand-in marked",
+      "other": "{{n}} hand-ins marked"
+    },
+    "fileCount": {
+      "one": "{{n}} file",
+      "other": "{{n}} files"
+    },
+    "allDone": "No hand-ins waiting to be marked",
+    "allDoneBody": "When a student sends their answer sheet, it shows here.",
+    "noneMarked": "No hand-ins marked yet",
+    "noneMarkedBody": "Hand-ins you mark show here, to change their marks.",
+    "tabs": {
+      "label": "Assignment sections",
+      "settings": "Settings",
+      "handIns": "Hand-ins"
+    },
+    "stats": {
+      "total": "Handed in",
+      "waiting": "To mark",
+      "late": "Late"
+    },
+    "settings": {
+      "task": "What students do",
+      "taskHint": "For example: solve the exercises on page 40 of the book, then photograph your answers.",
+      "marks": "Marks",
+      "marksHint": "From 1 to {{max}}.",
+      "due": "Due time",
+      "hasDue": "Set a due time",
+      "dueError": "Choose the due time.",
+      "acceptLate": "Accept hand-ins after the due time",
+      "acceptLateHint": "They are taken and shown to you as late.",
+      "closedLateHint": "Handing in closes at the due time.",
+      "noDueHint": "Without a due time, no hand-in is late.",
+      "filesNote": "Students send their answer sheet as pictures or PDF: up to {{n}} files of up to {{mb}} MB each. The files count in your storage, and students may send again until you mark it.",
+      "save": "Save settings"
+    },
+    "release": {
+      "title": "When students see the assignment",
+      "when": "When the assignment shows",
+      "hint": {
+        "WITH_COURSE": "Shows when the course is published.",
+        "HIDDEN": "Students don't see it until you change this."
+      },
+      "free": "Free assignment",
+      "freeHint": "Anyone with an account can hand it in, even before buying the course."
+    },
+    "take": {
+      "missing": "Assignment not available",
+      "missingBody": "It may have been removed or not shown yet.",
+      "previewNote": "This is the team's preview of the assignment; nothing is sent from here.",
+      "sheet": "Answer sheet",
+      "lateRule": "Hand-ins after the due time are taken and shown to the teacher as late.",
+      "closedRule": "Handing in closes at the due time.",
+      "locked": "This assignment is part of the course. Join the course to hand it in.",
+      "myHandIn": "Your hand-in",
+      "marked": "Marked",
+      "waiting": "Waiting to be marked",
+      "note": "Teacher's note:",
+      "send": "Send your answer sheet",
+      "sendAgain": "Send again",
+      "pickHint": "Pictures or PDF, up to {{n}} files of up to {{mb}} MB each.",
+      "replaceHint": "Sending again replaces the earlier files.",
+      "pick": "Choose files",
+      "pickTypes": "JPG, PNG, WEBP or PDF",
+      "remove": "Remove file",
+      "tooMany": "You can send at most {{n}} files.",
+      "badType": "Some files are not pictures or PDFs, so they were not added.",
+      "tooLarge": "Some files are larger than {{mb}} MB, so they were not added.",
+      "lateNow": "The due time has passed. Your hand-in will be taken and shown as late.",
+      "sendButton": "Send hand-in",
+      "sendAgainButton": "Send the new hand-in",
+      "closed": "The due time has passed and the teacher closed late hand-ins.",
+      "sent": "Your hand-in was sent.",
+      "open": "Hand in"
+    }
   }
 }

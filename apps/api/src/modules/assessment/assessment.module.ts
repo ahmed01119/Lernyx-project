@@ -4,7 +4,9 @@ import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
+import { AssignmentsService } from './application/assignments.service.js';
 import { AttemptsService } from './application/attempts.service.js';
+import { HandInsService } from './application/hand-ins.service.js';
 import { ExamsService } from './application/exams.service.js';
 import { GradingService } from './application/grading.service.js';
 import { ResultsService } from './application/results.service.js';
@@ -15,8 +17,13 @@ import { GradingController } from './interface/grading.controller.js';
 import { AttemptRepository } from './infrastructure/attempt.repository.js';
 import { AttemptsController } from './interface/attempts.controller.js';
 import { ExamsController } from './interface/exams.controller.js';
+import {
+  AssignmentsController,
+  HandInsController,
+  StudentAssignmentsController,
+} from './interface/assignments.controller.js';
 
-// Assessment module (section 7.1, M3): exams, attempts, marking and results; assignments follow.
+// Assessment module (section 7.1, M3): exams, attempts, marking, results and assignments (M3.5).
 // Its repository and the outline adapter come from the global ExamItemsModule.
 @Module({
   imports: [AdminModule, WorkspacesModule, ContentModule, PublicPageModule, IdentityModule],
@@ -26,6 +33,9 @@ import { ExamsController } from './interface/exams.controller.js';
     GradingController,
     ResultsController,
     MyResultsController,
+    AssignmentsController,
+    HandInsController,
+    StudentAssignmentsController,
   ],
   providers: [
     ExamsService,
@@ -35,6 +45,8 @@ import { ExamsController } from './interface/exams.controller.js';
     GradingRepository,
     ResultsService,
     ResultsRepository,
+    AssignmentsService,
+    HandInsService,
   ],
 })
 export class AssessmentModule {}

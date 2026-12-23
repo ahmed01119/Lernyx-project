@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { ExamOutlineInfo, ExamVideoChoice, LessonOutline, OrderStep } from '@edu/shared';
+import type {
+  AssignmentOutlineInfo,
+  ExamOutlineInfo,
+  ExamVideoChoice,
+  LessonOutline,
+  OrderStep,
+} from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
@@ -16,8 +22,8 @@ export interface ExamItem {
 }
 
 /**
- * The outline items the assessment module works on (M3.1): an exam's place, title and release
- * rules stay in the course outline. Every method runs in the caller's transaction.
+ * The outline items the assessment module works on (M3.1, M3.5): the place, title and release
+ * rules of an exam or an assignment stay in the course outline. Every method runs in the caller's transaction.
  */
 @Injectable()
 export class OutlineItems {
@@ -81,28 +87,43 @@ export class OutlineItems {
    * An exam item with its course and unit. With `lock`, the course is locked first, like every
    * outline edit, so the exam is not deleted or moved while it changes.
    */
-  async exam(tx: Tx, lessonId: string, lock = false): Promise<ExamItem | undefined> {
-    const found = await this.repo.findLesson(tx, lessonId, 'EXAM');
+  exam(tx: Tx, lessonId: string, lock = false): Promise<ExamItem | undefined> {
+    return this.item(tx, lessonId, 'EXAM', lock);
+  }
+
+  /** An assignment item with its course and unit (M3.5), locked like `exam`. */
+  assignment(tx: Tx, lessonId: string, lock = false): Promise<ExamItem | undefined> {
+    return this.item(tx, lessonId, 'ASSIGNMENT', lock);
+  }
+
+  private async item(
+    tx: Tx,
+    lessonId: string,
+    kind: 'EXAM' | 'ASSIGNMENT',
+    lock: boolean,
+  ): Promise<ExamItem | undefined> {
+    const found = await this.repo.findLesson(tx, lessonId, kind);
     if (!found) return undefined;
     const course = lock
       ? await this.repo.lockCourse(tx, found.courseId)
       : await this.repo.findCourse(tx, found.courseId);
     // Read again under the lock: the item may have changed while waiting for it.
-    const item = course && (lock ? await this.repo.findLesson(tx, lessonId, 'EXAM') : found);
+    const item = course && (lock ? await this.repo.findLesson(tx, lessonId, kind) : found);
     const unit = item && (await this.repo.findUnit(tx, item.unitId));
     if (!course || !item || !unit) return undefined;
     return { course, unitTitle: unit.title, item };
   }
 
-  /** Titles of exam items and their courses, for lists across courses (M3.3a). */
+  /** Titles of exam (or assignment) items and their courses, for lists across courses (M3.3a). */
   async examTitles(
     tx: Tx,
     lessonIds: string[],
+    kind: 'EXAM' | 'ASSIGNMENT' = 'EXAM',
   ): Promise<Map<string, { title: string; courseId: string; courseTitle: string }>> {
     const courses = new Map<string, CourseRow | undefined>();
     const titles = new Map<string, { title: string; courseId: string; courseTitle: string }>();
     for (const id of new Set(lessonIds)) {
-      const item = await this.repo.findLesson(tx, id, 'EXAM');
+      const item = await this.repo.findLesson(tx, id, kind);
       if (!item) continue;
       if (!courses.has(item.courseId)) {
         courses.set(item.courseId, await this.repo.findCourse(tx, item.courseId));
@@ -135,7 +156,11 @@ export class OutlineItems {
     await this.repo.touchCourse(tx, courseId);
   }
 
-  outline(item: LessonRow, exam: ExamOutlineInfo): LessonOutline {
-    return toLesson(item, [], exam);
+  outline(
+    item: LessonRow,
+    exam: ExamOutlineInfo | null,
+    assignment?: AssignmentOutlineInfo,
+  ): LessonOutline {
+    return toLesson(item, [], exam, assignment ?? null);
   }
 }

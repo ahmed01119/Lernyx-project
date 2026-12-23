@@ -127,6 +127,13 @@ export const routes: Routes = [
     canActivate: [platformTeacher, signedInGuard],
     loadComponent: () => import('./features/take/result.page').then((m) => m.ResultPage),
   },
+  // An assignment (M3.5a): what to do, and the student's hand-in.
+  {
+    path: 't/:slug/c/:courseId/h/:assignmentId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () =>
+      import('./features/take/assignment.page').then((m) => m.StudentAssignmentPage),
+  },
   // The address on printed cards (M2.2b); `?code=` goes along.
   { path: 'redeem', pathMatch: 'full', redirectTo: 'learn/redeem' },
   // Student area.
@@ -224,6 +231,13 @@ export const routes: Routes = [
             loadComponent: () =>
               import('./features/exams/exam-editor.page').then((m) => m.ExamEditorPage),
           },
+          {
+            path: ':courseId/assignments/:assignmentId',
+            loadComponent: () =>
+              import('./features/assignments/assignment-editor.page').then(
+                (m) => m.AssignmentEditorPage,
+              ),
+          },
         ],
       },
       {
@@ -255,7 +269,7 @@ export const routes: Routes = [
           import('./features/students/students.page').then((m) => m.StudentsPage),
       },
       // Prepaid access codes (M2.2a).
-      // Marking written answers (M3.3a).
+      // Marking written answers (M3.3a) and hand-ins (M3.5a).
       {
         path: 'grading',
         canActivate: [permissionGuard('assessment.grade')],

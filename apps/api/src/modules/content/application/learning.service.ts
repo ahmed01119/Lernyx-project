@@ -85,7 +85,8 @@ export class LearningService {
         viewed.place ??
         (await this.order.place(tx, course, { userId: scope.userId, staff: scope.staff, holds }));
       const units = await this.content.listUnits(tx, course.id);
-      // Exams are listed too and open on their own page (M3.2); one without questions is left out.
+      // Exams and assignments are listed too and open on their own page (M3.2, M3.5); an exam
+      // without questions is left out.
       const allItems = await this.content.listLessons(tx, course.id);
       const exams = await this.exams.summaries(
         tx,
@@ -94,7 +95,7 @@ export class LearningService {
       const shown = allItems.filter(
         (l) =>
           (scope.staff || isLessonReleased(course, l)) &&
-          (l.kind === 'LESSON' || (exams.get(l.id)?.questionCount ?? 0) > 0),
+          (l.kind !== 'EXAM' || (exams.get(l.id)?.questionCount ?? 0) > 0),
       );
       const progress = new Map(
         (

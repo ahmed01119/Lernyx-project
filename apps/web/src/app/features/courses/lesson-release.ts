@@ -116,9 +116,12 @@ export class LessonRelease implements OnInit {
   private readonly api = inject(CoursesApi);
 
   readonly lesson = input.required<LessonOutline>();
-  /** An exam says "exam" where a lesson says "lesson" (M3.1). */
-  protected readonly words = computed(() =>
-    this.lesson().kind === 'EXAM' ? 'exams.release.' : 'courses.release.',
+  /** An exam says "exam" where a lesson says "lesson" (M3.1); an assignment, "assignment" (M3.5). */
+  protected readonly words = computed(
+    () =>
+      ({ LESSON: 'courses.release.', EXAM: 'exams.release.', ASSIGNMENT: 'assignments.release.' })[
+        this.lesson().kind
+      ],
   );
   /** The lesson after saving. */
   readonly released = output<LessonOutline>();

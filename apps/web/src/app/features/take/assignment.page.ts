@@ -9,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ASSIGNMENT_LIMITS, HAND_IN_ACCEPT, type StudentAssignment } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -21,6 +21,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { HandInApi } from '../assignments/assignments.api';
 import { HandInFiles } from '../assignments/hand-in-files';
 import { PublicFrame } from '../public/public-frame';
+import { TakeApi } from './take.api';
 
 interface Picked {
   file: File;
@@ -33,7 +34,9 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
 /**
  * An assignment's page for a student, /t/:slug/c/:courseId/h/:assignmentId (M3.5a): what to do,
  * the due time, and the answer sheet sent as up to 5 pictures or PDFs. It can be sent again until
- * the teacher marks it; then the marks and the teacher's note show.
+ * the teacher marks it; then the marks and the teacher's note show. A questions assignment
+ * (M3.5b) is answered on the exam's answering page; its answers may change until the due time,
+ * and its mark and right answers show after it (D90).
  */
 @Component({
   selector: 'app-student-assignment-page',
@@ -105,8 +108,17 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
             </div>
             <div class="num flex flex-wrap gap-2 text-caption">
               <span class="flex items-center gap-1.5 rounded-full bg-row px-3 py-1">
-                <app-icon name="homework" [size]="14" />{{ 'assignments.take.sheet' | transloco }}
+                <app-icon name="homework" [size]="14" />{{
+                  (x.questions ? 'assignments.q.kind' : 'assignments.take.sheet') | transloco
+                }}
               </span>
+              @if (x.questions; as q) {
+                <span class="flex items-center gap-1.5 rounded-full bg-row px-3 py-1">
+                  <app-icon name="exam" [size]="14" />{{
+                    q.questionCount | lxCount: 'exams.questionCount'
+                  }}
+                </span>
+              }
               <span class="flex items-center gap-1.5 rounded-full bg-row px-3 py-1">
                 <app-icon name="star" [size]="14" />{{ x.maxScore | lxCount: 'exams.pointCount' }}
               </span>
@@ -124,6 +136,13 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
             @if (x.instructions) {
               <p class="m-0 text-body whitespace-pre-line">
                 <bdi>{{ x.instructions }}</bdi>
+              </p>
+            }
+            @if (x.questions) {
+              <p class="m-0 flex items-start gap-2 text-caption text-muted">
+                <app-icon name="eye" [size]="14" class="mt-0.5 flex-none" />{{
+                  (x.dueAt ? 'assignments.q.rule' : 'assignments.q.finalRule') | transloco
+                }}
               </p>
             }
             @if (x.dueAt) {
@@ -176,6 +195,117 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
               </div>
             }
           </header>
+
+          @if (x.questions; as q) {
+            <section class="flex flex-col gap-4 rounded-card bg-card p-6 shadow-card">
+              @if (q.sent; as s) {
+                <div class="flex flex-wrap items-center gap-3">
+                  <h2 class="m-0 flex-1 text-heading font-semibold">
+                    {{ 'assignments.q.sent' | transloco }}
+                  </h2>
+                  @if (s.late) {
+                    <span
+                      class="rounded-full bg-accent-soft px-2.5 py-0.5 text-tag font-medium text-accent-text"
+                      >{{ 'assignments.late' | transloco }}</span
+                    >
+                  }
+                  @if (s.revealed && s.pendingEssays) {
+                    <span
+                      class="rounded-full bg-row px-2.5 py-0.5 text-tag font-medium text-muted"
+                      >{{ 'assignments.take.waiting' | transloco }}</span
+                    >
+                  }
+                </div>
+                <span class="num text-caption text-muted">{{
+                  'assignments.sentOn' | transloco: { when: (s.submittedAt | lxDate: when) }
+                }}</span>
+                @if (s.revealed) {
+                  <div class="flex flex-wrap items-center gap-4 rounded-row bg-row p-4">
+                    <span class="num flex-1 text-kpi font-semibold"
+                      >{{ s.score | lxNumber }}
+                      <span class="text-body font-normal text-muted"
+                        >/ {{ x.maxScore | lxNumber }}</span
+                      ></span
+                    >
+                    <a
+                      appButton
+                      variant="ink"
+                      size="sm"
+                      [routerLink]="['/t', slug(), 'c', x.course.id, 'e', x.id, 'r', s.attemptId]"
+                    >
+                      <app-icon name="eye" [size]="16" />{{ 'assignments.q.review' | transloco }}
+                    </a>
+                  </div>
+                  @if (s.pendingEssays) {
+                    <span class="num text-caption text-muted">{{
+                      'exams.take.pendingNote'
+                        | transloco: { n: (s.pendingEssays | lxCount: 'exams.take.essayCount') }
+                    }}</span>
+                  }
+                } @else {
+                  <p class="m-0 flex items-start gap-2 rounded-row bg-row px-4 py-3 text-caption">
+                    <app-icon name="clock" [size]="15" class="mt-0.5 flex-none" /><span
+                      class="num"
+                      >{{
+                        'assignments.q.markAfter' | transloco: { when: (x.dueAt | lxDate: when) }
+                      }}</span
+                    >
+                  </p>
+                }
+                @if (s.canChange) {
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button
+                      appButton
+                      type="button"
+                      variant="outline"
+                      [loading]="starting()"
+                      (click)="answer()"
+                    >
+                      <app-icon name="pencil" [size]="16" />{{ 'assignments.q.change' | transloco }}
+                    </button>
+                    <span class="num text-caption text-muted">{{
+                      'assignments.q.changeUntil' | transloco: { when: (x.dueAt | lxDate: when) }
+                    }}</span>
+                  </div>
+                } @else if (!s.revealed && !x.preview) {
+                  <p class="m-0 flex items-center gap-2 text-caption text-muted">
+                    <app-icon name="lock" [size]="15" />{{ 'assignments.q.markedLock' | transloco }}
+                  </p>
+                }
+              } @else if (q.canAnswer) {
+                @if (x.lateNow && !q.openAttemptId) {
+                  <p
+                    class="m-0 flex items-center gap-2 rounded-row bg-accent-soft px-4 py-2.5 text-caption text-accent-text"
+                  >
+                    <app-icon name="clock" [size]="15" />{{ 'assignments.q.lateStart' | transloco }}
+                  </p>
+                }
+                <button
+                  appButton
+                  type="button"
+                  variant="accent"
+                  class="self-start"
+                  [loading]="starting()"
+                  (click)="answer()"
+                >
+                  <app-icon name="exam" [size]="16" />{{
+                    (q.openAttemptId ? 'assignments.q.resume' : 'assignments.q.start') | transloco
+                  }}
+                </button>
+              } @else if (!x.preview && !x.locked && !x.waitsFor) {
+                <p class="m-0 flex items-center gap-2 text-caption text-muted">
+                  <app-icon name="lock" [size]="16" />{{ 'assignments.take.closed' | transloco }}
+                </p>
+              } @else {
+                <span class="num text-caption text-muted">{{
+                  q.totalPoints | lxCount: 'exams.pointCount'
+                }}</span>
+              }
+              @if (startError(); as e) {
+                <p class="m-0 text-caption text-accent-text" role="alert">{{ e | transloco }}</p>
+              }
+            </section>
+          }
 
           @if (x.handIn; as h) {
             <section class="flex flex-col gap-4 rounded-card bg-card p-6 shadow-card">
@@ -353,6 +483,8 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
 })
 export class StudentAssignmentPage {
   private readonly api = inject(HandInApi);
+  private readonly take = inject(TakeApi);
+  private readonly router = inject(Router);
 
   /** Route parameters. */
   readonly slug = input.required<string>();
@@ -371,13 +503,23 @@ export class StudentAssignmentPage {
   protected readonly sending = signal(false);
   protected readonly sendError = signal<string | null>(null);
   protected readonly sent = signal(false);
+  protected readonly starting = signal(false);
+  protected readonly startError = signal<string | null>(null);
   protected readonly open = (fileId: string) =>
     this.api.fileUrl(this.slug(), this.assignmentId(), fileId);
 
   /** Past a due time the teacher closed, and nothing sent that waits to be marked. */
   protected readonly closed = computed(() => {
     const x = this.assignment();
-    return !!x && !x.preview && !x.locked && !x.waitsFor && !x.handIn?.markedAt && !x.canHandIn;
+    return (
+      !!x &&
+      !x.questions &&
+      !x.preview &&
+      !x.locked &&
+      !x.waitsFor &&
+      !x.handIn?.markedAt &&
+      !x.canHandIn
+    );
   });
 
   constructor() {
@@ -454,6 +596,26 @@ export class StudentAssignmentPage {
       }
     } finally {
       this.sending.set(false);
+    }
+  }
+
+  /** Starts, resumes or opens the answers again (M3.5b), on the exam's answering page. */
+  protected async answer(): Promise<void> {
+    const x = this.assignment();
+    if (!x?.questions || this.starting()) return;
+    this.starting.set(true);
+    this.startError.set(null);
+    try {
+      const attemptId = x.questions.openAttemptId ?? (await this.take.start(this.slug(), x.id)).id;
+      await this.router.navigate(['/t', this.slug(), 'c', x.course.id, 'e', x.id, 'a', attemptId]);
+    } catch (e) {
+      const error = toApiError(e);
+      this.startError.set(error.messageKey);
+      if (['HAND_IN_MARKED', 'ASSIGNMENT_CLOSED', 'ORDER_LOCKED'].includes(error.code)) {
+        void this.load();
+      }
+    } finally {
+      this.starting.set(false);
     }
   }
 

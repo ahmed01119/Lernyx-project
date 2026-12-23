@@ -70,6 +70,16 @@ export class AttemptsController {
     return { data: await this.attempts.submit(slug, id) };
   }
 
+  /** Shows the right answers on request (D90); the exam is then taken no more. */
+  @Post('attempts/:id/answers-request')
+  @HttpCode(HttpStatus.OK)
+  async requestAnswers(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: AttemptResult }> {
+    return { data: await this.attempts.requestAnswers(slug, id) };
+  }
+
   @Get('attempts/:id/result')
   async result(
     @Param('slug', { schema: slugSchema }) slug: string,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
   type AttemptAnswerRow,
@@ -106,6 +106,66 @@ export class AttemptRepository {
       .where(eq(examAttempts.id, id))
       .returning();
     return row;
+  }
+
+  /**
+   * Opens a sent attempt of a questions assignment again (M3.5b): its marks are cleared, to be
+   * worked out again when it is sent. Only while no written answer is marked by the teacher.
+   */
+  async reopen(tx: Tx, id: string, deadlineAt: Date | null): Promise<ExamAttemptRow> {
+    await tx.update(attemptAnswers).set({ earned: null }).where(eq(attemptAnswers.attemptId, id));
+    const [row] = await tx
+      .update(examAttempts)
+      .set({
+        submittedAt: null,
+        byTimer: false,
+        score: null,
+        maxScore: null,
+        pendingEssays: 0,
+        deadlineAt,
+        // Counts the sends; above 1 marks answers being changed.
+        number: sql`${examAttempts.number} + 1`,
+      })
+      .where(eq(examAttempts.id, id))
+      .returning();
+    return row;
+  }
+
+  /** Whether the teacher has marked any written answer of the attempt. */
+  async teacherMarked(tx: Tx, id: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: attemptAnswers.id })
+      .from(attemptAnswers)
+      .where(and(eq(attemptAnswers.attemptId, id), isNotNull(attemptAnswers.gradedByUserId)))
+      .limit(1);
+    return !!row;
+  }
+
+  /** Records that the student asked for the right answers (D90), on this attempt. */
+  async markSeen(tx: Tx, id: string, at: Date): Promise<void> {
+    await tx.update(examAttempts).set({ answersSeenAt: at }).where(eq(examAttempts.id, id));
+  }
+
+  /**
+   * Keeps the deadlines of a questions assignment's open attempts in step with its due time
+   * (M3.5b): answers being changed after a send (`number` above 1) are sent at the due time, and
+   * so are first answers when late ones are closed.
+   */
+  async setOpenDeadlines(
+    tx: Tx,
+    examId: string,
+    dueAt: Date | null,
+    acceptLate: boolean,
+  ): Promise<void> {
+    const open = and(eq(examAttempts.examId, examId), isNull(examAttempts.submittedAt));
+    await tx
+      .update(examAttempts)
+      .set({ deadlineAt: dueAt })
+      .where(and(open, gt(examAttempts.number, 1)));
+    await tx
+      .update(examAttempts)
+      .set({ deadlineAt: acceptLate ? null : dueAt })
+      .where(and(open, eq(examAttempts.number, 1)));
   }
 
   async addAway(tx: Tx, id: string): Promise<void> {

@@ -201,7 +201,7 @@ describe('assessment: building exams', () => {
       courseId: course.id,
       unitTitle: 'Motion',
       maxAttempts: 1,
-      reveal: 'AFTER_CLOSE',
+      reveal: 'ON_REQUEST',
       version: 1,
       questions: [],
     });
@@ -217,7 +217,7 @@ describe('assessment: building exams', () => {
       maxAttempts: 2,
       shuffleQuestions: true,
       shuffleOptions: false,
-      reveal: 'AFTER_SUBMIT',
+      reveal: 'ON_REQUEST',
     };
     const wrongWindow = await http
       .patch(`/api/v1/workspace/exams/${examId}`)
@@ -234,7 +234,7 @@ describe('assessment: building exams', () => {
       durationMinutes: 30,
       maxAttempts: 2,
       shuffleQuestions: true,
-      reveal: 'AFTER_SUBMIT',
+      reveal: 'ON_REQUEST',
       instructions: 'Answer every question.',
       opensAt: settings.opensAt,
     });

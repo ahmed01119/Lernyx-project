@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, deadlineOf, isRevealed, mark, windowState } from './grading.js';
+import {
+  arrange,
+  assignmentDeadline,
+  assignmentRevealed,
+  canChangeAnswers,
+  deadlineOf,
+  isRevealed,
+  mark,
+  windowState,
+} from './grading.js';
 
 const answer = (optionIds: string[] = [], tf: boolean | null = null, text = '') => ({
   optionIds,
@@ -53,10 +62,33 @@ describe('time and order', () => {
     expect(windowState(exam, new Date('2027-01-10T09:59:00Z'))).toBe('NOT_OPEN');
     expect(windowState(exam, new Date('2027-01-10T11:00:00Z'))).toBe('OPEN');
     expect(windowState(exam, new Date('2027-01-10T12:00:00Z'))).toBe('CLOSED');
-    expect(isRevealed({ reveal: 'AFTER_CLOSE', closesAt: null }, start)).toBe(false);
-    expect(isRevealed({ reveal: 'AFTER_CLOSE', closesAt: start }, start)).toBe(true);
-    expect(isRevealed({ reveal: 'AFTER_SUBMIT', closesAt: null }, start)).toBe(true);
-    expect(isRevealed({ reveal: 'NEVER', closesAt: start }, start)).toBe(false);
+    expect(isRevealed({ reveal: 'AFTER_CLOSE', closesAt: null }, start, true)).toBe(false);
+    expect(isRevealed({ reveal: 'AFTER_CLOSE', closesAt: start }, start, false)).toBe(true);
+    expect(isRevealed({ reveal: 'NEVER', closesAt: start }, start, true)).toBe(false);
+  });
+
+  it('shows right answers when the student asks, or once the exam closes (D90)', () => {
+    const later = new Date('2027-01-10T12:00:00Z');
+    expect(isRevealed({ reveal: 'ON_REQUEST', closesAt: null }, start, false)).toBe(false);
+    expect(isRevealed({ reveal: 'ON_REQUEST', closesAt: null }, start, true)).toBe(true);
+    expect(isRevealed({ reveal: 'ON_REQUEST', closesAt: later }, later, false)).toBe(true);
+  });
+
+  it('times a questions assignment by its due time (M3.5b)', () => {
+    const due = new Date('2027-01-10T12:00:00Z');
+    const before = new Date('2027-01-10T11:00:00Z');
+    expect(assignmentRevealed(due, before)).toBe(false);
+    expect(assignmentRevealed(due, due)).toBe(true);
+    expect(assignmentRevealed(null, before)).toBe(true);
+    expect(canChangeAnswers(due, before, false)).toBe(true);
+    expect(canChangeAnswers(due, before, true)).toBe(false);
+    expect(canChangeAnswers(due, due, false)).toBe(false);
+    expect(canChangeAnswers(null, before, false)).toBe(false);
+    expect(assignmentDeadline({ dueAt: due, acceptLate: true }, before, false)).toBeNull();
+    expect(assignmentDeadline({ dueAt: due, acceptLate: true }, before, true)).toEqual(due);
+    expect(assignmentDeadline({ dueAt: due, acceptLate: false }, before, false)).toEqual(due);
+    expect(assignmentDeadline({ dueAt: due, acceptLate: true }, due, false)).toBeNull();
+    expect(assignmentDeadline({ dueAt: null, acceptLate: false }, before, true)).toBeNull();
   });
 
   it('shuffles only when asked, keeping every item', () => {

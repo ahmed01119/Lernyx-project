@@ -975,7 +975,10 @@
     "HAND_IN_MARKED": "The teacher marked your hand-in, so it can't be sent again.",
     "HAND_IN_NOT_FOUND": "The hand-in was not found.",
     "HAND_IN_FILE_INVALID": "One of the files is not a picture or a PDF that can be read.",
-    "HAND_IN_FILE_TOO_LARGE": "One of the files is larger than 10 MB."
+    "HAND_IN_FILE_TOO_LARGE": "One of the files is larger than 10 MB.",
+    "EXAM_ANSWERS_SEEN": "You asked to see the right answers, so you can't sit this exam again.",
+    "ATTEMPT_IN_PROGRESS": "Finish the attempt in progress first.",
+    "ASSIGNMENT_TYPE_LOCKED": "Students have handed this assignment in, so its type can't change."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1178,6 +1181,14 @@
       "assignments": {
         "title": "Assignments answered on paper",
         "body": "Teachers write the task and the due time, students send their answers as pictures or PDF, then get their mark and note. Late hand-ins show to the teacher as late."
+      },
+      "questionAssignments": {
+        "title": "Question assignments, changeable until due",
+        "body": "Teachers write the questions; students answer with no time limit and may change their answers until the due time. Marks and right answers show after it, and assignment marks appear in My results."
+      },
+      "answersOnRequest": {
+        "title": "Right answers when the student asks",
+        "body": "Students see their mark on submitting and choose when to see the right answers. Once they do, they can't sit the exam again."
       }
     },
     "steps": {
@@ -2097,12 +2108,12 @@
       "afterError": "Choose a video of the lesson before the exam."
     },
     "reveal": {
+      "ON_REQUEST": "When the student asks",
       "AFTER_CLOSE": "After the exam closes",
-      "AFTER_SUBMIT": "Right after submitting",
       "NEVER": "Never",
       "hint": {
+        "ON_REQUEST": "Students see their mark on submitting and the right answers when they ask; after that they cannot sit the exam again.",
         "AFTER_CLOSE": "Best, so answers don’t pass between students.",
-        "AFTER_SUBMIT": "Each student sees the right answers on submitting.",
         "NEVER": "Students see only their mark."
       },
       "needsClose": "No closing time is set, so the answers won’t show until you set one."
@@ -2123,8 +2134,8 @@
       "opensAt": "Opens {{when}}",
       "closesAt": "Closes {{when}}",
       "revealRule": {
+        "ON_REQUEST": "Your mark shows on submitting, and the right answers when you ask. Once you ask, you cannot sit the exam again.",
         "AFTER_CLOSE": "Right answers show after the exam closes.",
-        "AFTER_SUBMIT": "Right answers show as soon as you submit.",
         "NEVER": "Only the mark shows, not the right answers."
       },
       "timerNote": "The time starts when you start, and the exam is submitted when it ends.",
@@ -2178,7 +2189,22 @@
       "failed": "Below the pass mark",
       "passWaiting": "Pass decided after marking",
       "passRule": "Pass mark {{p}}% ({{n}} of {{total}})",
-      "teacherNote": "Teacher's note:"
+      "teacherNote": "Teacher's note:",
+      "answersSeen": "You asked to see the right answers, so you can't start a new attempt.",
+      "request": {
+        "button": "Show the right answers",
+        "hint": "The right answers show when you ask.",
+        "warn": "Once shown, you can't sit the exam again. You have {{n}} left.",
+        "go": "Show them"
+      },
+      "sentTitle": "Your answers were sent",
+      "scoreHidden": "Your mark and the right answers show after the due time, {{when}}.",
+      "backToAssignment": "Assignment page",
+      "attemptsLeftCount": {
+        "zero": "no attempts",
+        "one": "one attempt",
+        "other": "{{n}} attempts"
+      }
     },
     "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked.",
     "afterPartShort": "after part {{n}} of the lesson"
@@ -2266,11 +2292,15 @@
     },
     "failed": "Not passed",
     "marks": "Exam marks",
-    "noMarks": "No exams submitted yet."
+    "noMarks": "No exams submitted yet.",
+    "assignment": "Assignment",
+    "hiddenUntil": "Mark after {{when}}",
+    "marksAll": "Marks",
+    "noMarksAll": "No exams or assignments handed in yet."
   },
   "myResults": {
     "title": "My results",
-    "subtitle": "Your best mark in every exam you've sat, with all your teachers.",
+    "subtitle": "Your marks in exams and assignments with every teacher.",
     "none": "No exams yet",
     "noneBody": "When you submit an exam in one of your courses, its mark shows here.",
     "of": "out of {{max}}"
@@ -2319,7 +2349,10 @@
     "tabs": {
       "label": "Assignment sections",
       "settings": "Settings",
-      "handIns": "Hand-ins"
+      "handIns": "Hand-ins",
+      "questions": "Questions",
+      "preview": "Preview",
+      "results": "Results"
     },
     "stats": {
       "total": "Handed in",
@@ -2379,6 +2412,45 @@
       "closed": "The due time has passed and the teacher closed late hand-ins.",
       "sent": "Your hand-in was sent.",
       "open": "Hand in"
+    },
+    "types": {
+      "label": "Assignment type",
+      "UPLOAD": "Answer sheet",
+      "QUESTIONS": "Questions",
+      "hint": {
+        "UPLOAD": "Students work in the book or on paper and send pictures of their answers.",
+        "QUESTIONS": "Students answer questions you write, with no time limit."
+      },
+      "locked": "The type can't change once students start handing in."
+    },
+    "settingsQ": {
+      "marks": "The assignment's marks are its questions' points: {{n}}.",
+      "note": "Students may change their answers and send them again until the due time, unless you've marked one of their written answers. They see their mark and the right answers after the due time. Without one, sending is final and both show at once.",
+      "closedLate": "What a student saved is sent at the due time."
+    },
+    "emptyQ": {
+      "title": "No questions yet",
+      "body": "Add a question so students can see the assignment."
+    },
+    "noQuestions": "No questions yet",
+    "q": {
+      "kind": "Questions",
+      "rule": "You can change your answers and send them again until the due time. Your mark and the right answers show after it.",
+      "finalRule": "No due time: sending is final, and your mark and the right answers show straight after.",
+      "start": "Start answering",
+      "resume": "Continue answering",
+      "change": "Change your answers",
+      "sent": "Your answers were sent",
+      "changeUntil": "You can change your answers until {{when}}.",
+      "markAfter": "Your mark and the right answers show after the due time, {{when}}.",
+      "markedLock": "The teacher marked one of your written answers, so your answers can't change.",
+      "review": "Review your answers",
+      "lateStart": "The due time has passed. Your answers will show to the teacher as late.",
+      "autoSend": "Your saved answers are sent automatically at the due time.",
+      "submit": "Send answers",
+      "confirm": "Send your answers now?",
+      "confirmChange": "You can still change them until the due time.",
+      "confirmFinal": "You can't change them after sending."
     }
   }
 }

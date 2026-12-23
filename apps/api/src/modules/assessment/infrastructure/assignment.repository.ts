@@ -4,6 +4,7 @@ import type { Tx } from '../../../database/database.service.js';
 import {
   type AssignmentRow,
   assignments,
+  examAttempts,
   type HandInFileRow,
   handInFiles,
   type HandInRow,
@@ -11,7 +12,7 @@ import {
 } from './exam.schema.js';
 
 type AssignmentSettings = Partial<
-  Pick<AssignmentRow, 'maxScore' | 'dueAt' | 'acceptLate' | 'version'>
+  Pick<AssignmentRow, 'type' | 'maxScore' | 'dueAt' | 'acceptLate' | 'version'>
 >;
 
 export interface HandInCounts {
@@ -80,6 +81,51 @@ export class AssignmentRepository {
     );
   }
 
+  /**
+   * Sent answers of each questions assignment (M3.5b): one attempt per student. Waiting: with
+   * written answers to mark; late: sent after the due time.
+   */
+  async answerCounts(tx: Tx, lessonIds: string[]): Promise<Map<string, HandInCounts>> {
+    if (!lessonIds.length) return new Map();
+    const rows = await tx
+      .select({
+        id: examAttempts.examId,
+        total: count(),
+        waiting: sql<number>`count(*) filter (where ${examAttempts.pendingEssays} > 0)`.mapWith(
+          Number,
+        ),
+        late: sql<number>`count(*) filter (where ${examAttempts.submittedAt} > ${assignments.dueAt})`.mapWith(
+          Number,
+        ),
+      })
+      .from(examAttempts)
+      .innerJoin(assignments, eq(assignments.lessonId, examAttempts.examId))
+      .where(and(inArray(examAttempts.examId, lessonIds), isNotNull(examAttempts.submittedAt)))
+      .groupBy(examAttempts.examId);
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        { total: r.total, waiting: r.waiting, marked: r.total - r.waiting, late: r.late },
+      ]),
+    );
+  }
+
+  /** Whether anything is handed in for the assignment: a file, or answers begun (M3.5b). */
+  async hasWork(tx: Tx, lessonId: string): Promise<boolean> {
+    const [handIn] = await tx
+      .select({ id: handIns.id })
+      .from(handIns)
+      .where(eq(handIns.assignmentId, lessonId))
+      .limit(1);
+    if (handIn) return true;
+    const [attempt] = await tx
+      .select({ id: examAttempts.id })
+      .from(examAttempts)
+      .where(eq(examAttempts.examId, lessonId))
+      .limit(1);
+    return !!attempt;
+  }
+
   // ---- Hand-ins ----
 
   /** Serialises sending per student and assignment: two tabs never make two hand-ins. */
@@ -105,6 +151,15 @@ export class AssignmentRepository {
       .from(handIns)
       .where(and(eq(handIns.studentUserId, userId), inArray(handIns.assignmentId, lessonIds)));
     return rows.map((r) => r.id);
+  }
+
+  /** A student's hand-ins in the scope (the teacher's workspace, or the student's own). */
+  async handInsOfStudent(tx: Tx, userId: string): Promise<HandInRow[]> {
+    return tx
+      .select()
+      .from(handIns)
+      .where(eq(handIns.studentUserId, userId))
+      .orderBy(desc(handIns.submittedAt));
   }
 
   /** One hand-in, locked for marking. */

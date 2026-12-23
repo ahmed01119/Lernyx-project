@@ -41,6 +41,12 @@ export class TakeApi {
     return (await firstValueFrom(this.http.post<{ data: AttemptResult }>(url, {}))).data;
   }
 
+  /** Shows the right answers (D90); the exam is then taken no more. */
+  async requestAnswers(slug: string, attemptId: string): Promise<AttemptResult> {
+    const url = `${this.base(slug)}/attempts/${encodeURIComponent(attemptId)}/answers-request`;
+    return (await firstValueFrom(this.http.post<{ data: AttemptResult }>(url, {}))).data;
+  }
+
   async result(slug: string, attemptId: string): Promise<AttemptResult> {
     const url = `${this.base(slug)}/attempts/${encodeURIComponent(attemptId)}/result`;
     return (await firstValueFrom(this.http.get<{ data: AttemptResult }>(url))).data;

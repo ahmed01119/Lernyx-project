@@ -2,12 +2,18 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type {
   AssignmentDetail,
+  AttemptResult,
+  AttemptView,
   CourseDetail,
+  ExamResults,
+  GradingPage,
   HandInItem,
   HandInPage,
   LearnLesson,
+  MyResult,
   PublicCourse,
   StudentAssignment,
+  StudentExamMark,
 } from '@edu/shared';
 import sharp from 'sharp';
 import request from 'supertest';
@@ -28,8 +34,10 @@ import { join } from 'node:path';
 
 const mediaDir = mkdtempSync(join(tmpdir(), 'lx-handin-'));
 
-// Answer-sheet assignments over HTTP (M3.5a): settings, access, sending and sending again, late
+// Assignments over HTTP. Answer sheets (M3.5a): settings, access, sending and sending again, late
 // hand-ins, files counted in the teacher's storage, marking, and removing with the outline.
+// Questions (M3.5b, D89, D90): answers changed until the due time, the mark and right answers
+// after it, a final send without one, and assignment marks in the results.
 
 class Capture<T> {
   readonly sent: T[] = [];
@@ -194,6 +202,7 @@ describe('assessment: assignments', () => {
         .set(headers)
         .send({
           version: assignment.version,
+          type: 'UPLOAD',
           title: 'Page 40',
           instructions: 'Solve the exercises on page 40.',
           maxScore: 10,
@@ -424,6 +433,7 @@ describe('assessment: assignments', () => {
       .set(c.teacher.headers)
       .send({
         version: detail.version,
+        type: 'UPLOAD',
         title: 'Page 40',
         instructions: '',
         maxScore: 10,
@@ -452,5 +462,266 @@ describe('assessment: assignments', () => {
     await http.delete(`${api}/lessons/${c.id}`).set(c.teacher.headers).expect(200);
     expect(await usedBytes(c.teacher.workspaceId)).toBe(before);
     await http.get(`${api}/assignments/${c.id}`).set(c.teacher.headers).expect(404);
+  });
+  /** Turns the assignment into questions: a choice worth 2 and a written answer worth 3. */
+  async function withQuestions(
+    c: Awaited<ReturnType<typeof liveAssignment>>,
+    settings: Record<string, unknown> = {},
+  ) {
+    const { headers } = c.teacher;
+    const current = (await http.get(`${api}/assignments/${c.id}`).set(headers).expect(200)).body
+      .data as AssignmentDetail;
+    const detail = (
+      await http
+        .patch(`${api}/assignments/${c.id}`)
+        .set(headers)
+        .send({
+          version: current.version,
+          type: 'QUESTIONS',
+          title: 'Page 40',
+          instructions: 'Answer the questions.',
+          maxScore: 10,
+          dueAt: current.dueAt,
+          acceptLate: current.acceptLate,
+          ...settings,
+        })
+        .expect(200)
+    ).body.data as AssignmentDetail;
+    expect(detail).toMatchObject({ type: 'QUESTIONS', maxScore: 0, typeLocked: false });
+    // Students do not see it before it has questions.
+    const early = await holder(c);
+    await http
+      .get(`${learn(c.teacher.slug)}/assignments/${c.id}`)
+      .set(early.headers)
+      .expect(404);
+    for (const q of [
+      {
+        kind: 'SINGLE',
+        body: 'Unit of speed?',
+        points: 2,
+        options: [
+          { body: 'm/s', isCorrect: true },
+          { body: 'kg', isCorrect: false },
+        ],
+      },
+      { kind: 'ESSAY', body: 'Explain inertia.', points: 3 },
+    ]) {
+      await http.post(`${api}/exams/${c.id}/questions`).set(headers).send(q).expect(201);
+    }
+    return detail;
+  }
+
+  const start = (c: { teacher: { slug: string }; id: string }, headers: Record<string, string>) =>
+    http.post(`${learn(c.teacher.slug)}/exams/${c.id}/attempts`).set(headers);
+
+  async function answer(
+    c: { teacher: { slug: string } },
+    headers: Record<string, string>,
+    view: AttemptView,
+    right: boolean,
+  ) {
+    const [choice, essay] = view.questions;
+    const pick = choice.options.find((o) => (o.body === 'm/s') === right)!.id;
+    const path = learn(c.teacher.slug);
+    await http
+      .put(`${path}/attempts/${view.id}/answers`)
+      .set(headers)
+      .send({
+        answers: [
+          { questionId: choice.id, optionIds: [pick] },
+          { questionId: essay.id, text: 'A body keeps its motion.' },
+        ],
+      })
+      .expect(200);
+    return (await http.post(`${path}/attempts/${view.id}/submit`).set(headers).expect(200)).body
+      .data as AttemptResult;
+  }
+
+  it('takes questions, changes them until the due time, and shows the mark after it', async () => {
+    const due = new Date(Date.now() + 3600_000).toISOString();
+    const c = await liveAssignment({ dueAt: due });
+    await withQuestions(c);
+    const { headers } = c.teacher;
+    const path = learn(c.teacher.slug);
+    const course = (await http.get(`${api}/courses/${c.course.id}`).set(headers)).body
+      .data as CourseDetail;
+    expect(course.units[0].lessons[1].assignment).toMatchObject({
+      type: 'QUESTIONS',
+      maxScore: 5,
+      questionCount: 2,
+    });
+    // Its settings are the assignment's, not an exam's.
+    await http
+      .patch(`${api}/exams/${c.id}`)
+      .set(headers)
+      .send({
+        version: 1,
+        title: 'Page 40',
+        instructions: '',
+        durationMinutes: null,
+        opensAt: null,
+        closesAt: null,
+        maxAttempts: 1,
+        shuffleQuestions: false,
+        shuffleOptions: false,
+        reveal: 'ON_REQUEST',
+      })
+      .expect(404);
+
+    const student = await holder(c);
+    const page = (await http.get(`${path}/assignments/${c.id}`).set(student.headers).expect(200))
+      .body.data as StudentAssignment;
+    expect(page).toMatchObject({
+      type: 'QUESTIONS',
+      maxScore: 5,
+      canHandIn: false,
+      questions: { questionCount: 2, totalPoints: 5, canAnswer: true, sent: null },
+    });
+    // Files are for answer sheets only.
+    await send(c, student.headers, [{ bytes: pdf, name: 'a.pdf' }]).expect(400);
+
+    const view = (await start(c, student.headers).expect(200)).body.data as AttemptView;
+    expect(view).toMatchObject({ assignment: true, deadlineAt: null });
+    const first = await answer(c, student.headers, view, false);
+    // The mark waits for the due time (D90).
+    expect(first).toMatchObject({
+      assignment: true,
+      scoreHidden: true,
+      score: 0,
+      revealed: false,
+      revealAt: due,
+      canRequest: false,
+      questions: [],
+    });
+    let sent = (await http.get(`${path}/assignments/${c.id}`).set(student.headers)).body
+      .data as StudentAssignment;
+    expect(sent.questions?.sent).toMatchObject({
+      canChange: true,
+      revealed: false,
+      score: null,
+      late: false,
+    });
+    const locked = await http
+      .patch(`${api}/assignments/${c.id}`)
+      .set(headers)
+      .send({
+        version: (await http.get(`${api}/assignments/${c.id}`).set(headers)).body.data.version,
+        type: 'UPLOAD',
+        title: 'Page 40',
+        instructions: '',
+        maxScore: 10,
+        dueAt: due,
+        acceptLate: true,
+      })
+      .expect(409);
+    expect(locked.body.code).toBe('ASSIGNMENT_TYPE_LOCKED');
+
+    // Changing the answers opens them again with what was saved, ending at the due time.
+    const again = (await start(c, student.headers).expect(200)).body.data as AttemptView;
+    expect(again).toMatchObject({ id: view.id, deadlineAt: due });
+    expect(again.answers).toHaveLength(2);
+    await answer(c, student.headers, again, true);
+
+    // The teacher marks the written answer: no more changes.
+    const queue = (await http.get(`${api}/grading`).set(headers).expect(200)).body
+      .data as GradingPage;
+    expect(queue.exams).toEqual([
+      { id: c.id, title: 'Page 40', courseTitle: 'Physics, term one', pending: 1 },
+    ]);
+    await http
+      .put(`${api}/grading/answers/${queue.items[0].answerId}`)
+      .set(headers)
+      .send({ earned: 2, note: 'Good.' })
+      .expect(200);
+    expect((await start(c, student.headers).expect(409)).body.code).toBe('HAND_IN_MARKED');
+    const detail = (await http.get(`${api}/assignments/${c.id}`).set(headers)).body
+      .data as AssignmentDetail;
+    expect(detail).toMatchObject({
+      typeLocked: true,
+      handIns: { total: 1, waiting: 0, marked: 1, late: 0 },
+    });
+    const card = (await http.get(`${api}/results/students/${student.userId}`).set(headers)).body
+      .data as StudentExamMark[];
+    expect(card).toEqual([
+      expect.objectContaining({ examId: c.id, kind: 'ASSIGNMENT', best: 4, hiddenUntil: null }),
+    ]);
+    let mine = (await http.get('/api/v1/learn/results').set(student.headers)).body
+      .data as MyResult[];
+    expect(mine).toEqual([
+      expect.objectContaining({ examId: c.id, kind: 'ASSIGNMENT', best: null, hiddenUntil: due }),
+    ]);
+
+    // After the due time: the mark and the right answers.
+    await owner.pool.query(
+      `update assignments set due_at = a.submitted_at + interval '1 millisecond'
+       from exam_attempts a where a.id = $2 and lesson_id = $1`,
+      [c.id, view.id],
+    );
+    const result = (
+      await http.get(`${path}/attempts/${view.id}/result`).set(student.headers).expect(200)
+    ).body.data as AttemptResult;
+    expect(result).toMatchObject({ scoreHidden: false, score: 4, maxScore: 5, revealed: true });
+    expect(result.questions.map((q) => q.earned)).toEqual([2, 2]);
+    sent = (await http.get(`${path}/assignments/${c.id}`).set(student.headers)).body
+      .data as StudentAssignment;
+    expect(sent.questions?.sent).toMatchObject({ canChange: false, revealed: true, score: 4 });
+    mine = (await http.get('/api/v1/learn/results').set(student.headers)).body.data as MyResult[];
+    expect(mine[0]).toMatchObject({ best: 4, hiddenUntil: null, attempts: 2 });
+    const results = (await http.get(`${api}/results/exams/${c.id}`).set(headers)).body
+      .data as ExamResults;
+    expect(results).toMatchObject({ sat: 1, totalPoints: 5 });
+    expect(results.students[0]).toMatchObject({ best: 4, late: false });
+
+    // Sent answers finish it in a fixed order.
+    const lesson = (
+      await http.get(`${path}/lessons/${c.lesson.id}`).set(student.headers).expect(200)
+    ).body.data as LearnLesson;
+    expect(lesson.outline[0].lessons[1]).toMatchObject({ kind: 'ASSIGNMENT', completed: true });
+  });
+
+  it('makes a send final without a due time, and ends closed answers at the due time', async () => {
+    const c = await liveAssignment();
+    await withQuestions(c);
+    const student = await holder(c);
+    const view = (await start(c, student.headers).expect(200)).body.data as AttemptView;
+    const result = await answer(c, student.headers, view, true);
+    expect(result).toMatchObject({
+      scoreHidden: false,
+      score: 2,
+      pendingEssays: 1,
+      revealed: true,
+    });
+    expect((await start(c, student.headers).expect(409)).body.code).toBe('ASSIGNMENT_CLOSED');
+
+    const due = new Date(Date.now() + 3600_000).toISOString();
+    const d = await liveAssignment({ dueAt: due, acceptLate: false });
+    await withQuestions(d);
+    const other = await holder(d);
+    const open = (await start(d, other.headers).expect(200)).body.data as AttemptView;
+    expect(open.deadlineAt).toBe(due);
+    // The due time passes while it is open: what was saved is sent, on time.
+    await owner.pool.query(
+      `update assignments set due_at = now() - interval '2 minutes' where lesson_id = $1`,
+      [d.id],
+    );
+    await owner.pool.query(
+      `update exam_attempts set deadline_at = s.due_at
+       from assignments s where s.lesson_id = $2 and exam_attempts.id = $1`,
+      [open.id, d.id],
+    );
+    const page = (
+      await http
+        .get(`${learn(d.teacher.slug)}/assignments/${d.id}`)
+        .set(other.headers)
+        .expect(200)
+    ).body.data as StudentAssignment;
+    expect(page.questions).toMatchObject({
+      openAttemptId: null,
+      canAnswer: false,
+      sent: { late: false, canChange: false, revealed: true, score: 0 },
+    });
+    // A student who never started cannot start late.
+    const late = await holder(d);
+    expect((await start(d, late.headers).expect(409)).body.code).toBe('ASSIGNMENT_CLOSED');
   });
 });

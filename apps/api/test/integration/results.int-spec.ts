@@ -235,7 +235,7 @@ describe('assessment: results', () => {
           maxAttempts: 1,
           shuffleQuestions: false,
           shuffleOptions: false,
-          reveal: 'AFTER_SUBMIT',
+          reveal: 'ON_REQUEST',
           ...settings,
         })
         .expect(200)

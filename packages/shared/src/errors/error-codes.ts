@@ -176,6 +176,11 @@ export const ERROR_CODES = [
   'HAND_IN_NOT_FOUND',
   'HAND_IN_FILE_INVALID',
   'HAND_IN_FILE_TOO_LARGE',
+  // M3.5b and D90: an assignment's type once something is handed in; starting an exam again after
+  // asking for its right answers; asking for them while an attempt is going on.
+  'ASSIGNMENT_TYPE_LOCKED',
+  'EXAM_ANSWERS_SEEN',
+  'ATTEMPT_IN_PROGRESS',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

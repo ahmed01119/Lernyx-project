@@ -50,6 +50,10 @@ export class CourseOrder {
     const outline = units.flatMap((u) => all.filter((l) => l.unitId === u.id));
     const examIds = all.filter((l) => l.kind === 'EXAM').map((l) => l.id);
     const summaries = await this.exams.summaries(tx, examIds);
+    const empty = await this.exams.empty(
+      tx,
+      all.filter((l) => l.kind !== 'LESSON').map((l) => l.id),
+    );
     const files = (
       await this.media.forLessons(
         tx,
@@ -68,12 +72,8 @@ export class CourseOrder {
     const none = { blocks: new Map(), videoBlocks: new Map(), ties };
     if (student.staff) return { finished: new Set(), ...none };
 
-    // In outline order, as the student sees it: released, and exams with questions.
-    const items = outline.filter(
-      (l) =>
-        isLessonReleased(course, l) &&
-        (l.kind !== 'EXAM' || (summaries.get(l.id)?.questionCount ?? 0) > 0),
-    );
+    // In outline order, as the student sees it: released, and exams and questions with questions.
+    const items = outline.filter((l) => isLessonReleased(course, l) && !empty.has(l.id));
     const lessonIds = items.filter((l) => l.kind === 'LESSON').map((l) => l.id);
     const progress = await this.learning.lessonProgress(tx, student.userId, lessonIds);
     const finished = new Set([

@@ -22,7 +22,8 @@ import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js
 // Questions are workspace-owned and joined to exams, ready for a question bank (M9).
 
 export const questionKind = pgEnum('question_kind', ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'ESSAY']);
-export const answerReveal = pgEnum('answer_reveal', ['AFTER_CLOSE', 'AFTER_SUBMIT', 'NEVER']);
+// ON_REQUEST took the place of AFTER_SUBMIT (D90).
+export const answerReveal = pgEnum('answer_reveal', ['ON_REQUEST', 'AFTER_CLOSE', 'NEVER']);
 
 /** The settings of one exam, keyed by its outline item. */
 export const exams = pgTable(
@@ -39,7 +40,7 @@ export const exams = pgTable(
     maxAttempts: integer().notNull().default(1),
     shuffleQuestions: boolean().notNull().default(false),
     shuffleOptions: boolean().notNull().default(false),
-    reveal: answerReveal().notNull().default('AFTER_CLOSE'),
+    reveal: answerReveal().notNull().default('ON_REQUEST'),
     // Optional pass mark in percent (D88).
     passPercent: integer(),
     // Optional video of the lesson before it (M3.4b, D88): the exam shows after that video.
@@ -154,6 +155,8 @@ export const examAttempts = pgTable(
     pendingEssays: integer().notNull().default(0),
     // Times the student left the exam's tab: shown to the teacher, never held against them.
     awayCount: integer().notNull().default(0),
+    // The student asked to see the right answers (D90): they start the exam no more.
+    answersSeenAt: timestamptz(),
     ...timestamps,
   },
   (t) => [

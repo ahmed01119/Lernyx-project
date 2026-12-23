@@ -327,6 +327,8 @@ export class StudentExamPage {
     if (!x) return '';
     if (x.state === 'NOT_OPEN') return 'exams.take.notOpen';
     if (x.state === 'CLOSED') return 'exams.take.closed';
+    // Asked for the right answers (D90).
+    if (x.answersSeen && x.attempts.length < x.maxAttempts) return 'exams.take.answersSeen';
     return 'exams.take.used';
   });
   protected readonly reasonIcon = computed(() =>

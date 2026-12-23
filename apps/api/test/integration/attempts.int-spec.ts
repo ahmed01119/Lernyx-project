@@ -235,7 +235,7 @@ describe('assessment: taking exams', () => {
           maxAttempts: 1,
           shuffleQuestions: false,
           shuffleOptions: false,
-          reveal: 'AFTER_SUBMIT',
+          reveal: 'ON_REQUEST',
           ...settings,
         })
         .expect(200)
@@ -416,7 +416,7 @@ describe('assessment: taking exams', () => {
       maxAttempts: 2,
       shuffleQuestions: false,
       shuffleOptions: false,
-      reveal: 'AFTER_SUBMIT',
+      reveal: 'ON_REQUEST',
     };
     // Only a video of the lesson before the exam.
     const wrong = await http
@@ -620,16 +620,27 @@ describe('assessment: taking exams', () => {
       .body.data as AttemptView;
     expect(resumed.answers).toHaveLength(4);
 
-    const result = (
+    const submitted = (
       await http.post(`${path}/attempts/${view.id}/submit`).set(student.headers).expect(200)
     ).body.data as AttemptResult;
-    expect(result).toMatchObject({
+    // The mark at once; the right answers when the student asks (D90).
+    expect(submitted).toMatchObject({
       score: 6,
       maxScore: 10,
       pendingEssays: 1,
       byTimer: false,
-      revealed: true,
+      revealed: false,
+      canRequest: true,
+      attemptsLeft: 0,
+      questions: [],
     });
+    const result = (
+      await http
+        .post(`${path}/attempts/${view.id}/answers-request`)
+        .set(student.headers)
+        .expect(200)
+    ).body.data as AttemptResult;
+    expect(result).toMatchObject({ score: 6, revealed: true, canRequest: false });
     expect(result.questions.map((q) => q.earned)).toEqual([2, 3, 1, null]);
     expect(result.questions[3]).toMatchObject({
       explanation: 'Resisting change.',
@@ -651,10 +662,15 @@ describe('assessment: taking exams', () => {
       .post(`${path}/exams/${c.examId}/attempts`)
       .set(student.headers)
       .expect(409);
-    expect(used.body.code).toBe('EXAM_ATTEMPTS_USED');
+    expect(used.body.code).toBe('EXAM_ANSWERS_SEEN');
     const page = (await http.get(`${path}/exams/${c.examId}`).set(student.headers).expect(200)).body
       .data as StudentExam;
-    expect(page).toMatchObject({ canStart: false, bestScore: 6, openAttemptId: null });
+    expect(page).toMatchObject({
+      canStart: false,
+      bestScore: 6,
+      openAttemptId: null,
+      answersSeen: true,
+    });
     expect(page.attempts).toEqual([expect.objectContaining({ number: 1, score: 6, maxScore: 10 })]);
 
     // The teacher sees how many attempts were finished.
@@ -666,6 +682,65 @@ describe('assessment: taking exams', () => {
       [view.id],
     );
     expect(away.rows[0].away_count).toBe(1);
+  });
+
+  it('shows the right answers when asked, and then takes no more attempts (D90)', async () => {
+    const c = await liveExam({ maxAttempts: 3 });
+    const student = await holder(c);
+    const path = learn(c.teacher.slug);
+    const take = async () => {
+      const view = (
+        await http.post(`${path}/exams/${c.examId}/attempts`).set(student.headers).expect(200)
+      ).body.data as AttemptView;
+      return view;
+    };
+    const finish = async (view: AttemptView) =>
+      (await http.post(`${path}/attempts/${view.id}/submit`).set(student.headers).expect(200)).body
+        .data as AttemptResult;
+    const first = await take();
+    expect(await finish(first)).toMatchObject({
+      revealed: false,
+      canRequest: true,
+      attemptsLeft: 2,
+    });
+    // Not while another attempt is going on.
+    const second = await take();
+    const busy = await http
+      .post(`${path}/attempts/${first.id}/answers-request`)
+      .set(student.headers)
+      .expect(409);
+    expect(busy.body.code).toBe('ATTEMPT_IN_PROGRESS');
+    await finish(second);
+    const shown = (
+      await http
+        .post(`${path}/attempts/${first.id}/answers-request`)
+        .set(student.headers)
+        .expect(200)
+    ).body.data as AttemptResult;
+    expect(shown).toMatchObject({ revealed: true, canRequest: false });
+    expect(shown.questions).toHaveLength(4);
+    // Every attempt shows them now, and no attempt starts again.
+    const other = (
+      await http.get(`${path}/attempts/${second.id}/result`).set(student.headers).expect(200)
+    ).body.data as AttemptResult;
+    expect(other.revealed).toBe(true);
+    const refused = await http
+      .post(`${path}/exams/${c.examId}/attempts`)
+      .set(student.headers)
+      .expect(409);
+    expect(refused.body.code).toBe('EXAM_ANSWERS_SEEN');
+    const page = (await http.get(`${path}/exams/${c.examId}`).set(student.headers).expect(200)).body
+      .data as StudentExam;
+    expect(page).toMatchObject({ canStart: false, answersSeen: true });
+
+    // An exam that never shows them cannot be asked.
+    const never = await liveExam({ reveal: 'NEVER' });
+    const s2 = await holder(never);
+    const p2 = learn(never.teacher.slug);
+    const v2 = (await http.post(`${p2}/exams/${never.examId}/attempts`).set(s2.headers).expect(200))
+      .body.data as AttemptView;
+    await http.post(`${p2}/attempts/${v2.id}/submit`).set(s2.headers).expect(200);
+    await http.post(`${p2}/attempts/${v2.id}/answers-request`).set(s2.headers).expect(404);
   });
 
   it('keeps the time on the server and closes an attempt when it runs out', async () => {

@@ -34,21 +34,49 @@ export class ExamItemsAdapter implements ExamItems {
     lessonIds: string[],
   ): Promise<Map<string, AssignmentOutlineInfo>> {
     const found = await this.assignments.findAssignments(tx, lessonIds);
-    const counts = await this.assignments.counts(
-      tx,
-      found.map((a) => a.lessonId),
-    );
+    const ids = (type: 'UPLOAD' | 'QUESTIONS') =>
+      found.filter((a) => a.type === type).map((a) => a.lessonId);
+    const handIns = await this.assignments.counts(tx, ids('UPLOAD'));
+    // Questions (M3.5b): marks and questions from its questions, waiting from sent answers.
+    const answers = await this.assignments.answerCounts(tx, ids('QUESTIONS'));
+    const totals = await this.repo.totals(tx, ids('QUESTIONS'));
     return new Map(
-      found.map((a) => [
-        a.lessonId,
-        {
-          type: a.type,
-          dueAt: a.dueAt?.toISOString() ?? null,
-          maxScore: a.maxScore,
-          waiting: counts.get(a.lessonId)?.waiting ?? 0,
-        },
-      ]),
+      found.map((a) => {
+        const questions = a.type === 'QUESTIONS';
+        const total = totals.get(a.lessonId);
+        return [
+          a.lessonId,
+          {
+            type: a.type,
+            dueAt: a.dueAt?.toISOString() ?? null,
+            maxScore: questions ? (total?.totalPoints ?? 0) : a.maxScore,
+            questionCount: questions ? (total?.questionCount ?? 0) : 0,
+            waiting: (questions ? answers : handIns).get(a.lessonId)?.waiting ?? 0,
+          },
+        ];
+      }),
     );
+  }
+
+  async empty(tx: Tx, lessonIds: string[]): Promise<Set<string>> {
+    const types = new Map(
+      (await this.assignments.findAssignments(tx, lessonIds)).map((a) => [a.lessonId, a.type]),
+    );
+    const exams = await this.repo.findExams(tx, lessonIds);
+    const totals = await this.repo.totals(
+      tx,
+      exams.map((e) => e.lessonId),
+    );
+    const empty = new Set<string>();
+    // Exams and questions assignments without a question; an answer sheet keeps old questions.
+    for (const e of exams) {
+      if (types.get(e.lessonId) !== 'UPLOAD' && !totals.get(e.lessonId)?.questionCount) {
+        empty.add(e.lessonId);
+      }
+    }
+    const withExam = new Set(exams.map((e) => e.lessonId));
+    for (const [id, type] of types) if (type === 'QUESTIONS' && !withExam.has(id)) empty.add(id);
+    return empty;
   }
 
   async handInFiles(tx: Tx, lessonIds: string[]): Promise<string[]> {

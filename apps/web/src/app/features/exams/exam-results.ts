@@ -60,7 +60,9 @@ import { ResultsApi } from './results.api';
           <!-- Headline numbers. -->
           <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div class="flex flex-col gap-1 rounded-card bg-card p-4 shadow-card">
-              <span class="text-caption text-muted">{{ 'results.sat' | transloco }}</span>
+              <span class="text-caption text-muted">{{
+                (assignment() ? 'assignments.stats.total' : 'results.sat') | transloco
+              }}</span>
               <span class="num text-kpi font-semibold"
                 >{{ r.sat | lxNumber }}
                 <span class="text-caption font-normal text-muted"
@@ -92,6 +94,11 @@ import { ResultsApi } from './results.api';
                     >/ {{ r.sat | lxNumber }}</span
                   ></span
                 >
+              } @else if (assignment()) {
+                <span class="text-caption text-muted">{{
+                  'assignments.stats.late' | transloco
+                }}</span>
+                <span class="num text-kpi font-semibold">{{ lateCount(r) | lxNumber }}</span>
               } @else {
                 <span class="text-caption text-muted">{{ 'results.attempts' | transloco }}</span>
                 <span class="num text-kpi font-semibold">{{ r.attempts | lxNumber }}</span>
@@ -186,12 +193,14 @@ import { ResultsApi } from './results.api';
                     <th class="py-2 pe-3 text-start font-medium">
                       {{ 'results.col.best' | transloco }}
                     </th>
-                    <th class="py-2 pe-3 text-start font-medium">
-                      {{ 'results.col.attempts' | transloco }}
-                    </th>
-                    <th class="py-2 pe-3 text-start font-medium">
-                      {{ 'results.col.away' | transloco }}
-                    </th>
+                    @if (!assignment()) {
+                      <th class="py-2 pe-3 text-start font-medium">
+                        {{ 'results.col.attempts' | transloco }}
+                      </th>
+                      <th class="py-2 pe-3 text-start font-medium">
+                        {{ 'results.col.away' | transloco }}
+                      </th>
+                    }
                     <th class="py-2 text-start font-medium">
                       {{ 'results.col.last' | transloco }}
                     </th>
@@ -224,19 +233,30 @@ import { ResultsApi } from './results.api';
                               'exams.take.pending' | transloco
                             }}</span>
                           }
+                          @if (s.late) {
+                            <!-- A questions assignment sent after its due time (M3.5b). -->
+                            <span
+                              class="rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
+                              >{{ 'assignments.late' | transloco }}</span
+                            >
+                          }
                         </span>
                       </td>
-                      <td class="num py-2.5 pe-3">{{ s.attempts | lxNumber }}</td>
-                      <td class="num py-2.5 pe-3" [class.text-muted]="!s.awayCount">
-                        {{ s.awayCount | lxNumber }}
-                      </td>
+                      @if (!assignment()) {
+                        <td class="num py-2.5 pe-3">{{ s.attempts | lxNumber }}</td>
+                        <td class="num py-2.5 pe-3" [class.text-muted]="!s.awayCount">
+                          {{ s.awayCount | lxNumber }}
+                        </td>
+                      }
                       <td class="num py-2.5 text-muted">{{ s.lastSubmittedAt | lxDate: when }}</td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
-            <p class="m-0 text-tag text-muted">{{ 'results.awayHint' | transloco }}</p>
+            @if (!assignment()) {
+              <p class="m-0 text-tag text-muted">{{ 'results.awayHint' | transloco }}</p>
+            }
           </section>
 
           @if (r.notSat.length) {
@@ -262,6 +282,12 @@ export class ExamResultsView implements OnInit {
   private readonly api = inject(ResultsApi);
 
   readonly examId = input.required<string>();
+  /** A questions assignment (M3.5b): one send per student, and leaving the page is not counted. */
+  readonly assignment = input(false);
+
+  protected lateCount(r: ExamResults): number {
+    return r.students.filter((s) => s.late).length;
+  }
 
   protected readonly results = signal<ExamResults | null>(null);
   protected readonly loadError = signal<string | null>(null);

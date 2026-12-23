@@ -16,6 +16,8 @@ export interface ExamResultStudent {
   awayCount: number;
   /** The attempt with the best mark, to open its review. */
   bestAttemptId: string;
+  /** A questions assignment sent after its due time (M3.5b); false for exams. */
+  late: boolean;
 }
 
 export interface ExamResultQuestion {
@@ -55,18 +57,29 @@ export interface ExamResults {
   notSat: { id: string; name: string }[];
 }
 
-/** One exam on a student's results, for the team or for the student. */
+/**
+ * One exam or assignment (M3.5b) on a student's results, for the team or for the student. `examId`
+ * is the outline item's id. For an answer sheet, `attempts` counts the sends and `pendingEssays`
+ * is 1 while it waits to be marked.
+ */
 export interface StudentExamMark {
   examId: string;
+  kind: 'EXAM' | 'ASSIGNMENT';
   title: string;
   course: { id: string; title: string };
-  best: number;
+  /** Null: not marked yet, or hidden until `hiddenUntil`. */
+  best: number | null;
   maxScore: number;
   attempts: number;
   pendingEssays: number;
   passed: boolean | null;
   lastSubmittedAt: string;
-  bestAttemptId: string;
+  /** The attempt to review; null for an answer sheet. */
+  bestAttemptId: string | null;
+  /** An assignment sent after its due time. */
+  late: boolean;
+  /** For the student: a questions assignment's mark shows after its due time (D90). */
+  hiddenUntil: string | null;
 }
 
 export interface MyResult extends StudentExamMark {

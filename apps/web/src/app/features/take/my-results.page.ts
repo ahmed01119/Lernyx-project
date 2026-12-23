@@ -6,10 +6,14 @@ import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
+import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ResultsApi } from '../exams/results.api';
 
-/** "My results", /learn/results (M3.3b): the best mark of every exam sat, with every teacher. */
+/**
+ * "My results", /learn/results (M3.3b): the best mark of every exam sat and every assignment
+ * handed in (M3.5b), with every teacher. A questions assignment's mark waits for its due time.
+ */
 @Component({
   selector: 'app-my-results-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,6 +24,7 @@ import { ResultsApi } from '../exams/results.api';
     LxDatePipe,
     LxNumberPipe,
     Button,
+    Icon,
     EmptyState,
     ErrorState,
     SkeletonRows,
@@ -57,16 +62,7 @@ import { ResultsApi } from '../exams/results.api';
               <li>
                 <a
                   class="flex h-full flex-col gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card transition-transform hover:-translate-y-0.5"
-                  [routerLink]="[
-                    '/t',
-                    r.teacher.slug,
-                    'c',
-                    r.course.id,
-                    'e',
-                    r.examId,
-                    'r',
-                    r.bestAttemptId,
-                  ]"
+                  [routerLink]="link(r)"
                 >
                   <div class="flex items-start gap-4">
                     <span
@@ -74,7 +70,11 @@ import { ResultsApi } from '../exams/results.api';
                       [style.background]="ring(r)"
                     >
                       <span class="grid size-12 place-items-center rounded-full bg-card">
-                        <span class="num text-body font-semibold">{{ r.best | lxNumber }}</span>
+                        @if (r.best === null) {
+                          <app-icon name="clock" [size]="20" class="text-muted" />
+                        } @else {
+                          <span class="num text-body font-semibold">{{ r.best | lxNumber }}</span>
+                        }
                       </span>
                     </span>
                     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -90,6 +90,23 @@ import { ResultsApi } from '../exams/results.api';
                     </span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 text-tag">
+                    @if (r.kind === 'ASSIGNMENT') {
+                      <span class="flex items-center gap-1 rounded-full bg-row px-2.5 py-0.5"
+                        ><app-icon name="homework" [size]="12" />{{
+                          'results.assignment' | transloco
+                        }}</span
+                      >
+                    }
+                    @if (r.late) {
+                      <span class="rounded-full bg-accent-soft px-2.5 py-0.5 text-accent-text">{{
+                        'assignments.late' | transloco
+                      }}</span>
+                    }
+                    @if (r.hiddenUntil) {
+                      <span class="num rounded-full bg-row px-2.5 py-0.5 text-muted">{{
+                        'results.hiddenUntil' | transloco: { when: (r.hiddenUntil | lxDate: day) }
+                      }}</span>
+                    }
                     @if (r.passed !== null) {
                       <span
                         class="rounded-full px-2.5 py-0.5 font-medium"
@@ -106,9 +123,11 @@ import { ResultsApi } from '../exams/results.api';
                         'exams.take.pending' | transloco
                       }}</span>
                     }
-                    <span class="num text-muted">{{
-                      r.attempts | lxCount: 'exams.attemptCount'
-                    }}</span>
+                    @if (r.kind === 'EXAM') {
+                      <span class="num text-muted">{{
+                        r.attempts | lxCount: 'exams.attemptCount'
+                      }}</span>
+                    }
                     <span class="num ms-auto text-muted">{{
                       r.lastSubmittedAt | lxDate: day
                     }}</span>
@@ -142,8 +161,16 @@ export class MyResultsPage implements OnInit {
     }
   }
 
+  /** An exam opens its best attempt; an assignment opens its page. */
+  protected link(r: MyResult): string[] {
+    const base = ['/t', r.teacher.slug, 'c', r.course.id];
+    return r.kind === 'EXAM' && r.bestAttemptId
+      ? [...base, 'e', r.examId, 'r', r.bestAttemptId]
+      : [...base, 'h', r.examId];
+  }
+
   protected ring(r: MyResult): string {
-    const share = r.maxScore ? (r.best / r.maxScore) * 100 : 0;
+    const share = r.maxScore && r.best !== null ? (r.best / r.maxScore) * 100 : 0;
     return `conic-gradient(var(--lx-ink) ${share}%, var(--lx-row) 0)`;
   }
 }

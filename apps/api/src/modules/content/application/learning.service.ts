@@ -88,14 +88,12 @@ export class LearningService {
       // Exams and assignments are listed too and open on their own page (M3.2, M3.5); an exam
       // without questions is left out.
       const allItems = await this.content.listLessons(tx, course.id);
-      const exams = await this.exams.summaries(
+      const empty = await this.exams.empty(
         tx,
-        allItems.filter((l) => l.kind === 'EXAM').map((l) => l.id),
+        allItems.filter((l) => l.kind !== 'LESSON').map((l) => l.id),
       );
       const shown = allItems.filter(
-        (l) =>
-          (scope.staff || isLessonReleased(course, l)) &&
-          (l.kind !== 'EXAM' || (exams.get(l.id)?.questionCount ?? 0) > 0),
+        (l) => (scope.staff || isLessonReleased(course, l)) && !empty.has(l.id),
       );
       const progress = new Map(
         (

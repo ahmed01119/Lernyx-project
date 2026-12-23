@@ -22,7 +22,9 @@ import { TakeApi } from './take.api';
 
 /**
  * A finished attempt, /t/:slug/c/:courseId/e/:examId/r/:attemptId (M3.2): the mark at once,
- * written answers waiting for the teacher, and the review once the teacher's reveal rule allows.
+ * written answers waiting for the teacher, and the review once the teacher's reveal rule allows,
+ * or when the student asks for it (D90). For a questions assignment (M3.5b) the mark waits for
+ * the due time, and the links lead back to the assignment.
  */
 @Component({
   selector: 'app-result-page',
@@ -76,29 +78,39 @@ import { TakeApi } from './take.api';
 
           <header class="flex flex-col gap-4 rounded-card bg-card p-6 shadow-card">
             <div class="flex flex-wrap items-center gap-5">
-              <!-- The share of marks earned, as a ring around the mark. -->
-              <div
-                class="relative grid size-28 flex-none place-items-center rounded-full"
-                [style.background]="ring()"
-                role="img"
-                [attr.aria-label]="
-                  'exams.take.scoreOf'
-                    | transloco: { score: (r.score | lxNumber), max: (r.maxScore | lxNumber) }
-                "
-              >
-                <span class="grid size-22 place-items-center rounded-full bg-card">
-                  <span class="num flex flex-col items-center leading-tight">
-                    <span class="text-kpi font-semibold">{{ r.score | lxNumber }}</span>
-                    <span class="text-caption text-muted">/ {{ r.maxScore | lxNumber }}</span>
-                  </span>
+              @if (r.scoreHidden) {
+                <span
+                  class="flex size-16 flex-none items-center justify-center rounded-full bg-positive-soft text-positive"
+                >
+                  <app-icon name="check" [size]="28" [stroke]="2.4" />
                 </span>
-              </div>
+              } @else {
+                <!-- The share of marks earned, as a ring around the mark. -->
+                <div
+                  class="relative grid size-28 flex-none place-items-center rounded-full"
+                  [style.background]="ring()"
+                  role="img"
+                  [attr.aria-label]="
+                    'exams.take.scoreOf'
+                      | transloco: { score: (r.score | lxNumber), max: (r.maxScore | lxNumber) }
+                  "
+                >
+                  <span class="grid size-22 place-items-center rounded-full bg-card">
+                    <span class="num flex flex-col items-center leading-tight">
+                      <span class="text-kpi font-semibold">{{ r.score | lxNumber }}</span>
+                      <span class="text-caption text-muted">/ {{ r.maxScore | lxNumber }}</span>
+                    </span>
+                  </span>
+                </div>
+              }
               <div class="flex min-w-0 flex-1 flex-col gap-1">
-                <span class="num text-caption text-muted">{{
-                  'exams.take.attemptN' | transloco: { n: (r.number | lxNumber) }
-                }}</span>
+                @if (!r.assignment) {
+                  <span class="num text-caption text-muted">{{
+                    'exams.take.attemptN' | transloco: { n: (r.number | lxNumber) }
+                  }}</span>
+                }
                 <h1 class="m-0 text-title font-semibold">
-                  {{ 'exams.take.submitted' | transloco }}
+                  {{ (r.assignment ? 'exams.take.sentTitle' : 'exams.take.submitted') | transloco }}
                 </h1>
                 <span class="num text-caption text-muted">{{ r.submittedAt | lxDate: when }}</span>
               </div>
@@ -152,7 +164,14 @@ import { TakeApi } from './take.api';
                   <app-icon name="clock" [size]="14" />{{ 'exams.take.byTimer' | transloco }}
                 </li>
               }
-              @if (!r.revealed) {
+              @if (r.scoreHidden) {
+                <li class="flex items-center gap-2 text-muted">
+                  <app-icon name="clock" [size]="14" />
+                  <span class="num">{{
+                    'exams.take.scoreHidden' | transloco: { when: (r.revealAt | lxDate: when) }
+                  }}</span>
+                </li>
+              } @else if (!r.revealed && !r.canRequest) {
                 <li class="flex items-center gap-2 text-muted">
                   <app-icon name="eye" [size]="14" />
                   <span class="num">{{
@@ -166,6 +185,60 @@ import { TakeApi } from './take.api';
                 </li>
               }
             </ul>
+            @if (r.canRequest) {
+              <!-- Right answers on request (D90): asking ends the student's attempts. -->
+              <div class="flex flex-col gap-3 rounded-row bg-row p-4">
+                @if (confirming()) {
+                  <p class="m-0 flex items-start gap-2 text-caption text-fg">
+                    <app-icon name="flag" [size]="15" class="mt-0.5 flex-none" />
+                    <span class="num">{{
+                      'exams.take.request.warn'
+                        | transloco
+                          : { n: (r.attemptsLeft | lxCount: 'exams.take.attemptsLeftCount') }
+                    }}</span>
+                  </p>
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      [loading]="requesting()"
+                      (click)="request()"
+                    >
+                      {{ 'exams.take.request.go' | transloco }}
+                    </button>
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      (click)="confirming.set(false)"
+                    >
+                      {{ 'common.cancel' | transloco }}
+                    </button>
+                  </div>
+                } @else {
+                  <span class="text-caption text-muted">{{
+                    'exams.take.request.hint' | transloco
+                  }}</span>
+                  <button
+                    appButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
+                    [loading]="requesting()"
+                    (click)="ask()"
+                  >
+                    <app-icon name="eye" [size]="16" />{{ 'exams.take.request.button' | transloco }}
+                  </button>
+                }
+                @if (requestError(); as e) {
+                  <p class="m-0 text-caption text-accent-text" role="alert">{{ e | transloco }}</p>
+                }
+              </div>
+            }
           </header>
 
           @if (r.revealed) {
@@ -272,7 +345,7 @@ import { TakeApi } from './take.api';
 
           <div class="flex flex-wrap gap-2">
             <a appButton variant="ink" size="sm" [routerLink]="examLink()">{{
-              'exams.take.backToExam' | transloco
+              (r.assignment ? 'exams.take.backToAssignment' : 'exams.take.backToExam') | transloco
             }}</a>
             <a appButton variant="ghost" size="sm" [routerLink]="['/t', slug(), 'c', courseId()]">{{
               'learn.toCourse' | transloco
@@ -298,12 +371,17 @@ export class ResultPage {
   protected readonly loadError = signal<string | null>(null);
   protected readonly when = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
+  protected readonly confirming = signal(false);
+  protected readonly requesting = signal(false);
+  protected readonly requestError = signal<string | null>(null);
+
+  /** Back to the exam, or to the assignment its questions belong to (M3.5b). */
   protected readonly examLink = computed(() => [
     '/t',
     this.slug(),
     'c',
     this.courseId(),
-    'e',
+    this.result()?.assignment ? 'h' : 'e',
     this.examId(),
   ]);
 
@@ -339,6 +417,26 @@ export class ResultPage {
       else this.loadError.set(error.messageKey);
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** With attempts left, asking is confirmed first: it ends them. */
+  protected ask(): void {
+    if (this.result()?.attemptsLeft) this.confirming.set(true);
+    else void this.request();
+  }
+
+  protected async request(): Promise<void> {
+    if (this.requesting()) return;
+    this.requesting.set(true);
+    this.requestError.set(null);
+    try {
+      this.result.set(await this.api.requestAnswers(this.slug(), this.attemptId()));
+      this.confirming.set(false);
+    } catch (e) {
+      this.requestError.set(toApiError(e).messageKey);
+    } finally {
+      this.requesting.set(false);
     }
   }
 

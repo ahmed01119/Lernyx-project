@@ -13,6 +13,11 @@ export interface ExamItems {
     tx: Tx,
     item: { lessonId: string; workspaceId: string; kind: 'EXAM' | 'ASSIGNMENT' },
   ): Promise<void>;
+  /**
+   * Which of these items students cannot take yet: exams and questions assignments (M3.5b)
+   * without questions. They are left out of what students see.
+   */
+  empty(tx: Tx, lessonIds: string[]): Promise<Set<string>>;
   /** Question count, points and time of these items that are exams. */
   summaries(tx: Tx, lessonIds: string[]): Promise<Map<string, ExamOutlineInfo>>;
   /** Type, due time and marks of these items that are assignments (M3.5). */

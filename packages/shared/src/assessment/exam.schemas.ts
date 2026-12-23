@@ -8,7 +8,11 @@ export const QUESTION_KINDS = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'ESSAY'] as c
 export type QuestionKind = (typeof QUESTION_KINDS)[number];
 
 /** When students see the right answers (D87 decision 3: after the exam closes by default). */
-export const ANSWER_REVEALS = ['AFTER_CLOSE', 'AFTER_SUBMIT', 'NEVER'] as const;
+/**
+ * When a student sees the right answers (D87 decision 3, changed by D90): when they ask, after
+ * which they take the exam no more (the default); after the exam closes; or never.
+ */
+export const ANSWER_REVEALS = ['ON_REQUEST', 'AFTER_CLOSE', 'NEVER'] as const;
 export type AnswerReveal = (typeof ANSWER_REVEALS)[number];
 
 export const EXAM_LIMITS = {

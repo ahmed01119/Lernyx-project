@@ -235,7 +235,7 @@ describe('assessment: marking', () => {
           maxAttempts: 1,
           shuffleQuestions: false,
           shuffleOptions: false,
-          reveal: 'AFTER_SUBMIT',
+          reveal: 'ON_REQUEST',
           ...settings,
         })
         .expect(200)
@@ -333,8 +333,12 @@ describe('assessment: marking', () => {
     expect(marked.gradedBy).toMatch(/^User \d+$/);
 
     const path = learn(c.teacher.slug);
+    // The right answers and the teacher's note show once asked for (D90).
     const after = (
-      await http.get(`${path}/attempts/${attemptId}/result`).set(student.headers).expect(200)
+      await http
+        .post(`${path}/attempts/${attemptId}/answers-request`)
+        .set(student.headers)
+        .expect(200)
     ).body.data as AttemptResult;
     expect(after).toMatchObject({ score: 9, pendingEssays: 0, passed: true });
     expect(after.questions[3]).toMatchObject({
@@ -438,7 +442,7 @@ describe('assessment: marking', () => {
         maxAttempts: 1,
         shuffleQuestions: false,
         shuffleOptions: false,
-        reveal: 'AFTER_SUBMIT',
+        reveal: 'ON_REQUEST',
         passPercent: 0,
       })
       .expect(400);

@@ -15,6 +15,13 @@ import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { CourseOrder } from './course-order.service.js';
 import { toLesson } from './courses.service.js';
 
+export interface ItemTitle {
+  title: string;
+  kind: 'EXAM' | 'ASSIGNMENT';
+  courseId: string;
+  courseTitle: string;
+}
+
 export interface ExamItem {
   course: CourseRow;
   unitTitle: string;
@@ -96,41 +103,59 @@ export class OutlineItems {
     return this.item(tx, lessonId, 'ASSIGNMENT', lock);
   }
 
+  /**
+   * An item that holds questions: an exam, or an assignment (M3.5b, whose questions the caller
+   * checks), locked like `exam`.
+   */
+  questioned(tx: Tx, lessonId: string, lock = false): Promise<ExamItem | undefined> {
+    return this.item(tx, lessonId, ['EXAM', 'ASSIGNMENT'], lock);
+  }
+
   private async item(
     tx: Tx,
     lessonId: string,
-    kind: 'EXAM' | 'ASSIGNMENT',
+    kind: 'EXAM' | 'ASSIGNMENT' | ('EXAM' | 'ASSIGNMENT')[],
     lock: boolean,
   ): Promise<ExamItem | undefined> {
-    const found = await this.repo.findLesson(tx, lessonId, kind);
+    const kinds = Array.isArray(kind) ? kind : [kind];
+    const read = async () => {
+      const row = await this.repo.findLesson(tx, lessonId);
+      return row && (kinds as string[]).includes(row.kind) ? row : undefined;
+    };
+    const found = await read();
     if (!found) return undefined;
     const course = lock
       ? await this.repo.lockCourse(tx, found.courseId)
       : await this.repo.findCourse(tx, found.courseId);
     // Read again under the lock: the item may have changed while waiting for it.
-    const item = course && (lock ? await this.repo.findLesson(tx, lessonId, kind) : found);
+    const item = course && (lock ? await read() : found);
     const unit = item && (await this.repo.findUnit(tx, item.unitId));
     if (!course || !item || !unit) return undefined;
     return { course, unitTitle: unit.title, item };
   }
 
-  /** Titles of exam (or assignment) items and their courses, for lists across courses (M3.3a). */
-  async examTitles(
-    tx: Tx,
-    lessonIds: string[],
-    kind: 'EXAM' | 'ASSIGNMENT' = 'EXAM',
-  ): Promise<Map<string, { title: string; courseId: string; courseTitle: string }>> {
+  /**
+   * Titles of exam and assignment items and their courses, for lists across courses (M3.3a).
+   * Other items are left out.
+   */
+  async examTitles(tx: Tx, lessonIds: string[]): Promise<Map<string, ItemTitle>> {
     const courses = new Map<string, CourseRow | undefined>();
-    const titles = new Map<string, { title: string; courseId: string; courseTitle: string }>();
+    const titles = new Map<string, ItemTitle>();
     for (const id of new Set(lessonIds)) {
-      const item = await this.repo.findLesson(tx, id, kind);
-      if (!item) continue;
+      const item = await this.repo.findLesson(tx, id);
+      if (!item || item.kind === 'LESSON') continue;
       if (!courses.has(item.courseId)) {
         courses.set(item.courseId, await this.repo.findCourse(tx, item.courseId));
       }
       const course = courses.get(item.courseId);
-      if (course)
-        titles.set(id, { title: item.title, courseId: course.id, courseTitle: course.title });
+      if (course) {
+        titles.set(id, {
+          title: item.title,
+          kind: item.kind,
+          courseId: course.id,
+          courseTitle: course.title,
+        });
+      }
     }
     return titles;
   }

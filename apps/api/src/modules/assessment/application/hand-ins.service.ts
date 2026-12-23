@@ -26,6 +26,7 @@ import { actingMember, currentUserId } from '../../workspaces/application/acting
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import { type HandInCopy, handInFileName, isLate, readHandInFile } from '../domain/hand-in-file.js';
 import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
+import { AttemptsService } from './attempts.service.js';
 import type { AssignmentRow, HandInFileRow, HandInRow } from '../infrastructure/exam.schema.js';
 
 type HandInQuery = z.output<typeof handInQuerySchema>;
@@ -66,6 +67,7 @@ export class HandInsService {
     private readonly accounts: AccountDirectory,
     private readonly audit: AuditLogWriter,
     private readonly limiter: RateLimiter,
+    private readonly attempts: AttemptsService,
   ) {}
 
   // ---- The student ----
@@ -101,6 +103,10 @@ export class HandInsService {
     try {
       outcome = await this.inScope(scope, async (tx) => {
         const loaded = await this.load(tx, scope, id);
+        // Answers to questions are sent as an attempt (M3.5b).
+        if (loaded.assignment.type !== 'UPLOAD') {
+          throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST);
+        }
         if (loaded.locked) throw new AppError('ASSIGNMENT_LOCKED', HttpStatus.FORBIDDEN);
         if (loaded.waitsFor) throw orderLocked(loaded.found.course.id, loaded.waitsFor);
         await this.repo.lockStudent(tx, id, scope.userId);
@@ -181,11 +187,10 @@ export class HandInsService {
       });
       const total = await this.repo.total(tx, filter);
       const waiting = await this.repo.waitingByAssignment(tx);
-      const titles = await this.items.examTitles(
-        tx,
-        [...waiting.map((w) => w.assignmentId), ...rows.map((r) => r.assignmentId)],
-        'ASSIGNMENT',
-      );
+      const titles = await this.items.examTitles(tx, [
+        ...waiting.map((w) => w.assignmentId),
+        ...rows.map((r) => r.assignmentId),
+      ]);
       return {
         assignments: waiting
           .flatMap((w) => {
@@ -241,7 +246,7 @@ export class HandInsService {
         before: { score: handIn.score },
         after: { score: input.score },
       });
-      const titles = await this.items.examTitles(tx, [handIn.assignmentId], 'ASSIGNMENT');
+      const titles = await this.items.examTitles(tx, [handIn.assignmentId]);
       const [item] = await this.toItems(tx, [marked], titles);
       return item;
     });
@@ -301,6 +306,19 @@ export class HandInsService {
     handIn: HandInRow | undefined,
   ): Promise<StudentAssignment> {
     const lateNow = isLate(assignment.dueAt, new Date());
+    const open = !scope.staff && !locked && !waitsFor;
+    const questions =
+      assignment.type === 'QUESTIONS'
+        ? await this.attempts.assignmentWork(tx, found, assignment, {
+            userId: scope.userId,
+            staff: scope.staff,
+            open,
+          })
+        : null;
+    // Without questions yet, students do not see it (like an exam).
+    if (questions && !questions.questionCount && !scope.staff) {
+      throw new AppError('ASSIGNMENT_NOT_FOUND', HttpStatus.NOT_FOUND);
+    }
     const files = handIn ? await this.files(tx, [handIn.id]) : new Map<string, HandInFile[]>();
     const own: StudentHandIn | null = handIn
       ? {
@@ -321,20 +339,16 @@ export class HandInsService {
       course: { id: found.course.id, title: found.course.title },
       teacher: { slug: scope.workspace.slug, name: scope.workspace.name },
       type: assignment.type,
-      maxScore: assignment.maxScore,
+      maxScore: questions ? questions.totalPoints : assignment.maxScore,
       dueAt: assignment.dueAt?.toISOString() ?? null,
       acceptLate: assignment.acceptLate,
       locked,
       waitsFor,
       preview: scope.staff,
-      canHandIn:
-        !scope.staff &&
-        !locked &&
-        !waitsFor &&
-        !handIn?.markedAt &&
-        (!lateNow || assignment.acceptLate),
+      canHandIn: !questions && open && !handIn?.markedAt && (!lateNow || assignment.acceptLate),
       lateNow,
       handIn: own,
+      questions,
     };
   }
 

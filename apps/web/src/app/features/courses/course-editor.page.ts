@@ -541,7 +541,17 @@ const STALE = new Set([
                               </span>
                             } @else if (lesson.assignment; as a) {
                               <span class="num truncate text-caption text-muted">
-                                {{ a.maxScore | lxCount: 'exams.pointCount' }} ·
+                                @if (a.type === 'QUESTIONS') {
+                                  <!-- Questions (M3.5b): hidden from students until they exist. -->
+                                  @if (a.questionCount) {
+                                    {{ a.questionCount | lxCount: 'exams.questionCount' }} ·
+                                    {{ a.maxScore | lxCount: 'exams.pointCount' }} ·
+                                  } @else {
+                                    {{ 'exams.noQuestionsYet' | transloco }} ·
+                                  }
+                                } @else {
+                                  {{ a.maxScore | lxCount: 'exams.pointCount' }} ·
+                                }
                                 @if (a.dueAt) {
                                   {{
                                     'assignments.dueShort'

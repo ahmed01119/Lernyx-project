@@ -18,6 +18,7 @@ import {
 } from '../../public-page/application/photo-storage.port.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { readQuestionImage } from '../domain/question-image.js';
+import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
 import { AttemptRepository } from '../infrastructure/attempt.repository.js';
 import { ExamRepository, type PlacedQuestion } from '../infrastructure/exam.repository.js';
 import type { ExamRow } from '../infrastructure/exam.schema.js';
@@ -38,6 +39,7 @@ export class ExamsService {
     private readonly database: DatabaseService,
     private readonly repo: ExamRepository,
     private readonly attempts: AttemptRepository,
+    private readonly assignments: AssignmentRepository,
     private readonly items: OutlineItems,
     private readonly summaries: ExamItemsAdapter,
     private readonly audit: AuditLogWriter,
@@ -53,7 +55,7 @@ export class ExamsService {
 
   async updateSettings(examId: string, input: ExamSettings): Promise<ExamDetail> {
     return this.database.transaction(async (tx) => {
-      const { found, exam } = await this.exam(tx, examId, true);
+      const { found, exam } = await this.exam(tx, examId, true, true);
       if (exam.version !== input.version) {
         throw new AppError('VERSION_CONFLICT', HttpStatus.CONFLICT, {
           extensions: { currentVersion: exam.version },
@@ -225,13 +227,26 @@ export class ExamsService {
 
   // ---- Helpers ----
 
+  /**
+   * The exam, or the questions of a questions assignment (M3.5b) unless `examOnly`: its settings
+   * are the assignment's.
+   */
   private async exam(
     tx: Tx,
     examId: string,
     lock: boolean,
+    examOnly = false,
   ): Promise<{ found: ExamItem; exam: ExamRow }> {
-    const found = await this.items.exam(tx, examId, lock);
+    const found = examOnly
+      ? await this.items.exam(tx, examId, lock)
+      : await this.items.questioned(tx, examId, lock);
     const exam = found && (await this.repo.findExam(tx, examId));
+    if (found?.item.kind === 'ASSIGNMENT') {
+      const assignment = await this.assignments.findAssignment(tx, examId);
+      if (!exam || assignment?.type !== 'QUESTIONS') {
+        throw new AppError('ASSIGNMENT_NOT_FOUND', HttpStatus.NOT_FOUND);
+      }
+    }
     if (!found || !exam) throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
     return { found, exam };
   }
@@ -268,7 +283,8 @@ export class ExamsService {
       reveal: fresh.reveal,
       passPercent: fresh.passPercent,
       afterMediaId: fresh.afterMediaId,
-      videoChoices: await this.items.videoChoices(tx, found.item),
+      videoChoices:
+        found.item.kind === 'EXAM' ? await this.items.videoChoices(tx, found.item) : null,
       version: fresh.version,
       totalPoints,
       attemptCount: await this.attempts.finishedCount(tx, exam.lessonId),

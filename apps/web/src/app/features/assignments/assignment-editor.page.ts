@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { AssignmentDetail, LessonOutline } from '@edu/shared';
+import type { AssignmentDetail, ExamDetail, LessonOutline } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -18,17 +18,22 @@ import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Alert } from '../../shared/ui/alert';
 import { Icon } from '../../shared/ui/icon';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
-import { ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LessonRelease } from '../courses/lesson-release';
+import { ExamPreview } from '../exams/exam-preview';
+import { ExamQuestions } from '../exams/exam-questions';
+import { ExamResultsView } from '../exams/exam-results';
+import { ExamsApi } from '../exams/exams.api';
 import { AssignmentSettings } from './assignment-settings';
 import { AssignmentsApi, type AssignmentSettingsFields } from './assignments.api';
 import { HandInList } from './hand-in-list';
 
-type Tab = 'settings' | 'handIns';
+type Tab = 'questions' | 'settings' | 'preview' | 'results' | 'handIns';
 
 /**
  * One assignment of a course (M3.5a): its settings and when it shows, and the students' hand-ins
- * to mark. Reached from the course outline.
+ * to mark. A questions assignment (M3.5b) has its questions, a preview and results instead, all
+ * like an exam's. Reached from the course outline.
  */
 @Component({
   selector: 'app-assignment-editor-page',
@@ -42,11 +47,15 @@ type Tab = 'settings' | 'handIns';
     Alert,
     Icon,
     Segmented,
+    EmptyState,
     ErrorState,
     SkeletonRows,
     LessonRelease,
     AssignmentSettings,
     HandInList,
+    ExamPreview,
+    ExamQuestions,
+    ExamResultsView,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -78,7 +87,10 @@ type Tab = 'settings' | 'handIns';
               ><bdi>{{ a.courseTitle }}</bdi> · <bdi>{{ a.unitTitle }}</bdi></span
             >
             <span class="num text-caption text-muted">
-              {{ a.maxScore | lxCount: 'exams.pointCount' }} ·
+              @if (exam(); as e) {
+                {{ e.questions.length | lxCount: 'exams.questionCount' }} ·
+              }
+              {{ marks() | lxCount: 'exams.pointCount' }} ·
               @if (a.dueAt) {
                 {{ 'assignments.dueOn' | transloco: { when: (a.dueAt | lxDate: when) } }}
               } @else {
@@ -99,7 +111,7 @@ type Tab = 'settings' | 'handIns';
 
         @if (tabs().length > 1) {
           <app-segmented
-            class="max-w-[360px]"
+            class="max-w-[540px]"
             [options]="tabs()"
             [label]="'assignments.tabs.label' | transloco"
             [value]="tab()"
@@ -116,7 +128,7 @@ type Tab = 'settings' | 'handIns';
             <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
               <div class="rounded-card bg-card p-5 shadow-card">
                 <app-assignment-settings
-                  [assignment]="a"
+                  [assignment]="settingsView()!"
                   [canEdit]="canEdit"
                   [busy]="busy()"
                   [saved]="saved()"
@@ -139,6 +151,32 @@ type Tab = 'settings' | 'handIns';
           @case ('handIns') {
             <app-hand-in-list [assignmentId]="a.id" (markedOne)="load()" />
           }
+          @case ('questions') {
+            @if (exam(); as e) {
+              <app-exam-questions
+                [exam]="e"
+                [canEdit]="canEdit"
+                emptyTitle="assignments.emptyQ.title"
+                emptyBody="assignments.emptyQ.body"
+                (changed)="exam.set($event)"
+                (stale)="load()"
+              />
+            }
+          }
+          @case ('preview') {
+            @if (exam()?.questions?.length) {
+              <app-exam-preview [exam]="exam()!" />
+            } @else {
+              <app-empty-state
+                icon="eye"
+                [title]="'exams.preview.emptyTitle' | transloco"
+                [body]="'exams.preview.emptyBody' | transloco"
+              />
+            }
+          }
+          @case ('results') {
+            <app-exam-results [examId]="a.id" [assignment]="true" />
+          }
         }
       }
     </div>
@@ -146,6 +184,7 @@ type Tab = 'settings' | 'handIns';
 })
 export class AssignmentEditorPage implements OnInit {
   private readonly api = inject(AssignmentsApi);
+  private readonly exams = inject(ExamsApi);
   private readonly workspace = inject(WorkspaceContext);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
@@ -156,8 +195,11 @@ export class AssignmentEditorPage implements OnInit {
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canPublish = this.workspace.can('content.lesson.publish');
   protected readonly canGrade = this.workspace.can('assessment.grade');
+  protected readonly canSeeResults = this.workspace.can('assessment.result.view');
 
   protected readonly assignment = signal<AssignmentDetail | null>(null);
+  /** The questions of a questions assignment, kept like an exam's. */
+  protected readonly exam = signal<ExamDetail | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -168,10 +210,21 @@ export class AssignmentEditorPage implements OnInit {
   protected readonly formError = signal<string | null>(null);
   protected readonly when = { dateStyle: 'medium', timeStyle: 'short' } as const;
 
+  /** For questions, their points as they are now. */
+  protected readonly marks = computed(
+    () => this.exam()?.totalPoints ?? this.assignment()?.maxScore ?? 0,
+  );
+  protected readonly settingsView = computed(() => {
+    const a = this.assignment();
+    return a && { ...a, maxScore: this.marks() };
+  });
+
   protected readonly tabs = computed<SegmentOption<Tab>[]>(() => {
     this.language.lang();
-    const tabs: Tab[] = ['settings'];
-    if (this.canGrade) tabs.push('handIns');
+    const questions = this.assignment()?.type === 'QUESTIONS';
+    const tabs: Tab[] = questions ? ['questions', 'settings', 'preview'] : ['settings'];
+    if (questions && this.canSeeResults) tabs.push('results');
+    if (!questions && this.canGrade) tabs.push('handIns');
     return tabs.map((value) => ({
       value,
       label: this.transloco.translate(`assignments.tabs.${value}`),
@@ -195,7 +248,11 @@ export class AssignmentEditorPage implements OnInit {
     this.loading.set(!this.assignment());
     this.loadError.set(null);
     try {
-      this.assignment.set(await this.api.get(this.assignmentId()));
+      const first = !this.assignment();
+      const a = await this.api.get(this.assignmentId());
+      this.exam.set(a.type === 'QUESTIONS' ? await this.exams.get(a.id) : null);
+      this.assignment.set(a);
+      if (first && a.type === 'QUESTIONS') this.tab.set('questions');
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
     } finally {
@@ -212,7 +269,13 @@ export class AssignmentEditorPage implements OnInit {
     this.notice.set(null);
     try {
       const current = this.assignment()!;
-      this.assignment.set(await this.api.save(current.id, current.version, fields));
+      const saved = await this.api.save(current.id, current.version, fields);
+      // A new type brings its own tabs (M3.5b).
+      if (saved.type !== current.type) {
+        this.exam.set(saved.type === 'QUESTIONS' ? await this.exams.get(saved.id) : null);
+        this.tab.set(saved.type === 'QUESTIONS' ? 'questions' : 'settings');
+      }
+      this.assignment.set(saved);
       this.saved.set(true);
       setTimeout(() => this.saved.set(false), 2000);
     } catch (e) {

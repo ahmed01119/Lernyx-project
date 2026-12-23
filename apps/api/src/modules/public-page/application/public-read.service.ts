@@ -46,13 +46,16 @@ export class PublicReadService {
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
 
-  /** Leaves out exams that have no questions yet: students could not take them. Assignments stay. */
+  /**
+   * Leaves out exams and questions assignments that have no questions yet: students could not
+   * take them. Answer-sheet assignments stay.
+   */
   private async withQuestions(tx: Tx, items: LessonRow[]): Promise<LessonRow[]> {
-    const exams = await this.exams.summaries(
+    const empty = await this.exams.empty(
       tx,
-      items.filter((l) => l.kind === 'EXAM').map((l) => l.id),
+      items.filter((l) => l.kind !== 'LESSON').map((l) => l.id),
     );
-    return items.filter((l) => l.kind !== 'EXAM' || (exams.get(l.id)?.questionCount ?? 0) > 0);
+    return items.filter((l) => !empty.has(l.id));
   }
 
   async teacher(slug: string): Promise<PublicTeacher> {

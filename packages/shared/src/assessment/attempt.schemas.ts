@@ -98,6 +98,8 @@ export interface StudentExam {
   canStart: boolean;
   /** An attempt going on now, to resume. */
   openAttemptId: string | null;
+  /** The student asked to see the right answers (D90): no more attempts. */
+  answersSeen: boolean;
   attempts: AttemptSummary[];
   /** The highest mark counts (D87 decision 2). */
   bestScore: number | null;
@@ -131,6 +133,8 @@ export interface AttemptView {
   /** The server's clock, so the device can correct its own. */
   serverNow: string;
   submitted: boolean;
+  /** An attempt of a questions assignment (M3.5b): no timer, and it opens again from its page. */
+  assignment: boolean;
   questions: AttemptQuestion[];
   answers: AttemptAnswer[];
 }
@@ -155,6 +159,13 @@ export interface AttemptResult {
   submittedAt: string;
   /** The time ran out, or the exam closed, before the student submitted. */
   byTimer: boolean;
+  /** An attempt of a questions assignment (M3.5b). */
+  assignment: boolean;
+  /**
+   * A questions assignment before its due time (D90): the mark is not shown yet, and `score`,
+   * `passed` and `pendingEssays` are 0 or null.
+   */
+  scoreHidden: boolean;
   score: number;
   maxScore: number;
   pendingEssays: number;
@@ -162,9 +173,13 @@ export interface AttemptResult {
   passed: boolean | null;
   /** Right answers and the review are shown. */
   revealed: boolean;
-  /** When they will show (after the exam closes); null when never or already. */
+  /** When they will show (after the exam closes or the due time); null when never or already. */
   revealAt: string | null;
   reveal: AnswerReveal;
+  /** The student may ask to see them now (D90). */
+  canRequest: boolean;
+  /** Attempts the student would give up by asking. */
+  attemptsLeft: number;
   /** Only when revealed. */
   questions: ResultQuestion[];
 }

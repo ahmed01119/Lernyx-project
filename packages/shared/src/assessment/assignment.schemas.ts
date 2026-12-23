@@ -28,6 +28,8 @@ const when = z.iso.datetime({ offset: true, error: 'INVALID' });
 /** Everything about an assignment. `version` is the one the client last read. */
 export const assignmentSettingsSchema = z.object({
   version: z.number().int().min(1),
+  /** Changed only while nothing is handed in (M3.5b). */
+  type: z.enum(ASSIGNMENT_TYPES, 'INVALID'),
   title: z.string().trim().min(2, 'TOO_SHORT').max(120, 'TOO_LONG'),
   instructions: z.string().trim().max(ASSIGNMENT_LIMITS.instructions, 'TOO_LONG'),
   maxScore: z.number().int().min(1, 'INVALID').max(ASSIGNMENT_LIMITS.maxScore, 'INVALID'),
@@ -56,8 +58,11 @@ export const handInQuerySchema = z.object({
 export interface AssignmentOutlineInfo {
   type: AssignmentType;
   dueAt: string | null;
+  /** For questions, the points of its questions. */
   maxScore: number;
-  /** Hand-ins waiting to be marked. */
+  /** Questions of a questions assignment; 0 for an answer sheet. */
+  questionCount: number;
+  /** Hand-ins waiting to be marked (for questions: with written answers waiting). */
   waiting: number;
 }
 
@@ -75,6 +80,9 @@ export interface AssignmentDetail {
   dueAt: string | null;
   acceptLate: boolean;
   version: number;
+  /** Something is handed in: the type stays as it is. */
+  typeLocked: boolean;
+  /** For questions: students who sent their answers. */
   handIns: { total: number; waiting: number; marked: number; late: number };
 }
 
@@ -160,4 +168,33 @@ export interface StudentAssignment {
   /** Sending now would be late. */
   lateNow: boolean;
   handIn: StudentHandIn | null;
+  /** A questions assignment (M3.5b); null for an answer sheet. */
+  questions: StudentQuestionsWork | null;
+}
+
+/**
+ * The student's work on a questions assignment (M3.5b, D89, D90). With a due time, answers may be
+ * changed and sent again until it, unless the teacher has marked a written answer; the mark and
+ * the right answers show after it. Without one, the send is final and both show at once.
+ */
+export interface StudentQuestionsWork {
+  questionCount: number;
+  totalPoints: number;
+  /** An attempt going on, to resume. */
+  openAttemptId: string | null;
+  /** May start, resume or change the answers now. */
+  canAnswer: boolean;
+  /** The sent answers, if any. */
+  sent: {
+    attemptId: string;
+    submittedAt: string;
+    late: boolean;
+    /** Answers may still be changed and sent again. */
+    canChange: boolean;
+    /** Shown once the mark is out: after the due time, or at once without one. */
+    revealed: boolean;
+    score: number | null;
+    maxScore: number | null;
+    pendingEssays: number;
+  } | null;
 }

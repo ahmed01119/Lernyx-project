@@ -595,7 +595,13 @@ export function toLesson(
         : null,
     assignment:
       l.kind === 'ASSIGNMENT'
-        ? (assignment ?? { type: 'UPLOAD', dueAt: null, maxScore: 10, waiting: 0 })
+        ? (assignment ?? {
+            type: 'UPLOAD',
+            dueAt: null,
+            maxScore: 10,
+            questionCount: 0,
+            waiting: 0,
+          })
         : null,
   };
 }

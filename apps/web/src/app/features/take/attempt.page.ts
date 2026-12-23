@@ -93,7 +93,7 @@ const HURRY_SECONDS = 60;
               <span class="size-2 rounded-full bg-current"></span>
               {{ 'exams.take.sync.' + sync()?.status() | transloco }}
             </span>
-            @if (secondsLeft() !== null) {
+            @if (showClock()) {
               <span
                 class="num flex items-center gap-1.5 rounded-full px-3 py-1 text-body font-semibold tabular-nums"
                 [class]="hurry() ? 'bg-accent text-on-accent' : 'bg-row text-fg'"
@@ -103,6 +103,12 @@ const HURRY_SECONDS = 60;
               </span>
             }
           </header>
+
+          @if (v.assignment && v.deadlineAt) {
+            <p class="m-0 flex items-center gap-2 px-1 text-caption text-muted">
+              <app-icon name="clock" [size]="14" />{{ 'assignments.q.autoSend' | transloco }}
+            </p>
+          }
 
           @if (sync()?.status() === 'offline') {
             <p
@@ -201,7 +207,9 @@ const HURRY_SECONDS = 60;
 
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
             @if (confirming()) {
-              <p class="m-0 text-body font-medium">{{ 'exams.take.confirm' | transloco }}</p>
+              <p class="m-0 text-body font-medium">
+                {{ (v.assignment ? 'assignments.q.confirm' : 'exams.take.confirm') | transloco }}
+              </p>
               @if (unanswered().length) {
                 <p class="m-0 text-caption text-accent-text">
                   {{ 'exams.take.unanswered' | transloco }}
@@ -241,7 +249,7 @@ const HURRY_SECONDS = 60;
                 [disabled]="locked()"
                 (click)="confirming.set(true)"
               >
-                {{ 'exams.take.submit' | transloco }}
+                {{ (v.assignment ? 'assignments.q.submit' : 'exams.take.submit') | transloco }}
               </button>
             }
             @if (timeUp()) {
@@ -284,12 +292,13 @@ export class AttemptPage {
   private readonly now = signal(Date.now());
   private ticker: ReturnType<typeof setInterval> | null = null;
 
+  /** Back to the exam, or to the questions assignment (M3.5b). */
   protected readonly examLink = computed(() => [
     '/t',
     this.slug(),
     'c',
     this.courseId(),
-    'e',
+    this.view()?.assignment ? 'h' : 'e',
     this.examId(),
   ]);
 
@@ -297,6 +306,11 @@ export class AttemptPage {
     const deadline = this.view()?.deadlineAt;
     if (!deadline) return null;
     return Math.max(0, Math.ceil((Date.parse(deadline) - this.now() - this.offsetMs) / 1000));
+  });
+  /** An assignment's due time may be days away: its clock shows in the last hour only. */
+  protected readonly showClock = computed(() => {
+    const left = this.secondsLeft();
+    return left !== null && (!this.view()?.assignment || left <= 3600);
   });
   protected readonly hurry = computed(() => (this.secondsLeft() ?? Infinity) <= HURRY_SECONDS);
   protected readonly clock = computed(() => {
@@ -331,11 +345,14 @@ export class AttemptPage {
     });
     // The server closed the attempt (time and grace passed): show what was kept.
     effect(() => {
-      if (this.sync()?.status() === 'finished') untracked(() => void this.toResult());
+      if (this.sync()?.status() === 'finished')
+        untracked(() => void this.toResult(!!this.view()?.assignment));
     });
     const online = () => this.sync()?.online();
     const leave = () => {
-      if (document.visibilityState === 'hidden' && this.view() && !this.locked()) {
+      // Leaving the page counts in an exam only, not in homework.
+      const v = this.view();
+      if (document.visibilityState === 'hidden' && v && !v.assignment && !this.locked()) {
         this.api.away(this.slug(), this.attemptId());
       }
     };
@@ -361,7 +378,7 @@ export class AttemptPage {
     try {
       const view = await this.api.attempt(this.slug(), this.attemptId());
       if (view.submitted) {
-        await this.toResult();
+        await this.toResult(view.assignment);
         return;
       }
       this.offsetMs = Date.parse(view.serverNow) - Date.now();
@@ -426,7 +443,7 @@ export class AttemptPage {
       await sync.flush();
       await this.api.submit(this.slug(), this.attemptId());
       sync.done();
-      await this.toResult();
+      await this.toResult(!!this.view()?.assignment);
     } catch (e) {
       const error = toApiError(e);
       this.actionError.set(error.messageKey);
@@ -449,10 +466,14 @@ export class AttemptPage {
     }, 1000);
   }
 
-  private async toResult(): Promise<void> {
+  /** To the result; a questions assignment goes back to its page, which shows what was sent. */
+  private async toResult(assignment: boolean): Promise<void> {
     this.sync()?.done();
+    const base = ['/t', this.slug(), 'c', this.courseId()];
     await this.router.navigate(
-      ['/t', this.slug(), 'c', this.courseId(), 'e', this.examId(), 'r', this.attemptId()],
+      assignment
+        ? [...base, 'h', this.examId()]
+        : [...base, 'e', this.examId(), 'r', this.attemptId()],
       { replaceUrl: true },
     );
   }

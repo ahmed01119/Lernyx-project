@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   AssignmentDetail,
+  AssignmentType,
   FileLink,
   HandInItem,
   HandInPage,
@@ -11,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
 export interface AssignmentSettingsFields {
+  type: AssignmentType;
   title: string;
   instructions: string;
   maxScore: number;

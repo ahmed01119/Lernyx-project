@@ -328,7 +328,7 @@ export class ExamSettings implements OnInit {
   protected readonly closes = signal('');
   protected readonly shuffleQuestions = signal(false);
   protected readonly shuffleOptions = signal(false);
-  protected readonly reveal = signal<AnswerReveal>('AFTER_CLOSE');
+  protected readonly reveal = signal<AnswerReveal>('ON_REQUEST');
   protected readonly hasPass = signal(false);
   protected readonly passPercent = signal(50);
   protected readonly afterMediaId = signal<string | null>(null);

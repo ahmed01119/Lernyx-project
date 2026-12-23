@@ -10,6 +10,7 @@ import {
   passState,
   type saveAnswersSchema,
   type StudentExam,
+  type StudentQuestionsWork,
 } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -23,10 +24,26 @@ import {
   PHOTO_STORAGE,
   type PhotoStorage,
 } from '../../public-page/application/photo-storage.port.js';
-import { arrange, deadlineOf, isRevealed, mark, windowState } from '../domain/grading.js';
+import {
+  arrange,
+  assignmentDeadline,
+  assignmentRevealed,
+  canChangeAnswers,
+  deadlineOf,
+  isRevealed,
+  mark,
+  windowState,
+} from '../domain/grading.js';
+import { isLate } from '../domain/hand-in-file.js';
+import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
 import { type AnswerInput, AttemptRepository } from '../infrastructure/attempt.repository.js';
 import { ExamRepository, type PlacedQuestion } from '../infrastructure/exam.repository.js';
-import type { AttemptAnswerRow, ExamAttemptRow, ExamRow } from '../infrastructure/exam.schema.js';
+import type {
+  AssignmentRow,
+  AttemptAnswerRow,
+  ExamAttemptRow,
+  ExamRow,
+} from '../infrastructure/exam.schema.js';
 
 type SaveAnswers = z.output<typeof saveAnswersSchema>;
 
@@ -44,6 +61,8 @@ interface Scope {
 interface Loaded {
   found: ExamItem;
   exam: ExamRow;
+  /** A questions assignment (M3.5b): its due time rules instead of the exam's settings. */
+  assignment: AssignmentRow | null;
   placed: PlacedQuestion[];
   locked: boolean;
   /** A fixed order (M3.4): the lesson or exam to finish first. */
@@ -62,6 +81,7 @@ export class AttemptsService {
     private readonly database: DatabaseService,
     private readonly exams: ExamRepository,
     private readonly attempts: AttemptRepository,
+    private readonly assignments: AssignmentRepository,
     private readonly items: OutlineItems,
     private readonly holdings: AccessLookup,
     private readonly access: WorkspaceAccessService,
@@ -73,7 +93,7 @@ export class AttemptsService {
   async exam(slug: string, examId: string): Promise<StudentExam> {
     const scope = await this.scope(slug);
     return this.inScope(scope, async (tx) => {
-      const loaded = await this.load(tx, scope, examId);
+      const loaded = await this.load(tx, scope, examId, false);
       const now = new Date();
       const rows = await this.closeExpired(tx, loaded, scope, now);
       return this.page(scope, loaded, rows, now);
@@ -86,21 +106,28 @@ export class AttemptsService {
     if (scope.staff) throw new AppError('EXAM_STAFF_PREVIEW', HttpStatus.FORBIDDEN);
     await this.limiter.hit(STARTS, scope.userId);
     return this.inScope(scope, async (tx) => {
-      const loaded = await this.load(tx, scope, examId);
+      const loaded = await this.load(tx, scope, examId, true);
       if (loaded.locked) {
-        throw new AppError('EXAM_LOCKED', HttpStatus.FORBIDDEN, {
-          extensions: { courseId: loaded.found.course.id },
-        });
+        throw new AppError(
+          loaded.assignment ? 'ASSIGNMENT_LOCKED' : 'EXAM_LOCKED',
+          HttpStatus.FORBIDDEN,
+          { extensions: { courseId: loaded.found.course.id } },
+        );
       }
       await this.attempts.lockStudent(tx, examId, scope.userId);
       const now = new Date();
       const rows = await this.closeExpired(tx, loaded, scope, now);
       const open = rows.find((r) => !r.submittedAt);
-      if (open) return this.view(open, loaded, [], now);
+      if (open) return this.view(open, loaded, await this.attempts.answersOf(tx, open.id), now);
       if (loaded.waitsFor) {
         throw new AppError('ORDER_LOCKED', HttpStatus.FORBIDDEN, {
           extensions: { courseId: loaded.found.course.id, before: loaded.waitsFor },
         });
+      }
+      if (loaded.assignment) return this.startAssignment(tx, scope, loaded, rows, now);
+      // Asked for the right answers (D90): no more attempts.
+      if (rows.some((r) => r.answersSeenAt)) {
+        throw new AppError('EXAM_ANSWERS_SEEN', HttpStatus.CONFLICT);
       }
       const state = windowState(loaded.exam, now);
       if (state === 'NOT_OPEN') {
@@ -112,26 +139,90 @@ export class AttemptsService {
       if (rows.length >= loaded.exam.maxAttempts) {
         throw new AppError('EXAM_ATTEMPTS_USED', HttpStatus.CONFLICT);
       }
-      const questions = arrange(loaded.placed, loaded.exam.shuffleQuestions);
-      const attempt = await this.attempts.insertAttempt(tx, {
-        workspaceId: scope.workspace.id,
-        examId,
-        studentUserId: scope.userId,
+      const attempt = await this.insert(tx, scope, loaded, {
         number: (rows.at(-1)?.number ?? 0) + 1,
-        questionOrder: questions.map((p) => p.question.id),
-        optionOrder: Object.fromEntries(
-          questions
-            .filter((p) => p.options.length)
-            .map((p) => [
-              p.question.id,
-              arrange(p.options, loaded.exam.shuffleOptions).map((o) => o.id),
-            ]),
-        ),
-        startedAt: now,
+        now,
         deadlineAt: deadlineOf(now, loaded.exam.durationMinutes, loaded.exam.closesAt),
       });
       return this.view(attempt, loaded, [], now);
     });
+  }
+
+  /**
+   * Asks to see the right answers of an exam whose teacher shows them on request (D90). From then
+   * on the student starts it no more. Refused while an attempt is going on.
+   */
+  async requestAnswers(slug: string, attemptId: string): Promise<AttemptResult> {
+    const scope = await this.scope(slug);
+    return this.inScope(scope, async (tx) => {
+      const { attempt, loaded } = await this.own(tx, scope, attemptId, false);
+      if (loaded.assignment || loaded.exam.reveal !== 'ON_REQUEST') {
+        throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
+      }
+      await this.attempts.lockStudent(tx, attempt.examId, scope.userId);
+      const now = new Date();
+      const rows = await this.closeExpired(tx, loaded, scope, now);
+      if (rows.some((r) => !r.submittedAt)) {
+        throw new AppError('ATTEMPT_IN_PROGRESS', HttpStatus.CONFLICT);
+      }
+      const current = rows.find((r) => r.id === attempt.id)!;
+      if (!rows.some((r) => r.answersSeenAt)) await this.attempts.markSeen(tx, attempt.id, now);
+      return this.build(tx, current, loaded, now);
+    });
+  }
+
+  /**
+   * The student's work on a questions assignment (M3.5b), for its page, in the caller's
+   * transaction and scope. Answers left open past their time are sent first.
+   */
+  async assignmentWork(
+    tx: Tx,
+    found: ExamItem,
+    assignment: AssignmentRow,
+    student: { userId: string; staff: boolean; open: boolean },
+  ): Promise<StudentQuestionsWork> {
+    const exam = await this.exams.findExam(tx, assignment.lessonId);
+    const placed = exam ? await this.exams.placed(tx, assignment.lessonId) : [];
+    const totalPoints = placed.reduce((sum, p) => sum + p.placement.points, 0);
+    const work: StudentQuestionsWork = {
+      questionCount: placed.length,
+      totalPoints,
+      openAttemptId: null,
+      canAnswer: false,
+      sent: null,
+    };
+    if (!exam || student.staff) return work;
+    const loaded = { found, exam, assignment, placed, locked: false, waitsFor: null };
+    const now = new Date();
+    const rows: ExamAttemptRow[] = [];
+    for (const row of await this.attempts.attemptsOf(tx, exam.lessonId, student.userId)) {
+      rows.push(await this.closeIfExpired(tx, row, loaded, now));
+    }
+    const open = rows.find((r) => !r.submittedAt);
+    const sent = rows.find((r) => r.submittedAt);
+    const late = isLate(assignment.dueAt, now);
+    if (open) return { ...work, openAttemptId: open.id, canAnswer: student.open };
+    if (!sent) {
+      return { ...work, canAnswer: student.open && (!late || assignment.acceptLate) };
+    }
+    const canChange =
+      student.open &&
+      canChangeAnswers(assignment.dueAt, now, await this.attempts.teacherMarked(tx, sent.id));
+    const revealed = assignmentRevealed(assignment.dueAt, now);
+    return {
+      ...work,
+      canAnswer: canChange,
+      sent: {
+        attemptId: sent.id,
+        submittedAt: sent.submittedAt!.toISOString(),
+        late: isLate(assignment.dueAt, sent.submittedAt!),
+        canChange,
+        revealed,
+        score: revealed ? sent.score : null,
+        maxScore: sent.maxScore,
+        pendingEssays: revealed ? sent.pendingEssays : 0,
+      },
+    };
   }
 
   /** An attempt going on, to resume it (after a reload or on another device). */
@@ -209,11 +300,12 @@ export class AttemptsService {
    */
   async closeExpiredOf(tx: Tx, examId: string, rows: ExamAttemptRow[]): Promise<void> {
     if (!rows.length) return;
-    const found = await this.items.exam(tx, examId);
+    const found = await this.items.questioned(tx, examId);
     const exam = found && (await this.exams.findExam(tx, examId));
     if (!found || !exam) return;
     const placed = await this.exams.placed(tx, examId);
-    const loaded = { found, exam, placed, locked: false, waitsFor: null };
+    const assignment = await this.assignmentOf(tx, found);
+    const loaded = { found, exam, assignment, placed, locked: false, waitsFor: null };
     const now = new Date();
     for (const row of rows) await this.closeIfExpired(tx, row, loaded, now);
   }
@@ -236,14 +328,21 @@ export class AttemptsService {
    * The exam as students may see it: released, with questions. Otherwise it does not exist for
    * them. The team sees it always.
    */
-  private async load(tx: Tx, scope: Scope, examId: string): Promise<Loaded> {
-    const found = await this.items.exam(tx, examId);
+  private async load(tx: Tx, scope: Scope, examId: string, assignments: boolean): Promise<Loaded> {
+    const found = assignments
+      ? await this.items.questioned(tx, examId)
+      : await this.items.exam(tx, examId);
     const exam = found && (await this.exams.findExam(tx, examId));
-    const placed = exam ? await this.exams.placed(tx, examId) : [];
-    if (!found || !exam) throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
-    if (scope.staff) return { found, exam, placed, locked: false, waitsFor: null };
+    const assignment = found ? await this.assignmentOf(tx, found) : null;
+    const missing = assignment ? 'ASSIGNMENT_NOT_FOUND' : 'EXAM_NOT_FOUND';
+    // An assignment's questions count only while it is a questions assignment.
+    if (!found || !exam || (found.item.kind === 'ASSIGNMENT' && assignment?.type !== 'QUESTIONS')) {
+      throw new AppError(missing, HttpStatus.NOT_FOUND);
+    }
+    const placed = await this.exams.placed(tx, examId);
+    if (scope.staff) return { found, exam, assignment, placed, locked: false, waitsFor: null };
     if (!placed.length || !isLessonReleased(found.course, found.item)) {
-      throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
+      throw new AppError(missing, HttpStatus.NOT_FOUND);
     }
     const holds = !!(await this.holdings.holding(tx, scope.userId, {
       kind: 'COURSE',
@@ -257,7 +356,79 @@ export class AttemptsService {
           staff: false,
           holds,
         });
-    return { found, exam, placed, locked, waitsFor };
+    return { found, exam, assignment, placed, locked, waitsFor };
+  }
+
+  private async assignmentOf(tx: Tx, found: ExamItem): Promise<AssignmentRow | null> {
+    if (found.item.kind !== 'ASSIGNMENT') return null;
+    return (await this.assignments.findAssignment(tx, found.item.id)) ?? null;
+  }
+
+  /**
+   * Starts a questions assignment (M3.5b), or opens sent answers again to change them before the
+   * due time (D89 decision 3), with what was saved.
+   */
+  private async startAssignment(
+    tx: Tx,
+    scope: Scope,
+    loaded: Loaded,
+    rows: ExamAttemptRow[],
+    now: Date,
+  ): Promise<AttemptView> {
+    const assignment = loaded.assignment!;
+    const sent = rows.find((r) => r.submittedAt);
+    if (sent) {
+      if (await this.attempts.teacherMarked(tx, sent.id)) {
+        throw new AppError('HAND_IN_MARKED', HttpStatus.CONFLICT);
+      }
+      if (!canChangeAnswers(assignment.dueAt, now, false)) {
+        throw new AppError('ASSIGNMENT_CLOSED', HttpStatus.CONFLICT);
+      }
+      const reopened = await this.attempts.reopen(
+        tx,
+        sent.id,
+        assignmentDeadline(assignment, now, true),
+      );
+      return this.view(reopened, loaded, await this.attempts.answersOf(tx, sent.id), now);
+    }
+    if (isLate(assignment.dueAt, now) && !assignment.acceptLate) {
+      throw new AppError('ASSIGNMENT_CLOSED', HttpStatus.CONFLICT);
+    }
+    const attempt = await this.insert(tx, scope, loaded, {
+      number: 1,
+      now,
+      deadlineAt: assignmentDeadline(assignment, now, false),
+    });
+    return this.view(attempt, loaded, [], now);
+  }
+
+  private insert(
+    tx: Tx,
+    scope: Scope,
+    loaded: Loaded,
+    at: { number: number; now: Date; deadlineAt: Date | null },
+  ): Promise<ExamAttemptRow> {
+    const { exam } = loaded;
+    // A questions assignment keeps the teacher's order.
+    const shuffle = !loaded.assignment;
+    const questions = arrange(loaded.placed, shuffle && exam.shuffleQuestions);
+    return this.attempts.insertAttempt(tx, {
+      workspaceId: scope.workspace.id,
+      examId: exam.lessonId,
+      studentUserId: scope.userId,
+      number: at.number,
+      questionOrder: questions.map((p) => p.question.id),
+      optionOrder: Object.fromEntries(
+        questions
+          .filter((p) => p.options.length)
+          .map((p) => [
+            p.question.id,
+            arrange(p.options, shuffle && exam.shuffleOptions).map((o) => o.id),
+          ]),
+      ),
+      startedAt: at.now,
+      deadlineAt: at.deadlineAt,
+    });
   }
 
   /** The student's own attempt and its exam. Others' attempts do not exist for them. */
@@ -266,11 +437,15 @@ export class AttemptsService {
     if (!attempt || attempt.studentUserId !== scope.userId) {
       throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
-    const found = await this.items.exam(tx, attempt.examId);
+    const found = await this.items.questioned(tx, attempt.examId);
     const exam = found && (await this.exams.findExam(tx, attempt.examId));
     if (!found || !exam) throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
     const placed = await this.exams.placed(tx, attempt.examId);
-    return { attempt, loaded: { found, exam, placed, locked: false, waitsFor: null } };
+    const assignment = await this.assignmentOf(tx, found);
+    return {
+      attempt,
+      loaded: { found, exam, assignment, placed, locked: false, waitsFor: null },
+    };
   }
 
   /** The student's attempts of this exam, with any left open past its time closed and marked. */
@@ -365,8 +540,13 @@ export class AttemptsService {
       canStart:
         !scope.staff &&
         !loaded.locked &&
-        (!!open || (!loaded.waitsFor && state === 'OPEN' && rows.length < exam.maxAttempts)),
+        (!!open ||
+          (!loaded.waitsFor &&
+            state === 'OPEN' &&
+            rows.length < exam.maxAttempts &&
+            !rows.some((r) => r.answersSeenAt))),
       openAttemptId: open?.id ?? null,
+      answersSeen: rows.some((r) => r.answersSeenAt),
       attempts: rows.map((r) => summary(r, exam.passPercent)),
       bestScore: finished.length ? Math.max(...finished.map((r) => r.score ?? 0)) : null,
     };
@@ -386,6 +566,7 @@ export class AttemptsService {
       deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
       serverNow: now.toISOString(),
       submitted: !!attempt.submittedAt,
+      assignment: !!loaded.assignment,
       questions: attempt.submittedAt
         ? []
         : inOrder(attempt, loaded.placed).map((p) => ({
@@ -407,8 +588,19 @@ export class AttemptsService {
     loaded: Loaded,
     now: Date,
   ): Promise<AttemptResult> {
-    const { exam } = loaded;
-    const revealed = isRevealed(exam, now);
+    const { exam, assignment } = loaded;
+    const rows = assignment
+      ? []
+      : await this.attempts.attemptsOf(tx, attempt.examId, attempt.studentUserId);
+    const revealed = assignment
+      ? assignmentRevealed(assignment.dueAt, now)
+      : isRevealed(
+          exam,
+          now,
+          rows.some((r) => r.answersSeenAt),
+        );
+    // A questions assignment shows its mark with its right answers (D90).
+    const hidden = !!assignment && !revealed;
     const answers = revealed
       ? new Map((await this.attempts.answersOf(tx, attempt.id)).map((a) => [a.questionId, a]))
       : new Map<string, AttemptAnswerRow>();
@@ -419,22 +611,29 @@ export class AttemptsService {
       number: attempt.number,
       submittedAt: attempt.submittedAt!.toISOString(),
       byTimer: attempt.byTimer,
-      score: attempt.score ?? 0,
+      assignment: !!assignment,
+      scoreHidden: hidden,
+      score: hidden ? 0 : (attempt.score ?? 0),
       maxScore: attempt.maxScore ?? 0,
-      pendingEssays: attempt.pendingEssays,
-      passPercent: exam.passPercent,
-      passed: passState(
-        attempt.score ?? 0,
-        attempt.maxScore ?? 0,
-        attempt.pendingEssays,
-        exam.passPercent,
-      ),
+      pendingEssays: hidden ? 0 : attempt.pendingEssays,
+      passPercent: assignment ? null : exam.passPercent,
+      passed:
+        hidden || assignment
+          ? null
+          : passState(
+              attempt.score ?? 0,
+              attempt.maxScore ?? 0,
+              attempt.pendingEssays,
+              exam.passPercent,
+            ),
       revealed,
-      revealAt:
-        !revealed && exam.reveal === 'AFTER_CLOSE' && exam.closesAt
-          ? exam.closesAt.toISOString()
-          : null,
+      revealAt: revealAtOf(exam, assignment, revealed),
       reveal: exam.reveal,
+      canRequest: !assignment && !revealed && exam.reveal === 'ON_REQUEST',
+      attemptsLeft:
+        assignment || windowState(exam, now) === 'CLOSED'
+          ? 0
+          : Math.max(0, exam.maxAttempts - rows.length),
       questions: revealed
         ? inOrder(attempt, loaded.placed).map((p) => {
             const mine = answers.get(p.question.id);
@@ -460,6 +659,17 @@ export class AttemptsService {
         : [],
     };
   }
+}
+
+/** When hidden right answers will show: the due time, or the exam's closing time. */
+function revealAtOf(
+  exam: ExamRow,
+  assignment: AssignmentRow | null,
+  revealed: boolean,
+): string | null {
+  if (revealed) return null;
+  if (assignment) return assignment.dueAt?.toISOString() ?? null;
+  return exam.reveal !== 'NEVER' && exam.closesAt ? exam.closesAt.toISOString() : null;
 }
 
 /** Past the deadline and its grace: answers no longer count. */

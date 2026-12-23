@@ -14,8 +14,11 @@ import {
   overview,
   questionShares,
 } from '../domain/results.js';
+import { assignmentRevealed } from '../domain/grading.js';
+import { isLate } from '../domain/hand-in-file.js';
+import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
 import { ExamRepository } from '../infrastructure/exam.repository.js';
-import type { ExamAttemptRow } from '../infrastructure/exam.schema.js';
+import type { AssignmentRow, ExamAttemptRow, HandInRow } from '../infrastructure/exam.schema.js';
 import { ResultsRepository } from '../infrastructure/results.repository.js';
 import { AttemptsService } from './attempts.service.js';
 
@@ -24,7 +27,9 @@ const MY_RESULTS_MAX = 300;
 
 /**
  * Results (M3.3b): per exam for the teacher, per student for the team, and the student's own
- * across teachers. The best attempt of each student counts (D87 decision 2). Attempts whose time
+ * across teachers. The best attempt of each student counts (D87 decision 2). A questions
+ * assignment has results like an exam; marks per student list assignments too (M3.5b), and a
+ * student sees a questions assignment's mark after its due time (D90). Attempts whose time
  * ran out are closed first, so they are counted. Permissions are checked by the controllers.
  */
 @Injectable()
@@ -33,6 +38,7 @@ export class ResultsService {
     private readonly database: DatabaseService,
     private readonly repo: ResultsRepository,
     private readonly exams: ExamRepository,
+    private readonly assignments: AssignmentRepository,
     private readonly attempts: AttemptsService,
     private readonly items: OutlineItems,
     private readonly holdings: AccessLookup,
@@ -41,9 +47,13 @@ export class ResultsService {
 
   async exam(examId: string): Promise<ExamResults> {
     return this.database.transaction(async (tx) => {
-      const found = await this.items.exam(tx, examId);
+      const found = await this.items.questioned(tx, examId);
       const exam = found && (await this.exams.findExam(tx, examId));
       if (!found || !exam) throw new AppError('EXAM_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const dueAt =
+        found.item.kind === 'ASSIGNMENT'
+          ? ((await this.assignments.findAssignment(tx, examId))?.dueAt ?? null)
+          : null;
       await this.attempts.closeExpiredOf(tx, examId, await this.repo.expiredOpen(tx, examId));
       const finished = (await this.repo.finishedOf(tx, examId)).map(finishedOf);
       const students = byStudent(finished, exam.passPercent);
@@ -94,6 +104,7 @@ export class ResultsService {
           lastSubmittedAt: s.lastSubmittedAt.toISOString(),
           awayCount: s.awayCount,
           bestAttemptId: s.best.id,
+          late: isLate(dueAt, s.lastSubmittedAt),
         })),
         notSat: notSat
           .map((id) => ({ id, name: name(id) }))
@@ -105,7 +116,12 @@ export class ResultsService {
   /** A student's marks in this workspace, newest first. */
   async student(studentUserId: string): Promise<StudentExamMark[]> {
     return this.database.transaction(async (tx) =>
-      this.marks(tx, await this.repo.finishedOfStudent(tx, studentUserId)),
+      this.marks(
+        tx,
+        await this.repo.finishedOfStudent(tx, studentUserId),
+        await this.assignments.handInsOfStudent(tx, studentUserId),
+        false,
+      ),
     );
   }
 
@@ -117,8 +133,12 @@ export class ResultsService {
         const rows = (await this.repo.finishedOfStudent(tx, userId))
           .filter((r) => shownOnPlatform(r.workspaceId))
           .slice(0, MY_RESULTS_MAX);
+        const handIns = (await this.assignments.handInsOfStudent(tx, userId))
+          .filter((r) => shownOnPlatform(r.workspaceId))
+          .slice(0, MY_RESULTS_MAX);
         const results: MyResult[] = [];
-        for (const workspaceId of new Set(rows.map((r) => r.workspaceId))) {
+        const workspaces = new Set([...rows, ...handIns].map((r) => r.workspaceId));
+        for (const workspaceId of workspaces) {
           const teacher = await this.items.workspaceById(tx, workspaceId);
           if (!teacher) continue;
           // Titles and settings belong to the teacher's workspace: read in its scope.
@@ -126,6 +146,8 @@ export class ResultsService {
           const marks = await this.marks(
             tx,
             rows.filter((r) => r.workspaceId === workspaceId),
+            handIns.filter((r) => r.workspaceId === workspaceId),
+            true,
           );
           results.push(
             ...marks.map((m) => ({ ...m, teacher: { slug: teacher.slug, name: teacher.name } })),
@@ -137,34 +159,90 @@ export class ResultsService {
     );
   }
 
-  private async marks(tx: Tx, rows: ExamAttemptRow[]): Promise<StudentExamMark[]> {
+  /**
+   * Marks of exams and assignments. `forStudent`: a questions assignment's mark is held back
+   * until its due time.
+   */
+  private async marks(
+    tx: Tx,
+    rows: ExamAttemptRow[],
+    handIns: HandInRow[],
+    forStudent: boolean,
+  ): Promise<StudentExamMark[]> {
     const examIds = [...new Set(rows.map((r) => r.examId))];
-    const titles = await this.items.examTitles(tx, examIds);
+    const titles = await this.items.examTitles(tx, [
+      ...examIds,
+      ...handIns.map((h) => h.assignmentId),
+    ]);
     const settings = new Map((await this.exams.findExams(tx, examIds)).map((e) => [e.lessonId, e]));
+    const assignments = new Map(
+      (
+        await this.assignments.findAssignments(tx, [
+          ...examIds.filter((id) => titles.get(id)?.kind === 'ASSIGNMENT'),
+          ...handIns.map((h) => h.assignmentId),
+        ])
+      ).map((a) => [a.lessonId, a]),
+    );
+    const now = new Date();
     const marks: StudentExamMark[] = [];
     for (const examId of examIds) {
       const title = titles.get(examId);
       const exam = settings.get(examId);
       if (!title || !exam) continue;
+      const assignment = assignments.get(examId);
+      if (title.kind === 'ASSIGNMENT' && assignment?.type !== 'QUESTIONS') continue;
       const [s] = byStudent(
         rows.filter((r) => r.examId === examId).map(finishedOf),
-        exam.passPercent,
+        assignment ? null : exam.passPercent,
       );
+      const hidden = !!assignment && forStudent && !assignmentRevealed(assignment.dueAt, now);
       marks.push({
         examId,
+        kind: title.kind,
         title: title.title,
         course: { id: title.courseId, title: title.courseTitle },
-        best: s.best.score,
+        best: hidden ? null : s.best.score,
         maxScore: s.best.maxScore,
-        attempts: s.attempts,
-        pendingEssays: s.best.pendingEssays,
+        // A questions assignment has one attempt; its number counts the sends.
+        attempts: assignment ? rows.find((r) => r.examId === examId)!.number : s.attempts,
+        pendingEssays: hidden ? 0 : s.best.pendingEssays,
         passed: s.passed,
         lastSubmittedAt: s.lastSubmittedAt.toISOString(),
         bestAttemptId: s.best.id,
+        late: assignment ? isLate(assignment.dueAt, s.lastSubmittedAt) : false,
+        hiddenUntil: hidden ? (assignment.dueAt?.toISOString() ?? null) : null,
       });
+    }
+    for (const h of handIns) {
+      const title = titles.get(h.assignmentId);
+      const assignment = assignments.get(h.assignmentId);
+      if (!title || !assignment) continue;
+      marks.push(handInMark(h, assignment, title));
     }
     return marks.sort((a, b) => b.lastSubmittedAt.localeCompare(a.lastSubmittedAt));
   }
+}
+
+function handInMark(
+  h: HandInRow,
+  assignment: AssignmentRow,
+  title: { title: string; courseId: string; courseTitle: string },
+): StudentExamMark {
+  return {
+    examId: h.assignmentId,
+    kind: 'ASSIGNMENT',
+    title: title.title,
+    course: { id: title.courseId, title: title.courseTitle },
+    best: h.score,
+    maxScore: assignment.maxScore,
+    attempts: h.sends,
+    pendingEssays: h.markedAt ? 0 : 1,
+    passed: null,
+    lastSubmittedAt: h.submittedAt.toISOString(),
+    bestAttemptId: null,
+    late: h.late,
+    hiddenUntil: null,
+  };
 }
 
 function finishedOf(r: ExamAttemptRow): FinishedAttempt {

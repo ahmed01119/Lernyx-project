@@ -31,6 +31,7 @@ type ExamSettings = Partial<
     | 'shuffleOptions'
     | 'reveal'
     | 'passPercent'
+    | 'afterMediaId'
     | 'version'
   >
 >;

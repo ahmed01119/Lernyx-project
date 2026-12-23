@@ -52,6 +52,11 @@ export const examSettingsSchema = z
     reveal: z.enum(ANSWER_REVEALS, 'INVALID'),
     /** Optional pass mark in percent of the total (D88); null: submitting is enough. */
     passPercent: z.number().int().min(1, 'INVALID').max(100, 'INVALID').nullable().default(null),
+    /**
+     * Optional video of the lesson before the exam (D88): the exam shows in that lesson after it,
+     * and with a fixed order the lesson's later videos wait for it. Null: after the whole lesson.
+     */
+    afterMediaId: z.uuid('INVALID').nullable().default(null),
   })
   .refine((v) => !v.opensAt || !v.closesAt || new Date(v.closesAt) > new Date(v.opensAt), {
     path: ['closesAt'],
@@ -111,6 +116,16 @@ export interface ExamOutlineInfo {
   questionCount: number;
   totalPoints: number;
   durationMinutes: number | null;
+  /** The video it follows (M3.4b), when tied to one of the lesson before it; else null. */
+  afterMediaId: string | null;
+}
+
+/** A video the exam may follow: one of the lesson just before it in the unit (M3.4b). */
+export interface ExamVideoChoice {
+  id: string;
+  fileName: string;
+  /** 1-based place among the lesson's videos. */
+  part: number;
 }
 
 export interface ExamOption {
@@ -148,6 +163,10 @@ export interface ExamDetail {
   shuffleOptions: boolean;
   reveal: AnswerReveal;
   passPercent: number | null;
+  /** The video it follows (M3.4b); null: after the whole lesson. */
+  afterMediaId: string | null;
+  /** The lesson just before it in the unit and its ready videos; null when an exam has none. */
+  videoChoices: { lessonTitle: string; videos: ExamVideoChoice[] } | null;
   version: number;
   totalPoints: number;
   /** Attempts students have finished (M3.2): changing questions does not re-mark them. */

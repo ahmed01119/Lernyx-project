@@ -191,7 +191,7 @@ describe('assessment: building exams', () => {
     expect(course).toMatchObject({ lessonCount: 1, examCount: 1 });
     expect(course.units[0].lessons.map((l) => [l.kind, l.exam])).toEqual([
       ['LESSON', null],
-      ['EXAM', { questionCount: 0, totalPoints: 0, durationMinutes: null }],
+      ['EXAM', { questionCount: 0, totalPoints: 0, durationMinutes: null, afterMediaId: null }],
     ]);
 
     const exam = (await http.get(`/api/v1/workspace/exams/${examId}`).set(headers).expect(200)).body
@@ -359,6 +359,7 @@ describe('assessment: building exams', () => {
       questionCount: 4,
       totalPoints: 13,
       durationMinutes: null,
+      afterMediaId: null,
     });
 
     const removed = (await http.delete(`${url}/${second.id}`).set(headers).expect(200)).body

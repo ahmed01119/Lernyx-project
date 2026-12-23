@@ -141,6 +141,18 @@ export class LearningService {
         ).map((p) => [p.mediaAssetId, p]),
       );
       const own = progress.get(lesson.id);
+      // Exams the teacher placed after a video of this lesson (M3.4b), as the outline shows them.
+      const shownItems = new Map(outline.flatMap((u) => u.lessons).map((l) => [l.id, l]));
+      const examsAfter = (videoId: string) =>
+        [...place.ties]
+          .filter(([examId, t]) => t.videoId === videoId && shownItems.get(examId)?.canWatch)
+          .map(([examId]) => shownItems.get(examId)!)
+          .map((e) => ({
+            id: e.id,
+            title: e.title,
+            completed: e.completed,
+            orderLocked: e.orderLocked,
+          }));
       return {
         course: {
           id: course.id,
@@ -161,6 +173,9 @@ export class LearningService {
           durationSeconds: v.durationSeconds ?? 0,
           percent: percentOf(videoProgress.get(v.id)?.watchedSeconds ?? 0, v.durationSeconds ?? 0),
           positionSeconds: videoProgress.get(v.id)?.positionSeconds ?? 0,
+          orderLocked: place.videoBlocks.has(v.id),
+          waitsFor: place.videoBlocks.get(v.id) ?? null,
+          examsAfter: examsAfter(v.id),
         })),
         documents: files
           .filter((a) => a.kind === 'DOCUMENT')
@@ -443,8 +458,11 @@ export class LearningService {
     const link = asset && (await this.media.lessonOf(tx, asset.id));
     if (!asset || !link || asset.kind !== kind)
       throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
-    await this.viewable(tx, scope, link.lessonId);
+    const { course, place } = await this.viewable(tx, scope, link.lessonId);
     if (asset.status !== 'READY') throw new AppError('MEDIA_NOT_READY', HttpStatus.CONFLICT);
+    // A fixed order: a video after an exam in its lesson waits for that exam (M3.4b).
+    const before = place?.videoBlocks.get(asset.id);
+    if (before) throw orderLocked(course.id, before);
     return { asset, lessonId: link.lessonId };
   }
 

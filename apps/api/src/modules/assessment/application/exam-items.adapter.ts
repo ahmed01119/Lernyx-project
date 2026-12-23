@@ -35,6 +35,7 @@ export class ExamItemsAdapter implements ExamItems {
           questionCount: totals.get(e.lessonId)?.questionCount ?? 0,
           totalPoints: totals.get(e.lessonId)?.totalPoints ?? 0,
           durationMinutes: e.durationMinutes,
+          afterMediaId: e.afterMediaId,
         },
       ]),
     );

@@ -1291,6 +1291,13 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The server refuses a locked item with `ORDER_LOCKED` (403) and names the item to finish first (`before`): the lesson page, its videos and files, "I finished" and starting an exam. An attempt already going on may always be resumed. The student outline marks locked items, and finished exams as done; the exam page says what to finish first.
 - A student who used every attempt without reaching the pass mark stays held at that exam; giving extra attempts is not built yet.
 
+### 10.32 Implementation Notes (M3.4b: exams after a video)
+
+- In the exam settings the teacher may choose one video of the lesson before the exam (`exams.after_media_id`): the nearest lesson above it in its unit, over other exams. Only those videos are accepted. Without a choice, the exam follows the whole lesson.
+- A tie holds only while the video is still in that lesson; if the exam or the video moves, or the video is removed, the exam follows the lesson again. The course outline shows the part an exam follows.
+- The lesson page shows each exam after its video, with its state (waiting, open, done), and in the list of parts.
+- With the fixed order, the lesson splits at those videos: the exam opens once the videos up to it are watched (90% each), and the later videos wait for the exam (`ORDER_LOCKED` when played). A part counts as watched once the whole lesson is finished. The lesson page opens as before, and the items after the lesson wait for all of it.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1679,7 +1686,7 @@ work it reuses.
 | M3.3a | Marking: an optional pass mark, the teacher's queue for written answers, marks and notes reaching the student's result (D88, see 10.29) | Done 2026-12-22 |
 | M3.3b | Results: per exam (average, spread, hardest questions, who has not sat it, leaving the tab), "My results", marks on the student's page (see 10.30) | Done 2026-12-22 |
 | M3.4a | Course order: a fixed order a teacher may switch on per course, enforced on the server (D88, see 10.31) | Done 2026-12-22 |
-| M3.4b | Exams after a video: an exam tied to one video of the lesson before it shows in the lesson after that video (D88) | Planned |
+| M3.4b | Exams after a video: an exam tied to one video of the lesson before it shows in the lesson after that video (D88, see 10.32) | Done 2026-12-23 |
 | M3.5 | Assignments of two kinds: questions without time, or an answer sheet uploaded as pictures or PDF; a due time, resending until marked, mark and note, late hand-ins (D87 decisions 7 and 8, D88) | Planned |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

@@ -366,6 +366,114 @@ describe('assessment: taking exams', () => {
     ]);
   });
 
+  /** A minimal MP4 of `seconds`, uploaded to a lesson; returns the video's id. */
+  async function addVideo(headers: Record<string, string>, lessonId: string, seconds: number) {
+    const box = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(8 + body.length, 0);
+      head.write(type, 4, 'latin1');
+      return Buffer.concat([head, body]);
+    };
+    const mvhd = Buffer.alloc(20);
+    mvhd.writeUInt32BE(600, 12);
+    mvhd.writeUInt32BE(600 * seconds, 16);
+    const bytes = Buffer.concat([
+      box('ftyp', Buffer.from('isom0000')),
+      box('mdat', Buffer.alloc(4096)),
+      box('moov', box('mvhd', mvhd)),
+    ]);
+    const ticket = await http
+      .post(`${api}/lessons/${lessonId}/media`)
+      .set(headers)
+      .send({ kind: 'VIDEO', fileName: `part-${seconds}.mp4`, sizeBytes: bytes.length })
+      .expect(201);
+    const { uploadUrl, media } = ticket.body.data as { uploadUrl: string; media: { id: string } };
+    await http
+      .put(uploadUrl)
+      .set('Upload-Offset', '0')
+      .set('Content-Type', 'application/octet-stream')
+      .send(bytes)
+      .expect(200);
+    await http.post(`${api}/media/${media.id}/complete`).set(headers).expect(200);
+    return media.id;
+  }
+
+  it('shows an exam after a video, and with a fixed order the next video waits for it (M3.4b)', async () => {
+    const c = await liveExam({ maxAttempts: 2 });
+    const { headers } = c.teacher;
+    const first = await addVideo(headers, c.lesson.id, 4);
+    const second = await addVideo(headers, c.lesson.id, 6);
+    let exam = (await http.get(`${api}/exams/${c.examId}`).set(headers).expect(200)).body
+      .data as ExamDetail;
+    expect(exam.videoChoices?.videos.map((v) => v.id)).toEqual([first, second]);
+    const settings = {
+      version: exam.version,
+      title: 'Motion quiz',
+      instructions: '',
+      durationMinutes: null,
+      opensAt: null,
+      closesAt: null,
+      maxAttempts: 2,
+      shuffleQuestions: false,
+      shuffleOptions: false,
+      reveal: 'AFTER_SUBMIT',
+    };
+    // Only a video of the lesson before the exam.
+    const wrong = await http
+      .patch(`${api}/exams/${c.examId}`)
+      .set(headers)
+      .send({ ...settings, afterMediaId: c.examId })
+      .expect(400);
+    expect(wrong.body.errors).toEqual([{ field: 'afterMediaId', code: 'INVALID' }]);
+    exam = (
+      await http
+        .patch(`${api}/exams/${c.examId}`)
+        .set(headers)
+        .send({ ...settings, afterMediaId: first })
+        .expect(200)
+    ).body.data as ExamDetail;
+    expect(exam.afterMediaId).toBe(first);
+    const base = `${api}/courses/${c.course.id}`;
+    const version = (await http.get(base).set(headers)).body.data.version as number;
+    await http.patch(base).set(headers).send({ version, fixedOrder: true }).expect(200);
+
+    const student = await holder(c);
+    const L = learn(c.teacher.slug);
+    const page = async () =>
+      (await http.get(`${L}/lessons/${c.lesson.id}`).set(student.headers).expect(200)).body
+        .data as LearnLesson;
+    let lesson = await page();
+    expect(lesson.videos[0].examsAfter.map((e) => e.id)).toEqual([c.examId]);
+    expect(lesson.videos[0].orderLocked).toBe(false);
+    expect(lesson.videos[1].orderLocked).toBe(true);
+    // First the earlier part of the same lesson, then the exam after it.
+    expect(lesson.videos[1].waitsFor?.id).toBe(c.lesson.id);
+    // The exam waits for its video, not for the whole lesson.
+    expect(lesson.outline[0].lessons[1].orderLocked).toBe(true);
+    const locked = await http.post(`${L}/media/${second}/play`).set(student.headers).expect(403);
+    expect(locked.body.before.id).toBe(c.lesson.id);
+
+    // Watching the first video opens the exam; submitting it opens the second video.
+    const ticket = (await http.post(`${L}/media/${first}/play`).set(student.headers).expect(200))
+      .body.data as { sessionId: string };
+    await http
+      .post(`${L}/sessions/${ticket.sessionId}/heartbeat`)
+      .set(student.headers)
+      .send({ ranges: [[0, 4]], positionSeconds: 4 })
+      .expect(200);
+    lesson = await page();
+    expect(lesson.outline[0].lessons[1].orderLocked).toBe(false);
+    expect(lesson.videos[1].waitsFor?.id).toBe(c.examId);
+    const attempt = (
+      await http.post(`${L}/exams/${c.examId}/attempts`).set(student.headers).expect(200)
+    ).body.data as AttemptView;
+    await http.post(`${L}/attempts/${attempt.id}/submit`).set(student.headers).expect(200);
+    lesson = await page();
+    expect(lesson.videos[1].orderLocked).toBe(false);
+    expect(lesson.videos[0].examsAfter[0].completed).toBe(true);
+    await http.post(`${L}/media/${second}/play`).set(student.headers).expect(200);
+  });
+
   it('opens to holders of the course, never to the team, and lists the exam in the outline', async () => {
     const c = await liveExam();
     const outsider = await signUp('STUDENT');

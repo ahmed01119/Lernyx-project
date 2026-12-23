@@ -59,6 +59,15 @@ export class ExamsService {
           extensions: { currentVersion: exam.version },
         });
       }
+      // A video of the lesson just before the exam, or none (M3.4b).
+      if (input.afterMediaId) {
+        const choices = await this.items.videoChoices(tx, found.item);
+        if (!choices?.videos.some((v) => v.id === input.afterMediaId)) {
+          throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+            errors: [{ field: 'afterMediaId', code: 'INVALID' }],
+          });
+        }
+      }
       const item = await this.items.retitle(tx, found.item, {
         title: input.title,
         description: input.instructions || null,
@@ -72,6 +81,7 @@ export class ExamsService {
         shuffleOptions: input.shuffleOptions,
         reveal: input.reveal,
         passPercent: input.passPercent,
+        afterMediaId: input.afterMediaId,
         version: exam.version + 1,
       });
       await this.items.touch(tx, found.course.id);
@@ -246,6 +256,7 @@ export class ExamsService {
         questionCount: placed.length,
         totalPoints,
         durationMinutes: fresh.durationMinutes,
+        afterMediaId: fresh.afterMediaId,
       }),
       instructions: found.item.description ?? '',
       durationMinutes: fresh.durationMinutes,
@@ -256,6 +267,8 @@ export class ExamsService {
       shuffleOptions: fresh.shuffleOptions,
       reveal: fresh.reveal,
       passPercent: fresh.passPercent,
+      afterMediaId: fresh.afterMediaId,
+      videoChoices: await this.items.videoChoices(tx, found.item),
       version: fresh.version,
       totalPoints,
       attemptCount: await this.attempts.finishedCount(tx, exam.lessonId),
@@ -304,5 +317,6 @@ function settingsOf(exam: ExamRow) {
     shuffleOptions: exam.shuffleOptions,
     reveal: exam.reveal,
     passPercent: exam.passPercent,
+    afterMediaId: exam.afterMediaId,
   };
 }

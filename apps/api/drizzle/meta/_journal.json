@@ -183,6 +183,13 @@
       "when": 1797972247056,
       "tag": "0025_course_order",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798006268368,
+      "tag": "0026_exam_after_video",
+      "breakpoints": true
     }
   ]
 }

@@ -525,6 +525,9 @@ const STALE = new Set([
                                 } @else {
                                   {{ 'exams.noQuestionsYet' | transloco }}
                                 }
+                                @if (afterPart(unit, lesson); as n) {
+                                  · {{ 'exams.afterPartShort' | transloco: { n } }}
+                                }
                               </span>
                             } @else if (lesson.description) {
                               <span class="truncate text-caption text-muted"
@@ -974,6 +977,23 @@ export class CourseEditorPage implements OnInit {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /**
+   * The part of the lesson before it that an exam follows (M3.4b), when tied to one of its videos.
+   * The nearest lesson above it in the unit, over other exams, as the server reads the tie.
+   */
+  protected afterPart(unit: UnitOutline, item: LessonOutline): number | null {
+    const videoId = item.exam?.afterMediaId;
+    if (!videoId) return null;
+    const at = unit.lessons.findIndex((l) => l.id === item.id);
+    const lesson = unit.lessons
+      .slice(0, at)
+      .reverse()
+      .find((l) => l.kind === 'LESSON');
+    const videos = (lesson?.media ?? []).filter((m) => m.kind === 'VIDEO' && m.status === 'READY');
+    const part = videos.findIndex((m) => m.id === videoId);
+    return part >= 0 ? part + 1 : null;
   }
 
   protected readonly savingOrder = signal(false);

@@ -1,0 +1,3 @@
+ALTER TABLE "exams" ADD COLUMN "after_media_id" uuid;--> statement-breakpoint
+ALTER TABLE "exams" ADD CONSTRAINT "exams_after_media_id_media_assets_id_fk" FOREIGN KEY ("after_media_id") REFERENCES "public"."media_assets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "exams_after_media_id_index" ON "exams" USING btree ("after_media_id") WHERE "exams"."after_media_id" is not null;

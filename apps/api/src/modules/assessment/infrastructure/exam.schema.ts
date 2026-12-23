@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { lessons } from '../../content/infrastructure/content.schema.js';
+import { mediaAssets } from '../../content/infrastructure/media.schema.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
@@ -41,11 +42,16 @@ export const exams = pgTable(
     reveal: answerReveal().notNull().default('AFTER_CLOSE'),
     // Optional pass mark in percent (D88).
     passPercent: integer(),
+    // Optional video of the lesson before it (M3.4b, D88): the exam shows after that video.
+    afterMediaId: uuid().references(() => mediaAssets.id, { onDelete: 'set null' }),
     version: integer().notNull().default(1),
     ...timestamps,
   },
   (t) => [
     index().on(t.workspaceId),
+    index()
+      .on(t.afterMediaId)
+      .where(sql`${t.afterMediaId} is not null`),
     check('exams_duration', sql`${t.durationMinutes} between 1 and 300`),
     check('exams_attempts', sql`${t.maxAttempts} between 1 and 10`),
     check('exams_window', sql`${t.closesAt} > ${t.opensAt}`),

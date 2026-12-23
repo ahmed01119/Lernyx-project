@@ -1165,7 +1165,7 @@
       },
       "courseOrder": {
         "title": "Courses in the order the teacher sets",
-        "body": "A teacher can switch on a fixed order: each lesson or exam opens only once the one before it is finished, and with a pass mark, only once it is reached."
+        "body": "A teacher can switch on a fixed order: each lesson or exam opens only once the one before it is finished, and with a pass mark, only once it is reached. An exam can also follow any video of a lesson, and the parts after it wait for it."
       }
     },
     "steps": {
@@ -1327,8 +1327,14 @@
       "toLesson": "Go to the lesson",
       "toExam": "Go to the exam",
       "nextLocked": "Finish this lesson to open the next one",
-      "locked": "Opens once the item before it is finished"
-    }
+      "locked": "Opens once the item before it is finished",
+      "partAfterExam": "This part opens once you submit the exam \"{{title}}\".",
+      "partAfterParts": "This part opens once you watch the parts before it.",
+      "examAfterLocked": "Opens once you watch this part"
+    },
+    "examAfterPart": "Exam after this part",
+    "examOpen": "Open the exam",
+    "examDone": "Review the exam"
   },
   "settings": {
     "title": "Workspace settings",
@@ -2070,7 +2076,12 @@
       "hasPass": "Students must reach a pass mark",
       "passMarks": "That is {{n}} of {{total}} marks",
       "passError": "Enter a percentage from 1 to 100.",
-      "noPassHint": "Submitting the exam is enough."
+      "noPassHint": "Submitting the exam is enough.",
+      "after": "Show the exam",
+      "afterLesson": "After the whole lesson \"{{title}}\"",
+      "afterPart": "After part {{n}}: {{name}}",
+      "afterHint": "The exam shows in the lesson page after the part you choose. With a fixed order, the parts after it wait for it.",
+      "afterError": "Choose a video of the lesson before the exam."
     },
     "reveal": {
       "AFTER_CLOSE": "After the exam closes",
@@ -2156,7 +2167,8 @@
       "passRule": "Pass mark {{p}}% ({{n}} of {{total}})",
       "teacherNote": "Teacher's note:"
     },
-    "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked."
+    "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked.",
+    "afterPartShort": "after part {{n}} of the lesson"
   },
   "grading": {
     "title": "Marking",

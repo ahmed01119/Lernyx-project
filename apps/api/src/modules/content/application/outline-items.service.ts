@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { ExamOutlineInfo, LessonOutline, OrderStep } from '@edu/shared';
+import type { ExamOutlineInfo, ExamVideoChoice, LessonOutline, OrderStep } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
+import { MediaRepository } from '../infrastructure/media.repository.js';
+import { lessonBefore } from '../domain/video-exams.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { CourseOrder } from './course-order.service.js';
 import { toLesson } from './courses.service.js';
@@ -23,7 +25,30 @@ export class OutlineItems {
     private readonly repo: ContentRepository,
     private readonly learning: LearningRepository,
     private readonly order: CourseOrder,
+    private readonly media: MediaRepository,
   ) {}
+
+  /**
+   * The videos an exam may follow (M3.4b): the ready videos of the nearest lesson before it in its
+   * unit, with only exams between. Null when there is no such lesson.
+   */
+  async videoChoices(
+    tx: Tx,
+    item: LessonRow,
+  ): Promise<{ lessonTitle: string; videos: ExamVideoChoice[] } | null> {
+    const units = await this.repo.listUnits(tx, item.courseId);
+    const all = await this.repo.listLessons(tx, item.courseId);
+    const outline = units.flatMap((u) => all.filter((l) => l.unitId === u.id));
+    const lesson = lessonBefore(outline, item.id);
+    if (!lesson) return null;
+    const videos = (await this.media.forLessons(tx, [lesson.id]))
+      .map((m) => m.asset)
+      .filter((a) => a.kind === 'VIDEO' && a.status === 'READY');
+    return {
+      lessonTitle: lesson.title,
+      videos: videos.map((v, i) => ({ id: v.id, fileName: v.fileName, part: i + 1 })),
+    };
+  }
 
   /**
    * In a course with a fixed order (M3.4), the lesson or exam the student must finish before this

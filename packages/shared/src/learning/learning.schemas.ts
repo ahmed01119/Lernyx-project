@@ -107,12 +107,26 @@ export interface LearnUnit {
   lessons: LearnLessonItem[];
 }
 
+/** An exam shown in the lesson after one of its videos (M3.4b). */
+export interface LearnExamAfter {
+  id: string;
+  title: string;
+  completed: boolean;
+  orderLocked: boolean;
+}
+
 export interface LearnVideo {
   id: string;
   fileName: string;
   durationSeconds: number;
   percent: number;
   positionSeconds: number;
+  /** A fixed order: an exam after an earlier video is not finished yet (M3.4b). */
+  orderLocked: boolean;
+  /** What to finish before this video opens, else null. */
+  waitsFor: OrderStep | null;
+  /** Exams the teacher placed after this video. */
+  examsAfter: LearnExamAfter[];
 }
 
 export interface LearnDocument {

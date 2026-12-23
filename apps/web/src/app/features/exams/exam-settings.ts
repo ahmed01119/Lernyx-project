@@ -166,6 +166,38 @@ import type { ExamSettingsFields } from './exams.api';
         }
       </div>
 
+      <!-- After a video of the lesson before it (M3.4b). -->
+      @if (exam().videoChoices; as choices) {
+        @if (choices.videos.length > 1 || afterMediaId()) {
+          <label class="flex flex-col gap-1.5">
+            <span class="text-caption font-medium">{{ 'exams.settings.after' | transloco }}</span>
+            <select
+              class="lx-input"
+              [disabled]="!canEdit()"
+              (change)="afterMediaId.set($any($event.target).value || null)"
+              [attr.aria-invalid]="!!error('afterMediaId') || null"
+            >
+              <option value="" [selected]="!afterMediaId()">
+                {{ 'exams.settings.afterLesson' | transloco: { title: choices.lessonTitle } }}
+              </option>
+              @for (v of choices.videos; track v.id) {
+                <option [value]="v.id" [selected]="v.id === afterMediaId()">
+                  {{ 'exams.settings.afterPart' | transloco: { n: v.part, name: v.fileName } }}
+                </option>
+              }
+            </select>
+            <span class="text-caption text-muted">{{
+              'exams.settings.afterHint' | transloco
+            }}</span>
+            @if (error('afterMediaId')) {
+              <span class="text-caption text-accent-text">{{
+                'exams.settings.afterError' | transloco
+              }}</span>
+            }
+          </label>
+        }
+      }
+
       <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
         <legend class="mb-1.5 p-0 text-caption font-medium">
           {{ 'exams.settings.window' | transloco }}
@@ -299,6 +331,7 @@ export class ExamSettings implements OnInit {
   protected readonly reveal = signal<AnswerReveal>('AFTER_CLOSE');
   protected readonly hasPass = signal(false);
   protected readonly passPercent = signal(50);
+  protected readonly afterMediaId = signal<string | null>(null);
   /** Marks needed with the current questions. */
   protected readonly passMarks = computed(() =>
     this.exam().totalPoints ? passMark(this.exam().totalPoints, this.passPercent()) : null,
@@ -316,6 +349,7 @@ export class ExamSettings implements OnInit {
     shuffleOptions: this.shuffleOptions(),
     reveal: this.reveal(),
     passPercent: this.hasPass() ? this.passPercent() : null,
+    afterMediaId: this.afterMediaId(),
   }));
 
   private readonly clientErrors = computed<Record<string, string>>(() => {
@@ -342,6 +376,7 @@ export class ExamSettings implements OnInit {
     this.reveal.set(e.reveal);
     this.hasPass.set(e.passPercent !== null);
     if (e.passPercent) this.passPercent.set(e.passPercent);
+    this.afterMediaId.set(e.afterMediaId);
   }
 
   protected error(field: string): string | null {

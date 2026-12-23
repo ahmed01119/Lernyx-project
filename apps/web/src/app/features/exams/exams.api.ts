@@ -15,6 +15,8 @@ export interface ExamSettingsFields {
   shuffleOptions: boolean;
   reveal: AnswerReveal;
   passPercent: number | null;
+  /** The video of the lesson before it that the exam follows (M3.4b); null: the whole lesson. */
+  afterMediaId: string | null;
 }
 
 export interface QuestionFields {

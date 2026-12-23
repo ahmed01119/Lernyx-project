@@ -560,7 +560,7 @@ export function toLesson(
     media,
     exam:
       l.kind === 'EXAM'
-        ? (exam ?? { questionCount: 0, totalPoints: 0, durationMinutes: null })
+        ? (exam ?? { questionCount: 0, totalPoints: 0, durationMinutes: null, afterMediaId: null })
         : null,
   };
 }

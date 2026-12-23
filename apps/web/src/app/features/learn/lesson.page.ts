@@ -130,6 +130,75 @@ import { VideoPlayer } from './video-player';
                   <div class="aspect-video w-full rounded-card bg-black"></div>
                 }
               }
+              @if (currentVideo(); as cv) {
+                @if (cv.orderLocked && cv.waitsFor; as w) {
+                  <!-- A fixed order (M3.4b): this part waits for an exam or the parts before it. -->
+                  <div
+                    class="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-card bg-card p-6 text-center shadow-card"
+                  >
+                    <span class="grid size-12 place-items-center rounded-full bg-row">
+                      <app-icon name="lock" [size]="20" />
+                    </span>
+                    <p class="m-0 max-w-sm text-body">
+                      {{
+                        (w.kind === 'EXAM'
+                          ? 'learn.order.partAfterExam'
+                          : 'learn.order.partAfterParts'
+                        ) | transloco: { title: w.title }
+                      }}
+                    </p>
+                    @if (w.kind === 'EXAM') {
+                      <a
+                        appButton
+                        variant="ink"
+                        size="sm"
+                        [routerLink]="['/t', slug(), 'c', p.course.id, 'e', w.id]"
+                        >{{ 'learn.order.toExam' | transloco }}</a
+                      >
+                    }
+                  </div>
+                }
+                <!-- Exams the teacher placed after this part (M3.4b). -->
+                @for (x of cv.examsAfter; track x.id) {
+                  <div
+                    class="flex flex-wrap items-center gap-3 rounded-card bg-card p-4 shadow-card"
+                  >
+                    <span
+                      class="grid size-10 flex-none place-items-center rounded-full"
+                      [class]="
+                        x.completed
+                          ? 'bg-positive-soft text-positive'
+                          : 'bg-accent-soft text-accent-text'
+                      "
+                    >
+                      <app-icon [name]="x.completed ? 'check' : 'exam'" [size]="18" />
+                    </span>
+                    <span class="flex min-w-0 flex-1 flex-col">
+                      <span class="text-tag text-muted">{{
+                        'learn.examAfterPart' | transloco
+                      }}</span>
+                      <span class="text-body font-semibold break-words"
+                        ><bdi>{{ x.title }}</bdi></span
+                      >
+                    </span>
+                    @if (x.orderLocked) {
+                      <span class="flex items-center gap-1.5 text-caption text-muted">
+                        <app-icon name="lock" [size]="14" />{{
+                          'learn.order.examAfterLocked' | transloco
+                        }}
+                      </span>
+                    } @else {
+                      <a
+                        appButton
+                        [variant]="x.completed ? 'ghost' : 'ink'"
+                        size="sm"
+                        [routerLink]="['/t', slug(), 'c', p.course.id, 'e', x.id]"
+                        >{{ (x.completed ? 'learn.examDone' : 'learn.examOpen') | transloco }}</a
+                      >
+                    }
+                  </div>
+                }
+              }
               @if (p.videos.length > 1) {
                 <div class="flex flex-wrap gap-2" role="tablist">
                   @for (v of p.videos; track v.id; let i = $index) {
@@ -143,10 +212,33 @@ import { VideoPlayer } from './video-player';
                       [attr.aria-selected]="v.id === currentVideo()?.id"
                       (click)="videoId.set(v.id)"
                     >
-                      <app-icon [name]="v.percent >= 90 ? 'check' : 'film'" [size]="14" />
+                      <app-icon
+                        [name]="v.orderLocked ? 'lock' : v.percent >= 90 ? 'check' : 'film'"
+                        [size]="14"
+                      />
                       <span class="num">{{ 'learn.partN' | transloco: { n: i + 1 } }}</span>
                       <span class="num opacity-70">{{ v.durationSeconds | lxDuration }}</span>
                     </button>
+                    @for (x of v.examsAfter; track x.id) {
+                      <a
+                        class="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-caption font-medium no-underline"
+                        [class]="
+                          x.completed
+                            ? 'bg-positive-soft text-positive'
+                            : 'bg-accent-soft text-accent-text'
+                        "
+                        [routerLink]="
+                          x.orderLocked ? null : ['/t', slug(), 'c', p.course.id, 'e', x.id]
+                        "
+                        [attr.aria-disabled]="x.orderLocked || null"
+                      >
+                        <app-icon
+                          [name]="x.orderLocked ? 'lock' : x.completed ? 'check' : 'exam'"
+                          [size]="14"
+                        />
+                        <bdi class="max-w-40 truncate">{{ x.title }}</bdi>
+                      </a>
+                    }
                   }
                 </div>
               }
@@ -402,7 +494,8 @@ export class LessonPage {
 
   protected readonly currentVideos = computed(() => {
     const v = this.currentVideo();
-    return v ? [v] : [];
+    // A part waiting in a fixed order gets no player (the server refuses it too).
+    return v && !v.orderLocked ? [v] : [];
   });
 
   constructor() {
@@ -479,7 +572,10 @@ export class LessonPage {
   private apply(result: HeartbeatResult, videoId?: string): void {
     const before = this.page();
     // Just finished in a fixed order: what came after it may open now.
-    if (before?.fixedOrder && !before.lesson.completed && result.lessonCompleted) {
+    const video = before?.videos.find((v) => v.id === videoId);
+    // ...or a part was just watched, which may open the exam after it (M3.4b).
+    const partDone = !!video && video.percent < 90 && result.videoPercent >= 90;
+    if (before?.fixedOrder && ((!before.lesson.completed && result.lessonCompleted) || partDone)) {
       void this.refreshOutline();
     }
     this.page.update((p) => {
@@ -506,9 +602,21 @@ export class LessonPage {
   private async refreshOutline(): Promise<void> {
     try {
       const fresh = await this.api.lesson(this.slug(), this.lessonId());
-      this.page.update((p) =>
-        p && p.lesson.id === fresh.lesson.id ? { ...p, outline: fresh.outline } : p,
-      );
+      this.page.update((p) => {
+        if (!p || p.lesson.id !== fresh.lesson.id) return p;
+        const lock = new Map(fresh.videos.map((v) => [v.id, v]));
+        return {
+          ...p,
+          outline: fresh.outline,
+          // Only the locks and exams change; the playing video keeps its own object.
+          videos: p.videos.map((v) => {
+            const f = lock.get(v.id);
+            return f && (f.orderLocked !== v.orderLocked || f.examsAfter !== v.examsAfter)
+              ? { ...v, orderLocked: f.orderLocked, waitsFor: f.waitsFor, examsAfter: f.examsAfter }
+              : v;
+          }),
+        };
+      });
     } catch {
       // The outline stays as it was; a reload shows the new state.
     }

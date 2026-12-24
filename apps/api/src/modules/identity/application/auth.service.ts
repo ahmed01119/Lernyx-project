@@ -8,6 +8,7 @@ import type {
   OtpChallenge,
 } from '@edu/shared';
 import { parseIdentifier } from '@edu/shared';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { isUniqueViolation } from '../../../database/errors.js';
@@ -125,6 +126,7 @@ export class AuthService {
     @Inject(OTP_SENDER) private readonly otpSender: OtpSender,
     @Inject(STAFF_ROLES_LOOKUP) private readonly staffRoles: StaffRolesLookup,
     @Inject(ENV) private readonly env: Env,
+    private readonly notifier: Notifier,
   ) {}
 
   // ---------------------------------------------------------------- sign-up
@@ -270,7 +272,13 @@ export class AuthService {
 
       if (otp.purpose === 'VERIFY_ACCOUNT')
         await this.repo.markIdentifierVerified(tx, user, otp.destination);
-      const device = await this.registerDevice(tx, user.id, input.device, keyHash);
+      const device = await this.registerDevice(
+        tx,
+        user.id,
+        input.device,
+        keyHash,
+        otp.purpose === 'NEW_DEVICE',
+      );
       await this.repo.consumeOtp(tx, otp.id);
 
       const fresh = (await this.repo.findUserById(tx, user.id))!;
@@ -626,6 +634,8 @@ export class AuthService {
     userId: string,
     info: DeviceInfo,
     keyHash: string,
+    /** Another device than the first: staff hear about it (section 10, staff accounts). */
+    added = false,
   ): Promise<DeviceRow> {
     const existing = await this.repo.findActiveDevice(tx, userId, keyHash);
     if (existing) {
@@ -646,6 +656,16 @@ export class AuthService {
       actorUserId: userId,
       after: { platform: info.platform, label: info.label },
     });
+    if (added) {
+      const staff = await this.staffRoles.rolesOf(tx, userId);
+      if (staff.isTeacher || staff.isAssistant) {
+        await this.notifier.notify(tx, [userId], null, {
+          kind: 'NEW_DEVICE',
+          params: { device: info.label ?? info.platform },
+          link: '/account',
+        });
+      }
+    }
     return device;
   }
 

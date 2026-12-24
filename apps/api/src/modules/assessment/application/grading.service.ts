@@ -9,6 +9,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
@@ -36,6 +37,7 @@ export class GradingService {
     private readonly accounts: AccountDirectory,
     private readonly audit: AuditLogWriter,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+    private readonly notifier: Notifier,
   ) {}
 
   async queue(query: GradingQuery): Promise<GradingPage> {
@@ -99,6 +101,15 @@ export class GradingService {
         after: { questionId: row.question.id, earned: input.earned },
       });
       const titles = await this.items.examTitles(tx, [row.attempt.examId]);
+      // The last written answer of a sent attempt is marked: the student's mark is complete.
+      if (before === null && pendingEssays === 0 && row.attempt.submittedAt) {
+        await this.notifier.notify(tx, [row.attempt.studentUserId], actor.workspaceId, {
+          kind: 'ATTEMPT_GRADED',
+          params: { title: titles.get(row.attempt.examId)?.title ?? '' },
+          link: '/learn/results',
+          groupKey: `attempt:${row.attempt.id}`,
+        });
+      }
       const [item] = await this.toItems(
         tx,
         [{ ...row, answer, attempt: { ...row.attempt, score, pendingEssays } }],

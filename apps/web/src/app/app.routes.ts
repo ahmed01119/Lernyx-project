@@ -22,6 +22,13 @@ const accountRoute = {
   loadComponent: () => import('./features/account/account.page').then((m) => m.AccountPage),
 };
 
+/** Every notification (M4.2), in each signed-in area beside the account page. */
+const notificationsRoute = {
+  path: 'notifications',
+  loadComponent: () =>
+    import('./features/notifications/notifications.page').then((m) => m.NotificationsPage),
+};
+
 export const routes: Routes = [
   // A teacher's own platform (M2.5b): an address nobody holds shows "not found" everywhere.
   { path: '**', canMatch: [unknownPlatform], component: NotFoundPage },
@@ -173,6 +180,7 @@ export const routes: Routes = [
           import('./features/payments/my-payments.page').then((m) => m.MyPaymentsPage),
       },
       accountRoute,
+      notificationsRoute,
     ],
   },
   // A teacher whose workspace is not active yet.
@@ -191,6 +199,7 @@ export const routes: Routes = [
           ),
       },
       accountRoute,
+      notificationsRoute,
     ],
   },
   // Invitations to join a team (M4.1): the address the invitation email links to.
@@ -207,6 +216,7 @@ export const routes: Routes = [
           import('./features/team/invitations.page').then((m) => m.InvitationsPage),
       },
       accountRoute,
+      notificationsRoute,
     ],
   },
   // Workspace console (teacher, center, assistants).
@@ -367,6 +377,7 @@ export const routes: Routes = [
           ),
       },
       accountRoute,
+      notificationsRoute,
     ],
   },
   // Super Admin (section 10.7). The code page comes first: `admin` would otherwise claim it.
@@ -431,6 +442,7 @@ export const routes: Routes = [
           import('./features/admin/admin-audit.page').then((m) => m.AdminAuditPage),
       },
       accountRoute,
+      notificationsRoute,
     ],
   },
   { path: 'not-found', component: NotFoundPage },

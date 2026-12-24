@@ -1,0 +1,69 @@
+import { BullModule } from '@nestjs/bullmq';
+import { Module } from '@nestjs/common';
+import { ConfigModule, ENV } from '../config/config.module.js';
+import type { Env } from '../config/env.js';
+import { DatabaseModule } from '../database/database.module.js';
+import { RedisModule } from '../redis/redis.module.js';
+import { ExamItemsAdapter } from '../modules/assessment/application/exam-items.adapter.js';
+import { AssignmentRepository } from '../modules/assessment/infrastructure/assignment.repository.js';
+import { ExamRepository } from '../modules/assessment/infrastructure/exam.repository.js';
+import { AccessLookupModule } from '../modules/commerce/access-lookup.module.js';
+import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
+import { ReleaseWatch } from '../modules/content/application/release-watch.js';
+import { EXAM_ITEMS } from '../modules/content/application/exam-items.port.js';
+import { ReleaseRepository } from '../modules/content/infrastructure/release.repository.js';
+import { PHOTO_STORAGE } from '../modules/public-page/application/photo-storage.port.js';
+import { LocalPhotoStorage } from '../modules/public-page/infrastructure/local-photo-storage.js';
+import { NotificationsModule } from '../modules/notifications/notifications.module.js';
+import { StaffRolesModule } from '../modules/workspaces/staff-roles.module.js';
+import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
+
+/** BullMQ wants plain connection options; REDIS_URL holds them. */
+export function redisConnection(url: string) {
+  const u = new URL(url);
+  return {
+    host: u.hostname.replace(/^\[|\]$/g, ''),
+    port: Number(u.port || 6379),
+    username: u.username || undefined,
+    password: u.password ? decodeURIComponent(u.password) : undefined,
+    db: Number(u.pathname.slice(1) || 0),
+    tls: u.protocol === 'rediss:' ? {} : undefined,
+    // Required by BullMQ workers: commands wait for the connection instead of failing.
+    maxRetriesPerRequest: null,
+  };
+}
+
+/**
+ * The worker process (D46): jobs that run on a clock, apart from the API. It loads only what
+ * those jobs need.
+ */
+@Module({
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    RedisModule,
+    StaffRolesModule,
+    NotificationsModule,
+    AccessLookupModule,
+    BullModule.forRootAsync({
+      inject: [ENV],
+      useFactory: (env: Env) => ({ connection: redisConnection(env.REDIS_URL), prefix: 'lx-bull' }),
+    }),
+    BullModule.registerQueue({ name: SCHEDULES_QUEUE }),
+  ],
+  providers: [
+    // The exam-items port alone: its module pulls in the public pages and all they import.
+    ExamRepository,
+    AssignmentRepository,
+    LocalPhotoStorage,
+    { provide: PHOTO_STORAGE, useExisting: LocalPhotoStorage },
+    ExamItemsAdapter,
+    { provide: EXAM_ITEMS, useExisting: ExamItemsAdapter },
+    ReleaseRepository,
+    ReleaseWatch,
+    EndingWatch,
+    ScheduleRegistrar,
+    ScheduleProcessor,
+  ],
+})
+export class WorkerModule {}

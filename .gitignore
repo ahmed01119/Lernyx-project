@@ -5,6 +5,8 @@ node_modules/
 dist/
 # The admin command builds here so a running API (dist) keeps working.
 dist-cli/
+# The worker builds here in development, apart from the API.
+dist-worker/
 out-tsc/
 .angular/
 coverage/

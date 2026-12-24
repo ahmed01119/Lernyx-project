@@ -16,6 +16,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { HandInStorage } from '../../content/application/hand-in-storage.service.js';
@@ -68,6 +69,7 @@ export class HandInsService {
     private readonly audit: AuditLogWriter,
     private readonly limiter: RateLimiter,
     private readonly attempts: AttemptsService,
+    private readonly notifier: Notifier,
   ) {}
 
   // ---- The student ----
@@ -152,6 +154,11 @@ export class HandInsService {
           });
         }
         await this.repo.addFiles(tx, files);
+        await this.notifier.notifyTeam(tx, scope.workspace.id, 'assessment.grade', {
+          kind: 'GRADING_WAITING',
+          link: '/w/{slug}/grading',
+          groupKey: 'grading',
+        });
         return { view: await this.studentView(tx, scope, loaded, row), released };
       });
     } catch (error) {
@@ -247,6 +254,13 @@ export class HandInsService {
         after: { score: input.score },
       });
       const titles = await this.items.examTitles(tx, [handIn.assignmentId]);
+      // Marked again: the student's unread one takes the new mark.
+      await this.notifier.notify(tx, [handIn.studentUserId], actor.workspaceId, {
+        kind: 'HAND_IN_MARKED',
+        params: { title: titles.get(handIn.assignmentId)?.title ?? '' },
+        link: '/learn/results',
+        groupKey: `hand-in:${handIn.id}`,
+      });
       const [item] = await this.toItems(tx, [marked], titles);
       return item;
     });

@@ -1,0 +1,49 @@
+import { Injectable } from '@nestjs/common';
+import type { NotificationPage } from '@edu/shared';
+import { DatabaseService } from '../../../database/database.service.js';
+import { NotificationRepository } from '../infrastructure/notification.repository.js';
+
+/** The signed-in person's own notifications, from every workspace. */
+@Injectable()
+export class NotificationsService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly repo: NotificationRepository,
+  ) {}
+
+  async page(userId: string, limit: number, cursor?: string): Promise<NotificationPage> {
+    return this.database.transaction(
+      async (tx) => {
+        const { rows, nextCursor } = await this.repo.page(tx, userId, limit, cursor);
+        return {
+          data: rows.map((r) => ({
+            id: r.id,
+            kind: r.kind,
+            params: r.params,
+            link: r.link,
+            count: r.count,
+            read: r.readAt !== null,
+            at: r.lastAt.toISOString(),
+          })),
+          nextCursor,
+          unread: await this.repo.unread(tx, userId),
+        };
+      },
+      { userId },
+    );
+  }
+
+  async unread(userId: string): Promise<number> {
+    return this.database.transaction((tx) => this.repo.unread(tx, userId), { userId });
+  }
+
+  async markRead(userId: string, ids?: string[]): Promise<number> {
+    return this.database.transaction(
+      async (tx) => {
+        await this.repo.markRead(tx, userId, ids);
+        return this.repo.unread(tx, userId);
+      },
+      { userId },
+    );
+  }
+}

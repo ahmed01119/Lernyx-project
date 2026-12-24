@@ -1327,6 +1327,15 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The invitation email links to `/invitations`, where the signed-in user accepts or declines invitations sent to their verified email. A user with no console and open invitations lands there after signing in. Accepting opens the console with the chosen access; the student account stays.
 - The activity view lists, per assistant, last activity, actions in 7 and 30 days and the most frequent ones, and every action newest first with a filter by assistant. The owner's own actions are not shown (D67).
 
+### 10.36 Implementation Notes (M4.2: in-app notifications)
+
+- Notifications are rows in `notifications`, one per person, written in the same transaction as the change they tell about through the global `Notifier`, so a change and its notification are saved together or not at all. RLS lets a person read only their own; the worker writes with the platform scope. The outbox for outside channels (WhatsApp, SMS, push) waits for M6.
+- Students hear about: a receipt approved or rejected (with the reason), content opened for them by hand, access ending in 3 days, new lessons, exams and assignments in a course they hold, an assignment marked, and an exam whose written answers are all marked. The team hears about receipts waiting (those holding `commerce.receipt.approve`) and answers waiting to be marked (`assessment.grade`). A person also hears about a team invitation sent to their existing account and, for teachers and assistants, a sign-in from a new device.
+- Notifications of one kind fold into one while unread ("3 new receipts"); the count goes up and it moves to the top. Some arrive once ever (an access ending, an invitation).
+- The worker process (D46) now exists: `src/worker.ts`, BullMQ on Redis, started with `pnpm dev:worker` (production: `start:worker:prod`). It runs two clock jobs: `release-watch` every minute (lessons that became visible because their course was published or their release time came; an empty exam or assignment waits until it has questions) and `ending-watch` every hour. Lessons visible when the migration ran were marked as announced, so nothing old is sent.
+- The web app shows a bell in the side rail (in the header on phones) with the unread count, asked every minute while the tab is open and on moving between pages. It opens the latest 8; each area has a full list at `<area>/notifications` with "mark all as read". Opening one marks it read and goes to its page.
+- BullMQ needs Redis 5 or later. On a machine where an older Redis already holds port 6379, the worker needs a `REDIS_URL` that reaches the project's Redis.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1723,7 +1732,7 @@ work it reuses.
 | Step | Contents | Status |
 |---|---|---|
 | M4.1 | The team: invitations by email, roles and extra permissions, changing and removing members, the plan's assistant places, the assistants' activity, the invitee's page (D66, D67, see 10.35) | Done 2026-12-23 |
-| M4.2 | In-app notifications: a bell with unread count and a page, events for students and the team, sent reliably after each change | Planned |
+| M4.2 | In-app notifications: a bell with unread count and a page, events for students and the team, sent reliably after each change; the worker process with its clock jobs (see 10.36) | Done 2026-12-24 |
 | M4.3 | Help requests: asked from a lesson or an exam result with one picture, the team's queue, assigning, saved replies | Planned |
 | M4.4 | Student follow-up: preset alert rules, students to follow up, call notes, private notes, an extra attempt for a student | Planned |
 | M4.5 | Reports and Excel export, the assistant's "my work today", new console cards, platform numbers for the admin | Planned |

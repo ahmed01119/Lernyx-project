@@ -20,6 +20,8 @@ import type { Permission } from '@edu/shared';
 import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
+import { NotificationBell } from '../features/notifications/notification-bell';
+import { NotificationsApi } from '../features/notifications/notifications.api';
 import { Icon, type IconName } from '../shared/ui/icon';
 import { PlatformContext } from '../core/platform/platform-context';
 import { PoweredBy } from './powered-by';
@@ -94,7 +96,17 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
 @Component({
   selector: 'app-app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, TranslocoPipe, LxCountPipe, Icon, Logo, TopTools, PoweredBy],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    TranslocoPipe,
+    LxCountPipe,
+    Icon,
+    Logo,
+    TopTools,
+    PoweredBy,
+    NotificationBell,
+  ],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
       <!-- The top bar keeps the Arabic arrangement in both languages (D73); only its labels change.
@@ -159,6 +171,9 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
 
         <div class="flex min-w-[150px] items-center justify-end gap-2">
           <app-top-tools class="md:hidden" />
+          @if (user()) {
+            <app-notification-bell class="md:hidden" [allLink]="notificationsLink()" />
+          }
           @if (consoleUrl(); as url) {
             <!-- Consoles stay on Lernyx; a teacher who signed in here finds the way (M2.5b). -->
             <a
@@ -213,6 +228,9 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
           >
             <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
           </button>
+          @if (user()) {
+            <app-notification-bell variant="rail" [allLink]="notificationsLink()" />
+          }
           <span class="my-1 h-px w-6 bg-rail-active"></span>
           <button
             type="button"
@@ -244,6 +262,7 @@ export class AppShell {
   private readonly receipts = inject(ReceiptsApi);
   private readonly reviews = inject(ReviewsApi);
   private readonly platforms = inject(OwnPlatformApi);
+  private readonly notifications = inject(NotificationsApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
   protected readonly platform = inject(PlatformContext);
@@ -303,6 +322,11 @@ export class AppShell {
     });
   }
   private countedFor = { id: '', at: 0 };
+  /** The bell's count is asked again on moving between pages, at most twice a minute. */
+  private readonly bellOnMove = effect(() => {
+    this.url();
+    if (this.user()) untracked(() => void this.notifications.refreshUnread(30_000));
+  });
   protected readonly user = this.auth.user;
   protected readonly initial = computed(() => this.user()?.fullName.trim().charAt(0) ?? '');
   protected readonly workspaceName = computed(() => this.workspace.access()?.workspace.name ?? '');
@@ -357,8 +381,12 @@ export class AppShell {
     return item.path ? `${this.base()}/${item.path}` : this.base();
   }
 
+  /** The full notifications list in this area. */
+  protected readonly notificationsLink = computed(() => `${this.base()}/notifications`);
+
   protected async signOut(): Promise<void> {
     await this.auth.logout();
+    this.notifications.reset();
     this.workspace.close();
     await this.router.navigate(['/auth/login']);
   }

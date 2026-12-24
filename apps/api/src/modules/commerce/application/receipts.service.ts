@@ -13,6 +13,7 @@ import { DatabaseService, type Tx } from '../../../database/database.service.js'
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/media-storage.port.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
 import { lastDayAfter, termsOf } from '../domain/access-terms.js';
@@ -21,6 +22,7 @@ import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.re
 import { AccessService } from './access.service.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
+import { targetLink } from './target-link.js';
 
 type Reject = z.output<typeof rejectReceiptSchema>;
 
@@ -41,6 +43,7 @@ export class ReceiptsService {
     private readonly access: AccessService,
     private readonly audit: AuditLogWriter,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    private readonly notifier: Notifier,
   ) {}
 
   async summary(): Promise<ReceiptSummary> {
@@ -142,6 +145,12 @@ export class ReceiptsService {
           endsOn,
         },
       });
+      const titles = await this.payments.titles(tx, [payment]);
+      await this.notifier.notify(tx, [studentUserId], actor.workspaceId, {
+        kind: 'RECEIPT_APPROVED',
+        params: { title: titles.get(target.id) ?? '', endsOn: endsOn ?? null },
+        link: targetLink(target),
+      });
       return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
     });
   }
@@ -167,6 +176,12 @@ export class ReceiptsService {
           reason: input.reason,
           note: input.note || null,
         },
+      });
+      const titles = await this.payments.titles(tx, [payment]);
+      await this.notifier.notify(tx, [payment.studentUserId], actor.workspaceId, {
+        kind: 'RECEIPT_REJECTED',
+        params: { title: titles.get(targetOf(payment).id) ?? '', reason: input.reason },
+        link: '/learn/payments',
       });
       return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
     });

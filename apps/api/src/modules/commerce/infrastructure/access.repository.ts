@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessTarget } from '@edu/shared';
-import { and, countDistinct, desc, eq, gte, isNull, or, sql } from 'drizzle-orm';
+import { and, countDistinct, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
@@ -37,6 +37,38 @@ export class AccessRepository {
       .where(and(isNull(accessGrants.revokedAt), id ? eq(accessGrants.id, id) : undefined))
       .orderBy(desc(accessGrants.id))
       .limit(limit);
+  }
+
+  /** Students with live access to each of these courses (M4.2 release notices). */
+  async courseHolders(tx: Tx, courseIds: string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>(courseIds.map((id) => [id, []]));
+    if (courseIds.length === 0) return result;
+    const rows = await tx
+      .selectDistinct({ courseId: accessGrants.courseId, userId: accessGrants.studentUserId })
+      .from(accessGrants)
+      .where(and(current, inArray(accessGrants.courseId, courseIds)));
+    for (const r of rows) if (r.courseId) result.get(r.courseId)?.push(r.userId);
+    return result;
+  }
+
+  /** Live grants whose last day is within `days` days from today in Cairo, with their titles. */
+  async endingWithin(tx: Tx, days: number) {
+    return tx
+      .select({
+        grant: accessGrants,
+        courseTitle: courses.title,
+        bookTitle: books.title,
+      })
+      .from(accessGrants)
+      .leftJoin(courses, eq(courses.id, accessGrants.courseId))
+      .leftJoin(books, eq(books.id, accessGrants.bookId))
+      .where(
+        and(
+          isNull(accessGrants.revokedAt),
+          gte(accessGrants.endsOn, cairoToday),
+          lte(accessGrants.endsOn, sql`${cairoToday} + ${days}::int`),
+        ),
+      );
   }
 
   async find(tx: Tx, id: string, lock = false): Promise<AccessGrantRow | undefined> {

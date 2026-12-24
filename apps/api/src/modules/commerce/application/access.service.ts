@@ -14,6 +14,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
@@ -23,6 +24,7 @@ import { termsOf } from '../domain/access-terms.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import type { AccessGrantRow } from '../infrastructure/commerce.schema.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { targetLink } from './target-link.js';
 
 type GrantAccess = z.output<typeof grantAccessSchema>;
 type UpdateAccess = z.output<typeof updateAccessSchema>;
@@ -44,6 +46,7 @@ export class AccessService {
     private readonly students: WorkspaceStudents,
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
+    private readonly notifier: Notifier,
   ) {}
 
   /** Students with their grants, the newest grant first. */
@@ -158,7 +161,13 @@ export class AccessService {
         entityId: grant.id,
         after: { studentUserId: student.id, target: input.target, endsOn: grant.endsOn },
       });
-      return this.one(tx, grant.id);
+      const given = await this.one(tx, grant.id);
+      await this.notifier.notify(tx, [student.id], actor.workspaceId, {
+        kind: 'ACCESS_GRANTED',
+        params: { title: given.target.title, endsOn: given.endsOn },
+        link: targetLink(input.target),
+      });
+      return given;
     });
   }
 

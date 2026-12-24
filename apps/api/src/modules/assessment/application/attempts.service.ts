@@ -13,6 +13,7 @@ import {
   type StudentQuestionsWork,
 } from '@edu/shared';
 import type { z } from 'zod';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
@@ -87,6 +88,7 @@ export class AttemptsService {
     private readonly access: WorkspaceAccessService,
     private readonly limiter: RateLimiter,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+    private readonly notifier: Notifier,
   ) {}
 
   /** The exam's page: what it is, whether the student may start, and past attempts. */
@@ -503,13 +505,21 @@ export class AttemptsService {
       else score += earned;
       if (given && earned !== null) await this.attempts.setEarned(tx, given.id, earned);
     }
-    return this.attempts.finish(tx, attempt.id, {
+    const done = await this.attempts.finish(tx, attempt.id, {
       submittedAt,
       byTimer,
       score,
       maxScore,
       pendingEssays,
     });
+    if (pendingEssays > 0) {
+      await this.notifier.notifyTeam(tx, attempt.workspaceId, 'assessment.grade', {
+        kind: 'GRADING_WAITING',
+        link: '/w/{slug}/grading',
+        groupKey: 'grading',
+      });
+    }
+    return done;
   }
 
   private page(scope: Scope, loaded: Loaded, rows: ExamAttemptRow[], now: Date): StudentExam {

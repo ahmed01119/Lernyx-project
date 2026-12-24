@@ -1,0 +1,101 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+import type { NotificationItem, NotificationKind } from '@edu/shared';
+import { LanguageService } from '../../core/i18n/language.service';
+import { Icon, type IconName } from '../../shared/ui/icon';
+
+const ICONS: Record<NotificationKind, IconName> = {
+  RECEIPT_APPROVED: 'check',
+  RECEIPT_REJECTED: 'alert',
+  ACCESS_GRANTED: 'unlock',
+  ACCESS_ENDING: 'clock',
+  CONTENT_RELEASED: 'layers',
+  HAND_IN_MARKED: 'homework',
+  ATTEMPT_GRADED: 'exam',
+  RECEIPTS_WAITING: 'receipt',
+  GRADING_WAITING: 'exam',
+  INVITATION: 'users',
+  NEW_DEVICE: 'monitor',
+};
+
+/** Kinds that fold while unread: their sentence has a plural form per count. */
+const COUNTED = new Set<NotificationKind>([
+  'CONTENT_RELEASED',
+  'RECEIPTS_WAITING',
+  'GRADING_WAITING',
+]);
+
+/** Dates in the words (`endsOn`) are calendar days. */
+const DATE_PARAMS = ['endsOn'];
+
+/**
+ * One notification: what happened in a title and a sentence, and how long ago. Words are
+ * `notifications.kind.<KIND>.title` and `.body` (by count for folding kinds, plus `.until` when
+ * an end date is known).
+ */
+@Component({
+  selector: 'app-notification-row',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon],
+  host: { class: 'flex items-start gap-3' },
+  template: `
+    <span
+      class="mt-0.5 flex size-9 flex-none items-center justify-center rounded-full"
+      [class]="item().read ? 'bg-row text-muted' : 'bg-accent-soft text-accent-text'"
+    >
+      <app-icon [name]="icon()" [size]="17" />
+    </span>
+    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span class="text-caption" [class]="item().read ? 'font-medium' : 'font-semibold'">{{
+        text().title
+      }}</span>
+      <span class="text-tag text-muted">{{ text().body }}</span>
+      <time class="text-tag text-muted" [attr.datetime]="item().at">{{ ago() }}</time>
+    </span>
+    @if (!item().read) {
+      <span class="mt-2 size-2 flex-none rounded-full bg-accent" aria-hidden="true"></span>
+    }
+  `,
+})
+export class NotificationRow {
+  private readonly transloco = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
+  readonly item = input.required<NotificationItem>();
+
+  protected readonly icon = computed(() => ICONS[this.item().kind] ?? 'bell');
+
+  protected readonly text = computed(() => {
+    const lang = this.language.lang();
+    const { kind, count } = this.item();
+    const params: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(this.item().params)) {
+      if (v === null || v === '') continue;
+      // Isolated, so an Arabic title keeps its order inside an English sentence and back.
+      params[k] = DATE_PARAMS.includes(k)
+        ? this.language.formatDate(String(v))
+        : `\u2068${v}\u2069`;
+    }
+    params['n'] = this.language.formatNumber(count);
+    const key = `notifications.kind.${kind}`;
+    const t = (k: string): string => this.transloco.translate(`${key}.${k}`, params, lang);
+    let body = COUNTED.has(kind)
+      ? t(`body.${new Intl.PluralRules(lang).select(count)}`)
+      : t('body');
+    if (params['endsOn']) body += ' ' + t('until');
+    return { title: t('title'), body };
+  });
+
+  /** «قبل 5 دقائق» for the last week, the date after that. */
+  protected readonly ago = computed(() => {
+    const lang = this.language.intlLocale();
+    const at = new Date(this.item().at);
+    const seconds = Math.round((at.getTime() - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+    const abs = Math.abs(seconds);
+    if (abs < 60) return rtf.format(0, 'second');
+    if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute');
+    if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), 'hour');
+    if (abs < 7 * 86_400) return rtf.format(Math.round(seconds / 86_400), 'day');
+    return this.language.formatDate(at);
+  });
+}

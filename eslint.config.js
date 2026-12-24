@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       '**/dist/**',
       '**/dist-cli/**',
+      '**/dist-worker/**',
       '**/coverage/**',
       '**/.angular/**',
       '**/node_modules/**',

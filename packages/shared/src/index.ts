@@ -28,3 +28,4 @@ export * from './assessment/attempt.schemas.js';
 export * from './assessment/grading.schemas.js';
 export * from './assessment/results.schemas.js';
 export * from './assessment/assignment.schemas.js';
+export * from './notifications/notification.schemas.js';

@@ -1207,6 +1207,10 @@
       "team": {
         "title": "A team with set permissions",
         "body": "Invite your assistants by email, give each only what they need, and see what each of them did."
+      },
+      "notifications": {
+        "title": "In-app notifications",
+        "body": "Students hear at once when a receipt is approved, a new lesson is out or a mark is ready, and your team sees what waits for review or marking."
       }
     },
     "steps": {
@@ -2703,6 +2707,79 @@
       "CONTENT": "Adds and publishes courses, lessons and books",
       "STUDENT_AFFAIRS": "Students’ details, devices and follow-up",
       "SUPERVISOR": "Follows the assistants’ work"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "What happened with your receipts, lessons, results and account.",
+    "readAll": "Mark all as read",
+    "seeAll": "See all notifications",
+    "more": "Show more",
+    "empty": "No notifications yet",
+    "emptyHint": "News about your receipts, new lessons and results will show here.",
+    "loadError": "Notifications could not load. Try again in a moment.",
+    "unreadCount": {
+      "zero": "No new notifications",
+      "one": "1 new notification",
+      "other": "{{n}} new notifications"
+    },
+    "kind": {
+      "RECEIPT_APPROVED": {
+        "title": "Your receipt was approved",
+        "body": "“{{title}}” is now open to you.",
+        "until": "Open until {{endsOn}}."
+      },
+      "RECEIPT_REJECTED": {
+        "title": "Your receipt was not approved",
+        "body": "Receipt for “{{title}}”: {{reason}}"
+      },
+      "ACCESS_GRANTED": {
+        "title": "New content opened for you",
+        "body": "{{workspace}} opened “{{title}}” for you.",
+        "until": "Open until {{endsOn}}."
+      },
+      "ACCESS_ENDING": {
+        "title": "Access ending soon",
+        "body": "Your access to “{{title}}” ends soon.",
+        "until": "Last day: {{endsOn}}."
+      },
+      "CONTENT_RELEASED": {
+        "title": "New in “{{course}}”",
+        "body": {
+          "one": "“{{title}}” was added.",
+          "other": "{{n}} new items were added, the latest “{{title}}”."
+        }
+      },
+      "HAND_IN_MARKED": {
+        "title": "Your assignment was marked",
+        "body": "You can now see your mark for “{{title}}”."
+      },
+      "ATTEMPT_GRADED": {
+        "title": "Your exam is fully marked",
+        "body": "Your final mark for “{{title}}” is ready."
+      },
+      "RECEIPTS_WAITING": {
+        "title": "Receipts waiting for review",
+        "body": {
+          "one": "A new receipt in {{workspace}}.",
+          "other": "{{n}} new receipts in {{workspace}}."
+        }
+      },
+      "GRADING_WAITING": {
+        "title": "Answers waiting to be marked",
+        "body": {
+          "one": "A new hand-in in {{workspace}}.",
+          "other": "{{n}} new hand-ins in {{workspace}}."
+        }
+      },
+      "INVITATION": {
+        "title": "An invitation to join a team",
+        "body": "{{inviter}} invited you to the {{workspace}} team."
+      },
+      "NEW_DEVICE": {
+        "title": "Sign-in from a new device",
+        "body": "Your account was signed in from {{device}}. If this was not you, change your password."
+      }
     }
   }
 }

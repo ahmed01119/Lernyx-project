@@ -94,12 +94,18 @@ export const lessons = pgTable(
     releaseAt: timestamptz(),
     // Anyone may watch it before buying.
     isFreePreview: boolean().notNull().default(false),
+    // When students holding the course were told it is there (M4.2); null until it shows.
+    announcedAt: timestamptz(),
     version: integer().notNull().default(1),
     ...timestamps,
   },
   (t) => [
     index().on(t.unitId, t.position),
     index().on(t.courseId),
+    // Items not announced yet, for the worker's release watch (M4.2).
+    index('lessons_not_announced')
+      .on(t.courseId)
+      .where(sql`${t.announcedAt} is null`),
     index().on(t.workspaceId),
     check(
       'lessons_release_at',

@@ -21,6 +21,7 @@ import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { effectivePermissions, unheldPermissions } from '../domain/access-rules.js';
 import type {
   InvitationRow,
@@ -63,6 +64,7 @@ export class StaffService {
     private readonly subscriptions: SubscriptionsService,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENV) private readonly env: Env,
+    private readonly notifier: Notifier,
   ) {}
 
   // ---- Members ----
@@ -247,6 +249,15 @@ export class StaffService {
       });
       const workspace = (await this.repo.findWorkspace(tx, actor.workspaceId))!;
       const inviter = await this.accounts.find(tx, actor.userId);
+      // Someone who already has an account hears about it in the app too.
+      if (invitee) {
+        await this.notifier.notify(tx, [invitee.id], actor.workspaceId, {
+          kind: 'INVITATION',
+          params: { inviter: inviter?.fullName ?? '' },
+          link: '/invitations',
+          dedupeKey: `invitation:${invitation.id}`,
+        });
+      }
       return { invitation, workspace, inviterName: inviter?.fullName ?? '' };
     });
 

@@ -28,6 +28,11 @@ export class AccessLookup implements StudentUsage {
     private readonly payments: PaymentRepository,
   ) {}
 
+  /** Students with live access to each course, for telling them about new items (M4.2). */
+  courseHolders(tx: Tx, courseIds: string[]): Promise<Map<string, string[]>> {
+    return this.repo.courseHolders(tx, courseIds);
+  }
+
   /** The student's live access to a target: its last day (null: never ends), or undefined. */
   async holding(
     tx: Tx,

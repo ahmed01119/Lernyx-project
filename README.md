@@ -31,6 +31,7 @@ pnpm infra:up               # PostgreSQL 18 (port 5434) + Redis 8 in Docker
 pnpm db:migrate             # apply database migrations
 pnpm dev:api                # http://localhost:3000/api/v1/health
 pnpm dev:web                # http://localhost:4200
+pnpm dev:worker             # clock jobs (needs Redis 5 or later)
 ```
 
 ## Common commands

@@ -15,6 +15,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { type RateLimit, RateLimiter } from '../../../redis/rate-limiter.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/media-storage.port.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
@@ -56,6 +57,7 @@ export class PaymentsService {
     private readonly limiter: RateLimiter,
     private readonly audit: AuditLogWriter,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    private readonly notifier: Notifier,
   ) {}
 
   /** What the payment page shows: the price, the open accounts and the last payment. */
@@ -192,6 +194,11 @@ export class PaymentsService {
             paidTo: row.paidTo,
             reference: row.reference,
           },
+        });
+        await this.notifier.notifyTeam(tx, teacher.id, 'commerce.receipt.approve', {
+          kind: 'RECEIPTS_WAITING',
+          link: '/w/{slug}/receipts',
+          groupKey: 'receipts',
         });
         return toPayment(row, item.title, teacher);
       });

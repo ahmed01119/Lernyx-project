@@ -1,0 +1,103 @@
+import type { HelpAbout } from '@edu/shared';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
+import { users } from '../../identity/infrastructure/identity.schema.js';
+import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+
+// Support (section 8.2, M4.3, D91, D92). Help requests and, from M6, complaints share one table
+// (C1). What a request is about is kept as it was when asked (`about`), so it still reads right
+// after the lesson or the question changes; `course_id` is there to filter by.
+
+export const ticketType = pgEnum('ticket_type', ['HELP']);
+export const ticketStatus = pgEnum('ticket_status', ['NEW', 'ANSWERED', 'CLOSED']);
+
+export const tickets = pgTable(
+  'tickets',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    type: ticketType().notNull().default('HELP'),
+    status: ticketStatus().notNull().default('NEW'),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    courseId: uuid().notNull(),
+    about: jsonb().$type<HelpAbout>().notNull(),
+    messageCount: integer().notNull().default(1),
+    lastAt: timestamptz().notNull().defaultNow(),
+    // The team's last answer: an answered request closes on its own after a while.
+    answeredAt: timestamptz(),
+    closedAt: timestamptz(),
+    closedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    closedByTimer: boolean().notNull().default(false),
+    // When the pictures of a closed request were deleted (D92).
+    picturesRemovedAt: timestamptz(),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index('tickets_queue').on(t.workspaceId, t.status, t.lastAt),
+    index('tickets_by_student').on(t.studentUserId, t.lastAt),
+    index('tickets_open_of_student')
+      .on(t.workspaceId, t.studentUserId)
+      .where(sql`${t.status} <> 'CLOSED'`),
+    index('tickets_answered')
+      .on(t.answeredAt)
+      .where(sql`${t.status} = 'ANSWERED'`),
+    index('tickets_pictures_to_remove')
+      .on(t.closedAt)
+      .where(sql`${t.status} = 'CLOSED' and ${t.picturesRemovedAt} is null`),
+    index().on(t.closedByUserId),
+    check('tickets_closed', sql`(${t.status} = 'CLOSED') = (${t.closedAt} is not null)`),
+  ],
+);
+
+/**
+ * The messages of a request, oldest first. A picture's bytes are kept in the media storage under
+ * `picture_ref`, with no media file row, so they are not counted in the teacher's storage (D91).
+ */
+export const ticketMessages = pgTable(
+  'ticket_messages',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    ticketId: uuid()
+      .notNull()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    // The request's student, so they can read the thread across teachers (RLS).
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    authorUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    fromTeam: boolean().notNull(),
+    body: text().notNull(),
+    pictureRef: text(),
+    pictureBytes: integer(),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.ticketId, t.createdAt),
+    index().on(t.workspaceId),
+    index().on(t.studentUserId),
+    index().on(t.authorUserId),
+    check('ticket_messages_picture', sql`(${t.pictureRef} is null) = (${t.pictureBytes} is null)`),
+  ],
+);
+
+export type TicketRow = typeof tickets.$inferSelect;
+export type NewTicketRow = typeof tickets.$inferInsert;
+export type TicketMessageRow = typeof ticketMessages.$inferSelect;
+export type NewTicketMessageRow = typeof ticketMessages.$inferInsert;

@@ -16,6 +16,11 @@ import { PHOTO_STORAGE } from '../modules/public-page/application/photo-storage.
 import { LocalPhotoStorage } from '../modules/public-page/infrastructure/local-photo-storage.js';
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { StaffRolesModule } from '../modules/workspaces/staff-roles.module.js';
+import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { HelpPictureStore } from '../modules/support/infrastructure/help-picture.store.js';
+import { TicketRepository } from '../modules/support/infrastructure/ticket.repository.js';
+import { MEDIA_STORAGE } from '../modules/content/application/media-storage.port.js';
+import { LocalMediaStorage } from '../modules/content/infrastructure/local-media-storage.js';
 import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -59,6 +64,12 @@ export function redisConnection(url: string) {
     { provide: PHOTO_STORAGE, useExisting: LocalPhotoStorage },
     ExamItemsAdapter,
     { provide: EXAM_ITEMS, useExisting: ExamItemsAdapter },
+    // Help pictures live in the lesson-media storage (M4.3).
+    LocalMediaStorage,
+    { provide: MEDIA_STORAGE, useExisting: LocalMediaStorage },
+    TicketRepository,
+    HelpPictureStore,
+    HelpWatch,
     ReleaseRepository,
     ReleaseWatch,
     EndingWatch,

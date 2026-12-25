@@ -13,9 +13,11 @@ export const NOTIFICATION_KINDS = [
   'CONTENT_RELEASED',
   'HAND_IN_MARKED',
   'ATTEMPT_GRADED',
+  'HELP_REPLIED',
   // To the team
   'RECEIPTS_WAITING',
   'GRADING_WAITING',
+  'HELP_WAITING',
   // To the person
   'INVITATION',
   'NEW_DEVICE',

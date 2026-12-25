@@ -45,7 +45,9 @@
     "adminPlatforms": "Platforms",
     "grading": "Marking",
     "results": "My results",
-    "team": "Team"
+    "team": "Team",
+    "help": "Help",
+    "myHelp": "My questions"
   },
   "auth": {
     "login": {
@@ -781,7 +783,9 @@
         "assessment_assignment_settings": "Changed an assignment’s settings",
         "assessment_exam_settings": "Changed an exam’s settings",
         "assessment_hand_in_mark": "Marked an assignment",
-        "assessment_question_delete": "Deleted a question"
+        "assessment_question_delete": "Deleted a question",
+        "support_ticket_reply": "Answered a help request",
+        "support_ticket_close": "Closed a help request"
       }
     },
     "reviews": {
@@ -992,7 +996,13 @@
     "ROLE_NOT_FOUND": "This role no longer exists.",
     "INVITATION_NOT_FOUND": "This invitation is no longer open.",
     "INVITATION_EXPIRED": "This invitation has expired. Ask the teacher to send it again.",
-    "INVITATION_EMAIL_MISMATCH": "Confirm your email on the account page first."
+    "INVITATION_EMAIL_MISMATCH": "Confirm your email on the account page first.",
+    "HELP_NOT_FOUND": "Request not found.",
+    "HELP_OPEN_LIMIT": "You have {{n}} open requests with this teacher. Close a solved one to send a new one.",
+    "HELP_CLOSED": "This request is closed and takes no reply.",
+    "HELP_QUESTION_HIDDEN": "You can ask about one question only once the answers show. Ask about the whole exam instead.",
+    "HELP_STAFF": "You are on this teacher's team, so you do not send them help requests.",
+    "HELP_PICTURE_INVALID": "The file is not a valid picture, or it is larger than 5 MB."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1211,6 +1221,10 @@
       "notifications": {
         "title": "In-app notifications",
         "body": "Students hear at once when a receipt is approved, a new lesson is out or a mark is ready, and your team sees what waits for review or marking."
+      },
+      "help": {
+        "title": "Students' questions in context",
+        "body": "Students ask from a lesson or an exam question, with a picture, and your team answers from one queue that shows the question and the student's answer."
       }
     },
     "steps": {
@@ -2779,7 +2793,98 @@
       "NEW_DEVICE": {
         "title": "Sign-in from a new device",
         "body": "Your account was signed in from {{device}}. If this was not you, change your password."
+      },
+      "HELP_REPLIED": {
+        "title": "The teacher answered your question",
+        "body": "There is an answer to your question about “{{title}}”."
+      },
+      "HELP_WAITING": {
+        "title": "New help requests",
+        "body": {
+          "one": "A new request in {{workspace}}.",
+          "other": "{{n}} new requests in {{workspace}}."
+        }
       }
+    }
+  },
+  "help": {
+    "placeholder": "Write your question clearly: what did you not understand, and where exactly?",
+    "send": "Send",
+    "addPicture": "Attach a picture",
+    "pictureAdded": "Picture attached",
+    "removePicture": "Remove",
+    "pictureType": "Choose a JPG, PNG or WEBP picture.",
+    "pictureTooLarge": "The picture is larger than {{mb}} MB.",
+    "askLesson": "A question about this lesson? Ask the teacher",
+    "askExam": "A question about this exam? Ask the teacher",
+    "askQuestion": "Ask about this question",
+    "askHint": "Your question reaches the teacher's team with what it is about, and you are notified when they answer.",
+    "sent": "Your question was sent; you will be notified when they answer.",
+    "openRequest": "Open the request",
+    "about": {
+      "LESSON": "Lesson",
+      "EXAM": "Exam",
+      "QUESTION": "Exam question"
+    },
+    "mine": "Your answer",
+    "right": "Right answer",
+    "team": "Teacher's team",
+    "picture": "Attached picture",
+    "pictureLoading": "Loading the picture",
+    "status": {
+      "student": {
+        "NEW": "Waiting for an answer",
+        "ANSWERED": "Answered",
+        "CLOSED": "Closed"
+      },
+      "team": {
+        "NEW": "New",
+        "ANSWERED": "Waiting for the student",
+        "CLOSED": "Closed"
+      }
+    },
+    "waitingCount": {
+      "zero": "No requests waiting",
+      "one": "1 request waiting",
+      "other": "{{n}} requests waiting"
+    },
+    "missing": "Request not found",
+    "closed": "This request is closed.",
+    "closedByTimer": "This request was closed automatically after 7 days without a reply.",
+    "askAgain": "If you still have a question, send a new request from the lesson or the exam.",
+    "reply": "Your reply",
+    "replyPlaceholder": "Write your reply or your next question",
+    "solved": "My problem is solved",
+    "my": {
+      "title": "My questions",
+      "subtitle": "Your questions to teachers and their answers.",
+      "empty": "You have not asked anything yet",
+      "emptyHint": "Ask from a lesson page or an exam result, and the answer shows here.",
+      "back": "My questions"
+    },
+    "desk": {
+      "title": "Help requests",
+      "subtitle": "Students' questions about lessons and exams, oldest first.",
+      "course": "Course",
+      "allCourses": "All courses",
+      "tabs": {
+        "NEW": "New",
+        "ANSWERED": "Waiting for students",
+        "CLOSED": "Closed"
+      },
+      "empty": {
+        "NEW": "No new requests",
+        "ANSWERED": "No requests waiting for students",
+        "CLOSED": "No closed requests"
+      },
+      "allDone": "The team answered every request.",
+      "previous": "Previous",
+      "next": "Next",
+      "back": "Help requests",
+      "answer": "Answer the student",
+      "placeholder": "Write your answer to the student",
+      "close": "Close the request",
+      "viewOnly": "You can read the request; answering needs the permission to reply to requests."
     }
   }
 }

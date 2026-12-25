@@ -1,0 +1,175 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  askHelpSchema,
+  type FileLink,
+  helpQueueSchema,
+  type HelpQueuePage,
+  helpReplySchema,
+  type HelpRequestDetail,
+  type HelpRequestSummary,
+} from '@edu/shared';
+import { z } from 'zod';
+import {
+  RequirePermission,
+  WorkspaceRoute,
+} from '../../workspaces/interface/workspace-route.decorator.js';
+import { HelpDeskService } from '../application/help-desk.service.js';
+import { HelpService } from '../application/help.service.js';
+
+const idSchema = z.uuid('INVALID');
+const slugSchema = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9-]+$/i, 'INVALID');
+
+// Read to the end up to this size, so the browser gets a clear answer instead of a cut connection;
+// the service holds pictures to HELP_LIMITS.pictureBytes.
+const UPLOAD_CUT_BYTES = 8 * 1024 * 1024;
+const picture = () =>
+  FileInterceptor('picture', {
+    limits: { fileSize: UPLOAD_CUT_BYTES, files: 1, fields: 6, fieldSize: 16 * 1024 },
+  });
+
+type Upload = { buffer: Buffer } | undefined;
+
+/** Asking a teacher for help (M4.3); the teacher's address names the workspace. */
+@Controller('learn/t/:slug/help')
+export class AskHelpController {
+  constructor(private readonly help: HelpService) {}
+
+  /** `multipart/form-data`: the fields of `askHelpSchema` and an optional `picture`. */
+  @Post()
+  @UseInterceptors(picture())
+  async ask(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Body({ schema: askHelpSchema }) body: z.output<typeof askHelpSchema>,
+    @UploadedFile() file: Upload,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.help.ask(slug, body, file?.buffer) };
+  }
+}
+
+/** The student's own requests with every teacher (M4.3). */
+@Controller('me/help')
+export class MyHelpController {
+  constructor(private readonly help: HelpService) {}
+
+  @Get()
+  async mine(): Promise<{ data: HelpRequestSummary[] }> {
+    return { data: await this.help.mine() };
+  }
+
+  @Get(':id')
+  async detail(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.help.detail(id) };
+  }
+
+  /** `multipart/form-data`: `body` and an optional `picture`. */
+  @Post(':id/replies')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(picture())
+  async reply(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: helpReplySchema }) body: z.output<typeof helpReplySchema>,
+    @UploadedFile() file: Upload,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.help.reply(id, body.body, file?.buffer) };
+  }
+
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  async close(@Param('id', { schema: idSchema }) id: string): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.help.close(id) };
+  }
+
+  @Get(':id/messages/:messageId/picture')
+  async picture(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('messageId', { schema: idSchema }) messageId: string,
+  ): Promise<{ data: FileLink }> {
+    return { data: await this.help.picture(id, messageId) };
+  }
+}
+
+/**
+ * The team's help requests (M4.3): seeing them needs `support.ticket.view`, answering
+ * `support.ticket.reply` and closing `support.ticket.close`.
+ */
+@Controller('workspace/help')
+@WorkspaceRoute()
+export class HelpDeskController {
+  constructor(private readonly desk: HelpDeskService) {}
+
+  @Get()
+  @RequirePermission('support.ticket.view')
+  async queue(
+    @Query({ schema: helpQueueSchema }) query: z.output<typeof helpQueueSchema>,
+  ): Promise<HelpQueuePage> {
+    return this.desk.queue(query);
+  }
+
+  /** Asked on moving between pages: a count only. */
+  @Get('summary')
+  @RequirePermission('support.ticket.view')
+  async summary(): Promise<{ data: { waiting: number } }> {
+    return { data: { waiting: await this.desk.waiting() } };
+  }
+
+  @Get('courses')
+  @RequirePermission('support.ticket.view')
+  async courses(): Promise<{ data: { id: string; title: string }[] }> {
+    return { data: await this.desk.courses() };
+  }
+
+  @Get(':id')
+  @RequirePermission('support.ticket.view')
+  async detail(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.detail(id) };
+  }
+
+  /** `multipart/form-data`: `body` and an optional `picture`. */
+  @Post(':id/replies')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.reply')
+  @UseInterceptors(picture())
+  async reply(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: helpReplySchema }) body: z.output<typeof helpReplySchema>,
+    @UploadedFile() file: Upload,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.reply(id, body.body, file?.buffer) };
+  }
+
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.close')
+  async close(@Param('id', { schema: idSchema }) id: string): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.close(id) };
+  }
+
+  @Get(':id/messages/:messageId/picture')
+  @RequirePermission('support.ticket.view')
+  async picture(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('messageId', { schema: idSchema }) messageId: string,
+  ): Promise<{ data: FileLink }> {
+    return { data: await this.desk.picture(id, messageId) };
+  }
+}

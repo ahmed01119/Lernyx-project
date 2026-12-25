@@ -211,6 +211,13 @@
       "when": 1798093692892,
       "tag": "0029_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798119341743,
+      "tag": "0030_help_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { AskHelp } from '../help/ask-help';
 import { RouterLink } from '@angular/router';
 import type { HeartbeatResult, LearnLesson, LessonKind, OrderStep } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -31,6 +32,7 @@ import { VideoPlayer } from './video-player';
   selector: 'app-lesson-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AskHelp,
     RouterLink,
     TranslocoPipe,
     LxBytesPipe,
@@ -281,6 +283,14 @@ import { VideoPlayer } from './video-player';
               @if (!p.videos.length && !p.documents.length) {
                 <p class="m-0 text-caption text-muted">{{ 'learn.empty' | transloco }}</p>
               }
+              @if (!p.preview) {
+                <!-- Help requests (M4.3): asked from where the question came up. -->
+                <app-ask-help
+                  class="border-t border-line pt-3"
+                  [slug]="slug()"
+                  [target]="askTarget()"
+                />
+              }
             </section>
 
             @if (p.documents.length) {
@@ -453,6 +463,11 @@ export class LessonPage {
   readonly slug = input.required<string>();
   readonly courseId = input.required<string>();
   readonly lessonId = input.required<string>();
+  /** Made once per lesson, so the form keeps what was typed while the page updates. */
+  protected readonly askTarget = computed(() => ({
+    kind: 'LESSON' as const,
+    lessonId: this.lessonId(),
+  }));
 
   protected readonly page = signal<LearnLesson | null>(null);
   protected readonly loading = signal(true);

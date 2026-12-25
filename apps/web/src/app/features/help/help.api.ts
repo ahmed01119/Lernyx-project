@@ -1,0 +1,136 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable, signal } from '@angular/core';
+import type {
+  FileLink,
+  HelpQueuePage,
+  HelpRequestDetail,
+  HelpRequestSummary,
+  HelpStatus,
+} from '@edu/shared';
+import { firstValueFrom } from 'rxjs';
+import { API } from '../../core/api/api-error';
+
+/** What a new request is about (M4.3). */
+export type HelpTarget =
+  | { kind: 'LESSON'; lessonId: string }
+  | { kind: 'EXAM'; attemptId: string }
+  | { kind: 'QUESTION'; attemptId: string; questionId: string };
+
+function form(fields: Record<string, string>, picture: File | null): FormData {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  if (picture) body.set('picture', picture, picture.name || 'picture');
+  return body;
+}
+
+/** A student's help requests with every teacher (M4.3). */
+@Injectable({ providedIn: 'root' })
+export class MyHelpApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/me/help`;
+
+  async ask(
+    slug: string,
+    target: HelpTarget,
+    body: string,
+    picture: File | null,
+  ): Promise<HelpRequestDetail> {
+    const url = `${API}/learn/t/${encodeURIComponent(slug)}/help`;
+    const fields: Record<string, string> = { ...target, body };
+    return (
+      await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, form(fields, picture)))
+    ).data;
+  }
+
+  async mine(): Promise<HelpRequestSummary[]> {
+    return (await firstValueFrom(this.http.get<{ data: HelpRequestSummary[] }>(this.base))).data;
+  }
+
+  async detail(id: string): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}`;
+    return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
+  }
+
+  async reply(id: string, body: string, picture: File | null): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/replies`;
+    return (
+      await firstValueFrom(
+        this.http.post<{ data: HelpRequestDetail }>(url, form({ body }, picture)),
+      )
+    ).data;
+  }
+
+  async close(id: string): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/close`;
+    return (await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, {}))).data;
+  }
+
+  async pictureUrl(id: string, messageId: string): Promise<string> {
+    const url = `${this.base}/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/picture`;
+    return (await firstValueFrom(this.http.get<{ data: FileLink }>(url))).data.url;
+  }
+}
+
+/** The team's help requests (M4.3). */
+@Injectable({ providedIn: 'root' })
+export class HelpDeskApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/workspace/help`;
+
+  /** Requests waiting for the team, for the menu badge; null until asked. */
+  readonly waiting = signal<number | null>(null);
+
+  async queue(status: HelpStatus, page: number, courseId?: string): Promise<HelpQueuePage> {
+    const params: Record<string, string> = { status, page: String(page) };
+    if (courseId) params['courseId'] = courseId;
+    const result = await firstValueFrom(this.http.get<HelpQueuePage>(this.base, { params }));
+    this.waiting.set(result.waiting);
+    return result;
+  }
+
+  async refreshWaiting(): Promise<void> {
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ data: { waiting: number } }>(`${this.base}/summary`),
+      );
+      this.waiting.set(res.data.waiting);
+    } catch {
+      // A badge is not worth an error; the next page move asks again.
+    }
+  }
+
+  async courses(): Promise<{ id: string; title: string }[]> {
+    const url = `${this.base}/courses`;
+    return (await firstValueFrom(this.http.get<{ data: { id: string; title: string }[] }>(url)))
+      .data;
+  }
+
+  async detail(id: string): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}`;
+    return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
+  }
+
+  async reply(id: string, body: string, picture: File | null): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/replies`;
+    const detail = (
+      await firstValueFrom(
+        this.http.post<{ data: HelpRequestDetail }>(url, form({ body }, picture)),
+      )
+    ).data;
+    void this.refreshWaiting();
+    return detail;
+  }
+
+  async close(id: string): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/close`;
+    const detail = (await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, {})))
+      .data;
+    void this.refreshWaiting();
+    return detail;
+  }
+
+  async pictureUrl(id: string, messageId: string): Promise<string> {
+    const url = `${this.base}/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/picture`;
+    return (await firstValueFrom(this.http.get<{ data: FileLink }>(url))).data.url;
+  }
+}

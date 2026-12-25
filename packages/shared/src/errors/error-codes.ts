@@ -181,6 +181,15 @@ export const ERROR_CODES = [
   'ASSIGNMENT_TYPE_LOCKED',
   'EXAM_ANSWERS_SEEN',
   'ATTEMPT_IN_PROGRESS',
+  // Help requests (M4.3): not found, too many open ones with one teacher, a closed one, a
+  // question whose review is not shown yet, the team asking its own teacher, or a picture that is
+  // not a picture or is larger than 5 MB.
+  'HELP_NOT_FOUND',
+  'HELP_OPEN_LIMIT',
+  'HELP_CLOSED',
+  'HELP_QUESTION_HIDDEN',
+  'HELP_STAFF',
+  'HELP_PICTURE_INVALID',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

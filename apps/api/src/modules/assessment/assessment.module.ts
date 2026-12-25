@@ -48,5 +48,7 @@ import {
     AssignmentsService,
     HandInsService,
   ],
+  // Help requests (M4.3) read a finished attempt as its student sees it.
+  exports: [AttemptsService],
 })
 export class AssessmentModule {}

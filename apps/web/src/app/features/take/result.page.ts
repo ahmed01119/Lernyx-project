@@ -9,6 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AskHelp } from '../help/ask-help';
 import { type AttemptResult, passMark, type ResultQuestion } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -30,6 +31,7 @@ import { TakeApi } from './take.api';
   selector: 'app-result-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AskHelp,
     RouterLink,
     TranslocoPipe,
     LxCountPipe,
@@ -339,9 +341,17 @@ import { TakeApi } from './take.api';
                     <bdi>{{ q.explanation }}</bdi>
                   </p>
                 }
+                @if (questionTargets().get(q.id); as target) {
+                  <app-ask-help [slug]="slug()" [target]="target" label="help.askQuestion" />
+                }
               </section>
             }
           }
+
+          <!-- Help requests (M4.3): about the exam as a whole, review shown or not. -->
+          <section class="rounded-card bg-card p-5 shadow-card">
+            <app-ask-help [slug]="slug()" [target]="examTarget()" label="help.askExam" />
+          </section>
 
           <div class="flex flex-wrap gap-2">
             <a appButton variant="ink" size="sm" [routerLink]="examLink()">{{
@@ -364,6 +374,20 @@ export class ResultPage {
   readonly courseId = input.required<string>();
   readonly examId = input.required<string>();
   readonly attemptId = input.required<string>();
+  /** Made once per attempt and question, so a form keeps what was typed while the page updates. */
+  protected readonly examTarget = computed(() => ({
+    kind: 'EXAM' as const,
+    attemptId: this.attemptId(),
+  }));
+  protected readonly questionTargets = computed(
+    () =>
+      new Map(
+        (this.result()?.questions ?? []).map((q) => [
+          q.id,
+          { kind: 'QUESTION' as const, attemptId: this.attemptId(), questionId: q.id },
+        ]),
+      ),
+  );
 
   protected readonly result = signal<AttemptResult | null>(null);
   protected readonly loading = signal(true);

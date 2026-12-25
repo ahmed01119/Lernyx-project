@@ -20,6 +20,7 @@ import type { Permission } from '@edu/shared';
 import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
+import { HelpDeskApi } from '../features/help/help.api';
 import { NotificationBell } from '../features/notifications/notification-bell';
 import { NotificationsApi } from '../features/notifications/notifications.api';
 import { Icon, type IconName } from '../shared/ui/icon';
@@ -57,6 +58,7 @@ const NAV: NavItem[] = [
     path: 'receipts',
     permission: 'commerce.receipt.view',
   },
+  { key: 'nav.help', icon: 'chat', path: 'help', permission: 'support.ticket.view' },
   { key: 'nav.reviews', icon: 'star', path: 'reviews', permission: 'reviews.reply' },
   {
     key: 'nav.publicPage',
@@ -68,6 +70,7 @@ const NAV: NavItem[] = [
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
   { key: 'nav.library', icon: 'book', path: 'library', base: '/learn' },
   { key: 'nav.results', icon: 'exam', path: 'results', base: '/learn' },
+  { key: 'nav.myHelp', icon: 'chat', path: 'help', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -260,6 +263,7 @@ export class AppShell {
   private readonly workspace = inject(WorkspaceContext);
   private readonly admin = inject(AdminAccess);
   private readonly receipts = inject(ReceiptsApi);
+  private readonly helpDesk = inject(HelpDeskApi);
   private readonly reviews = inject(ReviewsApi);
   private readonly platforms = inject(OwnPlatformApi);
   private readonly notifications = inject(NotificationsApi);
@@ -322,6 +326,19 @@ export class AppShell {
     });
   }
   private countedFor = { id: '', at: 0 };
+  /** Help requests waiting (M4.3): asked like the receipts, at most twice a minute. */
+  private helpCountedFor = { id: '', at: 0 };
+  private readonly helpOnMove = effect(() => {
+    this.url();
+    const id = this.workspace.id();
+    if (!id || !this.base().startsWith('/w/') || !this.workspace.can('support.ticket.view')) return;
+    untracked(() => {
+      if (id !== this.helpCountedFor.id) this.helpDesk.waiting.set(null);
+      else if (Date.now() - this.helpCountedFor.at < 30_000) return;
+      this.helpCountedFor = { id, at: Date.now() };
+      void this.helpDesk.refreshWaiting();
+    });
+  });
   /** The bell's count is asked again on moving between pages, at most twice a minute. */
   private readonly bellOnMove = effect(() => {
     this.url();
@@ -365,6 +382,7 @@ export class AppShell {
   /** How the number beside a menu item is read out. */
   protected countKey(item: NavItem): string {
     if (item.path === 'platforms') return 'admin.platforms.waitingCount';
+    if (item.path === 'help') return 'help.waitingCount';
     return item.path === 'reviews' ? 'admin.reviews.waitingCount' : 'receipts.waitingCount';
   }
 
@@ -373,6 +391,7 @@ export class AppShell {
       if (item.path === 'platforms') return this.platforms.waiting();
       return item.path === 'reviews' ? this.reviews.openReports() : 0;
     }
+    if (item.path === 'help' && item.permission) return this.helpDesk.waiting() ?? 0;
     return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
   }
 

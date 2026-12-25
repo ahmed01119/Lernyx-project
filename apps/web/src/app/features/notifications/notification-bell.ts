@@ -29,7 +29,7 @@ const POLL_MS = 60_000;
 @Component({
   selector: 'app-notification-bell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, TranslocoPipe, LxCountPipe, NotificationRow, RouterLink],
+  imports: [Icon, TranslocoPipe, NotificationRow, RouterLink],
   host: {
     class: 'relative',
     '(document:click)': 'outside($event)',

@@ -111,10 +111,15 @@ export class OutlineItems {
     return this.item(tx, lessonId, ['EXAM', 'ASSIGNMENT'], lock);
   }
 
+  /** A lesson (not an exam or assignment) with its course and unit, for help requests (M4.3). */
+  lesson(tx: Tx, lessonId: string): Promise<ExamItem | undefined> {
+    return this.item(tx, lessonId, 'LESSON', false);
+  }
+
   private async item(
     tx: Tx,
     lessonId: string,
-    kind: 'EXAM' | 'ASSIGNMENT' | ('EXAM' | 'ASSIGNMENT')[],
+    kind: 'LESSON' | 'EXAM' | 'ASSIGNMENT' | ('EXAM' | 'ASSIGNMENT')[],
     lock: boolean,
   ): Promise<ExamItem | undefined> {
     const kinds = Array.isArray(kind) ? kind : [kind];

@@ -163,6 +163,17 @@ export const routes: Routes = [
         path: 'results',
         loadComponent: () => import('./features/take/my-results.page').then((m) => m.MyResultsPage),
       },
+      // Help requests (M4.3): the student's own, with every teacher.
+      {
+        path: 'help',
+        loadComponent: () => import('./features/help/my-help.page').then((m) => m.MyHelpPage),
+      },
+      {
+        path: 'help/:id',
+        data: { side: 'student' },
+        loadComponent: () =>
+          import('./features/help/help-request.page').then((m) => m.HelpRequestPage),
+      },
       {
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
@@ -362,6 +373,18 @@ export const routes: Routes = [
           import('./features/public-page/public-page-settings.page').then(
             (m) => m.PublicPageSettingsPage,
           ),
+      },
+      {
+        path: 'help',
+        canActivate: [permissionGuard('support.ticket.view')],
+        loadComponent: () => import('./features/help/help-desk.page').then((m) => m.HelpDeskPage),
+      },
+      {
+        path: 'help/:id',
+        canActivate: [permissionGuard('support.ticket.view')],
+        data: { side: 'team' },
+        loadComponent: () =>
+          import('./features/help/help-request.page').then((m) => m.HelpRequestPage),
       },
       {
         path: 'team',

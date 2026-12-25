@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslocoService } from '@jsverse/transloco';
 import type { NotificationItem, NotificationKind } from '@edu/shared';
 import { LanguageService } from '../../core/i18n/language.service';
+import { relativeTime } from '../../core/i18n/relative-time';
 import { Icon, type IconName } from '../../shared/ui/icon';
 
 const ICONS: Record<NotificationKind, IconName> = {
@@ -12,8 +13,10 @@ const ICONS: Record<NotificationKind, IconName> = {
   CONTENT_RELEASED: 'layers',
   HAND_IN_MARKED: 'homework',
   ATTEMPT_GRADED: 'exam',
+  HELP_REPLIED: 'chat',
   RECEIPTS_WAITING: 'receipt',
   GRADING_WAITING: 'exam',
+  HELP_WAITING: 'chat',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
 };
@@ -23,6 +26,7 @@ const COUNTED = new Set<NotificationKind>([
   'CONTENT_RELEASED',
   'RECEIPTS_WAITING',
   'GRADING_WAITING',
+  'HELP_WAITING',
 ]);
 
 /** Dates in the words (`endsOn`) are calendar days. */
@@ -86,16 +90,5 @@ export class NotificationRow {
   });
 
   /** «قبل 5 دقائق» for the last week, the date after that. */
-  protected readonly ago = computed(() => {
-    const lang = this.language.intlLocale();
-    const at = new Date(this.item().at);
-    const seconds = Math.round((at.getTime() - Date.now()) / 1000);
-    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
-    const abs = Math.abs(seconds);
-    if (abs < 60) return rtf.format(0, 'second');
-    if (abs < 3600) return rtf.format(Math.round(seconds / 60), 'minute');
-    if (abs < 86_400) return rtf.format(Math.round(seconds / 3600), 'hour');
-    if (abs < 7 * 86_400) return rtf.format(Math.round(seconds / 86_400), 'day');
-    return this.language.formatDate(at);
-  });
+  protected readonly ago = computed(() => relativeTime(this.item().at, this.language.intlLocale()));
 }

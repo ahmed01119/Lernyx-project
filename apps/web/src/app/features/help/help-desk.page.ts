@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HelpQueuePage, HelpStatus } from '@edu/shared';
+import { HELP_QUEUE_TABS, type HelpQueuePage, type HelpQueueTab } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
@@ -89,6 +89,12 @@ import { HelpStatusTag } from './help-thread';
                       <span class="flex flex-wrap items-center gap-2">
                         <bdi class="text-caption font-semibold">{{ r.student?.name }}</bdi>
                         <app-help-status [status]="r.status" side="team" />
+                        @if (r.escalated && r.status !== 'CLOSED') {
+                          <span
+                            class="rounded-full bg-row px-2.5 py-0.5 text-tag font-semibold text-muted"
+                            >{{ 'help.desk.escalated' | transloco }}</span
+                          >
+                        }
                       </span>
                       <span class="truncate text-caption"
                         ><bdi>{{ r.preview }}</bdi></span
@@ -97,6 +103,16 @@ import { HelpStatusTag } from './help-thread';
                         {{ 'help.about.' + r.about.kind | transloco }} ·
                         <bdi>{{ r.about.title }}</bdi> · <bdi>{{ r.about.courseTitle }}</bdi>
                       </span>
+                      @if (r.status !== 'CLOSED') {
+                        <span class="flex items-center gap-1 text-tag text-muted">
+                          <app-icon name="user" [size]="12" />
+                          @if (r.assignee; as who) {
+                            {{ 'help.desk.with' | transloco }} <bdi>{{ who.name }}</bdi>
+                          } @else {
+                            {{ 'help.desk.free' | transloco }}
+                          }
+                        </span>
+                      }
                     </span>
                     <span class="flex flex-none flex-col items-end gap-1 text-tag text-muted">
                       <span>{{ ago(r.lastAt) }}</span>
@@ -151,12 +167,14 @@ export class HelpDeskPage {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
-  protected readonly status = signal<HelpStatus>('NEW');
+  protected readonly status = signal<HelpQueueTab>('NEW');
   protected readonly courseId = signal('');
   protected readonly pageNo = signal(1);
   protected readonly page = signal<HelpQueuePage | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly courses = signal<{ id: string; title: string }[]>([]);
+  /** The last count of requests the member holds, kept while a page loads. */
+  private readonly mine = signal(0);
 
   protected readonly pages = computed(() => {
     const p = this.page();
@@ -164,14 +182,16 @@ export class HelpDeskPage {
   });
   protected readonly tabs = computed(() => {
     const lang = this.language.lang();
-    const waiting = this.api.waiting() ?? 0;
-    const label = (status: HelpStatus) => {
-      const words = this.transloco.translate(`help.desk.tabs.${status}`, {}, lang);
-      return status === 'NEW' && waiting
-        ? `${words} (${this.language.formatNumber(waiting)})`
-        : words;
+    const counts: Partial<Record<HelpQueueTab, number>> = {
+      NEW: this.api.waiting() ?? 0,
+      MINE: this.page()?.mine ?? this.mine(),
     };
-    return (['NEW', 'ANSWERED', 'CLOSED'] as const).map((value) => ({
+    const label = (tab: HelpQueueTab) => {
+      const words = this.transloco.translate(`help.desk.tabs.${tab}`, {}, lang);
+      const n = counts[tab];
+      return n ? `${words} (${this.language.formatNumber(n)})` : words;
+    };
+    return HELP_QUEUE_TABS.map((value) => ({
       value,
       label: label(value),
     }));
@@ -189,15 +209,15 @@ export class HelpDeskPage {
     this.loadError.set(null);
     this.page.set(null);
     try {
-      this.page.set(
-        await this.api.queue(this.status(), this.pageNo(), this.courseId() || undefined),
-      );
+      const page = await this.api.queue(this.status(), this.pageNo(), this.courseId() || undefined);
+      this.mine.set(page.mine);
+      this.page.set(page);
     } catch (err) {
       this.loadError.set(toApiError(err).messageKey);
     }
   }
 
-  protected setStatus(status: HelpStatus): void {
+  protected setStatus(status: HelpQueueTab): void {
     this.status.set(status);
     this.pageNo.set(1);
     void this.load();

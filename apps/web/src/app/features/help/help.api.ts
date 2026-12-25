@@ -5,7 +5,8 @@ import type {
   HelpQueuePage,
   HelpRequestDetail,
   HelpRequestSummary,
-  HelpStatus,
+  HelpQueueTab,
+  HelpTeamMember,
   HelpUpdates,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
@@ -52,10 +53,10 @@ export class MyHelpApi {
     return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
   }
 
-  /** What changed since the reader's `after` messages, asked while the conversation is open. */
-  async updates(id: string, after: number): Promise<HelpUpdates> {
+  /** What changed since the reader's copy, asked while the conversation is open. */
+  async updates(id: string, after: number, events: number): Promise<HelpUpdates> {
     const url = `${this.base}/${encodeURIComponent(id)}/updates`;
-    const params = { after: String(after) };
+    const params = { after: String(after), events: String(events) };
     return (await firstValueFrom(this.http.get<{ data: HelpUpdates }>(url, { params }))).data;
   }
 
@@ -88,7 +89,7 @@ export class HelpDeskApi {
   /** Requests waiting for the team, for the menu badge; null until asked. */
   readonly waiting = signal<number | null>(null);
 
-  async queue(status: HelpStatus, page: number, courseId?: string): Promise<HelpQueuePage> {
+  async queue(status: HelpQueueTab, page: number, courseId?: string): Promise<HelpQueuePage> {
     const params: Record<string, string> = { status, page: String(page) };
     if (courseId) params['courseId'] = courseId;
     const result = await firstValueFrom(this.http.get<HelpQueuePage>(this.base, { params }));
@@ -118,10 +119,10 @@ export class HelpDeskApi {
     return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
   }
 
-  /** What changed since the reader's `after` messages, asked while the conversation is open. */
-  async updates(id: string, after: number): Promise<HelpUpdates> {
+  /** What changed since the reader's copy, asked while the conversation is open. */
+  async updates(id: string, after: number, events: number): Promise<HelpUpdates> {
     const url = `${this.base}/${encodeURIComponent(id)}/updates`;
-    const params = { after: String(after) };
+    const params = { after: String(after), events: String(events) };
     return (await firstValueFrom(this.http.get<{ data: HelpUpdates }>(url, { params }))).data;
   }
 
@@ -147,5 +148,34 @@ export class HelpDeskApi {
   async pictureUrl(id: string, messageId: string): Promise<string> {
     const url = `${this.base}/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/picture`;
     return (await firstValueFrom(this.http.get<{ data: FileLink }>(url))).data.url;
+  }
+
+  /** Members a request can be given to, the teacher first (M4.3b). */
+  async members(): Promise<HelpTeamMember[]> {
+    const url = `${this.base}/members`;
+    return (await firstValueFrom(this.http.get<{ data: HelpTeamMember[] }>(url))).data;
+  }
+
+  async claim(id: string): Promise<HelpRequestDetail> {
+    return this.act(id, 'claim', {});
+  }
+
+  /** Gives the request to a member, or takes it back with `null`. */
+  async assign(id: string, userId: string | null): Promise<HelpRequestDetail> {
+    return this.act(id, 'assign', { userId });
+  }
+
+  async escalate(id: string, note: string): Promise<HelpRequestDetail> {
+    return this.act(id, 'escalate', note ? { note } : {});
+  }
+
+  /** A note for the team only. */
+  async note(id: string, body: string): Promise<HelpRequestDetail> {
+    return this.act(id, 'notes', { body });
+  }
+
+  private async act(id: string, action: string, body: object): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/${action}`;
+    return (await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, body))).data;
   }
 }

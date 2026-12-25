@@ -14,6 +14,10 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import {
   askHelpSchema,
   type FileLink,
+  helpAssignSchema,
+  helpEscalateSchema,
+  helpNoteSchema,
+  type HelpTeamMember,
   helpQueueSchema,
   type HelpQueuePage,
   helpReplySchema,
@@ -87,7 +91,7 @@ export class MyHelpController {
     @Param('id', { schema: idSchema }) id: string,
     @Query({ schema: helpUpdatesSchema }) query: z.output<typeof helpUpdatesSchema>,
   ): Promise<{ data: HelpUpdates }> {
-    return { data: await this.help.updates(id, query.after) };
+    return { data: await this.help.updates(id, { messages: query.after, events: query.events }) };
   }
 
   /** `multipart/form-data`: `body` and an optional `picture`. */
@@ -147,6 +151,13 @@ export class HelpDeskController {
     return { data: await this.desk.courses() };
   }
 
+  /** Members a request can be given to. */
+  @Get('members')
+  @RequirePermission('support.ticket.view')
+  async members(): Promise<{ data: HelpTeamMember[] }> {
+    return { data: await this.desk.members() };
+  }
+
   @Get(':id')
   @RequirePermission('support.ticket.view')
   async detail(
@@ -162,7 +173,7 @@ export class HelpDeskController {
     @Param('id', { schema: idSchema }) id: string,
     @Query({ schema: helpUpdatesSchema }) query: z.output<typeof helpUpdatesSchema>,
   ): Promise<{ data: HelpUpdates }> {
-    return { data: await this.desk.updates(id, query.after) };
+    return { data: await this.desk.updates(id, { messages: query.after, events: query.events }) };
   }
 
   /** `multipart/form-data`: `body` and an optional `picture`. */
@@ -176,6 +187,46 @@ export class HelpDeskController {
     @UploadedFile() file: Upload,
   ): Promise<{ data: HelpRequestDetail }> {
     return { data: await this.desk.reply(id, body.body, file?.buffer) };
+  }
+
+  /** The member takes the request (from another member only with `support.ticket.assign`). */
+  @Post(':id/claim')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.reply')
+  async claim(@Param('id', { schema: idSchema }) id: string): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.claim(id) };
+  }
+
+  @Post(':id/assign')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.assign')
+  async assign(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: helpAssignSchema }) body: z.output<typeof helpAssignSchema>,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.assign(id, body.userId) };
+  }
+
+  /** Hands the request over to the teacher. */
+  @Post(':id/escalate')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.reply')
+  async escalate(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: helpEscalateSchema }) body: z.output<typeof helpEscalateSchema>,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.escalate(id, body.note || undefined) };
+  }
+
+  /** A note for the team only. */
+  @Post(':id/notes')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('support.ticket.reply')
+  async note(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: helpNoteSchema }) body: z.output<typeof helpNoteSchema>,
+  ): Promise<{ data: HelpRequestDetail }> {
+    return { data: await this.desk.note(id, body.body) };
   }
 
   @Post(':id/close')

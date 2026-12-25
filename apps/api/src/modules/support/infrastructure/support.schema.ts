@@ -21,6 +21,13 @@ import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js
 
 export const ticketType = pgEnum('ticket_type', ['HELP']);
 export const ticketStatus = pgEnum('ticket_status', ['NEW', 'ANSWERED', 'CLOSED']);
+export const ticketEventKind = pgEnum('ticket_event_kind', [
+  'CLAIMED',
+  'ASSIGNED',
+  'UNASSIGNED',
+  'ESCALATED',
+  'CLOSED',
+]);
 
 export const tickets = pgTable(
   'tickets',
@@ -36,6 +43,11 @@ export const tickets = pgTable(
     about: jsonb().$type<HelpAbout>().notNull(),
     messageCount: integer().notNull().default(1),
     lastAt: timestamptz().notNull().defaultNow(),
+    // The member holding it (M4.3b); null until someone takes it.
+    assigneeUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    assignedAt: timestamptz(),
+    // Handed over to the teacher (M4.3b).
+    escalatedAt: timestamptz(),
     // The team's last answer: an answered request closes on its own after a while.
     answeredAt: timestamptz(),
     closedAt: timestamptz(),
@@ -59,6 +71,10 @@ export const tickets = pgTable(
       .on(t.closedAt)
       .where(sql`${t.status} = 'CLOSED' and ${t.picturesRemovedAt} is null`),
     index().on(t.closedByUserId),
+    index('tickets_held')
+      .on(t.workspaceId, t.assigneeUserId)
+      .where(sql`${t.status} <> 'CLOSED'`),
+    index().on(t.assigneeUserId),
     check('tickets_closed', sql`(${t.status} = 'CLOSED') = (${t.closedAt} is not null)`),
   ],
 );
@@ -86,6 +102,8 @@ export const ticketMessages = pgTable(
     body: text().notNull(),
     pictureRef: text(),
     pictureBytes: integer(),
+    // A note for the team only (M4.3b): RLS keeps it from the request's student.
+    internal: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -94,6 +112,38 @@ export const ticketMessages = pgTable(
     index().on(t.studentUserId),
     index().on(t.authorUserId),
     check('ticket_messages_picture', sql`(${t.pictureRef} is null) = (${t.pictureBytes} is null)`),
+    check('ticket_messages_internal', sql`not ${t.internal} or ${t.fromTeam}`),
+  ],
+);
+
+/**
+ * The history of a request (M4.3b): who took it, gave it, handed it over or closed it. Written
+ * once, never changed. `for_student` lines reach the student too (RLS), with no names.
+ */
+export const ticketEvents = pgTable(
+  'ticket_events',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    ticketId: uuid()
+      .notNull()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: ticketEventKind().notNull(),
+    // Null for the timer.
+    actorUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    targetUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    forStudent: boolean().notNull().default(false),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.ticketId, t.createdAt),
+    index().on(t.workspaceId),
+    index().on(t.studentUserId),
+    index().on(t.actorUserId),
+    index().on(t.targetUserId),
   ],
 );
 
@@ -101,3 +151,5 @@ export type TicketRow = typeof tickets.$inferSelect;
 export type NewTicketRow = typeof tickets.$inferInsert;
 export type TicketMessageRow = typeof ticketMessages.$inferSelect;
 export type NewTicketMessageRow = typeof ticketMessages.$inferInsert;
+export type TicketEventRow = typeof ticketEvents.$inferSelect;
+export type NewTicketEventRow = typeof ticketEvents.$inferInsert;

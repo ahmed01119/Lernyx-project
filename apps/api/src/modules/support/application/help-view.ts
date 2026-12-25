@@ -1,13 +1,28 @@
 import { Injectable } from '@nestjs/common';
-import type { HelpMessage, HelpRequestDetail, HelpRequestSummary, HelpUpdates } from '@edu/shared';
+import type {
+  HelpEvent,
+  HelpMessage,
+  HelpRequestDetail,
+  HelpRequestSummary,
+  HelpUpdates,
+} from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { previewOf } from '../domain/help.js';
-import type { TicketMessageRow, TicketRow } from '../infrastructure/support.schema.js';
+import type {
+  TicketEventRow,
+  TicketMessageRow,
+  TicketRow,
+} from '../infrastructure/support.schema.js';
 import { TicketRepository } from '../infrastructure/ticket.repository.js';
 
-/** Turns request rows into what the student and the team see (M4.3). */
+type Names = Map<string, { fullName: string }>;
+
+/**
+ * Turns request rows into what the student and the team see (M4.3). The team sees who holds a
+ * request, its notes and its whole history; the student only the lines meant for them, unnamed.
+ */
 @Injectable()
 export class HelpView {
   constructor(
@@ -26,18 +41,21 @@ export class HelpView {
       const w = await this.items.workspaceById(tx, id);
       workspaces.set(id, { slug: w?.slug ?? '', name: w?.name ?? '' });
     }
-    const students = forTeam
-      ? await this.accounts.findMany(tx, [...new Set(rows.map((r) => r.studentUserId))])
-      : new Map<string, { fullName: string }>();
+    const names = forTeam
+      ? await this.names(
+          tx,
+          rows.flatMap((r) => [r.studentUserId, r.assigneeUserId]),
+        )
+      : (new Map() as Names);
     return rows.map((r) => ({
       id: r.id,
       status: r.status,
       about: r.about,
       preview: previewOf(firsts.get(r.id)?.body ?? ''),
       workspace: workspaces.get(r.workspaceId)!,
-      student: forTeam
-        ? { id: r.studentUserId, name: students.get(r.studentUserId)?.fullName ?? '' }
-        : null,
+      student: forTeam ? person(r.studentUserId, names) : null,
+      assignee: forTeam && r.assigneeUserId ? person(r.assigneeUserId, names) : null,
+      escalated: !!r.escalatedAt,
       messages: r.messageCount,
       lastAt: r.lastAt.toISOString(),
       createdAt: r.createdAt.toISOString(),
@@ -48,39 +66,93 @@ export class HelpView {
     const [summary] = await this.summaries(tx, [row], forTeam);
     return {
       ...summary,
-      thread: await this.thread(tx, row.id, 0),
+      thread: await this.thread(tx, row.id, 0, forTeam),
+      events: await this.events(tx, row.id, 0, forTeam),
       closedAt: row.closedAt?.toISOString() ?? null,
       closedByTimer: row.closedByTimer,
     };
   }
 
-  /** The status and the messages after the first `after`, for an open conversation. */
-  async updates(tx: Tx, row: TicketRow, after: number): Promise<HelpUpdates> {
+  /** The status, the holder, and what came after the reader's copy, for an open conversation. */
+  async updates(
+    tx: Tx,
+    row: TicketRow,
+    after: { messages: number; events: number },
+    forTeam: boolean,
+  ): Promise<HelpUpdates> {
+    const names = forTeam && row.assigneeUserId ? await this.names(tx, [row.assigneeUserId]) : null;
     return {
       status: row.status,
       closedAt: row.closedAt?.toISOString() ?? null,
       closedByTimer: row.closedByTimer,
       messages: row.messageCount,
-      thread: row.messageCount > after ? await this.thread(tx, row.id, after) : [],
+      thread: await this.thread(tx, row.id, after.messages, forTeam),
+      events: await this.events(tx, row.id, after.events, forTeam),
+      assignee: names && row.assigneeUserId ? person(row.assigneeUserId, names) : null,
+      escalated: !!row.escalatedAt,
     };
   }
 
-  private async thread(tx: Tx, ticketId: string, skip: number): Promise<HelpMessage[]> {
-    const messages = await this.repo.messages(tx, ticketId, skip);
-    const authors = await this.accounts.findMany(tx, [
-      ...new Set(messages.map((m) => m.authorUserId)),
-    ]);
-    return messages.map((m) => this.message(m, authors.get(m.authorUserId)?.fullName ?? ''));
+  private async thread(
+    tx: Tx,
+    ticketId: string,
+    skip: number,
+    forTeam: boolean,
+  ): Promise<HelpMessage[]> {
+    const messages = await this.repo.messages(tx, ticketId, skip, forTeam);
+    const names = await this.names(
+      tx,
+      messages.map((m) => m.authorUserId),
+    );
+    return messages.map((m) => message(m, names.get(m.authorUserId)?.fullName ?? ''));
   }
 
-  private message(m: TicketMessageRow, author: string): HelpMessage {
-    return {
-      id: m.id,
-      fromTeam: m.fromTeam,
-      author,
-      body: m.body,
-      hasPicture: !!m.pictureRef,
-      at: m.createdAt.toISOString(),
-    };
+  private async events(
+    tx: Tx,
+    ticketId: string,
+    skip: number,
+    forTeam: boolean,
+  ): Promise<HelpEvent[]> {
+    const rows = await this.repo.events(tx, ticketId, skip, !forTeam);
+    const names = forTeam
+      ? await this.names(
+          tx,
+          rows.flatMap((e) => [e.actorUserId, e.targetUserId]),
+        )
+      : (new Map() as Names);
+    return rows.map((e) => event(e, forTeam ? names : null));
   }
+
+  private names(tx: Tx, ids: (string | null)[]): Promise<Names> {
+    const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+    return wanted.length ? this.accounts.findMany(tx, wanted) : Promise.resolve(new Map() as Names);
+  }
+}
+
+function person(id: string, names: Names): { id: string; name: string } {
+  return { id, name: names.get(id)?.fullName ?? '' };
+}
+
+function message(m: TicketMessageRow, author: string): HelpMessage {
+  return {
+    id: m.id,
+    fromTeam: m.fromTeam,
+    author,
+    body: m.body,
+    hasPicture: !!m.pictureRef,
+    internal: m.internal,
+    at: m.createdAt.toISOString(),
+  };
+}
+
+/** The student gets the line with no names (`names` null). */
+function event(e: TicketEventRow, names: Names | null): HelpEvent {
+  const name = (id: string | null) => (names && id ? (names.get(id)?.fullName ?? '') : null);
+  return {
+    id: e.id,
+    kind: e.kind,
+    actor: name(e.actorUserId),
+    target: name(e.targetUserId),
+    at: e.createdAt.toISOString(),
+  };
 }

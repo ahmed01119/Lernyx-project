@@ -190,6 +190,8 @@ export const ERROR_CODES = [
   'HELP_QUESTION_HIDDEN',
   'HELP_STAFF',
   'HELP_PICTURE_INVALID',
+  'HELP_TAKEN',
+  'HELP_ASSIGNEE_INVALID',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -17,6 +17,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   RECEIPTS_WAITING: 'receipt',
   GRADING_WAITING: 'exam',
   HELP_WAITING: 'chat',
+  HELP_ASSIGNED: 'user',
+  HELP_ESCALATED: 'flag',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
 };

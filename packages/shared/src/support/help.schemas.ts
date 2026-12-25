@@ -22,6 +22,10 @@ export const HELP_PAGE_SIZE = 20;
 export const HELP_STATUSES = ['NEW', 'ANSWERED', 'CLOSED'] as const;
 export type HelpStatus = (typeof HELP_STATUSES)[number];
 
+/** The team's tabs: a status, or MINE for the open requests the member holds (M4.3b). */
+export const HELP_QUEUE_TABS = ['MINE', ...HELP_STATUSES] as const;
+export type HelpQueueTab = (typeof HELP_QUEUE_TABS)[number];
+
 /** What the request is about, kept as it was when asked. */
 export interface HelpAbout {
   kind: 'LESSON' | 'EXAM' | 'QUESTION';
@@ -59,7 +63,40 @@ export interface HelpMessage {
   author: string;
   body: string;
   hasPicture: boolean;
+  /** A note for the team only (M4.3b); the student never receives it. */
+  internal: boolean;
   at: string;
+}
+
+/**
+ * A line of the request's history (M4.3b). CLAIMED: a member took it. ASSIGNED / UNASSIGNED: a
+ * supervisor gave it to `target` or took it back. ESCALATED: handed over to the teacher. CLOSED.
+ * The student sees only ESCALATED, with no names.
+ */
+export const HELP_EVENT_KINDS = [
+  'CLAIMED',
+  'ASSIGNED',
+  'UNASSIGNED',
+  'ESCALATED',
+  'CLOSED',
+] as const;
+export type HelpEventKind = (typeof HELP_EVENT_KINDS)[number];
+
+export interface HelpEvent {
+  id: string;
+  kind: HelpEventKind;
+  /** Who did it; null for the timer, and for the student. */
+  actor: string | null;
+  /** Who it was given to (ASSIGNED, ESCALATED); null for the student. */
+  target: string | null;
+  at: string;
+}
+
+/** A member who can answer requests, for assigning (M4.3b). */
+export interface HelpTeamMember {
+  id: string;
+  name: string;
+  isOwner: boolean;
 }
 
 export interface HelpRequestSummary {
@@ -72,6 +109,10 @@ export interface HelpRequestSummary {
   workspace: { slug: string; name: string };
   /** The student, for the team. */
   student: { id: string; name: string } | null;
+  /** The member holding it, for the team (M4.3b). */
+  assignee: { id: string; name: string } | null;
+  /** Handed over to the teacher (M4.3b); the student sees it too. */
+  escalated: boolean;
   messages: number;
   lastAt: string;
   createdAt: string;
@@ -79,6 +120,8 @@ export interface HelpRequestSummary {
 
 export interface HelpRequestDetail extends HelpRequestSummary {
   thread: HelpMessage[];
+  /** The history lines, oldest first (M4.3b). */
+  events: HelpEvent[];
   closedAt: string | null;
   /** Closed by the timer, not by a person. */
   closedByTimer: boolean;
@@ -96,6 +139,10 @@ export interface HelpUpdates {
   messages: number;
   /** The new messages, oldest first; empty when nothing was added. */
   thread: HelpMessage[];
+  /** The history lines after the first `events` ones. */
+  events: HelpEvent[];
+  assignee: { id: string; name: string } | null;
+  escalated: boolean;
 }
 
 export interface HelpQueuePage {
@@ -105,6 +152,8 @@ export interface HelpQueuePage {
   pageSize: number;
   /** Requests waiting for the team, for the menu badge. */
   waiting: number;
+  /** Open requests the member holds, for the MINE tab. */
+  mine: number;
 }
 
 const id = z.uuid('INVALID');
@@ -124,13 +173,25 @@ export type AskHelp = z.infer<typeof askHelpSchema>;
 /** A reply, from the student or the team, as `multipart/form-data` with an optional `picture`. */
 export const helpReplySchema = z.object({ body });
 
-/** `after`: how many messages the reader already has. */
+/** `after`: how many messages the reader already has; `events`: how many history lines. */
 export const helpUpdatesSchema = z.object({
   after: z.coerce.number().int().min(0).max(100_000).default(0),
+  events: z.coerce.number().int().min(0).max(100_000).default(0),
 });
 
+/** Gives a request to a member, or takes it back with `null` (`support.ticket.assign`). */
+export const helpAssignSchema = z.object({ userId: id.nullable() });
+
+/** Hands a request over to the teacher, with an optional note for them. */
+export const helpEscalateSchema = z.object({
+  note: z.string().trim().max(HELP_LIMITS.body, 'TOO_LONG').optional(),
+});
+
+/** A note for the team only. */
+export const helpNoteSchema = z.object({ body });
+
 export const helpQueueSchema = z.object({
-  status: z.enum(HELP_STATUSES).default('NEW'),
+  status: z.enum(HELP_QUEUE_TABS).default('NEW'),
   courseId: id.optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });

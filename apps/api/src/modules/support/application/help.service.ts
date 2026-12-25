@@ -129,10 +129,10 @@ export class HelpService {
   }
 
   /** What changed since the student's copy, asked every few seconds while it is open. */
-  async updates(id: string, after: number): Promise<HelpUpdates> {
+  async updates(id: string, after: { messages: number; events: number }): Promise<HelpUpdates> {
     const userId = currentUserId();
     return this.database.transaction(
-      async (tx) => this.view.updates(tx, await this.own(tx, id, userId), after),
+      async (tx) => this.view.updates(tx, await this.own(tx, id, userId), after, false),
       { userId },
     );
   }
@@ -169,7 +169,7 @@ export class HelpService {
           lastAt: new Date(),
           version: row.version + 1,
         });
-        await this.tellTeam(tx, row.workspaceId);
+        await this.tellTeam(tx, row.workspaceId, row.assigneeUserId);
         return this.view.detail(tx, updated, false);
       });
     } catch (error) {
@@ -193,6 +193,13 @@ export class HelpService {
         closedAt: new Date(),
         closedByUserId: userId,
         version: row.version + 1,
+      });
+      await this.repo.addEvent(tx, {
+        workspaceId: row.workspaceId,
+        ticketId: row.id,
+        studentUserId: userId,
+        kind: 'CLOSED',
+        actorUserId: userId,
       });
       return this.view.detail(tx, updated, false);
     });
@@ -286,7 +293,15 @@ export class HelpService {
     };
   }
 
-  private tellTeam(tx: Tx, workspaceId: string): Promise<void> {
+  /** A held request tells its holder only; otherwise the whole team hears. */
+  private tellTeam(tx: Tx, workspaceId: string, holder: string | null = null): Promise<void> {
+    if (holder) {
+      return this.notifier.notify(tx, [holder], workspaceId, {
+        kind: 'HELP_WAITING',
+        link: '/w/{slug}/help',
+        groupKey: 'help',
+      });
+    }
     return this.notifier.notifyTeam(tx, workspaceId, 'support.ticket.view', {
       kind: 'HELP_WAITING',
       link: '/w/{slug}/help',

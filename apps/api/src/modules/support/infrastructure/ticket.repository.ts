@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { HelpStatus } from '@edu/shared';
+import type { HelpQueueTab } from '@edu/shared';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
+  type NewTicketEventRow,
   type NewTicketMessageRow,
   type NewTicketRow,
+  ticketEvents,
+  type TicketEventRow,
   ticketMessages,
   type TicketMessageRow,
   type TicketRow,
@@ -44,6 +47,9 @@ export class TicketRepository {
         | 'closedByUserId'
         | 'closedByTimer'
         | 'picturesRemovedAt'
+        | 'assigneeUserId'
+        | 'assignedAt'
+        | 'escalatedAt'
         | 'version'
       >
     >,
@@ -86,20 +92,22 @@ export class TicketRepository {
   /** The team's queue: the oldest waiting first, closed ones newest first. */
   async queue(
     tx: Tx,
-    filter: { workspaceId: string; status: HelpStatus; courseId?: string },
+    filter: { workspaceId: string; tab: HelpQueueTab; memberId: string; courseId?: string },
     page: { limit: number; offset: number },
   ): Promise<{ rows: TicketRow[]; total: number }> {
     // The workspace is named, not left to RLS: a member may also hold requests as a student.
     const where = and(
       eq(tickets.workspaceId, filter.workspaceId),
-      eq(tickets.status, filter.status),
+      filter.tab === 'MINE'
+        ? and(eq(tickets.assigneeUserId, filter.memberId), ne(tickets.status, 'CLOSED'))
+        : eq(tickets.status, filter.tab),
       filter.courseId ? eq(tickets.courseId, filter.courseId) : undefined,
     );
     const rows = await tx
       .select()
       .from(tickets)
       .where(where)
-      .orderBy(filter.status === 'CLOSED' ? desc(tickets.lastAt) : asc(tickets.lastAt))
+      .orderBy(filter.tab === 'CLOSED' ? desc(tickets.lastAt) : asc(tickets.lastAt))
       .limit(page.limit)
       .offset(page.offset);
     const [total] = await tx.select({ n: count() }).from(tickets).where(where);
@@ -112,6 +120,21 @@ export class TicketRepository {
       .select({ n: count() })
       .from(tickets)
       .where(and(eq(tickets.workspaceId, workspaceId), eq(tickets.status, 'NEW')));
+    return row?.n ?? 0;
+  }
+
+  /** Open requests of this workspace the member holds. */
+  async held(tx: Tx, workspaceId: string, memberId: string): Promise<number> {
+    const [row] = await tx
+      .select({ n: count() })
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.workspaceId, workspaceId),
+          eq(tickets.assigneeUserId, memberId),
+          ne(tickets.status, 'CLOSED'),
+        ),
+      );
     return row?.n ?? 0;
   }
 
@@ -133,12 +156,49 @@ export class TicketRepository {
     return row;
   }
 
-  /** Oldest first; `skip` leaves out the first ones (messages are never removed). */
-  async messages(tx: Tx, ticketId: string, skip = 0): Promise<TicketMessageRow[]> {
+  async addEvent(tx: Tx, data: NewTicketEventRow): Promise<void> {
+    await tx.insert(ticketEvents).values(data);
+  }
+
+  /** The history, oldest first; for the student only the lines meant for them. */
+  async events(
+    tx: Tx,
+    ticketId: string,
+    skip: number,
+    forStudent: boolean,
+  ): Promise<TicketEventRow[]> {
+    return tx
+      .select()
+      .from(ticketEvents)
+      .where(
+        and(
+          eq(ticketEvents.ticketId, ticketId),
+          forStudent ? eq(ticketEvents.forStudent, true) : undefined,
+        ),
+      )
+      .orderBy(asc(ticketEvents.createdAt), asc(ticketEvents.id))
+      .offset(skip);
+  }
+
+  /**
+   * Oldest first; `skip` leaves out the first ones (messages are never removed). The team's notes
+   * only with `withNotes` (RLS also keeps them from the student).
+   */
+  async messages(
+    tx: Tx,
+    ticketId: string,
+    skip: number,
+    withNotes: boolean,
+  ): Promise<TicketMessageRow[]> {
     return tx
       .select()
       .from(ticketMessages)
-      .where(eq(ticketMessages.ticketId, ticketId))
+      .where(
+        and(
+          eq(ticketMessages.ticketId, ticketId),
+          withNotes ? undefined : eq(ticketMessages.internal, false),
+        ),
+      )
       .orderBy(asc(ticketMessages.createdAt), asc(ticketMessages.id))
       .offset(skip);
   }

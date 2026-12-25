@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HelpRequestDetail, HelpUpdates } from '@edu/shared';
+import type { HelpRequestDetail, HelpTeamMember, HelpUpdates } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
@@ -120,6 +120,116 @@ const STICK_PX = 96;
                 }
               </div>
             </div>
+            @if (side() === 'team' && r.status !== 'CLOSED') {
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                @if (canAssign() && members().length) {
+                  <label class="flex items-center gap-1.5 text-tag text-muted">
+                    <app-icon name="user" [size]="13" />{{ 'help.desk.holder' | transloco }}
+                    <select
+                      class="lx-input h-8 w-auto min-w-[150px] py-0 text-tag"
+                      [value]="r.assignee?.id ?? ''"
+                      [disabled]="busy()"
+                      (change)="assign($any($event.target).value)"
+                    >
+                      <option value="" [selected]="!r.assignee">
+                        {{ 'help.desk.free' | transloco }}
+                      </option>
+                      @for (m of members(); track m.id) {
+                        <option [value]="m.id" [selected]="m.id === r.assignee?.id">
+                          {{ m.name
+                          }}{{ m.isOwner ? ' · ' + ('help.desk.teacher' | transloco) : '' }}
+                        </option>
+                      }
+                    </select>
+                  </label>
+                } @else {
+                  <span class="flex items-center gap-1.5 text-tag text-muted">
+                    <app-icon name="user" [size]="13" />
+                    @if (r.assignee; as who) {
+                      {{ 'help.desk.with' | transloco }} <bdi>{{ who.name }}</bdi>
+                    } @else {
+                      {{ 'help.desk.free' | transloco }}
+                    }
+                  </span>
+                }
+                @if (r.escalated) {
+                  <span
+                    class="rounded-full bg-row px-2.5 py-0.5 text-tag font-semibold text-muted"
+                    >{{ 'help.desk.escalated' | transloco }}</span
+                  >
+                }
+                <span class="ms-auto flex flex-wrap items-center gap-1 whitespace-nowrap">
+                  @if (canTake()) {
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy()"
+                      (click)="claim()"
+                    >
+                      <app-icon name="check" [size]="15" />{{ 'help.desk.claim' | transloco }}
+                    </button>
+                  }
+                  @if (canEscalate()) {
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy()"
+                      [attr.aria-expanded]="escalating()"
+                      (click)="escalating.set(!escalating())"
+                    >
+                      <app-icon name="arrow-back" [size]="15" class="ltr:-scale-x-100" />{{
+                        'help.desk.escalate' | transloco
+                      }}
+                    </button>
+                  }
+                </span>
+              </div>
+              @if (escalating()) {
+                <div class="flex flex-col gap-2 rounded-row bg-row p-3">
+                  <label class="text-tag font-semibold" for="escalate-note">{{
+                    'help.desk.escalateNote' | transloco
+                  }}</label>
+                  <textarea
+                    id="escalate-note"
+                    class="lx-input min-h-[72px] bg-card"
+                    rows="2"
+                    [maxLength]="2000"
+                    [placeholder]="'help.desk.escalatePlaceholder' | transloco"
+                    [value]="escalateNote()"
+                    (input)="escalateNote.set($any($event.target).value)"
+                  ></textarea>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button
+                      appButton
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      [loading]="busy()"
+                      (click)="escalate()"
+                    >
+                      {{ 'help.desk.escalateSend' | transloco }}
+                    </button>
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy()"
+                      (click)="escalating.set(false)"
+                    >
+                      {{ 'common.cancel' | transloco }}
+                    </button>
+                    <span class="text-tag text-muted">{{
+                      'help.desk.escalateHint' | transloco
+                    }}</span>
+                  </div>
+                </div>
+              }
+            }
             <button
               type="button"
               class="flex items-center gap-2 self-start rounded-full border-0 bg-row px-3 py-1.5 text-tag text-muted hover:text-fg"
@@ -150,11 +260,12 @@ const STICK_PX = 96;
               <app-help-thread
                 [requestId]="r.id"
                 [messages]="shown()"
+                [events]="r.events"
                 [side]="side()"
                 [pictureUrl]="pictureUrl"
                 (grew)="keepDown()"
               />
-              @if (r.status === 'CLOSED') {
+              @if (r.status === 'CLOSED' && side() === 'student') {
                 <p
                   class="mx-auto mt-5 mb-1 flex max-w-md items-start gap-2 rounded-row bg-row px-4 py-2.5 text-caption text-muted"
                 >
@@ -184,11 +295,44 @@ const STICK_PX = 96;
           @if (r.status !== 'CLOSED') {
             <footer class="border-t border-line px-3 py-3 sm:px-4">
               @if (canReply()) {
+                @if (side() === 'team') {
+                  <div
+                    class="mb-2 flex gap-1"
+                    role="group"
+                    [attr.aria-label]="'help.note.mode' | transloco"
+                  >
+                    @for (m of modes; track m) {
+                      <button
+                        type="button"
+                        class="flex items-center gap-1.5 rounded-full border-0 px-3 py-1 text-tag font-medium"
+                        [class]="
+                          mode() === m
+                            ? m === 'note'
+                              ? 'bg-accent-soft text-accent-text'
+                              : 'bg-ink text-on-ink'
+                            : 'bg-transparent text-muted hover:bg-row hover:text-fg'
+                        "
+                        [attr.aria-pressed]="mode() === m"
+                        (click)="mode.set(m)"
+                      >
+                        @if (m === 'note') {
+                          <app-icon name="lock" [size]="12" />
+                        }
+                        {{ 'help.note.' + m | transloco }}
+                      </button>
+                    }
+                  </div>
+                }
                 <app-chat-composer
                   [busy]="busy()"
                   [error]="error()"
+                  [pictures]="mode() === 'reply'"
                   [placeholder]="
-                    side() === 'team' ? 'help.desk.placeholder' : 'help.replyPlaceholder'
+                    mode() === 'note'
+                      ? 'help.note.placeholder'
+                      : side() === 'team'
+                        ? 'help.desk.placeholder'
+                        : 'help.replyPlaceholder'
                   "
                   (send)="reply($event)"
                 />
@@ -237,6 +381,28 @@ export class HelpRequestPage {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   /** The reader is at the bottom: new messages scroll into view. */
   private stick = true;
+
+  // The team's tools (M4.3b).
+  protected readonly modes = ['reply', 'note'] as const;
+  /** The writing bar answers the student, or leaves a note for the team. */
+  protected readonly mode = signal<'reply' | 'note'>('reply');
+  protected readonly members = signal<HelpTeamMember[]>([]);
+  protected readonly escalating = signal(false);
+  protected readonly escalateNote = signal('');
+  private readonly me = computed(() => this.auth.user()?.id ?? '');
+  protected readonly canAssign = computed(() => this.workspace.can('support.ticket.assign'));
+  /** A free request, or, for a supervisor, one held by someone else. */
+  protected readonly canTake = computed(() => {
+    const holder = this.request()?.assignee?.id;
+    return this.canReply() && holder !== this.me() && (!holder || this.canAssign());
+  });
+  /** An assistant hands over to the teacher, unless the teacher already holds it. */
+  protected readonly canEscalate = computed(() => {
+    const r = this.request();
+    if (!r || !this.canReply() || this.workspace.access()?.workspace.isOwner) return false;
+    const owner = this.members().find((m) => m.isOwner)?.id;
+    return !(r.escalated && r.assignee?.id === owner);
+  });
 
   protected readonly shown = computed<ChatMessage[]>(() => {
     const thread = this.request()?.thread ?? [];
@@ -288,6 +454,12 @@ export class HelpRequestPage {
     try {
       this.request.set(await this.api().detail(this.id()));
       this.scrollDown();
+      if (this.side() === 'team' && !this.members().length) {
+        void this.desk
+          .members()
+          .then((m) => this.members.set(m))
+          .catch(() => undefined);
+      }
     } catch (err) {
       const e = toApiError(err);
       if (e.status === 404) this.missing.set(true);
@@ -297,6 +469,7 @@ export class HelpRequestPage {
 
   protected async reply(message: ComposedMessage): Promise<void> {
     const id = this.id();
+    const note = this.side() === 'team' && this.mode() === 'note';
     this.busy.set(true);
     this.error.set(null);
     this.pending.set({
@@ -304,15 +477,18 @@ export class HelpRequestPage {
       fromTeam: this.side() === 'team',
       author: this.auth.user()?.fullName ?? '',
       body: message.body,
-      hasPicture: !!message.picture,
-      localPicture: message.picture ? URL.createObjectURL(message.picture) : undefined,
+      hasPicture: !note && !!message.picture,
+      internal: note,
+      localPicture: !note && message.picture ? URL.createObjectURL(message.picture) : undefined,
       at: new Date().toISOString(),
       pending: true,
     });
     this.composer()?.reset();
     this.scrollDown();
     try {
-      const next = await this.api().reply(id, message.body, message.picture);
+      const next = note
+        ? await this.desk.note(id, message.body)
+        : await this.api().reply(id, message.body, message.picture);
       if (this.id() === id) this.request.set(next);
     } catch (err) {
       this.error.set(toApiError(err).messageKey);
@@ -323,16 +499,47 @@ export class HelpRequestPage {
     }
   }
 
-  protected async close(): Promise<void> {
+  protected close(): Promise<void> {
+    return this.act(() => this.api().close(this.id()));
+  }
+
+  protected claim(): Promise<void> {
+    return this.act(() => this.desk.claim(this.id()));
+  }
+
+  protected assign(userId: string): Promise<void> {
+    return this.act(() => this.desk.assign(this.id(), userId || null));
+  }
+
+  protected async escalate(): Promise<void> {
+    await this.act(() => this.desk.escalate(this.id(), this.escalateNote().trim()));
+    if (!this.error()) {
+      this.escalating.set(false);
+      this.escalateNote.set('');
+    }
+  }
+
+  /** A step on the request; the new state comes back whole. */
+  private async act(fn: () => Promise<HelpRequestDetail>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
-      this.request.set(await this.api().close(this.id()));
+      this.request.set(await fn());
       this.scrollDown();
     } catch (err) {
       this.error.set(toApiError(err).messageKey);
+      // Someone else moved it meanwhile: show where it stands now.
+      if (toApiError(err).status === 409) void this.refresh();
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  private async refresh(): Promise<void> {
+    try {
+      this.request.set(await this.api().detail(this.id()));
+    } catch {
+      // The next round of updates tries again.
     }
   }
 
@@ -366,7 +573,7 @@ export class HelpRequestPage {
     if (!current || current.status === 'CLOSED' || this.busy() || document.hidden) return;
     let updates: HelpUpdates;
     try {
-      updates = await this.api().updates(current.id, current.thread.length);
+      updates = await this.api().updates(current.id, current.thread.length, current.events.length);
     } catch {
       return; // The next round asks again.
     }
@@ -374,18 +581,29 @@ export class HelpRequestPage {
     if (!now || now.id !== current.id || this.busy()) return;
     const known = new Set(now.thread.map((m) => m.id));
     const added = updates.thread.filter((m) => !known.has(m.id));
-    if (!added.length && updates.status === now.status) return;
+    const seen = new Set(now.events.map((e) => e.id));
+    const lines = updates.events.filter((e) => !seen.has(e.id));
+    const same =
+      !added.length &&
+      !lines.length &&
+      updates.status === now.status &&
+      updates.escalated === now.escalated &&
+      (updates.assignee?.id ?? null) === (now.assignee?.id ?? null);
+    if (same) return;
     this.request.set({
       ...now,
       status: updates.status,
       closedAt: updates.closedAt,
       closedByTimer: updates.closedByTimer,
       messages: updates.messages,
+      assignee: updates.assignee,
+      escalated: updates.escalated,
       thread: [...now.thread, ...added],
+      events: [...now.events, ...lines],
     });
     if (this.side() === 'team' && updates.status !== now.status) void this.desk.refreshWaiting();
     if (this.stick) this.scrollDown();
-    else if (added.length) this.newBelow.set(true);
+    else if (added.length || lines.length) this.newBelow.set(true);
   }
 
   private dropPending(): void {

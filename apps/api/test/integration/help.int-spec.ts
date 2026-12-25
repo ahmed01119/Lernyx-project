@@ -18,6 +18,8 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { MAIL_SENDER, type MailMessage } from '../../src/common/mail/mail-sender.js';
 import { RedisService } from '../../src/redis/redis.service.js';
+import { DatabaseService } from '../../src/database/database.service.js';
+import { sql } from 'drizzle-orm';
 import { HelpWatch } from '../../src/modules/support/application/help-watch.js';
 import {
   OTP_SENDER,
@@ -569,6 +571,9 @@ describe('support: help requests', () => {
       .data as HelpRequestDetail;
     expect(quiet).toMatchObject({ status: 'CLOSED', closedByTimer: true });
     expect(quiet.thread[0].hasPicture).toBe(true);
+    const closedLine = (await http.get(`${api}/help/${asked.id}`).set(c.teacher.headers)).body
+      .data as HelpRequestDetail;
+    expect(closedLine.events.at(-1)).toMatchObject({ kind: 'CLOSED', actor: null });
 
     await owner.pool.query(
       `update tickets set closed_at = now() - interval '181 days' where id = $1`,
@@ -582,5 +587,177 @@ describe('support: help requests', () => {
       .get(`/api/v1/me/help/${asked.id}/messages/${old.thread[0].id}/picture`)
       .set(as(student.token))
       .expect(404);
+  });
+
+  it('the team takes, gives and hands over requests; its notes stay with the team', async () => {
+    const c = await liveExam();
+    const student = await holder(c);
+    const ws = c.teacher.workspaceId;
+    const teacherId = (
+      await owner.pool.query<{ user_id: string }>(
+        `select user_id from workspace_members where workspace_id = $1 and is_owner`,
+        [ws],
+      )
+    ).rows[0].user_id;
+    /** A member with these permissions, added straight to the team. */
+    async function member(permissions: string[]) {
+      const user = await signUp('STUDENT');
+      await owner.pool.query(
+        `insert into workspace_members (workspace_id, user_id, extra_permissions) values ($1, $2, $3)`,
+        [ws, user.userId, permissions],
+      );
+      return { ...user, headers: as(user.token, ws) };
+    }
+    const answerer = ['support.ticket.view', 'support.ticket.reply'];
+    const a = await member(answerer);
+    const b = await member(answerer);
+    const supervisor = await member([...answerer, 'support.ticket.assign']);
+    await app.get(RedisService).client.flushall();
+
+    const asked = (
+      await ask(c.teacher.slug, student.token, {
+        kind: 'LESSON',
+        lessonId: c.lesson.id,
+        body: 'Why is velocity a vector?',
+      })
+    ).body.data as HelpRequestDetail;
+    const path = `${api}/help/${asked.id}`;
+    const detail = async (headers: Record<string, string>) =>
+      (await http.get(path).set(headers).expect(200)).body.data as HelpRequestDetail;
+
+    // Whom it can be given to: those who answer, the teacher first.
+    const members = (await http.get(`${api}/help/members`).set(a.headers).expect(200)).body.data;
+    expect(members[0]).toMatchObject({ id: teacherId, isOwner: true });
+    expect(members.map((m: { id: string }) => m.id)).toEqual(
+      expect.arrayContaining([a.userId, b.userId, supervisor.userId]),
+    );
+
+    // A takes it; B cannot take it from them; the supervisor gives it to B.
+    const taken = (await http.post(`${path}/claim`).set(a.headers).expect(200)).body
+      .data as HelpRequestDetail;
+    expect(taken.assignee).toMatchObject({ id: a.userId });
+    expect(taken.events).toMatchObject([
+      { kind: 'CLAIMED', actor: 'User ' + a.email.match(/\d+/)![0] },
+    ]);
+    const mineTab = (await http.get(`${api}/help?status=MINE`).set(a.headers).expect(200))
+      .body as HelpQueuePage;
+    expect(mineTab).toMatchObject({ total: 1, mine: 1 });
+    const takenAgain = await http.post(`${path}/claim`).set(b.headers);
+    expect(takenAgain.status).toBe(409);
+    expect(takenAgain.body.code).toBe('HELP_TAKEN');
+    await http.post(`${path}/assign`).set(a.headers).send({ userId: b.userId }).expect(403);
+    const wrong = await http
+      .post(`${path}/assign`)
+      .set(supervisor.headers)
+      .send({ userId: student.userId });
+    expect(wrong.status).toBe(422);
+    expect(wrong.body.code).toBe('HELP_ASSIGNEE_INVALID');
+    const given = (
+      await http
+        .post(`${path}/assign`)
+        .set(supervisor.headers)
+        .send({ userId: b.userId })
+        .expect(200)
+    ).body.data as HelpRequestDetail;
+    expect(given.assignee?.id).toBe(b.userId);
+    expect(given.events.at(-1)).toMatchObject({ kind: 'ASSIGNED' });
+    expect((await bell(b.token)).data[0]).toMatchObject({
+      kind: 'HELP_ASSIGNED',
+      link: `/w/${c.teacher.slug}/help/${asked.id}`,
+    });
+
+    // B leaves a note: the team reads it, the student never does, even inside the teacher's scope.
+    const noted = (
+      await http
+        .post(`${path}/notes`)
+        .set(b.headers)
+        .send({ body: 'Called him on WhatsApp.' })
+        .expect(200)
+    ).body.data as HelpRequestDetail;
+    expect(noted.thread.at(-1)).toMatchObject({ internal: true, fromTeam: true });
+    expect(noted.status).toBe('NEW');
+    const seen = (await http.get(`/api/v1/me/help/${asked.id}`).set(as(student.token))).body
+      .data as HelpRequestDetail;
+    expect(seen.thread.map((m) => m.body)).toEqual(['Why is velocity a vector?']);
+    expect(seen).toMatchObject({ events: [], assignee: null });
+    const polled = (
+      await http.get(`/api/v1/me/help/${asked.id}/updates?after=0&events=0`).set(as(student.token))
+    ).body.data as HelpUpdates;
+    expect(polled.thread.some((m) => m.internal)).toBe(false);
+    const inScope = await app
+      .get(DatabaseService)
+      .transaction(
+        async (tx) =>
+          (await tx.execute(
+            sql`select count(*)::int as n from ticket_messages where ticket_id = ${asked.id}`,
+          )) as unknown as { rows: { n: number }[] },
+        { workspaceId: ws, userId: student.userId },
+      );
+    expect(inScope.rows[0].n).toBe(1);
+
+    // A student's reply now tells B alone.
+    await http
+      .post(`/api/v1/me/help/${asked.id}/replies`)
+      .set(as(student.token))
+      .field('body', 'Any news?')
+      .expect(200);
+    expect((await bell(b.token)).data.map((n) => n.kind)).toContain('HELP_WAITING');
+
+    // B hands it over to the teacher with a note; the student sees it went to the teacher.
+    const handed = (
+      await http.post(`${path}/escalate`).set(b.headers).send({ note: 'Needs you.' }).expect(200)
+    ).body.data as HelpRequestDetail;
+    expect(handed).toMatchObject({ escalated: true, assignee: { id: teacherId } });
+    expect(handed.thread.at(-1)).toMatchObject({ internal: true, body: 'Needs you.' });
+    expect((await bell(c.teacher.token)).data[0]).toMatchObject({ kind: 'HELP_ESCALATED' });
+    await http.post(`${path}/escalate`).set(c.teacher.headers).send({}).expect(403);
+    const studentView = (await http.get(`/api/v1/me/help/${asked.id}`).set(as(student.token))).body
+      .data as HelpRequestDetail;
+    expect(studentView).toMatchObject({
+      escalated: true,
+      events: [{ kind: 'ESCALATED', actor: null, target: null }],
+    });
+    expect(studentView.thread.some((m) => m.internal)).toBe(false);
+
+    // The teacher answers and closes; the history shows each step.
+    await http
+      .post(`${path}/replies`)
+      .set(c.teacher.headers)
+      .field('body', 'Direction.')
+      .expect(200);
+    await http.post(`${path}/close`).set(c.teacher.headers).expect(200);
+    const done = await detail(c.teacher.headers);
+    expect(done.assignee?.id).toBe(teacherId);
+    expect(done.events.map((e) => e.kind)).toEqual(['CLAIMED', 'ASSIGNED', 'ESCALATED', 'CLOSED']);
+    const audit = await owner.pool.query<{ action: string }>(
+      `select action from audit_logs where entity_id = $1 order by occurred_at`,
+      [asked.id],
+    );
+    expect(audit.rows.map((r) => r.action)).toEqual([
+      'support.ticket.assign',
+      'support.ticket.assign',
+      'support.ticket.escalate',
+      'support.ticket.reply',
+      'support.ticket.close',
+    ]);
+    await http.post(`${path}/claim`).set(a.headers).expect(409);
+
+    // The first to answer a free request takes it.
+    const second = (
+      await ask(c.teacher.slug, student.token, {
+        kind: 'LESSON',
+        lessonId: c.lesson.id,
+        body: 'And acceleration?',
+      })
+    ).body.data as HelpRequestDetail;
+    const answered = (
+      await http
+        .post(`${api}/help/${second.id}/replies`)
+        .set(a.headers)
+        .field('body', 'Also a vector.')
+        .expect(200)
+    ).body.data as HelpRequestDetail;
+    expect(answered.assignee?.id).toBe(a.userId);
+    expect(answered.events).toMatchObject([{ kind: 'CLAIMED' }]);
   });
 });

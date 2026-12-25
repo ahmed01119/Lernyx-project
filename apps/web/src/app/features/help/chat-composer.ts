@@ -41,7 +41,7 @@ const MAX_BOX_PX = 168;
     @if (error(); as e) {
       <app-alert>{{ e | transloco }}</app-alert>
     }
-    @if (preview(); as src) {
+    @if (pictures() && preview(); as src) {
       <div class="flex items-center gap-3 self-start rounded-row bg-row p-1.5 pe-2">
         <img [src]="src" alt="" class="size-12 flex-none rounded-[10px] object-cover" />
         <span class="text-caption">{{ 'help.pictureAdded' | transloco }}</span>
@@ -59,22 +59,24 @@ const MAX_BOX_PX = 168;
     }
 
     <div class="flex items-end gap-2">
-      <label
-        class="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-muted hover:bg-row hover:text-fg"
-        [class.pointer-events-none]="busy()"
-        [class.opacity-50]="busy()"
-        [title]="'help.addPicture' | transloco"
-      >
-        <app-icon name="image" [size]="20" />
-        <span class="sr-only">{{ 'help.addPicture' | transloco }}</span>
-        <input
-          type="file"
-          class="sr-only"
-          accept="image/jpeg,image/png,image/webp"
-          [disabled]="busy()"
-          (change)="pick($any($event.target))"
-        />
-      </label>
+      @if (pictures()) {
+        <label
+          class="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-muted hover:bg-row hover:text-fg"
+          [class.pointer-events-none]="busy()"
+          [class.opacity-50]="busy()"
+          [title]="'help.addPicture' | transloco"
+        >
+          <app-icon name="image" [size]="20" />
+          <span class="sr-only">{{ 'help.addPicture' | transloco }}</span>
+          <input
+            type="file"
+            class="sr-only"
+            accept="image/jpeg,image/png,image/webp"
+            [disabled]="busy()"
+            (change)="pick($any($event.target))"
+          />
+        </label>
+      }
 
       <div class="relative min-w-0 flex-1">
         <textarea
@@ -115,6 +117,8 @@ export class ChatComposer {
   readonly error = input<string | null>(null);
   readonly placeholder = input('help.replyPlaceholder');
   readonly sendLabel = input('help.send');
+  /** A picture may go with the words (not with the team's notes). */
+  readonly pictures = input(true);
   readonly send = output<ComposedMessage>();
 
   private readonly injector = inject(Injector);
@@ -166,7 +170,7 @@ export class ChatComposer {
 
   protected submit(): void {
     if (!this.valid()) return;
-    this.send.emit({ body: this.body().trim(), picture: this.picture() });
+    this.send.emit({ body: this.body().trim(), picture: this.pictures() ? this.picture() : null });
   }
 
   /** Empties the bar once the message is on its way. */

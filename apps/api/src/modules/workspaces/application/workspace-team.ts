@@ -1,0 +1,38 @@
+import { Injectable } from '@nestjs/common';
+import type { Permission } from '@edu/shared';
+import type { Tx } from '../../../database/database.service.js';
+import { effectivePermissions } from '../domain/access-rules.js';
+import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js';
+
+/** An active member of the scoped workspace. */
+export interface TeamMember {
+  userId: string;
+  isOwner: boolean;
+}
+
+/**
+ * The team of the scoped workspace, for other modules (section 7.1): who holds a permission, the
+ * owner first (the owner holds all).
+ */
+@Injectable()
+export class WorkspaceTeam {
+  constructor(private readonly repo: WorkspacesRepository) {}
+
+  async holders(tx: Tx, permission: Permission): Promise<TeamMember[]> {
+    const members = await this.repo.listActiveMembers(tx);
+    const roleIds = await this.repo.memberRoleIds(
+      tx,
+      members.map((m) => m.id),
+    );
+    const roles = new Map((await this.repo.listRoles(tx)).map((r) => [r.id, r.permissions]));
+    return members
+      .filter((m) =>
+        effectivePermissions(
+          m.isOwner,
+          (roleIds.get(m.id) ?? []).map((id) => roles.get(id) ?? []),
+          m.extraPermissions,
+        ).includes(permission),
+      )
+      .map((m) => ({ userId: m.userId, isOwner: m.isOwner }));
+  }
+}

@@ -5,6 +5,7 @@ import {
   type helpQueueSchema,
   type HelpQueuePage,
   type HelpRequestDetail,
+  type HelpTeamMember,
   type HelpUpdates,
 } from '@edu/shared';
 import type { z } from 'zod';
@@ -13,7 +14,9 @@ import { DatabaseService, type Tx } from '../../../database/database.service.js'
 import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { Notifier } from '../../notifications/application/notifier.js';
-import { actingMember } from '../../workspaces/application/acting-member.js';
+import { AccountDirectory } from '../../identity/application/account-directory.js';
+import { actingMember, type ActingMember } from '../../workspaces/application/acting-member.js';
+import { WorkspaceTeam } from '../../workspaces/application/workspace-team.js';
 import { readHelpPicture, statusAfter } from '../domain/help.js';
 import { HelpPictureStore } from '../infrastructure/help-picture.store.js';
 import type { TicketRow } from '../infrastructure/support.schema.js';
@@ -38,14 +41,16 @@ export class HelpDeskService {
     private readonly audit: AuditLogWriter,
     private readonly limiter: RateLimiter,
     private readonly notifier: Notifier,
+    private readonly team: WorkspaceTeam,
+    private readonly accounts: AccountDirectory,
   ) {}
 
   async queue(query: HelpQueue): Promise<HelpQueuePage> {
-    const { workspaceId } = actingMember();
+    const { workspaceId, userId } = actingMember();
     return this.database.transaction(async (tx) => {
       const { rows, total } = await this.repo.queue(
         tx,
-        { workspaceId, status: query.status, courseId: query.courseId },
+        { workspaceId, tab: query.status, memberId: userId, courseId: query.courseId },
         { limit: HELP_PAGE_SIZE, offset: (query.page - 1) * HELP_PAGE_SIZE },
       );
       return {
@@ -54,6 +59,7 @@ export class HelpDeskService {
         page: query.page,
         pageSize: HELP_PAGE_SIZE,
         waiting: await this.repo.waiting(tx, workspaceId),
+        mine: await this.repo.held(tx, workspaceId, userId),
       };
     });
   }
@@ -77,10 +83,125 @@ export class HelpDeskService {
   }
 
   /** What changed since the member's copy, asked every few seconds while it is open. */
-  async updates(id: string, after: number): Promise<HelpUpdates> {
+  async updates(id: string, after: { messages: number; events: number }): Promise<HelpUpdates> {
     return this.database.transaction(async (tx) =>
-      this.view.updates(tx, await this.found(tx, id), after),
+      this.view.updates(tx, await this.found(tx, id), after, true),
     );
+  }
+
+  /** Members who can answer requests, the teacher first: whom a request can be given to. */
+  async members(): Promise<HelpTeamMember[]> {
+    return this.database.transaction(async (tx) => {
+      const holders = await this.team.holders(tx, 'support.ticket.reply');
+      const names = await this.accounts.findMany(
+        tx,
+        holders.map((m) => m.userId),
+      );
+      return holders.map((m) => ({
+        id: m.userId,
+        name: names.get(m.userId)?.fullName ?? '',
+        isOwner: m.isOwner,
+      }));
+    });
+  }
+
+  /**
+   * The member takes the request. Taking it from another member needs `support.ticket.assign`;
+   * taking a free one only the right to answer.
+   */
+  async claim(id: string): Promise<HelpRequestDetail> {
+    const member = actingMember();
+    return this.database.transaction(async (tx) => {
+      const row = this.open(await this.locked(tx, id));
+      if (row.assigneeUserId === member.userId) return this.view.detail(tx, row, true);
+      if (row.assigneeUserId && !member.permissions.includes('support.ticket.assign')) {
+        throw new AppError('HELP_TAKEN', HttpStatus.CONFLICT);
+      }
+      return this.view.detail(tx, await this.give(tx, row, member, member.userId), true);
+    });
+  }
+
+  /** Gives the request to a member who can answer, or takes it back (`null`). */
+  async assign(id: string, userId: string | null): Promise<HelpRequestDetail> {
+    const member = actingMember();
+    return this.database.transaction(async (tx) => {
+      const row = this.open(await this.locked(tx, id));
+      if (row.assigneeUserId === userId) return this.view.detail(tx, row, true);
+      if (userId) {
+        const holders = await this.team.holders(tx, 'support.ticket.reply');
+        if (!holders.some((m) => m.userId === userId)) {
+          throw new AppError('HELP_ASSIGNEE_INVALID', HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+      }
+      const updated = await this.give(tx, row, member, userId);
+      if (userId && userId !== member.userId) {
+        await this.notifier.notify(tx, [userId], row.workspaceId, {
+          kind: 'HELP_ASSIGNED',
+          params: { title: row.about.title },
+          link: `/w/{slug}/help/${row.id}`,
+        });
+      }
+      return this.view.detail(tx, updated, true);
+    });
+  }
+
+  /**
+   * Hands the request over to the teacher, with an optional note only the team reads. The student
+   * sees that it went to the teacher, not who sent it.
+   */
+  async escalate(id: string, note?: string): Promise<HelpRequestDetail> {
+    const member = actingMember();
+    return this.database.transaction(async (tx) => {
+      const row = this.open(await this.locked(tx, id));
+      const owner = (await this.team.holders(tx, 'support.ticket.reply')).find((m) => m.isOwner);
+      if (!owner || owner.userId === member.userId) {
+        throw new AppError('FORBIDDEN', HttpStatus.FORBIDDEN);
+      }
+      if (row.escalatedAt && row.assigneeUserId === owner.userId) {
+        return this.view.detail(tx, row, true);
+      }
+      const now = new Date();
+      const updated = await this.repo.update(tx, row.id, {
+        assigneeUserId: owner.userId,
+        assignedAt: now,
+        escalatedAt: now,
+        version: row.version + 1,
+      });
+      await this.repo.addEvent(tx, {
+        workspaceId: row.workspaceId,
+        ticketId: row.id,
+        studentUserId: row.studentUserId,
+        kind: 'ESCALATED',
+        actorUserId: member.userId,
+        targetUserId: owner.userId,
+        forStudent: true,
+      });
+      if (note) await this.addNote(tx, row, member.userId, note);
+      await this.audit.record(tx, {
+        action: 'support.ticket.escalate',
+        entityType: 'ticket',
+        entityId: row.id,
+        before: { assignee: row.assigneeUserId },
+        after: { assignee: owner.userId },
+      });
+      await this.notifier.notify(tx, [owner.userId], row.workspaceId, {
+        kind: 'HELP_ESCALATED',
+        params: { title: row.about.title },
+        link: `/w/{slug}/help/${row.id}`,
+      });
+      return this.view.detail(tx, updated, true);
+    });
+  }
+
+  /** A note for the team only; it changes neither the status nor whose turn it is. */
+  async note(id: string, body: string): Promise<HelpRequestDetail> {
+    const member = actingMember();
+    await this.limiter.hit(REPLIES, member.userId);
+    return this.database.transaction(async (tx) => {
+      const row = await this.locked(tx, id);
+      await this.addNote(tx, row, member.userId, body);
+      return this.view.detail(tx, row, true);
+    });
   }
 
   async reply(id: string, body: string, upload?: Uint8Array): Promise<HelpRequestDetail> {
@@ -107,13 +228,17 @@ export class HelpDeskService {
           pictureBytes: picture?.length ?? null,
         });
         const now = new Date();
+        // The first to answer a free request takes it.
+        const takes = !row.assigneeUserId;
         const updated = await this.repo.update(tx, row.id, {
           status,
           messageCount: row.messageCount + 1,
           lastAt: now,
           answeredAt: now,
+          ...(takes ? { assigneeUserId: member.userId, assignedAt: now } : {}),
           version: row.version + 1,
         });
+        if (takes) await this.event(tx, row, 'CLAIMED', member.userId, member.userId);
         await this.audit.record(tx, {
           action: 'support.ticket.reply',
           entityType: 'ticket',
@@ -144,6 +269,7 @@ export class HelpDeskService {
         closedByUserId: member.userId,
         version: row.version + 1,
       });
+      await this.event(tx, row, 'CLOSED', member.userId, null);
       await this.audit.record(tx, {
         action: 'support.ticket.close',
         entityType: 'ticket',
@@ -163,6 +289,65 @@ export class HelpDeskService {
       }
       return { url: await this.pictures.url(message.pictureRef, message.pictureBytes ?? 0) };
     });
+  }
+
+  /** Sets who holds the request, with its history line and audit entry. */
+  private async give(
+    tx: Tx,
+    row: TicketRow,
+    member: ActingMember,
+    userId: string | null,
+  ): Promise<TicketRow> {
+    const updated = await this.repo.update(tx, row.id, {
+      assigneeUserId: userId,
+      assignedAt: userId ? new Date() : null,
+      version: row.version + 1,
+    });
+    const kind = !userId ? 'UNASSIGNED' : userId === member.userId ? 'CLAIMED' : 'ASSIGNED';
+    await this.event(tx, row, kind, member.userId, userId);
+    await this.audit.record(tx, {
+      action: 'support.ticket.assign',
+      entityType: 'ticket',
+      entityId: row.id,
+      before: { assignee: row.assigneeUserId },
+      after: { assignee: userId },
+    });
+    return updated;
+  }
+
+  private event(
+    tx: Tx,
+    row: TicketRow,
+    kind: 'CLAIMED' | 'ASSIGNED' | 'UNASSIGNED' | 'CLOSED',
+    actorUserId: string,
+    targetUserId: string | null,
+  ): Promise<void> {
+    return this.repo.addEvent(tx, {
+      workspaceId: row.workspaceId,
+      ticketId: row.id,
+      studentUserId: row.studentUserId,
+      kind,
+      actorUserId,
+      targetUserId,
+    });
+  }
+
+  private async addNote(tx: Tx, row: TicketRow, authorUserId: string, body: string): Promise<void> {
+    await this.repo.addMessage(tx, {
+      workspaceId: row.workspaceId,
+      ticketId: row.id,
+      studentUserId: row.studentUserId,
+      authorUserId,
+      fromTeam: true,
+      internal: true,
+      body,
+    });
+  }
+
+  /** Taking and handing over are for open requests. */
+  private open(row: TicketRow): TicketRow {
+    if (row.status === 'CLOSED') throw new AppError('HELP_CLOSED', HttpStatus.CONFLICT);
+    return row;
   }
 
   private async found(tx: Tx, id: string): Promise<TicketRow> {

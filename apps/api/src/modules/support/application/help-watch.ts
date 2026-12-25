@@ -36,6 +36,12 @@ export class HelpWatch {
             closedByTimer: true,
             version: row.version + 1,
           });
+          await this.repo.addEvent(tx, {
+            workspaceId: row.workspaceId,
+            ticketId: row.id,
+            studentUserId: row.studentUserId,
+            kind: 'CLOSED',
+          });
         }
         const old = await this.repo.closedBefore(
           tx,

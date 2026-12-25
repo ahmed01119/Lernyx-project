@@ -785,7 +785,9 @@
         "assessment_hand_in_mark": "Marked an assignment",
         "assessment_question_delete": "Deleted a question",
         "support_ticket_reply": "Answered a help request",
-        "support_ticket_close": "Closed a help request"
+        "support_ticket_close": "Closed a help request",
+        "support_ticket_assign": "Assigned a help request",
+        "support_ticket_escalate": "Handed a help request over to the teacher"
       }
     },
     "reviews": {
@@ -1002,7 +1004,9 @@
     "HELP_CLOSED": "This request is closed and takes no reply.",
     "HELP_QUESTION_HIDDEN": "You can ask about one question only once the answers show. Ask about the whole exam instead.",
     "HELP_STAFF": "You are on this teacher's team, so you do not send them help requests.",
-    "HELP_PICTURE_INVALID": "The file is not a valid picture, or it is larger than 5 MB."
+    "HELP_PICTURE_INVALID": "The file is not a valid picture, or it is larger than 5 MB.",
+    "HELP_TAKEN": "Another member took this request.",
+    "HELP_ASSIGNEE_INVALID": "The request cannot be given to this person."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1225,6 +1229,10 @@
       "help": {
         "title": "Students' questions in context",
         "body": "Students ask from a lesson or an exam question, with a picture, and your team answers from one queue that shows the question and the student's answer."
+      },
+      "helpTeam": {
+        "title": "Your team shares the questions",
+        "body": "Each assistant takes a request, so no student gets two answers, and hands over what needs you with a note the student never sees."
       }
     },
     "steps": {
@@ -2804,6 +2812,14 @@
           "one": "A new request in {{workspace}}.",
           "other": "{{n}} new requests in {{workspace}}."
         }
+      },
+      "HELP_ASSIGNED": {
+        "title": "A help request is with you",
+        "body": "You were given a request about “{{title}}” in {{workspace}}."
+      },
+      "HELP_ESCALATED": {
+        "title": "A help request for you",
+        "body": "Your team handed you a request about “{{title}}”."
       }
     }
   },
@@ -2878,21 +2894,54 @@
       "tabs": {
         "NEW": "New",
         "ANSWERED": "Waiting for students",
-        "CLOSED": "Closed"
+        "CLOSED": "Closed",
+        "MINE": "Mine"
       },
       "empty": {
         "NEW": "No new requests",
         "ANSWERED": "No requests waiting for students",
-        "CLOSED": "No closed requests"
+        "CLOSED": "No closed requests",
+        "MINE": "No requests with you now"
       },
       "allDone": "The team answered every request.",
       "previous": "Previous",
       "next": "Next",
       "back": "Help requests",
       "answer": "Answer the student",
-      "placeholder": "Write your answer to the student",
+      "placeholder": "Write your answer",
       "close": "Close the request",
-      "viewOnly": "You can read the request; answering needs the permission to reply to requests."
+      "viewOnly": "You can read the request; answering needs the permission to reply to requests.",
+      "with": "With",
+      "free": "Not taken",
+      "holder": "With",
+      "teacher": "Teacher",
+      "escalated": "With the teacher",
+      "claim": "Take it",
+      "escalate": "Hand over to the teacher",
+      "escalateNote": "A note for the teacher (optional)",
+      "escalatePlaceholder": "For example: this question needs your explanation.",
+      "escalateSend": "Hand over",
+      "escalateHint": "The student sees that it went to the teacher, not the note."
+    },
+    "note": {
+      "reply": "Reply to the student",
+      "note": "Note for the team",
+      "mode": "Message type",
+      "label": "Team only",
+      "placeholder": "A note the student won't see"
+    },
+    "events": {
+      "team": {
+        "CLAIMED": "{{actor}} took the request",
+        "ASSIGNED": "{{actor}} gave the request to {{target}}",
+        "UNASSIGNED": "{{actor}} put the request back in the queue",
+        "ESCALATED": "{{actor}} handed the request over to the teacher",
+        "CLOSED": "{{actor}} closed the request",
+        "CLOSED_TIMER": "Closed automatically: no reply from the student in 7 days"
+      },
+      "student": {
+        "ESCALATED": "Your question was handed over to the teacher"
+      }
     }
   }
 }

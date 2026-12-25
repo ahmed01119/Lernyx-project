@@ -9,11 +9,11 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import type { HelpAbout, HelpMessage, HelpStatus } from '@edu/shared';
+import type { HelpAbout, HelpEvent, HelpEventKind, HelpMessage, HelpStatus } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
-import { Icon } from '../../shared/ui/icon';
+import { Icon, type IconName } from '../../shared/ui/icon';
 
 /** What a request is about: the lesson or exam, and the question with both answers. */
 @Component({
@@ -87,21 +87,37 @@ export interface ChatMessage extends HelpMessage {
 /** Messages by one side within this many minutes sit together under one name. */
 const RUN_MINUTES = 5;
 
-interface ChatRow {
+type Day = { key: string } | { text: string } | null;
+
+interface MessageRow {
+  type: 'message';
+  id: string;
   m: ChatMessage;
   mine: boolean;
   /** A day separator above this message: a translation key (today, yesterday) or a date. */
-  day: { key: string } | { text: string } | null;
+  day: Day;
   /** The first of a run: the name shows above it. */
   first: boolean;
   /** The last of a run: its corner points to its side. */
   last: boolean;
 }
 
+interface EventRow {
+  type: 'event';
+  id: string;
+  e: HelpEvent;
+  day: Day;
+  /** The translation key of the line. */
+  key: string;
+}
+
+type Row = MessageRow | EventRow;
+
 /**
  * The messages of a request as a conversation, oldest first: the reader's on the end side, the
- * other side's on the start side, a separator between days, the name once per run, and pictures
- * loaded on demand through short-lived addresses.
+ * other side's on the start side, a separator between days, the name once per run, the team's
+ * notes marked as such, history lines between them (M4.3b), and pictures loaded on demand through
+ * short-lived addresses.
  */
 @Component({
   selector: 'app-help-thread',
@@ -109,70 +125,89 @@ interface ChatRow {
   imports: [TranslocoPipe, Icon],
   host: { class: 'flex flex-col' },
   template: `
-    @for (row of rows(); track row.m.id) {
-      @if (row.day) {
+    @for (row of rows(); track row.id) {
+      @if (row.day; as day) {
         <div class="my-3 flex justify-center first:mt-0">
           <span class="rounded-full bg-row px-3 py-1 text-tag text-muted">{{
-            'key' in row.day ? (row.day.key | transloco) : row.day.text
+            'key' in day ? (day.key | transloco) : day.text
           }}</span>
         </div>
       }
-      <article
-        class="flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]"
-        [class]="
-          (row.mine ? 'items-end self-end' : 'items-start self-start') +
-          (row.first ? ' mt-3' : ' mt-1')
-        "
-      >
-        @if (row.first && showName(row)) {
-          <span class="px-3 text-tag text-muted">
-            <bdi class="font-semibold">{{ row.m.author }}</bdi>
-            @if (row.m.fromTeam && side() === 'student') {
-              · {{ 'help.team' | transloco }}
-            }
-          </span>
-        }
-        <div
-          class="flex flex-col gap-2 rounded-[20px] px-3.5 py-2.5"
-          [class]="bubble(row)"
-          [class.opacity-70]="row.m.pending"
+      @if (row.type === 'event') {
+        <p
+          class="m-0 mt-3 flex items-center justify-center gap-1.5 text-center text-tag text-muted"
         >
-          @if (row.m.hasPicture) {
-            @if (row.m.localPicture ?? urls()[row.m.id]; as src) {
-              <a [href]="src" target="_blank" rel="noopener" class="-mx-1.5 -mt-1 block">
-                <img
-                  [src]="src"
-                  [alt]="'help.picture' | transloco"
-                  class="max-h-64 w-auto max-w-full rounded-[14px] object-contain"
-                  (load)="grew.emit()"
-                />
-              </a>
-            } @else {
-              <span class="flex items-center gap-1.5 text-tag opacity-80">
-                <app-icon name="image" [size]="14" />{{ 'help.pictureLoading' | transloco }}
-              </span>
-            }
+          <app-icon [name]="eventIcon(row.e.kind)" [size]="12" />
+          <span
+            >{{ row.key | transloco: { actor: iso(row.e.actor), target: iso(row.e.target) } }} ·
+            <time class="num" [attr.datetime]="row.e.at">{{ time(row.e.at) }}</time></span
+          >
+        </p>
+      } @else {
+        <article
+          class="flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]"
+          [class]="
+            (row.mine ? 'items-end self-end' : 'items-start self-start') +
+            (row.first ? ' mt-3' : ' mt-1')
+          "
+        >
+          @if (row.first && (row.m.internal || showName(row))) {
+            <span class="flex items-center gap-1 px-3 text-tag text-muted">
+              @if (row.m.internal) {
+                <app-icon name="lock" [size]="11" />
+              }
+              <bdi class="font-semibold">{{ row.m.author }}</bdi>
+              @if (row.m.internal) {
+                · {{ 'help.note.label' | transloco }}
+              } @else if (row.m.fromTeam && side() === 'student') {
+                · {{ 'help.team' | transloco }}
+              }
+            </span>
           }
-          <p class="m-0 text-body break-words whitespace-pre-line">
-            <bdi>{{ row.m.body }}</bdi>
-          </p>
-        </div>
-        @if (row.last) {
-          <span class="flex items-center gap-1 px-3 text-tag text-muted">
-            @if (row.m.pending) {
-              <app-icon name="clock" [size]="12" />{{ 'help.chat.sending' | transloco }}
-            } @else {
-              <time class="num" [attr.datetime]="row.m.at">{{ time(row.m.at) }}</time>
+          <div
+            class="flex flex-col gap-2 rounded-[20px] px-3.5 py-2.5"
+            [class]="bubble(row)"
+            [class.opacity-70]="row.m.pending"
+          >
+            @if (row.m.hasPicture) {
+              @if (row.m.localPicture ?? urls()[row.m.id]; as src) {
+                <a [href]="src" target="_blank" rel="noopener" class="-mx-1.5 -mt-1 block">
+                  <img
+                    [src]="src"
+                    [alt]="'help.picture' | transloco"
+                    class="max-h-64 w-auto max-w-full rounded-[14px] object-contain"
+                    (load)="grew.emit()"
+                  />
+                </a>
+              } @else {
+                <span class="flex items-center gap-1.5 text-tag opacity-80">
+                  <app-icon name="image" [size]="14" />{{ 'help.pictureLoading' | transloco }}
+                </span>
+              }
             }
-          </span>
-        }
-      </article>
+            <p class="m-0 text-body break-words whitespace-pre-line">
+              <bdi>{{ row.m.body }}</bdi>
+            </p>
+          </div>
+          @if (row.last) {
+            <span class="flex items-center gap-1 px-3 text-tag text-muted">
+              @if (row.m.pending) {
+                <app-icon name="clock" [size]="12" />{{ 'help.chat.sending' | transloco }}
+              } @else {
+                <time class="num" [attr.datetime]="row.m.at">{{ time(row.m.at) }}</time>
+              }
+            </span>
+          }
+        </article>
+      }
     }
   `,
 })
 export class HelpThread {
   readonly requestId = input.required<string>();
   readonly messages = input.required<ChatMessage[]>();
+  /** The history lines (M4.3b). */
+  readonly events = input<HelpEvent[]>([]);
   /** Whose messages sit on the reading side. */
   readonly side = input.required<'student' | 'team'>();
   readonly pictureUrl = input.required<(id: string, messageId: string) => Promise<string>>();
@@ -182,21 +217,34 @@ export class HelpThread {
   private readonly language = inject(LanguageService);
   protected readonly urls = signal<Record<string, string>>({});
 
-  protected readonly rows = computed<ChatRow[]>(() => {
-    const list = this.messages();
+  protected readonly rows = computed<Row[]>(() => {
     const team = this.side() === 'team';
     const locale = this.language.intlLocale();
-    return list.map((m, i) => {
-      const before = list[i - 1];
-      const after = list[i + 1];
-      const day = dayKey(m.at);
-      const newDay = !before || dayKey(before.at) !== day;
+    // Events and messages by time; a message on its way stays last. A step and the message
+    // written with it share a time: the step comes first (taken, then answered).
+    const items: (ChatMessage | HelpEvent)[] = [...this.messages(), ...this.events()];
+    const order = (x: ChatMessage | HelpEvent) =>
+      'pending' in x && x.pending ? Number.MAX_SAFE_INTEGER : new Date(x.at).getTime();
+    items.sort((a, b) => order(a) - order(b) || Number(isMessage(a)) - Number(isMessage(b)));
+    return items.map((x, i): Row => {
+      const before = items[i - 1];
+      const after = items[i + 1];
+      const day = dayKey(x.at);
+      const dayLine = !before || dayKey(before.at) !== day ? this.dayLabel(x.at, locale) : null;
+      if (!isMessage(x)) {
+        return { type: 'event', id: `e-${x.id}`, e: x, day: dayLine, key: eventKey(x, team) };
+      }
+      const joinsBefore = !!before && isMessage(before) && !dayLine && sameRun(before, x);
+      const joinsAfter =
+        !!after && isMessage(after) && dayKey(after.at) === day && sameRun(x, after);
       return {
-        m,
-        mine: m.fromTeam === team,
-        day: newDay ? this.dayLabel(m.at, locale) : null,
-        first: newDay || !sameRun(before, m),
-        last: !after || dayKey(after.at) !== day || !sameRun(m, after),
+        type: 'message',
+        id: x.id,
+        m: x,
+        mine: x.fromTeam === team,
+        day: dayLine,
+        first: !joinsBefore,
+        last: !joinsAfter,
       };
     });
   });
@@ -217,21 +265,34 @@ export class HelpThread {
   }
 
   /** The student does not need their own name; the team sees which member wrote. */
-  protected showName(row: ChatRow): boolean {
+  protected showName(row: MessageRow): boolean {
     return !(row.mine && this.side() === 'student');
   }
 
-  protected bubble(row: ChatRow): string {
-    const tone = row.mine ? 'bg-ink text-on-ink' : 'bg-row text-fg';
+  protected bubble(row: MessageRow): string {
+    const tone = row.m.internal
+      ? 'border border-dashed border-accent/50 bg-accent-soft text-fg'
+      : row.mine
+        ? 'bg-ink text-on-ink'
+        : 'bg-row text-fg';
     if (!row.last) return tone;
     return `${tone} ${row.mine ? 'rounded-ee-md' : 'rounded-es-md'}`;
+  }
+
+  protected eventIcon(kind: HelpEventKind): IconName {
+    return kind === 'CLOSED' ? 'lock' : kind === 'ESCALATED' ? 'arrow-back' : 'user';
+  }
+
+  /** A name kept whole inside a sentence of the other language. */
+  protected iso(name: string | null): string {
+    return name ? `\u2068${name}\u2069` : '';
   }
 
   protected time(iso: string): string {
     return this.language.formatDate(iso, { timeStyle: 'short' });
   }
 
-  private dayLabel(iso: string, locale: string): { key: string } | { text: string } {
+  private dayLabel(iso: string, locale: string): Day {
     const key = dayKey(iso);
     if (key === dayKey(new Date().toISOString())) return { key: 'help.chat.today' };
     const yesterday = new Date();
@@ -249,6 +310,17 @@ export class HelpThread {
   }
 }
 
+function isMessage(x: ChatMessage | HelpEvent): x is ChatMessage {
+  return 'body' in x;
+}
+
+/** The student reads only that it went to the teacher; the timer has no name. */
+function eventKey(e: HelpEvent, team: boolean): string {
+  if (!team) return `help.events.student.${e.kind}`;
+  if (e.kind === 'CLOSED' && !e.actor) return 'help.events.team.CLOSED_TIMER';
+  return `help.events.team.${e.kind}`;
+}
+
 /** The reader's local day. */
 function dayKey(iso: string): string {
   const at = new Date(iso);
@@ -259,6 +331,7 @@ function sameRun(a: ChatMessage, b: ChatMessage): boolean {
   return (
     a.fromTeam === b.fromTeam &&
     a.author === b.author &&
+    a.internal === b.internal &&
     Math.abs(new Date(b.at).getTime() - new Date(a.at).getTime()) <= RUN_MINUTES * 60_000
   );
 }

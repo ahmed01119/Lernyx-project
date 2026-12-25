@@ -1345,6 +1345,8 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Statuses: NEW waits for the team, ANSWERED waits for the student, CLOSED is final. A student's reply makes it NEW again. Either side may close it; the worker's hourly `help-watch` closes answered requests left for 7 days and deletes pictures of requests closed 6 months ago (D92).
 - The team's page (`/w/:slug/help`, `support.ticket.view`) lists new requests oldest first, those waiting for students, and closed ones, filtered by course, with the number waiting on the menu. Answering needs `support.ticket.reply`, closing `support.ticket.close`; both are recorded in the audit log, so they show in the assistants' activity.
 - The student's list is "My questions" (`/learn/help`) across teachers. Notifications: `HELP_WAITING` to the team (folded), `HELP_REPLIED` to the student.
+- A request reads as a chat on both sides: the title, status and closing on top, what it is about folded under them, the messages in their own scrolling area (the reader's on the end side, a separator between days, the name once per run), and a writing bar at the bottom. With a keyboard and mouse Enter sends and Shift+Enter starts a new line; on a phone the button sends. A sent message shows at once while on its way, and comes back to the bar if it fails.
+- While a request is open and the page is seen, the web app asks `GET …/help/:id/updates?after=<messages it has>` every 15 seconds and gets the status and the new messages only, so the other side's reply shows without reloading. It is polling, not a live socket: enough for a help chat, with no new service (a socket can come later if needed).
 
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.

@@ -6,6 +6,7 @@ import {
   type HelpAbout,
   type HelpRequestDetail,
   type HelpRequestSummary,
+  type HelpUpdates,
   isLessonReleased,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -123,6 +124,15 @@ export class HelpService {
     const userId = currentUserId();
     return this.database.transaction(
       async (tx) => this.view.detail(tx, await this.own(tx, id, userId), false),
+      { userId },
+    );
+  }
+
+  /** What changed since the student's copy, asked every few seconds while it is open. */
+  async updates(id: string, after: number): Promise<HelpUpdates> {
+    const userId = currentUserId();
+    return this.database.transaction(
+      async (tx) => this.view.updates(tx, await this.own(tx, id, userId), after),
       { userId },
     );
   }

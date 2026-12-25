@@ -4,6 +4,7 @@ import type {
   HelpQueuePage,
   HelpRequestDetail,
   HelpRequestSummary,
+  HelpUpdates,
   NotificationPage,
   AttemptView,
   CourseDetail,
@@ -405,6 +406,27 @@ describe('support: help requests', () => {
         .expect(200)
     ).body.data as HelpRequestDetail;
     expect(replied.status).toBe('NEW');
+
+    // An open conversation asks for what is new only.
+    const fresh = (
+      await http
+        .get(`${api}/help/${request1.id}/updates?after=2`)
+        .set(c.teacher.headers)
+        .expect(200)
+    ).body.data as HelpUpdates;
+    expect(fresh).toMatchObject({ status: 'NEW', messages: 3 });
+    expect(fresh.thread.map((m) => m.body)).toEqual(['Thanks, one more thing.']);
+    const quietNow = (
+      await http
+        .get(`/api/v1/me/help/${request1.id}/updates?after=3`)
+        .set(as(student.token))
+        .expect(200)
+    ).body.data as HelpUpdates;
+    expect(quietNow).toMatchObject({ status: 'NEW', messages: 3, thread: [] });
+    await http
+      .get(`/api/v1/me/help/${request1.id}/updates?after=0`)
+      .set(as(stranger.token))
+      .expect(404);
 
     // Closed: final for both sides.
     const closed = (

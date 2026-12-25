@@ -1,30 +1,45 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  type ElementRef,
   inject,
+  Injector,
   input,
+  PLATFORM_ID,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HelpRequestDetail } from '@edu/shared';
+import type { HelpRequestDetail, HelpUpdates } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { AuthService } from '../../core/auth/auth.service';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { ChatComposer } from './chat-composer';
 import { HelpDeskApi, MyHelpApi } from './help.api';
-import { HelpAboutCard, HelpStatusTag, HelpThread } from './help-thread';
-import { type ComposedMessage, MessageComposer } from './message-composer';
+import { type ChatMessage, HelpAboutCard, HelpStatusTag, HelpThread } from './help-thread';
+import type { ComposedMessage } from './message-composer';
+
+/** How often an open conversation asks for new messages. */
+const POLL_MS = 15_000;
+/** Within this distance of the bottom, new messages scroll into view by themselves. */
+const STICK_PX = 96;
 
 /**
- * One help request (M4.3): what it is about, the messages, and the reply box. The student opens it
+ * One help request as a conversation (M4.3): the title and status on top, what it is about folded
+ * under them, the messages in their own scrolling area, and the writing bar at the bottom. New
+ * messages are asked for every few seconds while the page is open and seen. The student opens it
  * at /learn/help/:id, the team at /w/:slug/help/:id (route data `side`).
  */
 @Component({
@@ -43,10 +58,10 @@ import { type ComposedMessage, MessageComposer } from './message-composer';
     HelpAboutCard,
     HelpStatusTag,
     HelpThread,
-    MessageComposer,
+    ChatComposer,
   ],
   template: `
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <a
         [routerLink]="backLink()"
         class="flex items-center gap-1.5 self-start text-caption text-muted no-underline hover:text-fg"
@@ -65,53 +80,28 @@ import { type ComposedMessage, MessageComposer } from './message-composer';
           <app-error-state [messageKey]="e" (retry)="load()" />
         </section>
       } @else if (request(); as r) {
-        <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card sm:p-6">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <h1 class="m-0 text-heading font-semibold break-words">
-                <bdi>{{ r.about.title }}</bdi>
-              </h1>
-              <span class="text-caption text-muted">
-                @if (side() === 'team') {
-                  <bdi>{{ r.student?.name }}</bdi>
-                } @else {
-                  <bdi>{{ r.workspace.name }}</bdi>
-                }
-                ·
-                <time class="num" [attr.datetime]="r.createdAt">{{ r.createdAt | lxDate }}</time>
-              </span>
-            </div>
-            <app-help-status [status]="r.status" [side]="side()" />
-          </div>
-          <app-help-about [about]="r.about" />
-          <app-help-thread [request]="r" [side]="side()" [pictureUrl]="pictureUrl" />
-        </section>
-
-        @if (r.status === 'CLOSED') {
-          <p
-            class="m-0 flex items-center gap-2 rounded-row bg-card px-4 py-3 text-caption text-muted shadow-card"
-          >
-            <app-icon name="lock" [size]="15" />
-            {{ (r.closedByTimer ? 'help.closedByTimer' : 'help.closed') | transloco }}
-            @if (side() === 'student') {
-              {{ 'help.askAgain' | transloco }}
-            }
-          </p>
-        } @else {
-          <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card sm:p-6">
-            @if (canReply()) {
-              <h2 class="m-0 text-body font-semibold">
-                {{ (side() === 'team' ? 'help.desk.answer' : 'help.reply') | transloco }}
-              </h2>
-              <app-message-composer
-                [busy]="busy()"
-                [error]="error()"
-                [placeholder]="
-                  side() === 'team' ? 'help.desk.placeholder' : 'help.replyPlaceholder'
-                "
-                (send)="reply($event)"
-              >
-                @if (canClose()) {
+        <section
+          class="flex h-[calc(100dvh-15rem)] min-h-[28rem] flex-col overflow-hidden rounded-card bg-card shadow-card md:h-[calc(100dvh-11rem)]"
+        >
+          <header class="flex flex-col gap-3 border-b border-line px-4 py-3 sm:px-5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 flex-col gap-0.5">
+                <h1 class="m-0 text-body font-semibold break-words">
+                  <bdi>{{ r.about.title }}</bdi>
+                </h1>
+                <span class="text-tag text-muted">
+                  @if (side() === 'team') {
+                    <bdi>{{ r.student?.name }}</bdi>
+                  } @else {
+                    <bdi>{{ r.workspace.name }}</bdi>
+                  }
+                  ·
+                  <time class="num" [attr.datetime]="r.createdAt">{{ r.createdAt | lxDate }}</time>
+                </span>
+              </div>
+              <div class="flex flex-none items-center gap-2">
+                <app-help-status [status]="r.status" [side]="side()" />
+                @if (r.status !== 'CLOSED' && canClose()) {
                   <button
                     appButton
                     type="button"
@@ -120,34 +110,99 @@ import { type ComposedMessage, MessageComposer } from './message-composer';
                     [disabled]="busy()"
                     (click)="close()"
                   >
-                    <app-icon name="check" [size]="15" />{{
+                    <app-icon name="check" [size]="15" /><span class="hidden sm:inline">{{
                       (side() === 'team' ? 'help.desk.close' : 'help.solved') | transloco
-                    }}
-                  </button>
-                }
-              </app-message-composer>
-            } @else {
-              @if (error(); as e) {
-                <app-alert>{{ e | transloco }}</app-alert>
-              }
-              <div class="flex flex-wrap items-center gap-3">
-                <span class="text-caption text-muted">{{ 'help.desk.viewOnly' | transloco }}</span>
-                @if (canClose()) {
-                  <button
-                    appButton
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    [loading]="busy()"
-                    (click)="close()"
-                  >
-                    {{ 'help.desk.close' | transloco }}
+                    }}</span>
+                    <span class="sr-only sm:hidden">{{
+                      (side() === 'team' ? 'help.desk.close' : 'help.solved') | transloco
+                    }}</span>
                   </button>
                 }
               </div>
+            </div>
+            <button
+              type="button"
+              class="flex items-center gap-2 self-start rounded-full border-0 bg-row px-3 py-1.5 text-tag text-muted hover:text-fg"
+              [attr.aria-expanded]="details()"
+              aria-controls="help-about"
+              (click)="details.set(!details())"
+            >
+              <app-icon [name]="r.about.kind === 'LESSON' ? 'film' : 'exam'" [size]="14" />
+              <span class="min-w-0 truncate"
+                >{{ 'help.about.' + r.about.kind | transloco }} ·
+                <bdi>{{ r.about.courseTitle }}</bdi></span
+              >
+              <app-icon [name]="details() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+            </button>
+            @if (details()) {
+              <app-help-about id="help-about" [about]="r.about" />
             }
-          </section>
-        }
+          </header>
+
+          <div class="relative min-h-0 flex-1">
+            <div
+              #scroller
+              class="h-full overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
+              role="log"
+              [attr.aria-label]="'help.chat.log' | transloco"
+              (scroll)="scrolled()"
+            >
+              <app-help-thread
+                [requestId]="r.id"
+                [messages]="shown()"
+                [side]="side()"
+                [pictureUrl]="pictureUrl"
+                (grew)="keepDown()"
+              />
+              @if (r.status === 'CLOSED') {
+                <p
+                  class="mx-auto mt-5 mb-1 flex max-w-md items-start gap-2 rounded-row bg-row px-4 py-2.5 text-caption text-muted"
+                >
+                  <app-icon name="lock" [size]="15" class="mt-0.5 flex-none" />
+                  <span>
+                    {{ (r.closedByTimer ? 'help.closedByTimer' : 'help.closed') | transloco }}
+                    @if (side() === 'student') {
+                      {{ 'help.askAgain' | transloco }}
+                    }
+                  </span>
+                </p>
+              }
+            </div>
+            @if (newBelow()) {
+              <button
+                type="button"
+                class="absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-1.5 rounded-full border-0 bg-ink px-3.5 py-1.5 text-tag font-medium text-on-ink shadow-card"
+                (click)="scrollDown()"
+              >
+                <app-icon name="chevron-down" [size]="14" />{{
+                  'help.chat.newMessages' | transloco
+                }}
+              </button>
+            }
+          </div>
+
+          @if (r.status !== 'CLOSED') {
+            <footer class="border-t border-line px-3 py-3 sm:px-4">
+              @if (canReply()) {
+                <app-chat-composer
+                  [busy]="busy()"
+                  [error]="error()"
+                  [placeholder]="
+                    side() === 'team' ? 'help.desk.placeholder' : 'help.replyPlaceholder'
+                  "
+                  (send)="reply($event)"
+                />
+              } @else {
+                @if (error(); as e) {
+                  <app-alert class="mb-2">{{ e | transloco }}</app-alert>
+                }
+                <p class="m-0 px-1 text-caption text-muted">
+                  {{ 'help.desk.viewOnly' | transloco }}
+                </p>
+              }
+            </footer>
+          }
+        </section>
       } @else {
         <section class="rounded-card bg-card p-6 shadow-card">
           <app-skeleton-rows [rows]="3" />
@@ -160,6 +215,8 @@ export class HelpRequestPage {
   private readonly mine = inject(MyHelpApi);
   private readonly desk = inject(HelpDeskApi);
   private readonly workspace = inject(WorkspaceContext);
+  private readonly auth = inject(AuthService);
+  private readonly injector = inject(Injector);
 
   readonly id = input.required<string>();
   /** Route data: who reads it. */
@@ -170,8 +227,22 @@ export class HelpRequestPage {
   protected readonly missing = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly composer = viewChild(MessageComposer);
+  /** What the request is about, folded under the title. */
+  protected readonly details = signal(false);
+  /** New messages came while the reader was scrolled up. */
+  protected readonly newBelow = signal(false);
+  /** The message on its way, shown at once. */
+  private readonly pending = signal<ChatMessage | null>(null);
+  private readonly composer = viewChild(ChatComposer);
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+  /** The reader is at the bottom: new messages scroll into view. */
+  private stick = true;
 
+  protected readonly shown = computed<ChatMessage[]>(() => {
+    const thread = this.request()?.thread ?? [];
+    const pending = this.pending();
+    return pending ? [...thread, pending] : thread;
+  });
   protected readonly backLink = computed(() =>
     this.side() === 'team'
       ? `/w/${this.workspace.access()?.workspace.slug ?? ''}/help`
@@ -191,19 +262,32 @@ export class HelpRequestPage {
   constructor() {
     effect(() => {
       this.id();
-      untracked(() => void this.load());
+      untracked(() => {
+        this.request.set(null);
+        void this.load();
+      });
     });
+
+    if (isPlatformBrowser(inject(PLATFORM_ID))) {
+      const timer = setInterval(() => void this.poll(), POLL_MS);
+      const onShow = (): void => {
+        if (document.visibilityState === 'visible') void this.poll();
+      };
+      document.addEventListener('visibilitychange', onShow);
+      inject(DestroyRef).onDestroy(() => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onShow);
+        this.dropPending();
+      });
+    }
   }
 
   protected async load(): Promise<void> {
     this.loadError.set(null);
     this.missing.set(false);
     try {
-      this.request.set(
-        this.side() === 'team'
-          ? await this.desk.detail(this.id())
-          : await this.mine.detail(this.id()),
-      );
+      this.request.set(await this.api().detail(this.id()));
+      this.scrollDown();
     } catch (err) {
       const e = toApiError(err);
       if (e.status === 404) this.missing.set(true);
@@ -212,32 +296,105 @@ export class HelpRequestPage {
   }
 
   protected async reply(message: ComposedMessage): Promise<void> {
-    await this.act(async () => {
-      const id = this.id();
-      const next =
-        this.side() === 'team'
-          ? await this.desk.reply(id, message.body, message.picture)
-          : await this.mine.reply(id, message.body, message.picture);
-      this.composer()?.reset();
-      return next;
+    const id = this.id();
+    this.busy.set(true);
+    this.error.set(null);
+    this.pending.set({
+      id: 'pending',
+      fromTeam: this.side() === 'team',
+      author: this.auth.user()?.fullName ?? '',
+      body: message.body,
+      hasPicture: !!message.picture,
+      localPicture: message.picture ? URL.createObjectURL(message.picture) : undefined,
+      at: new Date().toISOString(),
+      pending: true,
     });
+    this.composer()?.reset();
+    this.scrollDown();
+    try {
+      const next = await this.api().reply(id, message.body, message.picture);
+      if (this.id() === id) this.request.set(next);
+    } catch (err) {
+      this.error.set(toApiError(err).messageKey);
+      this.composer()?.restore(message);
+    } finally {
+      this.dropPending();
+      this.busy.set(false);
+    }
   }
 
   protected async close(): Promise<void> {
-    await this.act(() =>
-      this.side() === 'team' ? this.desk.close(this.id()) : this.mine.close(this.id()),
-    );
-  }
-
-  private async act(fn: () => Promise<HelpRequestDetail>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
-      this.request.set(await fn());
+      this.request.set(await this.api().close(this.id()));
+      this.scrollDown();
     } catch (err) {
       this.error.set(toApiError(err).messageKey);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected scrolled(): void {
+    const el = this.scroller()?.nativeElement;
+    if (!el) return;
+    this.stick = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
+    if (this.stick) this.newBelow.set(false);
+  }
+
+  /** A picture loaded and pushed the end down: follow it if the reader was there. */
+  protected keepDown(): void {
+    if (this.stick) this.scrollDown();
+  }
+
+  protected scrollDown(): void {
+    this.stick = true;
+    this.newBelow.set(false);
+    afterNextRender(
+      () => {
+        const el = this.scroller()?.nativeElement;
+        if (el) el.scrollTop = el.scrollHeight;
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Asks what changed, unless a message is on its way or nobody is looking. */
+  private async poll(): Promise<void> {
+    const current = this.request();
+    if (!current || current.status === 'CLOSED' || this.busy() || document.hidden) return;
+    let updates: HelpUpdates;
+    try {
+      updates = await this.api().updates(current.id, current.thread.length);
+    } catch {
+      return; // The next round asks again.
+    }
+    const now = this.request();
+    if (!now || now.id !== current.id || this.busy()) return;
+    const known = new Set(now.thread.map((m) => m.id));
+    const added = updates.thread.filter((m) => !known.has(m.id));
+    if (!added.length && updates.status === now.status) return;
+    this.request.set({
+      ...now,
+      status: updates.status,
+      closedAt: updates.closedAt,
+      closedByTimer: updates.closedByTimer,
+      messages: updates.messages,
+      thread: [...now.thread, ...added],
+    });
+    if (this.side() === 'team' && updates.status !== now.status) void this.desk.refreshWaiting();
+    if (this.stick) this.scrollDown();
+    else if (added.length) this.newBelow.set(true);
+  }
+
+  private dropPending(): void {
+    const src = this.pending()?.localPicture;
+    if (src) URL.revokeObjectURL(src);
+    this.pending.set(null);
+  }
+
+  private api(): MyHelpApi | HelpDeskApi {
+    return this.side() === 'team' ? this.desk : this.mine;
   }
 }

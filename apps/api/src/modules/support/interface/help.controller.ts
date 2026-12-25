@@ -19,6 +19,8 @@ import {
   helpReplySchema,
   type HelpRequestDetail,
   type HelpRequestSummary,
+  type HelpUpdates,
+  helpUpdatesSchema,
 } from '@edu/shared';
 import { z } from 'zod';
 import {
@@ -77,6 +79,15 @@ export class MyHelpController {
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<{ data: HelpRequestDetail }> {
     return { data: await this.help.detail(id) };
+  }
+
+  /** Asked every few seconds while the conversation is open. */
+  @Get(':id/updates')
+  async updates(
+    @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: helpUpdatesSchema }) query: z.output<typeof helpUpdatesSchema>,
+  ): Promise<{ data: HelpUpdates }> {
+    return { data: await this.help.updates(id, query.after) };
   }
 
   /** `multipart/form-data`: `body` and an optional `picture`. */
@@ -142,6 +153,16 @@ export class HelpDeskController {
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<{ data: HelpRequestDetail }> {
     return { data: await this.desk.detail(id) };
+  }
+
+  /** Asked every few seconds while the conversation is open. */
+  @Get(':id/updates')
+  @RequirePermission('support.ticket.view')
+  async updates(
+    @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: helpUpdatesSchema }) query: z.output<typeof helpUpdatesSchema>,
+  ): Promise<{ data: HelpUpdates }> {
+    return { data: await this.desk.updates(id, query.after) };
   }
 
   /** `multipart/form-data`: `body` and an optional `picture`. */

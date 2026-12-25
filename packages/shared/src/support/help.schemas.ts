@@ -84,6 +84,20 @@ export interface HelpRequestDetail extends HelpRequestSummary {
   closedByTimer: boolean;
 }
 
+/**
+ * What changed in a request since the reader's copy, asked every few seconds while it is open:
+ * its status, and the messages after the first `after` ones.
+ */
+export interface HelpUpdates {
+  status: HelpStatus;
+  closedAt: string | null;
+  closedByTimer: boolean;
+  /** Messages in the request now. */
+  messages: number;
+  /** The new messages, oldest first; empty when nothing was added. */
+  thread: HelpMessage[];
+}
+
 export interface HelpQueuePage {
   data: HelpRequestSummary[];
   total: number;
@@ -109,6 +123,11 @@ export type AskHelp = z.infer<typeof askHelpSchema>;
 
 /** A reply, from the student or the team, as `multipart/form-data` with an optional `picture`. */
 export const helpReplySchema = z.object({ body });
+
+/** `after`: how many messages the reader already has. */
+export const helpUpdatesSchema = z.object({
+  after: z.coerce.number().int().min(0).max(100_000).default(0),
+});
 
 export const helpQueueSchema = z.object({
   status: z.enum(HELP_STATUSES).default('NEW'),

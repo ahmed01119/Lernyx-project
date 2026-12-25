@@ -1,15 +1,18 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
-import type { HelpAbout, HelpRequestDetail, HelpStatus } from '@edu/shared';
+import type { HelpAbout, HelpMessage, HelpStatus } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
+import { LxNumberPipe } from '../../core/i18n/format.pipes';
+import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 
 /** What a request is about: the lesson or exam, and the question with both answers. */
@@ -74,66 +77,138 @@ export class HelpAboutCard {
   }
 }
 
+/** A message as the conversation shows it; `pending` while it is on its way. */
+export interface ChatMessage extends HelpMessage {
+  pending?: boolean;
+  /** The picture's local preview while it is on its way. */
+  localPicture?: string;
+}
+
+/** Messages by one side within this many minutes sit together under one name. */
+const RUN_MINUTES = 5;
+
+interface ChatRow {
+  m: ChatMessage;
+  mine: boolean;
+  /** A day separator above this message: a translation key (today, yesterday) or a date. */
+  day: { key: string } | { text: string } | null;
+  /** The first of a run: the name shows above it. */
+  first: boolean;
+  /** The last of a run: its corner points to its side. */
+  last: boolean;
+}
+
 /**
- * The messages of a request, oldest first: the student's on one side, the team's on the other,
- * with their pictures (loaded on demand through short-lived addresses).
+ * The messages of a request as a conversation, oldest first: the reader's on the end side, the
+ * other side's on the start side, a separator between days, the name once per run, and pictures
+ * loaded on demand through short-lived addresses.
  */
 @Component({
   selector: 'app-help-thread',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Icon],
-  host: { class: 'flex flex-col gap-3' },
+  imports: [TranslocoPipe, Icon],
+  host: { class: 'flex flex-col' },
   template: `
-    @for (m of request().thread; track m.id) {
+    @for (row of rows(); track row.m.id) {
+      @if (row.day) {
+        <div class="my-3 flex justify-center first:mt-0">
+          <span class="rounded-full bg-row px-3 py-1 text-tag text-muted">{{
+            'key' in row.day ? (row.day.key | transloco) : row.day.text
+          }}</span>
+        </div>
+      }
       <article
-        class="flex max-w-[85%] flex-col gap-1.5 rounded-row p-3"
-        [class]="mine(m.fromTeam) ? 'self-end bg-ink text-on-ink' : 'self-start bg-row'"
+        class="flex max-w-[82%] flex-col gap-1 sm:max-w-[70%]"
+        [class]="
+          (row.mine ? 'items-end self-end' : 'items-start self-start') +
+          (row.first ? ' mt-3' : ' mt-1')
+        "
       >
-        <header class="flex flex-wrap items-center gap-x-2 text-tag opacity-80">
-          <bdi class="font-semibold">{{ m.author }}</bdi>
-          @if (m.fromTeam) {
-            <span>· {{ 'help.team' | transloco }}</span>
+        @if (row.first && showName(row)) {
+          <span class="px-3 text-tag text-muted">
+            <bdi class="font-semibold">{{ row.m.author }}</bdi>
+            @if (row.m.fromTeam && side() === 'student') {
+              · {{ 'help.team' | transloco }}
+            }
+          </span>
+        }
+        <div
+          class="flex flex-col gap-2 rounded-[20px] px-3.5 py-2.5"
+          [class]="bubble(row)"
+          [class.opacity-70]="row.m.pending"
+        >
+          @if (row.m.hasPicture) {
+            @if (row.m.localPicture ?? urls()[row.m.id]; as src) {
+              <a [href]="src" target="_blank" rel="noopener" class="-mx-1.5 -mt-1 block">
+                <img
+                  [src]="src"
+                  [alt]="'help.picture' | transloco"
+                  class="max-h-64 w-auto max-w-full rounded-[14px] object-contain"
+                  (load)="grew.emit()"
+                />
+              </a>
+            } @else {
+              <span class="flex items-center gap-1.5 text-tag opacity-80">
+                <app-icon name="image" [size]="14" />{{ 'help.pictureLoading' | transloco }}
+              </span>
+            }
           }
-          <time class="num" [attr.datetime]="m.at">{{
-            m.at | lxDate: { dateStyle: 'medium', timeStyle: 'short' }
-          }}</time>
-        </header>
-        <p class="m-0 text-caption break-words whitespace-pre-line">
-          <bdi>{{ m.body }}</bdi>
-        </p>
-        @if (m.hasPicture) {
-          @if (urls()[m.id]; as src) {
-            <a [href]="src" target="_blank" rel="noopener" class="block">
-              <img
-                [src]="src"
-                [alt]="'help.picture' | transloco"
-                class="max-h-72 w-auto max-w-full rounded-[10px] object-contain"
-              />
-            </a>
-          } @else {
-            <span class="flex items-center gap-1.5 text-tag opacity-80">
-              <app-icon name="image" [size]="14" />{{ 'help.pictureLoading' | transloco }}
-            </span>
-          }
+          <p class="m-0 text-body break-words whitespace-pre-line">
+            <bdi>{{ row.m.body }}</bdi>
+          </p>
+        </div>
+        @if (row.last) {
+          <span class="flex items-center gap-1 px-3 text-tag text-muted">
+            @if (row.m.pending) {
+              <app-icon name="clock" [size]="12" />{{ 'help.chat.sending' | transloco }}
+            } @else {
+              <time class="num" [attr.datetime]="row.m.at">{{ time(row.m.at) }}</time>
+            }
+          </span>
         }
       </article>
     }
   `,
 })
 export class HelpThread {
-  readonly request = input.required<HelpRequestDetail>();
+  readonly requestId = input.required<string>();
+  readonly messages = input.required<ChatMessage[]>();
   /** Whose messages sit on the reading side. */
   readonly side = input.required<'student' | 'team'>();
   readonly pictureUrl = input.required<(id: string, messageId: string) => Promise<string>>();
+  /** A picture finished loading: the conversation grew taller. */
+  readonly grew = output<void>();
+
+  private readonly language = inject(LanguageService);
   protected readonly urls = signal<Record<string, string>>({});
+
+  protected readonly rows = computed<ChatRow[]>(() => {
+    const list = this.messages();
+    const team = this.side() === 'team';
+    const locale = this.language.intlLocale();
+    return list.map((m, i) => {
+      const before = list[i - 1];
+      const after = list[i + 1];
+      const day = dayKey(m.at);
+      const newDay = !before || dayKey(before.at) !== day;
+      return {
+        m,
+        mine: m.fromTeam === team,
+        day: newDay ? this.dayLabel(m.at, locale) : null,
+        first: newDay || !sameRun(before, m),
+        last: !after || dayKey(after.at) !== day || !sameRun(m, after),
+      };
+    });
+  });
 
   constructor() {
     effect(() => {
-      const request = this.request();
+      const id = this.requestId();
+      const list = this.messages();
       untracked(() => {
-        for (const m of request.thread) {
-          if (!m.hasPicture || this.urls()[m.id]) continue;
-          void this.pictureUrl()(request.id, m.id)
+        for (const m of list) {
+          if (!m.hasPicture || m.pending || this.urls()[m.id]) continue;
+          void this.pictureUrl()(id, m.id)
             .then((url) => this.urls.update((all) => ({ ...all, [m.id]: url })))
             .catch(() => undefined);
         }
@@ -141,9 +216,51 @@ export class HelpThread {
     });
   }
 
-  protected mine(fromTeam: boolean): boolean {
-    return fromTeam === (this.side() === 'team');
+  /** The student does not need their own name; the team sees which member wrote. */
+  protected showName(row: ChatRow): boolean {
+    return !(row.mine && this.side() === 'student');
   }
+
+  protected bubble(row: ChatRow): string {
+    const tone = row.mine ? 'bg-ink text-on-ink' : 'bg-row text-fg';
+    if (!row.last) return tone;
+    return `${tone} ${row.mine ? 'rounded-ee-md' : 'rounded-es-md'}`;
+  }
+
+  protected time(iso: string): string {
+    return this.language.formatDate(iso, { timeStyle: 'short' });
+  }
+
+  private dayLabel(iso: string, locale: string): { key: string } | { text: string } {
+    const key = dayKey(iso);
+    if (key === dayKey(new Date().toISOString())) return { key: 'help.chat.today' };
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (key === dayKey(yesterday.toISOString())) return { key: 'help.chat.yesterday' };
+    const at = new Date(iso);
+    const sameYear = at.getFullYear() === new Date().getFullYear();
+    return {
+      text: new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        ...(sameYear ? {} : { year: 'numeric' }),
+      }).format(at),
+    };
+  }
+}
+
+/** The reader's local day. */
+function dayKey(iso: string): string {
+  const at = new Date(iso);
+  return `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`;
+}
+
+function sameRun(a: ChatMessage, b: ChatMessage): boolean {
+  return (
+    a.fromTeam === b.fromTeam &&
+    a.author === b.author &&
+    Math.abs(new Date(b.at).getTime() - new Date(a.at).getTime()) <= RUN_MINUTES * 60_000
+  );
 }
 
 /** A request's status as a small tag; the colour says whose turn it is. */

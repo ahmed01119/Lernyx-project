@@ -3068,6 +3068,14 @@
     "reply": "ردك",
     "replyPlaceholder": "اكتب ردك أو سؤالك التالي",
     "solved": "تم حل مشكلتي",
+    "chat": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "sending": "جارٍ الإرسال",
+      "newMessages": "رسائل جديدة",
+      "enterHint": "Enter للإرسال، وShift+Enter لسطر جديد",
+      "log": "المحادثة"
+    },
     "my": {
       "title": "أسئلتي",
       "subtitle": "أسئلتك للمدرسين وردودهم عليها.",

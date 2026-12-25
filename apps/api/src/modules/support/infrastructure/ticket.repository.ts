@@ -133,12 +133,14 @@ export class TicketRepository {
     return row;
   }
 
-  async messages(tx: Tx, ticketId: string): Promise<TicketMessageRow[]> {
+  /** Oldest first; `skip` leaves out the first ones (messages are never removed). */
+  async messages(tx: Tx, ticketId: string, skip = 0): Promise<TicketMessageRow[]> {
     return tx
       .select()
       .from(ticketMessages)
       .where(eq(ticketMessages.ticketId, ticketId))
-      .orderBy(asc(ticketMessages.createdAt), asc(ticketMessages.id));
+      .orderBy(asc(ticketMessages.createdAt), asc(ticketMessages.id))
+      .offset(skip);
   }
 
   /** The first message of each request, for list previews. */

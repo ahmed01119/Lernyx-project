@@ -2855,6 +2855,14 @@
     "reply": "Your reply",
     "replyPlaceholder": "Write your reply or your next question",
     "solved": "My problem is solved",
+    "chat": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "sending": "Sending",
+      "newMessages": "New messages",
+      "enterHint": "Enter to send, Shift+Enter for a new line",
+      "log": "Conversation"
+    },
     "my": {
       "title": "My questions",
       "subtitle": "Your questions to teachers and their answers.",

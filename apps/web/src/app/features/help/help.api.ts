@@ -6,6 +6,7 @@ import type {
   HelpRequestDetail,
   HelpRequestSummary,
   HelpStatus,
+  HelpUpdates,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
@@ -49,6 +50,13 @@ export class MyHelpApi {
   async detail(id: string): Promise<HelpRequestDetail> {
     const url = `${this.base}/${encodeURIComponent(id)}`;
     return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
+  }
+
+  /** What changed since the reader's `after` messages, asked while the conversation is open. */
+  async updates(id: string, after: number): Promise<HelpUpdates> {
+    const url = `${this.base}/${encodeURIComponent(id)}/updates`;
+    const params = { after: String(after) };
+    return (await firstValueFrom(this.http.get<{ data: HelpUpdates }>(url, { params }))).data;
   }
 
   async reply(id: string, body: string, picture: File | null): Promise<HelpRequestDetail> {
@@ -108,6 +116,13 @@ export class HelpDeskApi {
   async detail(id: string): Promise<HelpRequestDetail> {
     const url = `${this.base}/${encodeURIComponent(id)}`;
     return (await firstValueFrom(this.http.get<{ data: HelpRequestDetail }>(url))).data;
+  }
+
+  /** What changed since the reader's `after` messages, asked while the conversation is open. */
+  async updates(id: string, after: number): Promise<HelpUpdates> {
+    const url = `${this.base}/${encodeURIComponent(id)}/updates`;
+    const params = { after: String(after) };
+    return (await firstValueFrom(this.http.get<{ data: HelpUpdates }>(url, { params }))).data;
   }
 
   async reply(id: string, body: string, picture: File | null): Promise<HelpRequestDetail> {

@@ -5,6 +5,7 @@ import {
   type helpQueueSchema,
   type HelpQueuePage,
   type HelpRequestDetail,
+  type HelpUpdates,
 } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -72,6 +73,13 @@ export class HelpDeskService {
   async detail(id: string): Promise<HelpRequestDetail> {
     return this.database.transaction(async (tx) =>
       this.view.detail(tx, await this.found(tx, id), true),
+    );
+  }
+
+  /** What changed since the member's copy, asked every few seconds while it is open. */
+  async updates(id: string, after: number): Promise<HelpUpdates> {
+    return this.database.transaction(async (tx) =>
+      this.view.updates(tx, await this.found(tx, id), after),
     );
   }
 

@@ -194,6 +194,9 @@ export const ERROR_CODES = [
   'HELP_ASSIGNEE_INVALID',
   'SAVED_REPLY_LIMIT',
   'SAVED_REPLY_NOT_FOUND',
+  // Student follow-up (M4.4a): no open follow-up for the student, or another member holds it.
+  'FOLLOWUP_NOT_FOUND',
+  'FOLLOWUP_TAKEN',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

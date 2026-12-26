@@ -59,6 +59,7 @@ const NAV: NavItem[] = [
     permission: 'commerce.receipt.view',
   },
   { key: 'nav.help', icon: 'chat', path: 'help', permission: 'support.ticket.view' },
+  { key: 'nav.followup', icon: 'phone', path: 'followup', permission: 'learning.alert.view' },
   { key: 'nav.reviews', icon: 'star', path: 'reviews', permission: 'reviews.reply' },
   {
     key: 'nav.publicPage',

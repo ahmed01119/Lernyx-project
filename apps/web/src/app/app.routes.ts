@@ -393,6 +393,18 @@ export const routes: Routes = [
           import('./features/help/help-request.page').then((m) => m.HelpRequestPage),
       },
       {
+        path: 'followup',
+        canActivate: [permissionGuard('learning.alert.view')],
+        loadComponent: () =>
+          import('./features/followup/followup.page').then((m) => m.FollowupPage),
+      },
+      {
+        path: 'followup/rules',
+        canActivate: [permissionGuard('learning.alert.manage')],
+        loadComponent: () =>
+          import('./features/followup/alert-rules.page').then((m) => m.AlertRulesPage),
+      },
+      {
         path: 'team',
         canActivate: [permissionGuard('members.view')],
         loadComponent: () => import('./features/team/team.page').then((m) => m.TeamPage),

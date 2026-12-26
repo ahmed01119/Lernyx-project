@@ -50,6 +50,8 @@ export const tickets = pgTable(
     escalatedAt: timestamptz(),
     // The team's last answer: an answered request closes on its own after a while.
     answeredAt: timestamptz(),
+    // When the team was told the request had waited too long (M4.4a); again after a new message.
+    lateToldAt: timestamptz(),
     closedAt: timestamptz(),
     closedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     closedByTimer: boolean().notNull().default(false),
@@ -64,6 +66,9 @@ export const tickets = pgTable(
     index('tickets_open_of_student')
       .on(t.workspaceId, t.studentUserId)
       .where(sql`${t.status} <> 'CLOSED'`),
+    index('tickets_waiting')
+      .on(t.lastAt)
+      .where(sql`${t.status} = 'NEW'`),
     index('tickets_answered')
       .on(t.answeredAt)
       .where(sql`${t.status} = 'ANSWERED'`),

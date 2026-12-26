@@ -33,6 +33,16 @@ export class AccessLookup implements StudentUsage {
     return this.repo.courseHolders(tx, courseIds);
   }
 
+  /** Live course grants of the scoped workspace per student and course (M4.4a follow-up). */
+  activeCourses(tx: Tx) {
+    return this.repo.activeCourses(tx);
+  }
+
+  /** Workspaces with students now, across the platform (the worker's scope). */
+  workspacesWithStudents(tx: Tx): Promise<string[]> {
+    return this.repo.workspacesWithStudents(tx);
+  }
+
   /** The student's live access to a target: its last day (null: never ends), or undefined. */
   async holding(
     tx: Tx,

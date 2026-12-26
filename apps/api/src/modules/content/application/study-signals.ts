@@ -1,0 +1,93 @@
+import { Injectable } from '@nestjs/common';
+import { FOLLOWUP_LIMITS } from '@edu/shared';
+import { sql } from 'drizzle-orm';
+import type { Tx } from '../../../database/database.service.js';
+
+/** A student holding a course since a time (from commerce). */
+export interface HeldCourse {
+  studentUserId: string;
+  courseId: string;
+  since: Date;
+}
+
+export interface StudyState extends HeldCourse {
+  /** The last time they watched or finished a lesson of the course; null if never. */
+  lastAt: Date | null;
+  /** Lessons out now that they have not finished. */
+  remaining: number;
+  /** Of those, the ones they could watch for the grace days (FOLLOWUP_LIMITS.behindGraceDays). */
+  behind: number;
+}
+
+/**
+ * What the follow-up rules ask about watching (M4.4a), for the other modules (section 7.1).
+ * Counts lessons students can see now that have a ready video or file; exams and assignments
+ * are left to the assessment module. Runs in the caller's transaction, scoped to the workspace.
+ */
+@Injectable()
+export class StudySignals {
+  async states(tx: Tx, held: HeldCourse[]): Promise<StudyState[]> {
+    if (held.length === 0) return [];
+    const students = `{${held.map((h) => h.studentUserId).join(',')}}`;
+    const courses = `{${held.map((h) => h.courseId).join(',')}}`;
+    const since = `{${held.map((h) => `"${h.since.toISOString()}"`).join(',')}}`;
+    const grace = FOLLOWUP_LIMITS.behindGraceDays;
+    const result = await tx.execute<{
+      student: string;
+      course: string;
+      last_at: Date | string | null;
+      remaining: number | string;
+      behind: number | string;
+    }>(sql`
+      with held(student, course, since) as (
+        select * from unnest(${students}::uuid[], ${courses}::uuid[], ${since}::timestamptz[])
+      ),
+      items as (
+        select l.id, l.course_id,
+          greatest(c.publish_at, coalesce(l.release_at, c.publish_at)) as out_at
+        from lessons l
+        join courses c on c.id = l.course_id
+        where l.course_id = any(${courses}::uuid[])
+          and l.kind = 'LESSON'
+          and l.visibility <> 'HIDDEN'
+          and c.status = 'PUBLISHED'
+          and exists (
+            select 1 from lesson_media lm
+            join media_assets m on m.id = lm.media_asset_id
+            where lm.lesson_id = l.id and m.status = 'READY'
+          )
+      )
+      select held.student, held.course,
+        (select max(lp.updated_at) from lesson_progress lp
+          where lp.user_id = held.student and lp.course_id = held.course) as last_at,
+        count(i.id) filter (where i.out_at <= now() and lp.completed_at is null) as remaining,
+        count(i.id) filter (
+          where greatest(i.out_at, held.since) <= now() - make_interval(days => ${grace})
+            and lp.completed_at is null
+        ) as behind
+      from held
+      left join items i on i.course_id = held.course
+      left join lesson_progress lp on lp.lesson_id = i.id and lp.user_id = held.student
+      group by held.student, held.course`);
+    const found = new Map(result.rows.map((r) => [`${r.student}:${r.course}`, r]));
+    return held.map((h) => {
+      const r = found.get(`${h.studentUserId}:${h.courseId}`);
+      return {
+        ...h,
+        lastAt: r?.last_at ? new Date(r.last_at) : null,
+        remaining: Number(r?.remaining ?? 0),
+        behind: Number(r?.behind ?? 0),
+      };
+    });
+  }
+
+  /** The last time each student watched a lesson of the scoped workspace. */
+  async lastWatched(tx: Tx, studentIds: string[]): Promise<Map<string, Date>> {
+    if (studentIds.length === 0) return new Map();
+    const result = await tx.execute<{ student: string; at: Date | string }>(sql`
+      select user_id as student, max(updated_at) as at from lesson_progress
+      where user_id = any(${`{${studentIds.join(',')}}`}::uuid[])
+      group by user_id`);
+    return new Map(result.rows.map((r) => [r.student, new Date(r.at)]));
+  }
+}

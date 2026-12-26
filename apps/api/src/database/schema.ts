@@ -16,3 +16,4 @@ export * from '../modules/reviews/infrastructure/review.schema.js';
 export * from '../modules/assessment/infrastructure/exam.schema.js';
 export * from '../modules/notifications/infrastructure/notification.schema.js';
 export * from '../modules/support/infrastructure/support.schema.js';
+export * from '../modules/learning/infrastructure/followup.schema.js';

@@ -261,6 +261,33 @@ export class TicketRepository {
       .limit(limit);
   }
 
+  /**
+   * Requests waiting for the team since before `before` that nobody was told about since the
+   * student's last message, oldest first, across workspaces (M4.4a).
+   */
+  async waitingSince(tx: Tx, before: Date, limit: number): Promise<TicketRow[]> {
+    return tx
+      .select()
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.status, 'NEW'),
+          lt(tickets.lastAt, before),
+          sql`(${tickets.lateToldAt} is null or ${tickets.lateToldAt} < ${tickets.lastAt})`,
+        ),
+      )
+      .orderBy(asc(tickets.lastAt))
+      .limit(limit);
+  }
+
+  async markLateTold(tx: Tx, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await tx
+      .update(tickets)
+      .set({ lateToldAt: sql`now()` })
+      .where(inArray(tickets.id, ids));
+  }
+
   /** Closed requests whose pictures are due to go, across workspaces. */
   async closedBefore(tx: Tx, before: Date, limit: number): Promise<TicketRow[]> {
     return tx

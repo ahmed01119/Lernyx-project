@@ -3,6 +3,7 @@ import { AdminModule } from '../admin/admin.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { LearningModule } from '../learning/learning.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { HelpDeskService } from './application/help-desk.service.js';
 import { HelpView } from './application/help-view.js';
@@ -22,7 +23,14 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
 // Support module (section 7.1, M4.3): help requests now; complaints and platform support later
 // (M6, W10). Lessons, exams and accounts are read through their modules' exported services.
 @Module({
-  imports: [AdminModule, WorkspacesModule, ContentModule, AssessmentModule, IdentityModule],
+  imports: [
+    AdminModule,
+    WorkspacesModule,
+    ContentModule,
+    AssessmentModule,
+    IdentityModule,
+    LearningModule,
+  ],
   controllers: [AskHelpController, MyHelpController, HelpDeskController, SavedRepliesController],
   providers: [
     TicketRepository,

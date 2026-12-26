@@ -21,6 +21,14 @@ import { HelpPictureStore } from '../modules/support/infrastructure/help-picture
 import { TicketRepository } from '../modules/support/infrastructure/ticket.repository.js';
 import { MEDIA_STORAGE } from '../modules/content/application/media-storage.port.js';
 import { LocalMediaStorage } from '../modules/content/infrastructure/local-media-storage.js';
+import { MarkSignals } from '../modules/assessment/application/mark-signals.js';
+import { StudySignals } from '../modules/content/application/study-signals.js';
+import { AccountDirectory } from '../modules/identity/application/account-directory.js';
+import { IdentityRepository } from '../modules/identity/infrastructure/identity.repository.js';
+import { AlertRules } from '../modules/learning/application/alert-rules.js';
+import { AlertWatch } from '../modules/learning/application/alert-watch.js';
+import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
+import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
 import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -73,6 +81,15 @@ export function redisConnection(url: string) {
     ReleaseRepository,
     ReleaseWatch,
     EndingWatch,
+    // Follow-up (M4.4a): the rules, the signals they read, and names for due calls.
+    IdentityRepository,
+    AccountDirectory,
+    StudySignals,
+    MarkSignals,
+    FollowupRepository,
+    AlertRules,
+    AlertWatch,
+    FollowupWatch,
     ScheduleRegistrar,
     ScheduleProcessor,
   ],

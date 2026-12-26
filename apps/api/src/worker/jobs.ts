@@ -3,19 +3,30 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Job, Queue } from 'bullmq';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
+import { AlertWatch } from '../modules/learning/application/alert-watch.js';
+import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
 
-/** Jobs that run on a clock (D46: BullMQ in the worker). One run at a time across workers. */
+const HOURLY = { every: 3_600_000 };
+
+/**
+ * Jobs that run on a clock (D46: BullMQ in the worker): every few milliseconds, or at a time of
+ * day on Cairo's clock. One run at a time across workers.
+ */
 export const SCHEDULES = {
   /** New lessons, exams and assignments visible to students (M4.2). */
-  'release-watch': 60_000,
+  'release-watch': { every: 60_000 },
   /** Access ending within a few days (M4.2). */
-  'ending-watch': 3_600_000,
-  /** Help requests left unanswered by the student, and old pictures (M4.3). */
-  'help-watch': 3_600_000,
-} as const;
+  'ending-watch': HOURLY,
+  /** Help requests left unanswered by the student, waiting too long for the team, old pictures. */
+  'help-watch': HOURLY,
+  /** The follow-up rules, every morning at 7 (M4.4a). */
+  'alert-watch': { pattern: '0 7 * * *', tz: 'Africa/Cairo' },
+  /** Follow-up calls now due (M4.4a). */
+  'followup-watch': HOURLY,
+} as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
 type ScheduleName = keyof typeof SCHEDULES;
 
 /** Registers the clock once the worker starts (idempotent: a restart replaces it). */
@@ -24,12 +35,11 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
   constructor(@InjectQueue(SCHEDULES_QUEUE) private readonly queue: Queue) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    for (const [name, every] of Object.entries(SCHEDULES)) {
-      await this.queue.upsertJobScheduler(
+    for (const [name, repeat] of Object.entries(SCHEDULES)) {
+      await this.queue.upsertJobScheduler(name, repeat, {
         name,
-        { every },
-        { name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
-      );
+        opts: { removeOnComplete: 100, removeOnFail: 500 },
+      });
     }
   }
 }
@@ -42,6 +52,8 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly releases: ReleaseWatch,
     private readonly endings: EndingWatch,
     private readonly help: HelpWatch,
+    private readonly alerts: AlertWatch,
+    private readonly followups: FollowupWatch,
   ) {
     super();
   }
@@ -52,6 +64,8 @@ export class ScheduleProcessor extends WorkerHost {
       'release-watch': () => this.releases.run(),
       'ending-watch': () => this.endings.run(),
       'help-watch': () => this.help.run(),
+      'alert-watch': () => this.alerts.run(),
+      'followup-watch': () => this.followups.run(),
     }[name];
     const done = await run();
     if (done > 0) this.logger.log(`${name}: ${done}`);

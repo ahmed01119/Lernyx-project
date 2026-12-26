@@ -22,6 +22,7 @@ import { ExamItemsModule } from './modules/assessment/exam-items.module.js';
 import { AssessmentModule } from './modules/assessment/assessment.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SupportModule } from './modules/support/support.module.js';
+import { LearningModule } from './modules/learning/learning.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
 @Module({
@@ -48,6 +49,7 @@ import { SupportModule } from './modules/support/support.module.js';
     ReviewsModule,
     AssessmentModule,
     SupportModule,
+    LearningModule,
     HealthModule,
   ],
 })

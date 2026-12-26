@@ -51,6 +51,37 @@ export class AccessRepository {
     return result;
   }
 
+  /**
+   * Live course grants of the scoped workspace, one row per student and course (M4.4a follow-up):
+   * since when the student holds it, and its last day (null when one of them never ends). Only
+   * published courses that are not removed.
+   */
+  async activeCourses(tx: Tx) {
+    return tx
+      .select({
+        studentUserId: accessGrants.studentUserId,
+        courseId: sql<string>`${accessGrants.courseId}`,
+        courseTitle: courses.title,
+        since: sql<Date>`min(${accessGrants.createdAt})`.mapWith(accessGrants.createdAt),
+        endsOn: sql<
+          string | null
+        >`case when bool_or(${accessGrants.endsOn} is null) then null else max(${accessGrants.endsOn})::text end`,
+      })
+      .from(accessGrants)
+      .innerJoin(courses, eq(courses.id, accessGrants.courseId))
+      .where(and(current, eq(courses.status, 'PUBLISHED'), isNull(courses.deletedAt)))
+      .groupBy(accessGrants.studentUserId, accessGrants.courseId, courses.title);
+  }
+
+  /** Workspaces with at least one live grant, across the platform (the worker's scope). */
+  async workspacesWithStudents(tx: Tx): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ id: accessGrants.workspaceId })
+      .from(accessGrants)
+      .where(current);
+    return rows.map((r) => r.id);
+  }
+
   /** Live grants whose last day is within `days` days from today in Cairo, with their titles. */
   async endingWithin(tx: Tx, days: number) {
     return tx

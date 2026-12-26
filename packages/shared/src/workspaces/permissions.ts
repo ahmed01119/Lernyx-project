@@ -154,6 +154,7 @@ export const PRESET_ROLES = {
     'students.device.view',
     'students.device.remove',
     'students.notes.manage',
+    'learning.alert.view',
     'learning.followup.manage',
   ],
   SUPERVISOR: ['staff.activity.view', 'staff.performance.view', 'members.view'],

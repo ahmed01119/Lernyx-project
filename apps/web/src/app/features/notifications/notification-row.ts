@@ -19,6 +19,9 @@ const ICONS: Record<NotificationKind, IconName> = {
   HELP_WAITING: 'chat',
   HELP_ASSIGNED: 'user',
   HELP_ESCALATED: 'flag',
+  HELP_LATE: 'clock',
+  FOLLOWUP_ALERTS: 'phone',
+  FOLLOWUP_DUE: 'calendar',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
 };
@@ -29,6 +32,8 @@ const COUNTED = new Set<NotificationKind>([
   'RECEIPTS_WAITING',
   'GRADING_WAITING',
   'HELP_WAITING',
+  'HELP_LATE',
+  'FOLLOWUP_ALERTS',
 ]);
 
 /** Dates in the words (`endsOn`) are calendar days. */

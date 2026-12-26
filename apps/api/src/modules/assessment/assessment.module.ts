@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
+import { MarkSignals } from './application/mark-signals.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
@@ -38,6 +39,7 @@ import {
     StudentAssignmentsController,
   ],
   providers: [
+    MarkSignals,
     ExamsService,
     AttemptsService,
     AttemptRepository,
@@ -49,6 +51,6 @@ import {
     HandInsService,
   ],
   // Help requests (M4.3) read a finished attempt as its student sees it.
-  exports: [AttemptsService],
+  exports: [AttemptsService, MarkSignals],
 })
 export class AssessmentModule {}

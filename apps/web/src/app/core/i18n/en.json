@@ -47,7 +47,8 @@
     "results": "My results",
     "team": "Team",
     "help": "Help",
-    "myHelp": "My questions"
+    "myHelp": "My questions",
+    "followup": "Follow-up"
   },
   "auth": {
     "login": {
@@ -789,7 +790,12 @@
         "support_ticket_assign": "Assigned a help request",
         "support_ticket_escalate": "Handed a help request over to the teacher",
         "support_saved_reply_save": "Saved a reply template",
-        "support_saved_reply_delete": "Deleted a reply template"
+        "support_saved_reply_delete": "Deleted a reply template",
+        "learning_followup_take": "Took a student to follow up",
+        "learning_followup_release": "Let go of a student",
+        "learning_followup_contact": "Wrote down a contact with a student",
+        "learning_alert_close": "Closed a student's alerts",
+        "learning_alert_rules": "Changed the alert rules"
       }
     },
     "reviews": {
@@ -1010,7 +1016,9 @@
     "HELP_TAKEN": "Another member took this request.",
     "HELP_ASSIGNEE_INVALID": "The request cannot be given to this person.",
     "SAVED_REPLY_LIMIT": "You reached the limit of {{n}} saved replies. Delete one to add another.",
-    "SAVED_REPLY_NOT_FOUND": "This reply no longer exists."
+    "SAVED_REPLY_NOT_FOUND": "This reply no longer exists.",
+    "FOLLOWUP_NOT_FOUND": "This student has nothing to follow up.",
+    "FOLLOWUP_TAKEN": "Another member follows this student up."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1241,6 +1249,10 @@
       "savedReplies": {
         "title": "Saved replies for your team",
         "body": "An assistant picks a saved reply with the student's name in it, edits it before sending, and sees the student's past requests."
+      },
+      "followup": {
+        "title": "A follow-up list every morning",
+        "body": "Each morning your team sees who stopped watching, fell behind, missed an exam or is about to lose access, reaches them on WhatsApp and writes down every call and the next one."
       }
     },
     "steps": {
@@ -2828,6 +2840,24 @@
       "HELP_ESCALATED": {
         "title": "A help request for you",
         "body": "Your team handed you a request about “{{title}}”."
+      },
+      "HELP_LATE": {
+        "title": "Help requests waiting long",
+        "body": {
+          "one": "A request about “{{title}}” has waited more than {{hours}} hours for an answer.",
+          "other": "{{n}} requests have waited more than {{hours}} hours, the latest about “{{title}}”."
+        }
+      },
+      "FOLLOWUP_ALERTS": {
+        "title": "Students to follow up",
+        "body": {
+          "one": "A new student needs following up at {{workspace}}.",
+          "other": "{{n}} new students need following up at {{workspace}}."
+        }
+      },
+      "FOLLOWUP_DUE": {
+        "title": "Time to get in touch",
+        "body": "It is time to contact {{student}} at {{workspace}}."
       }
     }
   },
@@ -2975,6 +3005,128 @@
     },
     "others": {
       "button": "Past requests ({{n}})"
+    }
+  },
+  "followup": {
+    "title": "Follow-up",
+    "subtitle": "Students to get in touch with, found by the alert rules every morning.",
+    "tabs": {
+      "ALL": "All",
+      "MINE": "Mine",
+      "DUE": "Due"
+    },
+    "allRules": "All rules",
+    "allCourses": "All courses",
+    "ruleFilter": "Rule",
+    "courseFilter": "Course",
+    "empty": {
+      "ALL": "No students to follow up now",
+      "MINE": "You follow no students now",
+      "DUE": "No calls due"
+    },
+    "emptyBody": "Alerts are worked out every day at 7 a.m. Cairo time.",
+    "rule": {
+      "INACTIVE": "Stopped watching",
+      "BEHIND": "Behind on lessons",
+      "MISSED_EXAM": "Missed an exam",
+      "LOW_SCORE": "Low mark",
+      "ACCESS_ENDING": "Access ending soon",
+      "HELP_WAITING": "Help request waiting"
+    },
+    "alert": {
+      "INACTIVE": {
+        "one": "no lesson watched for a day",
+        "other": "no lesson watched for {{n}} days"
+      },
+      "NEVER": {
+        "one": "never watched a lesson, for a day",
+        "other": "never watched a lesson, for {{n}} days"
+      },
+      "BEHIND": {
+        "one": "one lesson not finished",
+        "other": "{{n}} lessons not finished"
+      },
+      "MISSED_EXAM": "did not take “{{title}}”",
+      "LOW_SCORE": "{{percent}} in “{{title}}”",
+      "ACCESS_ENDING": {
+        "one": "ends in a day",
+        "other": "ends in {{n}} days"
+      },
+      "ENDS_TODAY": "ends today"
+    },
+    "lastWatched": "Last watched {{ago}}",
+    "neverWatched": "Never watched a lesson",
+    "with": "With",
+    "free": "Nobody follows them",
+    "nextAt": "Next call: {{at}}",
+    "due": "Call due",
+    "method": {
+      "CALL": "Call",
+      "WHATSAPP": "WhatsApp",
+      "MESSAGE": "Message"
+    },
+    "outcome": {
+      "REACHED": "Reached",
+      "NO_ANSWER": "No answer",
+      "PROMISED": "Will get back"
+    },
+    "whatsapp": "WhatsApp",
+    "noPhone": "No phone number",
+    "more": "Details",
+    "less": "Hide details",
+    "take": "Follow this student",
+    "release": "Let go",
+    "log": {
+      "title": "Write down a contact",
+      "method": "How",
+      "outcome": "Result",
+      "note": "Note",
+      "notePlaceholder": "What did the student say? (optional)",
+      "next": "Next call (optional)",
+      "save": "Save contact",
+      "nextError": "Pick a time within a year from now."
+    },
+    "close": {
+      "resolved": "Dealt with",
+      "dismiss": "Set aside",
+      "reason": "Why set aside",
+      "reasonPlaceholder": "E.g. travelling this month",
+      "confirm": "Set aside"
+    },
+    "history": {
+      "contacts": "Contacts",
+      "closed": "Closed alerts",
+      "none": "No contacts written down yet.",
+      "auto": "closed by itself when the cause went",
+      "RESOLVED": "dealt with by {{name}}",
+      "DISMISSED": "set aside by {{name}}"
+    },
+    "rules": {
+      "title": "Alert rules",
+      "subtitle": "Choose the rules that put a student on the follow-up list, and set each rule's number.",
+      "about": {
+        "INACTIVE": "Holds a course with lessons left, and has not watched any of it for some days.",
+        "BEHIND": "Lessons open to them for at least 3 days and not finished.",
+        "MISSED_EXAM": "An exam with a closing time closed and the student never took it.",
+        "LOW_SCORE": "Their best mark in a fully marked exam or assignment is under a share.",
+        "ACCESS_ENDING": "The last day of their access to a course is close.",
+        "HELP_WAITING": "A help request the team has not answered. Whoever holds it is told, or the whole team when nobody does; it is not on the follow-up list."
+      },
+      "when": {
+        "INACTIVE": "After",
+        "BEHIND": "When they reach",
+        "LOW_SCORE": "Under",
+        "ACCESS_ENDING": "Before its end by",
+        "HELP_WAITING": "After"
+      },
+      "unit": {
+        "days": "days",
+        "lessons": "lessons",
+        "percent": "%",
+        "hours": "hours"
+      },
+      "range": "Write a number from {{min}} to {{max}}.",
+      "when7": "Rules are worked out every day at 7 a.m. Cairo time."
     }
   }
 }

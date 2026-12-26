@@ -20,6 +20,9 @@ export const NOTIFICATION_KINDS = [
   'HELP_WAITING',
   'HELP_ASSIGNED',
   'HELP_ESCALATED',
+  'HELP_LATE',
+  'FOLLOWUP_ALERTS',
+  'FOLLOWUP_DUE',
   // To the person
   'INVITATION',
   'NEW_DEVICE',

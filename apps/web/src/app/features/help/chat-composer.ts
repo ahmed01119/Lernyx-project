@@ -12,7 +12,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HELP_LIMITS } from '@edu/shared';
+import { fillSavedReply, HELP_LIMITS, type SavedReply } from '@edu/shared';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
@@ -32,7 +33,7 @@ const MAX_BOX_PX = 168;
 @Component({
   selector: 'app-chat-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxNumberPipe, Alert, Icon],
+  imports: [RouterLink, TranslocoPipe, LxNumberPipe, Alert, Icon],
   host: { class: 'flex flex-col gap-2' },
   template: `
     @if (pickError(); as e) {
@@ -58,7 +59,65 @@ const MAX_BOX_PX = 168;
       </div>
     }
 
+    @if (picking() && savedReplies(); as replies) {
+      <div id="saved-replies" class="flex max-h-72 flex-col gap-2 rounded-row bg-row p-2">
+        <input
+          #search
+          type="search"
+          class="lx-input h-9 bg-card text-caption"
+          [placeholder]="'help.saved.search' | transloco"
+          [attr.aria-label]="'help.saved.search' | transloco"
+          [value]="query()"
+          (input)="query.set($any($event.target).value)"
+          (keydown.escape)="closePicker()"
+        />
+        <ul class="m-0 flex min-h-0 list-none flex-col gap-0.5 overflow-y-auto p-0">
+          @for (r of found(); track r.id) {
+            <li>
+              <button
+                type="button"
+                class="flex w-full flex-col gap-0.5 rounded-[12px] border-0 bg-transparent px-3 py-2 text-start hover:bg-card focus-visible:bg-card"
+                (click)="use(r)"
+                (keydown.escape)="closePicker()"
+              >
+                <bdi class="text-caption font-semibold text-fg">{{ r.title }}</bdi>
+                <span class="line-clamp-2 text-tag text-muted"
+                  ><bdi>{{ r.body }}</bdi></span
+                >
+              </button>
+            </li>
+          } @empty {
+            <li class="px-3 py-2 text-tag text-muted">
+              {{ (replies.length ? 'help.saved.noMatch' : 'help.saved.empty') | transloco }}
+            </li>
+          }
+        </ul>
+        @if (manageLink(); as link) {
+          <a
+            [routerLink]="link"
+            class="self-start px-3 pb-1 text-tag text-muted underline-offset-2 hover:text-fg hover:underline"
+            >{{ 'help.saved.manage' | transloco }}</a
+          >
+        }
+      </div>
+    }
+
     <div class="flex items-end gap-2">
+      @if (savedReplies()) {
+        <button
+          type="button"
+          class="flex size-11 flex-none items-center justify-center rounded-full border-0 text-muted hover:bg-row hover:text-fg"
+          [class]="picking() ? 'bg-row text-fg' : 'bg-transparent'"
+          [attr.aria-label]="'help.saved.pick' | transloco"
+          [title]="'help.saved.pick' | transloco"
+          [attr.aria-expanded]="picking()"
+          aria-controls="saved-replies"
+          [disabled]="busy()"
+          (click)="picking() ? closePicker() : openPicker()"
+        >
+          <app-icon name="bolt" [size]="20" />
+        </button>
+      }
       @if (pictures()) {
         <label
           class="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-muted hover:bg-row hover:text-fg"
@@ -119,10 +178,24 @@ export class ChatComposer {
   readonly sendLabel = input('help.send');
   /** A picture may go with the words (not with the team's notes). */
   readonly pictures = input(true);
+  /** The team's saved replies (M4.3b-2); null hides the button. */
+  readonly savedReplies = input<SavedReply[] | null>(null);
+  /** Whose first name fills `{الاسم}` / `{name}`. */
+  readonly studentName = input('');
+  /** Where saved replies are kept, for those who keep them. */
+  readonly manageLink = input<string | null>(null);
   readonly send = output<ComposedMessage>();
 
   private readonly injector = inject(Injector);
   private readonly box = viewChild.required<ElementRef<HTMLTextAreaElement>>('box');
+  private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
+  protected readonly picking = signal(false);
+  protected readonly query = signal('');
+  protected readonly found = computed(() => {
+    const words = this.query().trim().toLowerCase();
+    const all = this.savedReplies() ?? [];
+    return words ? all.filter((r) => `${r.title} ${r.body}`.toLowerCase().includes(words)) : all;
+  });
   protected readonly limits = HELP_LIMITS;
   protected readonly countFrom = COUNT_FROM;
   protected readonly body = signal('');
@@ -136,6 +209,34 @@ export class ChatComposer {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.clearPicture());
+  }
+
+  protected openPicker(): void {
+    this.query.set('');
+    this.picking.set(true);
+    afterNextRender(() => this.search()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected closePicker(): void {
+    this.picking.set(false);
+    this.box().nativeElement.focus();
+  }
+
+  /** Puts the reply in the box, with the student's name, to read over before sending. */
+  protected use(reply: SavedReply): void {
+    const words = fillSavedReply(reply.body, this.studentName());
+    const before = this.body().trimEnd();
+    this.body.set((before ? `${before}\n` : '') + words);
+    this.picking.set(false);
+    this.fit();
+    afterNextRender(
+      () => {
+        const el = this.box().nativeElement;
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      },
+      { injector: this.injector },
+    );
   }
 
   protected typed(field: HTMLTextAreaElement): void {

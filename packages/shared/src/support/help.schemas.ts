@@ -122,6 +122,8 @@ export interface HelpRequestDetail extends HelpRequestSummary {
   thread: HelpMessage[];
   /** The history lines, oldest first (M4.3b). */
   events: HelpEvent[];
+  /** The student's other requests with this teacher, for the team (M4.3b-2); 0 for the student. */
+  others: number;
   closedAt: string | null;
   /** Closed by the timer, not by a person. */
   closedByTimer: boolean;
@@ -195,3 +197,35 @@ export const helpQueueSchema = z.object({
   courseId: id.optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
+
+// Saved replies (M4.3b-2, D93): the team's ready answers. Everyone who answers uses them; the
+// teacher and holders of `support.ticket.assign` add, change and delete them.
+
+export const SAVED_REPLY_LIMITS = {
+  title: 80,
+  body: HELP_LIMITS.body,
+  /** Saved replies one teacher keeps. */
+  perWorkspace: 100,
+} as const;
+
+/** Written in a saved reply, replaced with the student's first name when it is used. */
+export const SAVED_REPLY_NAME_TOKENS = ['{الاسم}', '{name}'] as const;
+
+export interface SavedReply {
+  id: string;
+  title: string;
+  body: string;
+  updatedAt: string;
+}
+
+export const savedReplySchema = z.object({
+  title: z.string().trim().min(1, 'REQUIRED').max(SAVED_REPLY_LIMITS.title, 'TOO_LONG'),
+  body: z.string().trim().min(1, 'REQUIRED').max(SAVED_REPLY_LIMITS.body, 'TOO_LONG'),
+});
+export type SavedReplyInput = z.infer<typeof savedReplySchema>;
+
+/** Puts the student's first name where the reply asks for it. */
+export function fillSavedReply(body: string, studentName: string): string {
+  const first = studentName.trim().split(/\s+/)[0] ?? '';
+  return SAVED_REPLY_NAME_TOKENS.reduce((text, token) => text.replaceAll(token, first), body);
+}

@@ -147,9 +147,36 @@ export const ticketEvents = pgTable(
   ],
 );
 
+/**
+ * The team's saved replies (M4.3b-2, D93): a title to find it by and the words, which may hold
+ * `{الاسم}` / `{name}` for the student's first name.
+ */
+export const cannedResponses = pgTable(
+  'canned_responses',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    title: text().notNull(),
+    body: text().notNull(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    updatedByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.workspaceId, t.title),
+    index().on(t.createdByUserId),
+    index().on(t.updatedByUserId),
+  ],
+);
+
 export type TicketRow = typeof tickets.$inferSelect;
 export type NewTicketRow = typeof tickets.$inferInsert;
 export type TicketMessageRow = typeof ticketMessages.$inferSelect;
 export type NewTicketMessageRow = typeof ticketMessages.$inferInsert;
 export type TicketEventRow = typeof ticketEvents.$inferSelect;
 export type NewTicketEventRow = typeof ticketEvents.$inferInsert;
+export type CannedResponseRow = typeof cannedResponses.$inferSelect;

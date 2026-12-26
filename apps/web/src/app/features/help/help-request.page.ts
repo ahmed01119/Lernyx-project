@@ -16,18 +16,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { HelpRequestDetail, HelpTeamMember, HelpUpdates } from '@edu/shared';
+import type {
+  HelpRequestDetail,
+  HelpRequestSummary,
+  HelpTeamMember,
+  HelpUpdates,
+  SavedReply,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
-import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ChatComposer } from './chat-composer';
-import { HelpDeskApi, MyHelpApi } from './help.api';
+import { HelpDeskApi, MyHelpApi, SavedRepliesApi } from './help.api';
 import { type ChatMessage, HelpAboutCard, HelpStatusTag, HelpThread } from './help-thread';
 import type { ComposedMessage } from './message-composer';
 
@@ -49,6 +55,7 @@ const STICK_PX = 96;
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
+    LxNumberPipe,
     Alert,
     Button,
     Icon,
@@ -230,22 +237,68 @@ const STICK_PX = 96;
                 </div>
               }
             }
-            <button
-              type="button"
-              class="flex items-center gap-2 self-start rounded-full border-0 bg-row px-3 py-1.5 text-tag text-muted hover:text-fg"
-              [attr.aria-expanded]="details()"
-              aria-controls="help-about"
-              (click)="details.set(!details())"
-            >
-              <app-icon [name]="r.about.kind === 'LESSON' ? 'film' : 'exam'" [size]="14" />
-              <span class="min-w-0 truncate"
-                >{{ 'help.about.' + r.about.kind | transloco }} ·
-                <bdi>{{ r.about.courseTitle }}</bdi></span
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="flex min-w-0 items-center gap-2 rounded-full border-0 bg-row px-3 py-1.5 text-tag text-muted hover:text-fg"
+                [attr.aria-expanded]="details()"
+                aria-controls="help-about"
+                (click)="details.set(!details())"
               >
-              <app-icon [name]="details() ? 'chevron-up' : 'chevron-down'" [size]="14" />
-            </button>
+                <app-icon [name]="r.about.kind === 'LESSON' ? 'film' : 'exam'" [size]="14" />
+                <span class="min-w-0 truncate"
+                  >{{ 'help.about.' + r.about.kind | transloco }} ·
+                  <bdi>{{ r.about.courseTitle }}</bdi></span
+                >
+                <app-icon [name]="details() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+              </button>
+              @if (side() === 'team' && r.others > 0) {
+                <button
+                  type="button"
+                  class="flex items-center gap-2 rounded-full border-0 bg-row px-3 py-1.5 text-tag text-muted hover:text-fg"
+                  [attr.aria-expanded]="showOthers()"
+                  aria-controls="help-others"
+                  (click)="toggleOthers()"
+                >
+                  <app-icon name="clock" [size]="14" />
+                  {{ 'help.others.button' | transloco: { n: (r.others | lxNumber) } }}
+                  <app-icon [name]="showOthers() ? 'chevron-up' : 'chevron-down'" [size]="14" />
+                </button>
+              }
+            </div>
             @if (details()) {
               <app-help-about id="help-about" [about]="r.about" />
+            }
+            @if (showOthers()) {
+              <div id="help-others" class="rounded-row bg-row p-1.5">
+                @if (others(); as list) {
+                  <ul class="m-0 flex max-h-56 list-none flex-col overflow-y-auto p-0">
+                    @for (o of list; track o.id) {
+                      <li>
+                        <a
+                          [routerLink]="backLink() + '/' + o.id"
+                          class="flex items-center gap-3 rounded-[12px] px-3 py-2 text-fg no-underline hover:bg-card"
+                        >
+                          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <bdi class="truncate text-caption font-medium">{{ o.about.title }}</bdi>
+                            <span class="truncate text-tag text-muted"
+                              ><bdi>{{ o.preview }}</bdi></span
+                            >
+                          </span>
+                          <app-help-status [status]="o.status" side="team" />
+                          <time
+                            class="num flex-none text-tag text-muted"
+                            [attr.datetime]="o.createdAt"
+                            >{{ o.createdAt | lxDate }}</time
+                          >
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <app-skeleton-rows [rows]="2" />
+                }
+              </div>
             }
           </header>
 
@@ -327,6 +380,9 @@ const STICK_PX = 96;
                   [busy]="busy()"
                   [error]="error()"
                   [pictures]="mode() === 'reply'"
+                  [savedReplies]="side() === 'team' && mode() === 'reply' ? savedReplies() : null"
+                  [studentName]="r.student?.name ?? ''"
+                  [manageLink]="canAssign() ? manageLink() : null"
                   [placeholder]="
                     mode() === 'note'
                       ? 'help.note.placeholder'
@@ -357,6 +413,7 @@ const STICK_PX = 96;
 })
 export class HelpRequestPage {
   private readonly mine = inject(MyHelpApi);
+  private readonly saved = inject(SavedRepliesApi);
   private readonly desk = inject(HelpDeskApi);
   private readonly workspace = inject(WorkspaceContext);
   private readonly auth = inject(AuthService);
@@ -387,6 +444,14 @@ export class HelpRequestPage {
   /** The writing bar answers the student, or leaves a note for the team. */
   protected readonly mode = signal<'reply' | 'note'>('reply');
   protected readonly members = signal<HelpTeamMember[]>([]);
+  /** The team's saved replies, loaded once (M4.3b-2). */
+  protected readonly savedReplies = signal<SavedReply[]>([]);
+  protected readonly manageLink = computed(
+    () => `/w/${this.workspace.access()?.workspace.slug ?? ''}/help/replies`,
+  );
+  /** The student's other requests with this teacher, loaded when opened. */
+  protected readonly showOthers = signal(false);
+  protected readonly others = signal<HelpRequestSummary[] | null>(null);
   protected readonly escalating = signal(false);
   protected readonly escalateNote = signal('');
   private readonly me = computed(() => this.auth.user()?.id ?? '');
@@ -430,6 +495,8 @@ export class HelpRequestPage {
       this.id();
       untracked(() => {
         this.request.set(null);
+        this.showOthers.set(false);
+        this.others.set(null);
         void this.load();
       });
     });
@@ -459,6 +526,12 @@ export class HelpRequestPage {
           .members()
           .then((m) => this.members.set(m))
           .catch(() => undefined);
+        if (this.canReply()) {
+          void this.saved
+            .list()
+            .then((r) => this.savedReplies.set(r))
+            .catch(() => undefined);
+        }
       }
     } catch (err) {
       const e = toApiError(err);
@@ -496,6 +569,16 @@ export class HelpRequestPage {
     } finally {
       this.dropPending();
       this.busy.set(false);
+    }
+  }
+
+  protected toggleOthers(): void {
+    this.showOthers.set(!this.showOthers());
+    if (this.showOthers() && !this.others()) {
+      void this.desk
+        .others(this.id())
+        .then((list) => this.others.set(list))
+        .catch(() => this.others.set([]));
     }
   }
 

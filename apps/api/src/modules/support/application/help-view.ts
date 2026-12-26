@@ -68,6 +68,7 @@ export class HelpView {
       ...summary,
       thread: await this.thread(tx, row.id, 0, forTeam),
       events: await this.events(tx, row.id, 0, forTeam),
+      others: forTeam ? await this.repo.countOthers(tx, row) : 0,
       closedAt: row.closedAt?.toISOString() ?? null,
       closedByTimer: row.closedByTimer,
     };

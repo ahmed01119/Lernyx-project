@@ -5,6 +5,7 @@ import {
   type helpQueueSchema,
   type HelpQueuePage,
   type HelpRequestDetail,
+  type HelpRequestSummary,
   type HelpTeamMember,
   type HelpUpdates,
 } from '@edu/shared';
@@ -24,6 +25,9 @@ import { TicketRepository } from '../infrastructure/ticket.repository.js';
 import { HelpView } from './help-view.js';
 
 type HelpQueue = z.output<typeof helpQueueSchema>;
+
+/** The student's past requests shown beside one. */
+const OTHERS_LIMIT = 20;
 
 const REPLIES: RateLimit = { name: 'help-reply', limit: 60, windowSeconds: 600 };
 
@@ -87,6 +91,14 @@ export class HelpDeskService {
     return this.database.transaction(async (tx) =>
       this.view.updates(tx, await this.found(tx, id), after, true),
     );
+  }
+
+  /** The student's other requests with this teacher, newest first (M4.3b-2). */
+  async others(id: string): Promise<HelpRequestSummary[]> {
+    return this.database.transaction(async (tx) => {
+      const row = await this.found(tx, id);
+      return this.view.summaries(tx, await this.repo.othersOf(tx, row, OTHERS_LIMIT), true);
+    });
   }
 
   /** Members who can answer requests, the teacher first: whom a request can be given to. */

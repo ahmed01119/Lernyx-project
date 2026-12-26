@@ -61,6 +61,8 @@ const PATHS = {
   unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 7.5-2',
   lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',
   chat: 'M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5',
+  // A lightning bolt: a reply ready in one click (M4.3b-2).
+  bolt: 'M13 3 5 13.5h6L10 21l8-10.5h-6z',
   star: 'M12 3.2l2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 17.25 6.5 20.15l1.05-6.1L3.1 9.7l6.15-.9z',
   flag: 'M5 21V4M5 4h13l-2.5 4.5L18 13H5',
   exam: 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM9 14l2 2 4-4',

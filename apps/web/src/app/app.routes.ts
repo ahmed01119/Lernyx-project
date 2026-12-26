@@ -380,6 +380,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/help/help-desk.page').then((m) => m.HelpDeskPage),
       },
       {
+        path: 'help/replies',
+        canActivate: [permissionGuard('support.ticket.view')],
+        loadComponent: () =>
+          import('./features/help/saved-replies.page').then((m) => m.SavedRepliesPage),
+      },
+      {
         path: 'help/:id',
         canActivate: [permissionGuard('support.ticket.view')],
         data: { side: 'team' },

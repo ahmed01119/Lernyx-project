@@ -138,6 +138,36 @@ export class TicketRepository {
     return row?.n ?? 0;
   }
 
+  /** The student's other requests with this teacher, newest activity first. */
+  async othersOf(
+    tx: Tx,
+    row: Pick<TicketRow, 'id' | 'workspaceId' | 'studentUserId'>,
+    limit: number,
+  ): Promise<TicketRow[]> {
+    return tx
+      .select()
+      .from(tickets)
+      .where(this.others(row))
+      .orderBy(desc(tickets.lastAt))
+      .limit(limit);
+  }
+
+  async countOthers(
+    tx: Tx,
+    row: Pick<TicketRow, 'id' | 'workspaceId' | 'studentUserId'>,
+  ): Promise<number> {
+    const [n] = await tx.select({ n: count() }).from(tickets).where(this.others(row));
+    return n?.n ?? 0;
+  }
+
+  private others(row: Pick<TicketRow, 'id' | 'workspaceId' | 'studentUserId'>) {
+    return and(
+      eq(tickets.workspaceId, row.workspaceId),
+      eq(tickets.studentUserId, row.studentUserId),
+      ne(tickets.id, row.id),
+    );
+  }
+
   /** Courses this workspace's requests are about, for the queue's filter. */
   async courses(tx: Tx, workspaceId: string): Promise<{ id: string; title: string }[]> {
     const rows = await tx

@@ -8,6 +8,8 @@ import type {
   HelpQueueTab,
   HelpTeamMember,
   HelpUpdates,
+  SavedReply,
+  SavedReplyInput,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
@@ -174,8 +176,38 @@ export class HelpDeskApi {
     return this.act(id, 'notes', { body });
   }
 
+  /** The student's other requests with this teacher (M4.3b-2). */
+  async others(id: string): Promise<HelpRequestSummary[]> {
+    const url = `${this.base}/${encodeURIComponent(id)}/others`;
+    return (await firstValueFrom(this.http.get<{ data: HelpRequestSummary[] }>(url))).data;
+  }
+
   private async act(id: string, action: string, body: object): Promise<HelpRequestDetail> {
     const url = `${this.base}/${encodeURIComponent(id)}/${action}`;
     return (await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, body))).data;
+  }
+}
+
+/** The team's saved replies (M4.3b-2). */
+@Injectable({ providedIn: 'root' })
+export class SavedRepliesApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/workspace/saved-replies`;
+
+  async list(): Promise<SavedReply[]> {
+    return (await firstValueFrom(this.http.get<{ data: SavedReply[] }>(this.base))).data;
+  }
+
+  async create(input: SavedReplyInput): Promise<SavedReply> {
+    return (await firstValueFrom(this.http.post<{ data: SavedReply }>(this.base, input))).data;
+  }
+
+  async update(id: string, input: SavedReplyInput): Promise<SavedReply> {
+    const url = `${this.base}/${encodeURIComponent(id)}`;
+    return (await firstValueFrom(this.http.patch<{ data: SavedReply }>(url, input))).data;
+  }
+
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.base}/${encodeURIComponent(id)}`));
   }
 }

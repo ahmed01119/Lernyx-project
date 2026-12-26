@@ -14,13 +14,16 @@ import {
   AskHelpController,
   HelpDeskController,
   MyHelpController,
+  SavedRepliesController,
 } from './interface/help.controller.js';
+import { SavedRepliesService } from './application/saved-replies.service.js';
+import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js';
 
 // Support module (section 7.1, M4.3): help requests now; complaints and platform support later
 // (M6, W10). Lessons, exams and accounts are read through their modules' exported services.
 @Module({
   imports: [AdminModule, WorkspacesModule, ContentModule, AssessmentModule, IdentityModule],
-  controllers: [AskHelpController, MyHelpController, HelpDeskController],
+  controllers: [AskHelpController, MyHelpController, HelpDeskController, SavedRepliesController],
   providers: [
     TicketRepository,
     HelpPictureStore,
@@ -28,6 +31,8 @@ import {
     HelpService,
     HelpDeskService,
     HelpWatch,
+    SavedReplyRepository,
+    SavedRepliesService,
   ],
 })
 export class SupportModule {}

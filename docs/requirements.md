@@ -1358,6 +1358,12 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - `ticket_events` keeps the history: taken, given, put back, handed over, closed (by a person or the timer). It is written once and never changed; only the handing-over line reaches the student (`for_student`, also enforced by RLS). The conversation shows the lines between the messages; at the same moment a line comes before the message written with it.
 - The open conversation's updates also carry the holder, the handing-over mark and the new history lines (`?after=<messages>&events=<lines>`), so a member sees a request taken or given without reloading. Taking, giving and handing over are recorded in the audit log (`support.ticket.assign`, `support.ticket.escalate`).
 
+### 10.39 Implementation Notes (M4.3b-2: saved replies and past requests)
+
+- Saved replies (`canned_responses`) belong to the teacher's workspace: a title (up to 80 characters) and the words (up to 2000), at most 100 per teacher. The team reads them at `/w/:slug/help/replies` (`support.ticket.view`); the teacher and holders of `support.ticket.assign` add, change and delete them, and each change is in the audit log (`support.saved_reply.save` / `.delete`) (D93).
+- In a request, a member who answers opens the saved replies from the writing bar (the lightning button), searches them by title or words, and picks one: it is put in the box, not sent, with `{الاسم}` / `{name}` replaced by the student's first name (`fillSavedReply`), to be read over and edited first. The button is not there for team notes.
+- Past requests: the team's conversation shows "Past requests (n)" when the student has other requests with this teacher (`others` on the detail); opening it lists them, newest first (up to 20), each linking to its conversation.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1757,7 +1763,7 @@ work it reuses.
 | M4.2 | In-app notifications: a bell with unread count and a page, events for students and the team, sent reliably after each change; the worker process with its clock jobs (see 10.36) | Done 2026-12-24 |
 | M4.3a | Help requests: asked from a lesson, an exam result or one of its questions with one picture; the team's queue, answers and closing; the student's list (D92, see 10.37) | Done 2026-12-25 |
 | M4.3b-1 | Help requests: taking and giving requests, handing over to the teacher, team notes, the history lines (D92, D93, see 10.38) | Done 2026-12-26 |
-| M4.3b-2 | Help requests: saved replies, the student's past requests (D93) | Planned |
+| M4.3b-2 | Help requests: saved replies, the student's past requests (D93, see 10.39) | Done 2026-12-26 |
 | M4.4 | Student follow-up: preset alert rules, students to follow up, call notes, private notes, an extra attempt for a student | Planned |
 | M4.5 | Reports and Excel export, the assistant's "my work today", new console cards, platform numbers for the admin | Planned |
 

@@ -40,19 +40,27 @@ import { HelpStatusTag } from './help-thread';
           <h1 class="m-0 text-title font-semibold">{{ 'help.desk.title' | transloco }}</h1>
           <p class="m-0 text-caption text-muted">{{ 'help.desk.subtitle' | transloco }}</p>
         </div>
-        @if (courses().length > 1) {
-          <select
-            class="lx-input h-10 w-auto min-w-[200px]"
-            [attr.aria-label]="'help.desk.course' | transloco"
-            [value]="courseId()"
-            (change)="setCourse($any($event.target).value)"
+        <div class="flex flex-wrap items-center gap-2">
+          <a
+            routerLink="replies"
+            class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
           >
-            <option value="">{{ 'help.desk.allCourses' | transloco }}</option>
-            @for (c of courses(); track c.id) {
-              <option [value]="c.id">{{ c.title }}</option>
-            }
-          </select>
-        }
+            <app-icon name="bolt" [size]="16" />{{ 'help.saved.title' | transloco }}
+          </a>
+          @if (courses().length > 1) {
+            <select
+              class="lx-input h-10 w-auto min-w-[200px]"
+              [attr.aria-label]="'help.desk.course' | transloco"
+              [value]="courseId()"
+              (change)="setCourse($any($event.target).value)"
+            >
+              <option value="">{{ 'help.desk.allCourses' | transloco }}</option>
+              @for (c of courses(); track c.id) {
+                <option [value]="c.id">{{ c.title }}</option>
+              }
+            </select>
+          }
+        </div>
       </div>
 
       <app-segmented

@@ -787,7 +787,9 @@
         "support_ticket_reply": "Answered a help request",
         "support_ticket_close": "Closed a help request",
         "support_ticket_assign": "Assigned a help request",
-        "support_ticket_escalate": "Handed a help request over to the teacher"
+        "support_ticket_escalate": "Handed a help request over to the teacher",
+        "support_saved_reply_save": "Saved a reply template",
+        "support_saved_reply_delete": "Deleted a reply template"
       }
     },
     "reviews": {
@@ -1006,7 +1008,9 @@
     "HELP_STAFF": "You are on this teacher's team, so you do not send them help requests.",
     "HELP_PICTURE_INVALID": "The file is not a valid picture, or it is larger than 5 MB.",
     "HELP_TAKEN": "Another member took this request.",
-    "HELP_ASSIGNEE_INVALID": "The request cannot be given to this person."
+    "HELP_ASSIGNEE_INVALID": "The request cannot be given to this person.",
+    "SAVED_REPLY_LIMIT": "You reached the limit of {{n}} saved replies. Delete one to add another.",
+    "SAVED_REPLY_NOT_FOUND": "This reply no longer exists."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1233,6 +1237,10 @@
       "helpTeam": {
         "title": "Your team shares the questions",
         "body": "Each assistant takes a request, so no student gets two answers, and hands over what needs you with a note the student never sees."
+      },
+      "savedReplies": {
+        "title": "Saved replies for your team",
+        "body": "An assistant picks a saved reply with the student's name in it, edits it before sending, and sees the student's past requests."
       }
     },
     "steps": {
@@ -2942,6 +2950,31 @@
       "student": {
         "ESCALATED": "Your question was handed over to the teacher"
       }
+    },
+    "saved": {
+      "title": "Saved replies",
+      "subtitle": "Answers your team gives often; whoever answers picks one and edits it before sending.",
+      "add": "New reply",
+      "edit": "Edit reply",
+      "editShort": "Edit",
+      "name": "Title",
+      "namePlaceholder": "For example: watch the lesson again",
+      "words": "Reply",
+      "wordsPlaceholder": "Hi {name}, watch the lesson from minute 10 and tell me if a question is left.",
+      "nameHint": "Write {name} and the student's first name shows in its place.",
+      "save": "Save",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this reply?",
+      "empty": "No saved replies yet",
+      "emptyHint": "Add the answers your team repeats, one click away when answering.",
+      "emptyAsk": "The teacher or whoever assigns requests adds them.",
+      "search": "Search saved replies",
+      "noMatch": "No replies match",
+      "pick": "Saved replies",
+      "manage": "Manage saved replies"
+    },
+    "others": {
+      "button": "Past requests ({{n}})"
     }
   }
 }

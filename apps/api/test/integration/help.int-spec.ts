@@ -5,6 +5,7 @@ import type {
   HelpRequestDetail,
   HelpRequestSummary,
   HelpUpdates,
+  SavedReply,
   NotificationPage,
   AttemptView,
   CourseDetail,
@@ -759,5 +760,92 @@ describe('support: help requests', () => {
     ).body.data as HelpRequestDetail;
     expect(answered.assignee?.id).toBe(a.userId);
     expect(answered.events).toMatchObject([{ kind: 'CLAIMED' }]);
+  });
+
+  it('keeps saved replies for the team and shows the past requests of a student', async () => {
+    const c = await liveExam();
+    const student = await holder(c);
+    const ws = c.teacher.workspaceId;
+    const answerer = await signUp('STUDENT');
+    await owner.pool.query(
+      `insert into workspace_members (workspace_id, user_id, extra_permissions) values ($1, $2, $3)`,
+      [ws, answerer.userId, ['support.ticket.view', 'support.ticket.reply']],
+    );
+    await app.get(RedisService).client.flushall();
+    const a = as(answerer.token, ws);
+    const base = `${api}/saved-replies`;
+
+    // The teacher keeps them; an assistant who only answers reads them.
+    const saved = (
+      await http
+        .post(base)
+        .set(c.teacher.headers)
+        .send({ title: ' Greeting ', body: 'Hi {name}, watch minute 10 again.' })
+        .expect(201)
+    ).body.data as SavedReply;
+    expect(saved).toMatchObject({ title: 'Greeting' });
+    await http.post(base).set(a).send({ title: 'Mine', body: 'x' }).expect(403);
+    await http.patch(`${base}/${saved.id}`).set(a).send({ title: 'x', body: 'x' }).expect(403);
+    const list = (await http.get(base).set(a).expect(200)).body.data as SavedReply[];
+    expect(list.map((r) => r.title)).toEqual(['Greeting']);
+    const changed = (
+      await http
+        .patch(`${base}/${saved.id}`)
+        .set(c.teacher.headers)
+        .send({ title: 'Greeting', body: 'Hello {name}.' })
+        .expect(200)
+    ).body.data as SavedReply;
+    expect(changed.body).toBe('Hello {name}.');
+    // Another teacher's team sees none of them.
+    const other = await teacherWorkspace();
+    expect((await http.get(base).set(other.headers).expect(200)).body.data).toEqual([]);
+    await http.delete(`${base}/${saved.id}`).set(other.headers).expect(404);
+    // The limit.
+    await owner.pool.query(
+      `insert into canned_responses (workspace_id, title, body, created_by_user_id, updated_by_user_id)
+       select $1, 'r' || g, 'b', m.user_id, m.user_id
+       from generate_series(1, 99) g, workspace_members m where m.workspace_id = $1 and m.is_owner`,
+      [ws],
+    );
+    const full = await http
+      .post(base)
+      .set(c.teacher.headers)
+      .send({ title: 'One more', body: 'b' });
+    expect(full.status).toBe(409);
+    expect(full.body.code).toBe('SAVED_REPLY_LIMIT');
+    await http.delete(`${base}/${saved.id}`).set(c.teacher.headers).expect(204);
+    await http.delete(`${base}/${saved.id}`).set(c.teacher.headers).expect(404);
+    const audit = await owner.pool.query<{ action: string }>(
+      `select action from audit_logs where entity_id = $1 order by occurred_at`,
+      [saved.id],
+    );
+    expect(audit.rows.map((r) => r.action)).toEqual([
+      'support.saved_reply.save',
+      'support.saved_reply.save',
+      'support.saved_reply.delete',
+    ]);
+
+    // Past requests: the student's others with this teacher, not the one open.
+    const fields = (body: string) => ({ kind: 'LESSON', lessonId: c.lesson.id, body });
+    const first = (await ask(c.teacher.slug, student.token, fields('First'))).body
+      .data as HelpRequestDetail;
+    await http.post(`/api/v1/me/help/${first.id}/close`).set(as(student.token)).expect(200);
+    const second = (await ask(c.teacher.slug, student.token, fields('Second'))).body
+      .data as HelpRequestDetail;
+    const elsewhere = await holder(c);
+    await ask(c.teacher.slug, elsewhere.token, fields('Not his'));
+    const seen = (await http.get(`${api}/help/${second.id}`).set(a).expect(200)).body
+      .data as HelpRequestDetail;
+    expect(seen.others).toBe(1);
+    const others = (await http.get(`${api}/help/${second.id}/others`).set(a).expect(200)).body
+      .data as HelpRequestSummary[];
+    expect(others.map((r) => r.id)).toEqual([first.id]);
+    expect(
+      (
+        (await http.get(`/api/v1/me/help/${second.id}`).set(as(student.token))).body
+          .data as HelpRequestDetail
+      ).others,
+    ).toBe(0);
+    await http.get(`${api}/help/${second.id}/others`).set(other.headers).expect(404);
   });
 });

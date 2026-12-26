@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -23,6 +25,8 @@ import {
   helpReplySchema,
   type HelpRequestDetail,
   type HelpRequestSummary,
+  type SavedReply,
+  savedReplySchema,
   type HelpUpdates,
   helpUpdatesSchema,
 } from '@edu/shared';
@@ -33,6 +37,7 @@ import {
 } from '../../workspaces/interface/workspace-route.decorator.js';
 import { HelpDeskService } from '../application/help-desk.service.js';
 import { HelpService } from '../application/help.service.js';
+import { SavedRepliesService } from '../application/saved-replies.service.js';
 
 const idSchema = z.uuid('INVALID');
 const slugSchema = z
@@ -207,6 +212,15 @@ export class HelpDeskController {
     return { data: await this.desk.assign(id, body.userId) };
   }
 
+  /** The student's other requests with this teacher. */
+  @Get(':id/others')
+  @RequirePermission('support.ticket.view')
+  async others(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: HelpRequestSummary[] }> {
+    return { data: await this.desk.others(id) };
+  }
+
   /** Hands the request over to the teacher. */
   @Post(':id/escalate')
   @HttpCode(HttpStatus.OK)
@@ -243,5 +257,45 @@ export class HelpDeskController {
     @Param('messageId', { schema: idSchema }) messageId: string,
   ): Promise<{ data: FileLink }> {
     return { data: await this.desk.picture(id, messageId) };
+  }
+}
+
+/**
+ * The team's saved replies (M4.3b-2, D93): read by the team, kept by the teacher and holders of
+ * `support.ticket.assign`.
+ */
+@Controller('workspace/saved-replies')
+@WorkspaceRoute()
+export class SavedRepliesController {
+  constructor(private readonly replies: SavedRepliesService) {}
+
+  @Get()
+  @RequirePermission('support.ticket.view')
+  async list(): Promise<{ data: SavedReply[] }> {
+    return { data: await this.replies.list() };
+  }
+
+  @Post()
+  @RequirePermission('support.ticket.assign')
+  async create(
+    @Body({ schema: savedReplySchema }) body: z.output<typeof savedReplySchema>,
+  ): Promise<{ data: SavedReply }> {
+    return { data: await this.replies.create(body) };
+  }
+
+  @Patch(':id')
+  @RequirePermission('support.ticket.assign')
+  async update(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: savedReplySchema }) body: z.output<typeof savedReplySchema>,
+  ): Promise<{ data: SavedReply }> {
+    return { data: await this.replies.update(id, body) };
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('support.ticket.assign')
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.replies.remove(id);
   }
 }

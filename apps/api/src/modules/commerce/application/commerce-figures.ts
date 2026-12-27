@@ -158,6 +158,38 @@ export class CommerceFigures {
     }));
   }
 
+  /**
+   * Each workspace's holders now and students first given something there in the period
+   * (M4.5c-1, Super Admin scope).
+   */
+  async holdersByWorkspace(
+    tx: Tx,
+    p: Period,
+  ): Promise<Map<string, { holders: number; added: number }>> {
+    const { start, end } = bounds(p);
+    const result = await tx.execute<{
+      workspace_id: string;
+      holders: number | string;
+      added: number | string;
+    }>(sql`
+      with firsts as (
+        select g.workspace_id, g.student_user_id, min(g.created_at) as first_at,
+          bool_or(${current}) as holds
+        from access_grants g where g.revoked_at is null
+        group by g.workspace_id, g.student_user_id
+      )
+      select workspace_id,
+        count(*) filter (where holds) as holders,
+        count(*) filter (where first_at >= ${start} and first_at < ${end}) as added
+      from firsts group by workspace_id`);
+    return new Map(
+      result.rows.map((r) => [
+        r.workspace_id,
+        { holders: Number(r.holders), added: Number(r.added) },
+      ]),
+    );
+  }
+
   /** Transfers waiting for the team's review, and when the oldest was sent (M4.5b-1). */
   async pendingTransfers(tx: Tx): Promise<{ count: number; since: Date | null }> {
     const result = await tx.execute<{ n: number | string; since: string | Date | null }>(sql`

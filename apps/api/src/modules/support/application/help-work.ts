@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import type { ReportBucket } from '@edu/shared';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { type ActivityPart, activityOf, type Period } from '../../../database/period.js';
 
 /** A count of work waiting, and since when the oldest of it waits. */
 export interface WaitingCount {
@@ -14,6 +16,17 @@ export interface WaitingCount {
  */
 @Injectable()
 export class HelpWork {
+  /** Help requests opened, per day or month and in all, and by whom where (M4.5c-1). */
+  platformOpened(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
+    return activityOf(
+      tx,
+      sql`select workspace_id, student_user_id as student, created_at as at from tickets`,
+      p,
+      bucket,
+      false,
+    );
+  }
+
   /**
    * Open requests the member holds (since the oldest one still waiting for an answer), and new
    * requests nobody holds yet.

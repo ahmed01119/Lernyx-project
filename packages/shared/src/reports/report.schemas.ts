@@ -33,6 +33,12 @@ const fields = { from: day, to: day, courseId: z.uuid('INVALID').optional() };
 export const reportQuerySchema = period(z.object(fields));
 export type ReportQuery = z.output<typeof reportQuerySchema>;
 
+/** A period of days with no course, for the platform reports (M4.5c). */
+export const periodQuerySchema = period(z.object({ from: day, to: day }));
+
+/** A platform sheet: a period and the sheet's language (M4.5c). */
+export const periodSheetQuerySchema = period(z.object({ from: day, to: day, lang }));
+
 /** The sales sheet: a period, an optional course, and the sheet's language. */
 export const salesSheetQuerySchema = period(z.object({ ...fields, lang }));
 

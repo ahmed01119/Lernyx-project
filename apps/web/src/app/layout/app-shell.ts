@@ -86,6 +86,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
   { key: 'nav.adminReviews', icon: 'star', path: 'reviews' },
+  { key: 'nav.adminReports', icon: 'chart', path: 'reports' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];

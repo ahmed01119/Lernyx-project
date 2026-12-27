@@ -85,7 +85,7 @@ export class ReportsController {
   }
 }
 
-function download(sheet: SheetDownload): StreamableFile {
+export function download(sheet: SheetDownload): StreamableFile {
   return new StreamableFile(sheet.file, {
     type: XLSX,
     length: sheet.file.length,

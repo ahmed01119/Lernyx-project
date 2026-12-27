@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { FOLLOWUP_LIMITS } from '@edu/shared';
+import { FOLLOWUP_LIMITS, type ReportBucket } from '@edu/shared';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { type ActivityPart, activityOf, type Period } from '../../../database/period.js';
 
 /** A student holding a course since a time (from commerce). */
 export interface HeldCourse {
@@ -182,6 +183,26 @@ export class StudySignals {
     const result = await tx.execute<{ id: string; title: string }>(sql`
       select id, title from courses where deleted_at is null order by title`);
     return result.rows;
+  }
+
+  /** Students who watched, per day or month and in all, and where (M4.5c-1, Super Admin). */
+  platformWatching(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
+    return activityOf(
+      tx,
+      sql`select workspace_id, user_id as student, started_at as at
+        from watch_sessions where not is_staff`,
+      p,
+      bucket,
+      true,
+    );
+  }
+
+  /** Bytes held by each workspace's files, uploads in progress included (M4.5c-1). */
+  async storageByWorkspace(tx: Tx): Promise<Map<string, number>> {
+    const result = await tx.execute<{ workspace_id: string; bytes: number | string }>(sql`
+      select workspace_id, sum(size_bytes) as bytes from media_assets
+      where deleted_at is null group by workspace_id`);
+    return new Map(result.rows.map((r) => [r.workspace_id, Number(r.bytes)]));
   }
 
   /** Titles of these courses and books (M4.5b-2), deleted ones too: a student may still hold them. */

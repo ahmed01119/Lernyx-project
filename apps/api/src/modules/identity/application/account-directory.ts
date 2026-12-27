@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { DeviceSummary, Identifier } from '@edu/shared';
+import type { DeviceSummary, Identifier, ReportBucket, ReportPoint } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
+import type { Period } from '../../../database/period.js';
 import { IdentityRepository } from '../infrastructure/identity.repository.js';
 
 /** What other modules may know about an account. */
@@ -45,6 +46,15 @@ export class AccountDirectory {
   async findMany(tx: Tx, userIds: string[]): Promise<Map<string, AccountInfo>> {
     const users = await this.repo.findUsersByIds(tx, [...new Set(userIds)]);
     return new Map(users.map((u) => [u.id, toInfo(u)]));
+  }
+
+  /** Student accounts now and those opened in the period, per day or month (M4.5c-1). */
+  studentSignups(
+    tx: Tx,
+    p: Period,
+    bucket: ReportBucket,
+  ): Promise<{ total: number; series: ReportPoint[] }> {
+    return this.repo.studentSignups(tx, p, bucket);
   }
 
   async counts(tx: Tx): Promise<{ total: number; students: number; newLast7Days: number }> {

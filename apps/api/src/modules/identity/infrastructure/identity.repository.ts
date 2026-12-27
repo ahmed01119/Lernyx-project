@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import type { Identifier } from '@edu/shared';
+import type { Identifier, ReportBucket } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
+import { bucketOf, type Period, periodBounds } from '../../../database/period.js';
 import {
   otpCodes,
   platformAdmins,
@@ -169,6 +170,34 @@ export class IdentityRepository {
       .where(isNull(users.deletedAt));
     const [students] = await tx.select({ value: count() }).from(studentProfiles);
     return { total: row.total, newSince: row.recent, students: students.value };
+  }
+
+  /**
+   * Student accounts now, and those opened in the period, in all and per day or month (M4.5c-1).
+   * Deleted accounts are left out.
+   */
+  async studentSignups(tx: Tx, p: Period, bucket: ReportBucket) {
+    const { start, end } = periodBounds(p);
+    const result = await tx.execute<{
+      at: string | null;
+      n: number | string;
+      total: number | string;
+    }>(sql`
+      with s as (
+        select u.created_at from users u join student_profiles p on p.user_id = u.id
+        where u.deleted_at is null
+      )
+      select null as at, 0 as n, (select count(*) from s) as total
+      union all
+      select ${bucketOf(sql`created_at`, bucket)} as at, count(*) as n, 0 from s
+      where created_at >= ${start} and created_at < ${end}
+      group by 1`);
+    const total = Number(result.rows.find((r) => r.at === null)?.total ?? 0);
+    const series = result.rows
+      .filter((r) => r.at !== null)
+      .map((r) => ({ at: r.at!, value: Number(r.n) }))
+      .sort((a, b) => a.at.localeCompare(b.at));
+    return { total, series };
   }
 
   // ---- Platform admins ----

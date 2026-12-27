@@ -119,6 +119,20 @@ export class BillingRepository {
     return rows.map((r) => ({ ...r.sub, version: r.version, plan: r.plan }));
   }
 
+  /** Every workspace's subscriptions with their plan, newest first (Super Admin scope). */
+  async listAllSubscriptions(tx: Tx): Promise<SubscriptionWithPlan[]> {
+    const rows = await tx
+      .select({ sub: workspaceSubscriptions, version: platformPlanVersions, plan: platformPlans })
+      .from(workspaceSubscriptions)
+      .innerJoin(
+        platformPlanVersions,
+        eq(platformPlanVersions.id, workspaceSubscriptions.planVersionId),
+      )
+      .innerJoin(platformPlans, eq(platformPlans.id, platformPlanVersions.planId))
+      .orderBy(desc(workspaceSubscriptions.startsAt));
+    return rows.map((r) => ({ ...r.sub, version: r.version, plan: r.plan }));
+  }
+
   async insertSubscription(
     tx: Tx,
     data: Pick<

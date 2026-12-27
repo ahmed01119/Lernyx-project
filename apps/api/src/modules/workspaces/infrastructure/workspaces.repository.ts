@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { WorkspaceStatus } from '@edu/shared';
 import {
   and,
   asc,
@@ -15,6 +16,7 @@ import {
   sql,
 } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { type Period, periodBounds } from '../../../database/period.js';
 import {
   type InvitationRow,
   type MemberRow,
@@ -437,6 +439,49 @@ export class WorkspacesRepository {
       .from(workspaces)
       .where(isNull(workspaces.deletedAt))
       .groupBy(workspaces.status);
+  }
+
+  /**
+   * Teacher workspaces with their owner's name, for the platform reports (M4.5c-1, Super Admin
+   * scope). Deleted ones are left out.
+   */
+  async teacherDirectory(tx: Tx, limit: number) {
+    const result = await tx.execute<{
+      id: string;
+      name: string;
+      slug: string;
+      status: WorkspaceStatus;
+      owner: string;
+    }>(sql`
+      select w.id, w.name, w.slug, w.status, u.full_name as owner
+      from workspaces w join users u on u.id = w.owner_user_id
+      where w.type = 'TEACHER' and w.deleted_at is null
+      order by w.name
+      limit ${limit}`);
+    return result.rows;
+  }
+
+  /** Teacher applications sent, approved and rejected in the period (M4.5c-1). */
+  async applications(tx: Tx, p: Period) {
+    const { start, end } = periodBounds(p);
+    const result = await tx.execute<{
+      applied: number | string;
+      approved: number | string;
+      rejected: number | string;
+    }>(sql`
+      select
+        count(*) filter (where submitted_at >= ${start} and submitted_at < ${end}) as applied,
+        count(*) filter (where status <> 'PENDING_APPROVAL' and status <> 'REJECTED'
+          and reviewed_at >= ${start} and reviewed_at < ${end}) as approved,
+        count(*) filter (where status = 'REJECTED'
+          and reviewed_at >= ${start} and reviewed_at < ${end}) as rejected
+      from workspaces where type = 'TEACHER' and deleted_at is null`);
+    const r = result.rows[0];
+    return {
+      applied: Number(r?.applied ?? 0),
+      approved: Number(r?.approved ?? 0),
+      rejected: Number(r?.rejected ?? 0),
+    };
   }
 
   /** Active non-owner members; across all workspaces in Super Admin scope. */

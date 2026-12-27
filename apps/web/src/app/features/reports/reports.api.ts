@@ -45,35 +45,7 @@ export class ReportsApi {
   ): Promise<void> {
     let params = new HttpParams();
     for (const [k, v] of Object.entries(query)) if (v) params = params.set(k, v);
-    try {
-      const blob = await firstValueFrom(
-        this.http.get(`${this.base}/sheets/${kind}`, { params, responseType: 'blob' }),
-      );
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-      if (err instanceof HttpErrorResponse && err.error instanceof Blob) {
-        let body: unknown = null;
-        try {
-          body = JSON.parse(await err.error.text());
-        } catch {
-          // Not JSON: keep the original error.
-        }
-        throw toApiError(
-          new HttpErrorResponse({
-            error: body,
-            status: err.status,
-            statusText: err.statusText,
-            url: err.url ?? undefined,
-          }),
-        );
-      }
-      throw err;
-    }
+    await downloadSheet(this.http, `${this.base}/sheets/${kind}`, params, name);
   }
 
   private async get<T>(path: string, f: ReportFilter): Promise<T> {
@@ -81,5 +53,44 @@ export class ReportsApi {
     if (f.courseId) params = params.set('courseId', f.courseId);
     return (await firstValueFrom(this.http.get<{ data: T }>(`${this.base}/${path}`, { params })))
       .data;
+  }
+}
+
+/**
+ * Downloads an Excel sheet and saves it under `name` (M4.5a, M4.5c). A refusal comes back as a
+ * file too; it is read and thrown as the usual error so the page can show it.
+ */
+export async function downloadSheet(
+  http: HttpClient,
+  url: string,
+  params: HttpParams,
+  name: string,
+): Promise<void> {
+  try {
+    const blob = await firstValueFrom(http.get(url, { params, responseType: 'blob' }));
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  } catch (err) {
+    if (err instanceof HttpErrorResponse && err.error instanceof Blob) {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(await err.error.text());
+      } catch {
+        // Not JSON: keep the original error.
+      }
+      throw toApiError(
+        new HttpErrorResponse({
+          error: body,
+          status: err.status,
+          statusText: err.statusText,
+          url: err.url ?? undefined,
+        }),
+      );
+    }
+    throw err;
   }
 }

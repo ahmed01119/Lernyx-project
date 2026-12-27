@@ -35,6 +35,15 @@ export interface PlanInForce {
   endsAt: string | null;
 }
 
+/** A workspace's plan for the platform reports: the one in force, else the latest one. */
+export interface WorkspacePlan {
+  state: SubscriptionState;
+  endsAt: string;
+  name: { ar: string; en: string };
+  /** Storage allowed now; 0 with no plan in force. */
+  storageGb: number;
+}
+
 // With no subscription (never approved, or expired), nothing new can be added.
 const NO_LIMITS: PlanLimits = {
   maxStudents: 0,
@@ -85,6 +94,31 @@ export class SubscriptionsService implements WorkspaceLifecycle {
       limits: current ? limitsOf(current) : NO_LIMITS,
       endsAt: current?.endsAt.toISOString() ?? null,
     };
+  }
+
+  /**
+   * The plan in force of every workspace, for the platform reports (M4.5c-1, Super Admin
+   * scope): its state, last day, name and storage limit. Workspaces with no subscription are
+   * left out.
+   */
+  async plansOf(tx: Tx): Promise<Map<string, WorkspacePlan>> {
+    const now = new Date();
+    const byWorkspace = new Map<string, SubscriptionWithPlan[]>();
+    for (const s of await this.repo.listAllSubscriptions(tx)) {
+      byWorkspace.set(s.workspaceId, [...(byWorkspace.get(s.workspaceId) ?? []), s]);
+    }
+    const plans = new Map<string, WorkspacePlan>();
+    for (const [workspaceId, subs] of byWorkspace) {
+      const current = currentOf(subs, now);
+      const shown = current ?? subs[0];
+      plans.set(workspaceId, {
+        state: stateOf(current, now),
+        endsAt: shown.endsAt.toISOString(),
+        name: { ar: shown.plan.nameAr, en: shown.plan.nameEn },
+        storageGb: current ? limitsOf(current).maxStorageGb : 0,
+      });
+    }
+    return plans;
   }
 
   async overview(tx: Tx, workspaceId: string) {

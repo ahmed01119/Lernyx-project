@@ -4,9 +4,12 @@ import {
   PUBLIC_REVIEWS_PAGE,
   type PublicReviewPage,
   RATING_MIN_SHOWN,
+  type ReportBucket,
   reviewerName,
 } from '@edu/shared';
+import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { type ActivityPart, activityOf, type Period } from '../../../database/period.js';
 import { ReviewRepository } from '../infrastructure/review.repository.js';
 
 /**
@@ -16,6 +19,17 @@ import { ReviewRepository } from '../infrastructure/review.repository.js';
 @Injectable()
 export class ReviewLookup {
   constructor(private readonly repo: ReviewRepository) {}
+
+  /** Reviews written, per day or month and in all (M4.5c-1, Super Admin scope). */
+  platformWritten(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
+    return activityOf(
+      tx,
+      sql`select workspace_id, student_user_id as student, created_at as at from course_reviews`,
+      p,
+      bucket,
+      false,
+    );
+  }
 
   /** The stars a student gave, by course. */
   ownStars(tx: Tx, studentUserId: string, courseIds: string[]): Promise<Map<string, number>> {

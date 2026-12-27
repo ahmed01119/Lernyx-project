@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { FOLLOWUP_LIMITS } from '@edu/shared';
+import { FOLLOWUP_LIMITS, type ReportBucket } from '@edu/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { type ActivityPart, activityOf, type Period } from '../../../database/period.js';
 
 /** A student holding a course since a time (from commerce). */
 export interface HeldCourse {
@@ -287,6 +288,29 @@ export class MarkSignals {
       seen: r.seen,
       handedIn: r.handed_in,
     }));
+  }
+
+  /** Exam attempts sent, per day or month and in all, and who sent where (M4.5c-1). */
+  platformExams(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
+    return activityOf(
+      tx,
+      sql`select workspace_id, student_user_id as student, submitted_at as at
+        from exam_attempts where submitted_at is not null`,
+      p,
+      bucket,
+      false,
+    );
+  }
+
+  /** Hand-ins sent (their last send), per day or month and in all, and where (M4.5c-1). */
+  platformHandIns(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
+    return activityOf(
+      tx,
+      sql`select workspace_id, student_user_id as student, submitted_at as at from hand_ins`,
+      p,
+      bucket,
+      false,
+    );
   }
 
   /**

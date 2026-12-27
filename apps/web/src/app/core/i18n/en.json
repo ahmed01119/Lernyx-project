@@ -49,7 +49,8 @@
     "help": "Help",
     "myHelp": "My questions",
     "followup": "Follow-up",
-    "reports": "Reports"
+    "reports": "Reports",
+    "adminReports": "Reports"
   },
   "auth": {
     "login": {
@@ -853,7 +854,8 @@
         "students_note_delete": "deleted a note about a student",
         "reports_export_students": "exported the students list",
         "reports_export_marks": "exported a marks sheet",
-        "reports_export_sales": "exported sales"
+        "reports_export_sales": "exported sales",
+        "admin_reports_export_teachers": "exported the teachers list"
       }
     },
     "reviews": {
@@ -915,6 +917,63 @@
       "waitingCount": {
         "one": "1 request waiting",
         "other": "{{n}} requests waiting"
+      }
+    },
+    "reports": {
+      "title": "Platform reports",
+      "subtitle": "Platform growth, student activity and each teacher's numbers over any period.",
+      "tab": {
+        "growth": "Growth",
+        "activity": "Activity",
+        "teachers": "Teachers"
+      },
+      "sheet": "Export the teachers list",
+      "cached": "These numbers refresh every 5 minutes.",
+      "growth": {
+        "students": "Student accounts now",
+        "added": "New students in the period",
+        "active": "Active students in the period",
+        "activeHint": "Watched a lesson, sent an exam or an assignment, or asked for help",
+        "chart": {
+          "DAY": "New students per day",
+          "MONTH": "New students per month"
+        },
+        "teachers": "Teacher applications in the period",
+        "applied": "Received",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "workspaces": "Workspaces now"
+      },
+      "activity": {
+        "pick": "Measure",
+        "metric": {
+          "WATCHERS": "Watchers",
+          "EXAMS": "Exams",
+          "HAND_INS": "Assignments",
+          "HELP": "Help requests",
+          "REVIEWS": "Reviews"
+        },
+        "total": {
+          "WATCHERS": "Students who watched lessons in the period",
+          "EXAMS": "Exams sent in the period",
+          "HAND_INS": "Assignments sent in the period",
+          "HELP": "Help requests opened in the period",
+          "REVIEWS": "Reviews written in the period"
+        }
+      },
+      "teachers": {
+        "teacher": "Teacher",
+        "students": "Students now",
+        "added": "New",
+        "active": "Active",
+        "storageBytes": "Storage",
+        "lastActiveAt": "Last active",
+        "plan": "Plan",
+        "none": "No teachers yet.",
+        "search": "Search by teacher, account owner or address",
+        "noMatch": "No teacher matches this search.",
+        "showing": "Showing {{shown}} of {{total}}",
+        "more": "Show more"
       }
     }
   },

@@ -490,6 +490,11 @@ export const routes: Routes = [
           import('./features/admin/admin-platforms.page').then((m) => m.AdminPlatformsPage),
       },
       {
+        path: 'reports',
+        loadComponent: () =>
+          import('./features/admin/admin-reports.page').then((m) => m.AdminReportsPage),
+      },
+      {
         path: 'audit',
         loadComponent: () =>
           import('./features/admin/admin-audit.page').then((m) => m.AdminAuditPage),

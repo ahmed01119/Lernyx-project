@@ -195,6 +195,16 @@
         "sent": "{{sent}} of {{holders}} sent",
         "none": "Nothing is due in the next 7 days."
       }
+    },
+    "comingUp": {
+      "title": "Coming up",
+      "subtitle": "What needs you in the next two weeks",
+      "EXAM_CLOSES": "Exam closes {{when}}",
+      "EXAM_OPENS": "Exam opens {{when}}",
+      "ASSIGNMENT_DUE": "Assignment due {{when}}",
+      "EXTRA_ATTEMPT": "Extra attempts for you: {{n}}",
+      "until": "until {{when}}",
+      "ACCESS_ENDS": "Your access ends on {{date}}"
     }
   },
   "account": {
@@ -1321,6 +1331,10 @@
       "workToday": {
         "title": "A home that shows today's work",
         "body": "Each team member sees what waits for them: help requests, transfers, marking and follow-up, with student, engagement, transfer and deadline figures by their permissions."
+      },
+      "comingUp": {
+        "title": "Coming up, for students",
+        "body": "Students see on their home what needs them in the next two weeks: exams closing or opening, assignments due, extra attempts from the teacher and access about to end, across every teacher."
       }
     },
     "steps": {

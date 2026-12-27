@@ -25,6 +25,31 @@ export interface ItemFigures {
   closedSat: string[] | null;
 }
 
+/**
+ * An exam or assignment of a course the student holds, with what the student did in it (M4.5b-2):
+ * for the student's "coming up" card.
+ */
+export interface StudentItem {
+  id: string;
+  kind: 'EXAM' | 'ASSIGNMENT';
+  title: string;
+  courseId: string;
+  courseTitle: string;
+  /** When the course and the item are out: both must be past for the student to see it. */
+  publishAt: Date | null;
+  releaseAt: Date | null;
+  opensAt: Date | null;
+  closesAt: Date | null;
+  maxAttempts: number | null;
+  dueAt: Date | null;
+  extras: { attempts: number; closesAt: Date | null }[];
+  /** Attempts started, whether one was sent, whether the answers were seen. */
+  used: number;
+  sent: boolean;
+  seen: boolean;
+  handedIn: boolean;
+}
+
 export interface MarkSignal {
   studentUserId: string;
   courseId: string;
@@ -190,6 +215,78 @@ export class MarkSignals {
       )
       select student, avg(best) * 100 as average from best where best is not null group by 1`);
     return new Map(result.rows.map((r) => [r.student, Math.round(Number(r.average))]));
+  }
+
+  /**
+   * The exams and assignments of these courses the student could see (published course, item
+   * not hidden), with their times and what the student did in them (M4.5b-2). Runs in the
+   * teacher's workspace scope.
+   */
+  async ofStudent(tx: Tx, studentUserId: string, courseIds: string[]): Promise<StudentItem[]> {
+    if (courseIds.length === 0) return [];
+    const list = `{${courseIds.join(',')}}`;
+    const at = (v: string | Date | null) => (v ? new Date(v) : null);
+    const result = await tx.execute<{
+      id: string;
+      kind: 'EXAM' | 'ASSIGNMENT';
+      title: string;
+      course: string;
+      course_title: string;
+      publish_at: string | Date | null;
+      release_at: string | Date | null;
+      opens_at: string | Date | null;
+      closes_at: string | Date | null;
+      max_attempts: number | null;
+      due_at: string | Date | null;
+      extras: { attempts: number; closesAt: string | null }[] | null;
+      used: number | string;
+      sent: boolean;
+      seen: boolean;
+      handed_in: boolean;
+    }>(sql`
+      select l.id, l.kind, l.title, l.course_id as course, c.title as course_title,
+        c.publish_at, l.release_at, e.opens_at, e.closes_at, e.max_attempts, s.due_at,
+        (select json_agg(json_build_object('attempts', x.attempts, 'closesAt', x.closes_at))
+          from extra_attempts x
+          where x.exam_id = l.id and x.student_user_id = ${studentUserId}) as extras,
+        (select count(*) from exam_attempts a
+          where a.exam_id = l.id and a.student_user_id = ${studentUserId}) as used,
+        exists (select 1 from exam_attempts a
+          where a.exam_id = l.id and a.student_user_id = ${studentUserId}
+            and a.submitted_at is not null) as sent,
+        exists (select 1 from exam_attempts a
+          where a.exam_id = l.id and a.student_user_id = ${studentUserId}
+            and a.answers_seen_at is not null) as seen,
+        exists (select 1 from hand_ins h
+          where h.assignment_id = l.id and h.student_user_id = ${studentUserId}) as handed_in
+      from lessons l
+      join courses c on c.id = l.course_id and c.status = 'PUBLISHED' and c.deleted_at is null
+      left join exams e on e.lesson_id = l.id
+      left join assignments s on s.lesson_id = l.id
+      where l.course_id = any(${list}::uuid[]) and l.kind in ('EXAM', 'ASSIGNMENT')
+        and l.visibility <> 'HIDDEN'
+        and (
+          (l.kind = 'EXAM' and exists (select 1 from exam_questions q where q.exam_id = l.id))
+          or (l.kind = 'ASSIGNMENT' and s.due_at is not null)
+        )`);
+    return result.rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      courseId: r.course,
+      courseTitle: r.course_title,
+      publishAt: at(r.publish_at),
+      releaseAt: at(r.release_at),
+      opensAt: at(r.opens_at),
+      closesAt: at(r.closes_at),
+      maxAttempts: r.max_attempts,
+      dueAt: at(r.due_at),
+      extras: (r.extras ?? []).map((x) => ({ attempts: x.attempts, closesAt: at(x.closesAt) })),
+      used: Number(r.used),
+      sent: r.sent,
+      seen: r.seen,
+      handedIn: r.handed_in,
+    }));
   }
 
   /**

@@ -7,7 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ContinueItem, CourseSummary, LibraryItem, WorkspaceDashboard } from '@edu/shared';
+import type {
+  ComingUpItem,
+  ContinueItem,
+  CourseSummary,
+  LibraryItem,
+  WorkspaceDashboard,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -19,6 +25,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CoursesApi } from '../courses/courses.api';
 import { LearnApi } from '../learn/learn.api';
 import { LibraryCard } from '../library/library-card';
+import { ComingUp } from './coming-up';
 import { DashboardApi } from './dashboard.api';
 import {
   DashDeadlines,
@@ -241,8 +248,8 @@ export class WorkspaceHomePage implements OnInit {
 }
 
 /**
- * Student home (M1.5b): "continue where you stopped" from the lessons watched; course cards with
- * enrolment arrive in M2 (D71).
+ * Student home (M1.5b): what is coming up in the next days (M4.5b-2), "continue where you
+ * stopped" from the lessons watched, and the courses and books held (M2.4a).
  */
 @Component({
   selector: 'app-student-home',
@@ -256,6 +263,7 @@ export class WorkspaceHomePage implements OnInit {
     SkeletonRows,
     Icon,
     LibraryCard,
+    ComingUp,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -269,6 +277,9 @@ export class WorkspaceHomePage implements OnInit {
           <app-error-state [messageKey]="e" (retry)="load()" />
         </section>
       } @else {
+        @if (comingUp().length) {
+          <app-coming-up [items]="comingUp()" />
+        }
         @if (items()!.length) {
           <section class="flex flex-col gap-4">
             <h2 class="m-0 text-heading font-semibold">{{ 'home.continue' | transloco }}</h2>
@@ -366,6 +377,8 @@ export class StudentHomePage implements OnInit {
       .slice(0, HELD_ON_HOME);
   });
   protected readonly loadError = signal<string | null>(null);
+  /** What needs the student soon; the card hides when empty or when it cannot load. */
+  protected readonly comingUp = signal<ComingUpItem[]>([]);
 
   ngOnInit(): void {
     void this.load();
@@ -375,11 +388,13 @@ export class StudentHomePage implements OnInit {
     this.items.set(null);
     this.loadError.set(null);
     try {
-      const [items, held] = await Promise.all([
+      const [items, held, coming] = await Promise.all([
         this.learn.continueWatching(),
         this.learn.library(),
+        this.learn.comingUp().catch(() => [] as ComingUpItem[]),
       ]);
       this.held.set(held);
+      this.comingUp.set(coming);
       this.items.set(items);
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);

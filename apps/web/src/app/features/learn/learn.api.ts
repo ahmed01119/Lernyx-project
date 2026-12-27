@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   BookReading,
+  ComingUpItem,
   ContinueItem,
   CourseAccess,
   FileLink,
@@ -29,6 +30,12 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** What needs the student in the next days, across teachers, soonest first (M4.5b-2). */
+  async comingUp(): Promise<ComingUpItem[]> {
+    const url = `${API}/learn/coming-up`;
+    return (await firstValueFrom(this.http.get<{ data: ComingUpItem[] }>(url))).data;
   }
 
   /** Every course and book the student holds or held, with every teacher (M2.4a). */

@@ -1,0 +1,96 @@
+import { Injectable } from '@nestjs/common';
+import { cairoToday, COMING_UP_LIMITS, type ComingUpItem } from '@edu/shared';
+import { shownOnPlatform } from '../../../common/request-context/request-context.js';
+import { DatabaseService, setWorkspaceScope } from '../../../database/database.service.js';
+import { MarkSignals } from '../../assessment/application/mark-signals.js';
+import { AccessLookup } from '../../commerce/application/access-lookup.js';
+import { OutlineItems } from '../../content/application/outline-items.service.js';
+import { StudySignals } from '../../content/application/study-signals.js';
+import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { itemComing } from '../domain/coming-up.js';
+
+/** Holdings read for the card; a student never holds this many. */
+const HOLDINGS_MAX = 500;
+const DAY_MS = 86_400_000;
+
+/**
+ * The student's "coming up" card (M4.5b-2, D95): exams closing or opening, assignments due and
+ * extra attempts given, in the courses they hold now, and access ending, within
+ * COMING_UP_LIMITS.days, across every teacher (on a teacher's own platform, only that
+ * teacher's). Soonest first. Each teacher's items are read in that teacher's scope.
+ */
+@Injectable()
+export class ComingUpService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly holdings: AccessLookup,
+    private readonly items: OutlineItems,
+    private readonly study: StudySignals,
+    private readonly marks: MarkSignals,
+  ) {}
+
+  async mine(): Promise<ComingUpItem[]> {
+    const userId = currentUserId();
+    const now = new Date();
+    const today = cairoToday(now);
+    const lastDay = cairoToday(new Date(now.getTime() + COMING_UP_LIMITS.days * DAY_MS));
+    const found = await this.database.transaction(
+      async (tx) => {
+        const held = (await this.holdings.everythingOf(tx, userId, HOLDINGS_MAX)).filter(
+          (h) => h.current && shownOnPlatform(h.workspaceId),
+        );
+        const out: { item: ComingUpItem; key: number }[] = [];
+        for (const workspaceId of new Set(held.map((h) => h.workspaceId))) {
+          const teacher = await this.items.workspaceById(tx, workspaceId);
+          if (!teacher || teacher.status !== 'ACTIVE') continue;
+          await setWorkspaceScope(tx, workspaceId);
+          const own = held.filter((h) => h.workspaceId === workspaceId);
+          const ids = (kind: 'COURSE' | 'BOOK') =>
+            own.filter((h) => h.target.kind === kind).map((h) => h.target.id);
+          const titles = await this.study.titles(tx, ids('COURSE'), ids('BOOK'));
+          const who = { slug: teacher.slug, name: teacher.name };
+
+          for (const i of await this.marks.ofStudent(tx, userId, ids('COURSE'))) {
+            const coming = itemComing(i, now, COMING_UP_LIMITS.days);
+            if (!coming) continue;
+            out.push({
+              item: {
+                kind: coming.kind,
+                teacher: who,
+                target: { kind: 'COURSE', id: i.courseId, title: i.courseTitle },
+                item: { id: i.id, kind: i.kind, title: i.title },
+                at: coming.at?.toISOString() ?? null,
+                endsOn: null,
+                attempts: coming.attempts,
+              },
+              // An extra attempt with no closing time goes last.
+              key: coming.at?.getTime() ?? Number.MAX_SAFE_INTEGER,
+            });
+          }
+          for (const h of own) {
+            if (!h.endsOn || h.endsOn < today || h.endsOn > lastDay) continue;
+            out.push({
+              item: {
+                kind: 'ACCESS_ENDS',
+                teacher: who,
+                target: { ...h.target, title: titles.get(h.target.id) ?? '' },
+                item: null,
+                at: null,
+                endsOn: h.endsOn,
+                attempts: null,
+              },
+              // The end of its last day, near enough for ordering.
+              key: Date.parse(`${h.endsOn}T23:59:59+02:00`),
+            });
+          }
+        }
+        return out;
+      },
+      { userId },
+    );
+    return found
+      .sort((a, b) => a.key - b.key)
+      .slice(0, COMING_UP_LIMITS.items)
+      .map((f) => f.item);
+  }
+}

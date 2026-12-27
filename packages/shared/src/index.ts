@@ -25,6 +25,7 @@ export * from './learning/learning.schemas.js';
 export * from './learning/followup.schemas.js';
 export * from './reports/report.schemas.js';
 export * from './reports/dashboard.schemas.js';
+export * from './reports/coming-up.schemas.js';
 export * from './learning/student-page.schemas.js';
 export * from './reviews/review.schemas.js';
 export * from './assessment/exam.schemas.js';

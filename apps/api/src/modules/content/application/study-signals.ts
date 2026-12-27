@@ -184,6 +184,16 @@ export class StudySignals {
     return result.rows;
   }
 
+  /** Titles of these courses and books (M4.5b-2), deleted ones too: a student may still hold them. */
+  async titles(tx: Tx, courseIds: string[], bookIds: string[]): Promise<Map<string, string>> {
+    if (courseIds.length + bookIds.length === 0) return new Map();
+    const result = await tx.execute<{ id: string; title: string }>(sql`
+      select id, title from courses where id = any(${`{${courseIds.join(',')}}`}::uuid[])
+      union all
+      select id, title from books where id = any(${`{${bookIds.join(',')}}`}::uuid[])`);
+    return new Map(result.rows.map((r) => [r.id, r.title]));
+  }
+
   /** The last time each student watched a lesson of the scoped workspace. */
   async lastWatched(tx: Tx, studentIds: string[]): Promise<Map<string, Date>> {
     if (studentIds.length === 0) return new Map();

@@ -1406,6 +1406,13 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Each row links where the work is done; the help desk and follow-up pages open on "mine" with `?tab=MINE`, marking on hand-ins with `?kind=handIns`. A deadline opens its exam or assignment for members who may see courses.
 - The home shows the work first, then the figure cards (students with a short bar chart, an engagement ring, transfers), the deadlines and the latest courses; the empty state shows only when the member may see none of them.
 
+### 10.44 Implementation Notes (M4.5b-2: the student's "coming up" card)
+
+- `GET learn/coming-up` gives the signed-in student what needs them in the next 14 days, across every teacher they hold something from now (on a teacher's own platform, only that teacher's; teachers not active are left out), soonest first, at most 8 items. Each teacher's items are read in that teacher's scope.
+- The rules (`reports/domain/coming-up.ts`, unit-tested): an exam the student never sent that closes in the window while open, or opens in it; an assignment due in the window with nothing sent; an extra attempt the teacher gave that is still unused while the exam is open for the student (with no closing time it still shows, last); and access to a course or book whose last day falls in the window. The item must be out for the student by then (published course, item not hidden, released). Seeing the answers ends an exam for the student, so it leaves the card.
+- The data comes from what the other modules export (section 7.1): commerce's `AccessLookup.everythingOf`, assessment's `MarkSignals.ofStudent`, content's `StudySignals.titles` and `OutlineItems.workspaceById`.
+- The card shows at the top of the student home only when it has something; it never stops the home from loading. Each row opens the exam, the assignment, or the course or book page to renew; what closes within a day, or access ending within two days, reads in the accent.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1810,7 +1817,7 @@ work it reuses.
 | M4.4b | The student's page, private notes, an extra attempt for a student (D94, see 10.41) | Done 2026-12-27 |
 | M4.5a | The teacher's reports (students, marks, sales) with charts and Excel sheets (D95, see 10.42) | Done 2026-12-27 |
 | M4.5b-1 | Console cards by permission and "your work today" for the team (D95, see 10.43) | Done 2026-12-27 |
-| M4.5b-2 | The student's "coming up" card (D95) | Planned |
+| M4.5b-2 | The student's "coming up" card (D95, see 10.44) | Done 2026-12-27 |
 | M4.5c | Platform reports for the Super Admin, with charts (D95) | Planned |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

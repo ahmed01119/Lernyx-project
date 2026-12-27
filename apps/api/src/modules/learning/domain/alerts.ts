@@ -59,6 +59,7 @@ export interface ItemSignal {
   itemId: string;
   title: string;
   percent?: number;
+  exam?: boolean;
 }
 
 /** The day on Egypt's calendar (YYYY-MM-DD). */
@@ -131,7 +132,10 @@ export function findCases(
     courseId: s.courseId,
     courseTitle: titles.get(s.courseId) ?? '',
     targetId: s.itemId,
-    details: rule === 'LOW_SCORE' ? { title: s.title, percent: s.percent } : { title: s.title },
+    details:
+      rule === 'LOW_SCORE'
+        ? { title: s.title, percent: s.percent, ...(s.exam ? { exam: true } : {}) }
+        : { title: s.title },
   });
   if (ruleValue(rules, 'MISSED_EXAM') !== undefined) {
     for (const s of missed) cases.push(item('MISSED_EXAM', s));

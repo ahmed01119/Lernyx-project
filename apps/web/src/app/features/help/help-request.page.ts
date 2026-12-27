@@ -97,7 +97,13 @@ const STICK_PX = 96;
                   <bdi>{{ r.about.title }}</bdi>
                 </h1>
                 <span class="text-tag text-muted">
-                  @if (side() === 'team') {
+                  @if (side() === 'team' && r.student && canSeeStudent()) {
+                    <a
+                      [routerLink]="'/w/' + slug() + '/students/' + r.student.id"
+                      class="text-muted underline-offset-2 hover:text-fg hover:underline"
+                      ><bdi>{{ r.student.name }}</bdi></a
+                    >
+                  } @else if (side() === 'team') {
                     <bdi>{{ r.student?.name }}</bdi>
                   } @else {
                     <bdi>{{ r.workspace.name }}</bdi>
@@ -474,6 +480,8 @@ export class HelpRequestPage {
     const pending = this.pending();
     return pending ? [...thread, pending] : thread;
   });
+  protected readonly slug = computed(() => this.workspace.access()?.workspace.slug ?? '');
+  protected readonly canSeeStudent = computed(() => this.workspace.can('students.view'));
   protected readonly backLink = computed(() =>
     this.side() === 'team'
       ? `/w/${this.workspace.access()?.workspace.slug ?? ''}/help`

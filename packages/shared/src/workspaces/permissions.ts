@@ -48,6 +48,8 @@ export const PERMISSION_GROUPS = {
     'assessment.assignment.manage',
     'assessment.grade',
     'assessment.result.view',
+    // Giving one student more attempts at an exam (M4.4b, D94).
+    'assessment.attempt.grant',
   ],
   learning: [
     'learning.task.manage',
@@ -156,6 +158,7 @@ export const PRESET_ROLES = {
     'students.notes.manage',
     'learning.alert.view',
     'learning.followup.manage',
+    'assessment.attempt.grant',
   ],
   SUPERVISOR: ['staff.activity.view', 'staff.performance.view', 'members.view'],
 } as const satisfies Record<string, readonly GrantablePermission[]>;

@@ -104,6 +104,8 @@ export interface AlertDetails {
   percent?: number;
   /** MISSED_EXAM, LOW_SCORE: the exam or assignment. */
   title?: string;
+  /** LOW_SCORE: the item is an exam, so it can be given an extra attempt (M4.4b). */
+  exam?: boolean;
   /** ACCESS_ENDING: the last day (YYYY-MM-DD, Cairo). */
   endsOn?: string;
 }
@@ -113,6 +115,8 @@ export interface FollowupAlert {
   rule: StudentAlertRule;
   status: AlertStatus;
   course: { id: string; title: string } | null;
+  /** MISSED_EXAM, LOW_SCORE: the exam or assignment (M4.4b, for an extra attempt). */
+  itemId: string | null;
   details: AlertDetails;
   openedAt: string;
   closedAt: string | null;

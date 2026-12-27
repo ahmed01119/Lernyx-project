@@ -239,6 +239,13 @@
       "when": 1798313482042,
       "tag": "0033_followup",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798352438340,
+      "tag": "0034_student_page",
+      "breakpoints": true
     }
   ]
 }

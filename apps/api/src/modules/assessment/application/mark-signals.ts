@@ -18,6 +18,8 @@ export interface MarkSignal {
   title: string;
   /** LOW_SCORE only: the best mark in whole percent. */
   percent?: number;
+  /** LOW_SCORE only: an exam (not an assignment), so it can be given an extra attempt. */
+  exam?: boolean;
 }
 
 /**
@@ -74,6 +76,7 @@ export class MarkSignals {
       item: string;
       title: string;
       percent: number | string;
+      kind: string;
     }>(sql`
       with held(student, course, since) as (${heldRows(held)}),
       marks as (
@@ -90,7 +93,7 @@ export class MarkSignals {
         join assignments s on s.lesson_id = h.assignment_id
         where h.marked_at is not null
       )
-      select held.student, held.course, l.id as item, l.title, m.percent
+      select held.student, held.course, l.id as item, l.title, m.percent, l.kind
       from marks m
       join lessons l on l.id = m.item
       join held on held.course = l.course_id and held.student = m.student
@@ -102,6 +105,7 @@ export class MarkSignals {
       itemId: r.item,
       title: r.title,
       percent: Number(r.percent),
+      exam: r.kind === 'EXAM',
     }));
   }
 }

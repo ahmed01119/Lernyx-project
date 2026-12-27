@@ -81,6 +81,50 @@ export class StudySignals {
     });
   }
 
+  /**
+   * How far a student got in these courses (M4.4b): lessons out now with a ready video or file,
+   * those finished, and the last watch.
+   */
+  async progress(
+    tx: Tx,
+    studentId: string,
+    courseIds: string[],
+  ): Promise<Map<string, { lessons: number; finished: number; lastAt: Date | null }>> {
+    if (courseIds.length === 0) return new Map();
+    const result = await tx.execute<{
+      course: string;
+      lessons: number | string;
+      finished: number | string;
+      last_at: Date | string | null;
+    }>(sql`
+      select c.id as course,
+        count(l.id) as lessons,
+        count(lp.completed_at) as finished,
+        (select max(p.updated_at) from lesson_progress p
+          where p.user_id = ${studentId} and p.course_id = c.id) as last_at
+      from courses c
+      left join lessons l on l.course_id = c.id and l.kind = 'LESSON'
+        and l.visibility <> 'HIDDEN'
+        and greatest(c.publish_at, coalesce(l.release_at, c.publish_at)) <= now()
+        and exists (
+          select 1 from lesson_media lm join media_assets m on m.id = lm.media_asset_id
+          where lm.lesson_id = l.id and m.status = 'READY'
+        )
+      left join lesson_progress lp on lp.lesson_id = l.id and lp.user_id = ${studentId}
+      where c.id = any(${`{${courseIds.join(',')}}`}::uuid[])
+      group by c.id`);
+    return new Map(
+      result.rows.map((r) => [
+        r.course,
+        {
+          lessons: Number(r.lessons),
+          finished: Number(r.finished),
+          lastAt: r.last_at ? new Date(r.last_at) : null,
+        },
+      ]),
+    );
+  }
+
   /** The last time each student watched a lesson of the scoped workspace. */
   async lastWatched(tx: Tx, studentIds: string[]): Promise<Map<string, Date>> {
     if (studentIds.length === 0) return new Map();

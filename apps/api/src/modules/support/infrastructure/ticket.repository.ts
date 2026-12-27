@@ -152,6 +152,21 @@ export class TicketRepository {
       .limit(limit);
   }
 
+  /** All of a student's requests with this teacher, newest activity first (M4.4b). */
+  async byStudent(
+    tx: Tx,
+    workspaceId: string,
+    studentUserId: string,
+    limit: number,
+  ): Promise<TicketRow[]> {
+    return tx
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.workspaceId, workspaceId), eq(tickets.studentUserId, studentUserId)))
+      .orderBy(desc(tickets.lastAt))
+      .limit(limit);
+  }
+
   async countOthers(
     tx: Tx,
     row: Pick<TicketRow, 'id' | 'workspaceId' | 'studentUserId'>,

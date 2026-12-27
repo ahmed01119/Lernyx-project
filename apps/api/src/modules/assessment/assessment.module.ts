@@ -7,6 +7,9 @@ import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { AssignmentsService } from './application/assignments.service.js';
 import { AttemptsService } from './application/attempts.service.js';
+import { ExtraAttemptsService } from './application/extra-attempts.service.js';
+import { ExtraAttemptRepository } from './infrastructure/extra-attempt.repository.js';
+import { ExtraAttemptsController } from './interface/extra-attempts.controller.js';
 import { HandInsService } from './application/hand-ins.service.js';
 import { ExamsService } from './application/exams.service.js';
 import { GradingService } from './application/grading.service.js';
@@ -29,6 +32,7 @@ import {
 @Module({
   imports: [AdminModule, WorkspacesModule, ContentModule, PublicPageModule, IdentityModule],
   controllers: [
+    ExtraAttemptsController,
     ExamsController,
     AttemptsController,
     GradingController,
@@ -39,6 +43,8 @@ import {
     StudentAssignmentsController,
   ],
   providers: [
+    ExtraAttemptRepository,
+    ExtraAttemptsService,
     MarkSignals,
     ExamsService,
     AttemptsService,

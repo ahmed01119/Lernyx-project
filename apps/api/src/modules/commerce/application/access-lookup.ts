@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessTarget } from '@edu/shared';
+import type { AccessGrant, AccessTarget } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import type { StudentUsage } from '../../workspaces/application/student-usage.port.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
+import { toGrant } from './access.service.js';
 import { CodeRepository } from '../infrastructure/code.repository.js';
 import { PaymentRepository } from '../infrastructure/payment.repository.js';
 
@@ -36,6 +37,11 @@ export class AccessLookup implements StudentUsage {
   /** Live course grants of the scoped workspace per student and course (M4.4a follow-up). */
   activeCourses(tx: Tx) {
     return this.repo.activeCourses(tx);
+  }
+
+  /** A student's grants in the scoped workspace, ended ones too, newest first (M4.4b). */
+  async studentGrants(tx: Tx, studentUserId: string): Promise<AccessGrant[]> {
+    return (await this.repo.list(tx, 200, undefined, studentUserId)).map(toGrant);
   }
 
   /** Workspaces with students now, across the platform (the worker's scope). */

@@ -4,9 +4,11 @@ import {
   computed,
   inject,
   input,
+  type OnInit,
   output,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   CONTACT_METHODS,
   CONTACT_OUTCOMES,
@@ -26,18 +28,21 @@ import { relativeTime } from '../../core/i18n/relative-time';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { Segmented } from '../../shared/ui/segmented';
+import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { ExtraAttemptForm } from '../students/extra-attempt-form';
 import { AlertWords } from './alert-words';
 import { FollowupApi } from './followup.api';
 
 /**
  * One student in the follow-up list (M4.4a): their alerts, last watch, who follows them and the
  * next call; opened, the calls written and the alerts closed, with taking, writing a call and
- * closing alerts for members who follow students up.
+ * closing alerts for members who follow students up. A missed or failed exam can be given an
+ * extra attempt from its alert (M4.4b); the name opens the student's page.
  */
 @Component({
   selector: 'app-followup-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, Button, Icon, Segmented],
+  imports: [TranslocoPipe, RouterLink, Button, Icon, Segmented, ExtraAttemptForm],
   host: { class: 'block' },
   template: `
     @let s = shown();
@@ -50,7 +55,15 @@ import { FollowupApi } from './followup.api';
         >
         <div class="flex min-w-0 flex-1 flex-col gap-1">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <bdi class="text-caption font-semibold">{{ s.student.name }}</bdi>
+            @if (linkName() && canSeeStudent()) {
+              <a
+                [routerLink]="studentLink()"
+                class="text-caption font-semibold text-fg underline-offset-2 hover:underline"
+                ><bdi>{{ s.student.name }}</bdi></a
+              >
+            } @else {
+              <bdi class="text-caption font-semibold">{{ s.student.name }}</bdi>
+            }
             @if (due()) {
               <span
                 class="rounded-full bg-accent-soft px-2.5 py-0.5 text-tag font-semibold text-accent-text"
@@ -197,6 +210,17 @@ import { FollowupApi } from './followup.api';
                           >
                         }
                       </span>
+                      @if (canGrant() && grantable(a) && granting() !== a.id) {
+                        <button
+                          appButton
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          (click)="granting.set(a.id)"
+                        >
+                          {{ 'extraAttempt.button' | transloco }}
+                        </button>
+                      }
                       <button
                         appButton
                         type="button"
@@ -219,6 +243,15 @@ import { FollowupApi } from './followup.api';
                         {{ 'followup.close.dismiss' | transloco }}
                       </button>
                     </div>
+                    @if (granting() === a.id && a.itemId) {
+                      <app-extra-attempt-form
+                        [studentId]="s.student.id"
+                        [examId]="a.itemId"
+                        [examTitle]="a.details.title ?? ''"
+                        (granted)="granting.set(null)"
+                        (cancelled)="granting.set(null)"
+                      />
+                    }
                     @if (dismissing() === a.id) {
                       <div class="flex flex-wrap items-center gap-2">
                         <input
@@ -359,8 +392,9 @@ import { FollowupApi } from './followup.api';
     </article>
   `,
 })
-export class FollowupCard {
+export class FollowupCard implements OnInit {
   private readonly api = inject(FollowupApi);
+  private readonly workspace = inject(WorkspaceContext);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
   protected readonly words = inject(AlertWords);
@@ -369,6 +403,10 @@ export class FollowupCard {
   readonly canManage = input(false);
   readonly isOwner = input(false);
   readonly me = input('');
+  /** Opened at once, as on the student's page; a detail given as the student is used as is. */
+  readonly startOpen = input(false);
+  /** The name links to the student's page. */
+  readonly linkName = input(true);
   /** After a change, so the list can move or drop the student. */
   readonly changed = output<FollowupDetail>();
 
@@ -384,6 +422,13 @@ export class FollowupCard {
   protected readonly outcome = signal<ContactOutcome>('REACHED');
   protected readonly note = signal('');
   protected readonly next = signal('');
+  protected readonly granting = signal<string | null>(null);
+  protected readonly canGrant = computed(() => this.workspace.can('assessment.attempt.grant'));
+  protected readonly canSeeStudent = computed(() => this.workspace.can('students.view'));
+  protected readonly studentLink = computed(
+    () =>
+      `/w/${this.workspace.access()?.workspace.slug ?? ''}/students/${this.student().student.id}`,
+  );
 
   /** The latest copy: the opened detail once loaded, else the list's row. */
   protected readonly shown = computed<FollowupStudent>(() => this.detail() ?? this.student());
@@ -406,6 +451,19 @@ export class FollowupCard {
       label: this.transloco.translate(`followup.outcome.${value}`, {}, lang),
     }));
   });
+
+  ngOnInit(): void {
+    if (!this.startOpen()) return;
+    this.open.set(true);
+    const s = this.student();
+    if ('contacts' in s) this.detail.set(s as FollowupDetail);
+    else void this.load();
+  }
+
+  /** A missed exam, or a low mark in an exam (not an assignment). */
+  protected grantable(a: FollowupAlert): boolean {
+    return !!a.itemId && (a.rule === 'MISSED_EXAM' || (a.rule === 'LOW_SCORE' && !!a.details.exam));
+  }
 
   protected toggle(): void {
     this.open.update((o) => !o);

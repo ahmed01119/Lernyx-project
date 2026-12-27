@@ -22,8 +22,11 @@ export type NewGrant = Pick<
 /** Access grants (M2.1b). Every query runs in a transaction scoped to the workspace (RLS). */
 @Injectable()
 export class AccessRepository {
-  /** Grants not revoked, newest first, with the title of what they open; or one of them by id. */
-  async list(tx: Tx, limit: number, id?: string) {
+  /**
+   * Grants not revoked, newest first, with the title of what they open; or one of them by id; or
+   * those of one student (M4.4b).
+   */
+  async list(tx: Tx, limit: number, id?: string, studentUserId?: string) {
     return tx
       .select({
         grant: accessGrants,
@@ -34,7 +37,13 @@ export class AccessRepository {
       .from(accessGrants)
       .leftJoin(courses, eq(courses.id, accessGrants.courseId))
       .leftJoin(books, eq(books.id, accessGrants.bookId))
-      .where(and(isNull(accessGrants.revokedAt), id ? eq(accessGrants.id, id) : undefined))
+      .where(
+        and(
+          isNull(accessGrants.revokedAt),
+          id ? eq(accessGrants.id, id) : undefined,
+          studentUserId ? eq(accessGrants.studentUserId, studentUserId) : undefined,
+        ),
+      )
       .orderBy(desc(accessGrants.id))
       .limit(limit);
   }

@@ -5,6 +5,7 @@ import {
   cairoToday,
   type StudentAccess,
 } from '@edu/shared';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -30,6 +31,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   selector: 'app-students-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
     TranslocoPipe,
     LxCountPipe,
     LxDatePipe,
@@ -129,8 +131,10 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
           @for (entry of shown(); track entry.student.id) {
             <li class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
               <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <strong class="text-body font-semibold"
-                  ><bdi>{{ entry.student.fullName }}</bdi></strong
+                <a
+                  [routerLink]="entry.student.id"
+                  class="text-body font-semibold text-fg underline-offset-2 hover:underline"
+                  ><bdi>{{ entry.student.fullName }}</bdi></a
                 >
                 <span class="num text-caption text-muted" dir="ltr">{{
                   entry.student.phone ?? entry.student.email

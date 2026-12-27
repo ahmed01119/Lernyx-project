@@ -311,7 +311,10 @@ describe('learning: student follow-up', () => {
       details: { days: 10, never: true },
     });
     expect(page.data.find((s) => s.student.id === b.userId)!.alerts).toContainEqual(
-      expect.objectContaining({ rule: 'LOW_SCORE', details: { title: 'Motion quiz', percent: 0 } }),
+      expect.objectContaining({
+        rule: 'LOW_SCORE',
+        details: { title: 'Motion quiz', percent: 0, exam: true },
+      }),
     );
     expect(page.counts).toEqual({ ALL: 3, MINE: 0, DUE: 0 });
     // The team hears once, folded: three students are new to the list.

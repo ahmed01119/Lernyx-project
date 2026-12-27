@@ -1,0 +1,70 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import type {
+  ExtraAttempt,
+  ExtraAttemptInput,
+  HelpRequestSummary,
+  StudentNote,
+  StudentPage,
+} from '@edu/shared';
+import { firstValueFrom } from 'rxjs';
+import { API } from '../../core/api/api-error';
+
+/** The student's page, the team's private notes and extra attempts (M4.4b). */
+@Injectable({ providedIn: 'root' })
+export class StudentPageApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/workspace/students`;
+
+  page(studentId: string): Promise<StudentPage> {
+    return this.get<StudentPage>(this.at(studentId));
+  }
+
+  notes(studentId: string): Promise<StudentNote[]> {
+    return this.get<StudentNote[]>(`${this.at(studentId)}/notes`);
+  }
+
+  async addNote(studentId: string, body: string): Promise<StudentNote> {
+    const url = `${this.at(studentId)}/notes`;
+    return (await firstValueFrom(this.http.post<{ data: StudentNote }>(url, { body }))).data;
+  }
+
+  async editNote(studentId: string, noteId: string, body: string): Promise<StudentNote> {
+    const url = `${this.at(studentId)}/notes/${encodeURIComponent(noteId)}`;
+    return (await firstValueFrom(this.http.patch<{ data: StudentNote }>(url, { body }))).data;
+  }
+
+  async pinNote(studentId: string, noteId: string, pinned: boolean): Promise<StudentNote> {
+    const url = `${this.at(studentId)}/notes/${encodeURIComponent(noteId)}/pin`;
+    return (await firstValueFrom(this.http.put<{ data: StudentNote }>(url, { pinned }))).data;
+  }
+
+  async deleteNote(studentId: string, noteId: string): Promise<void> {
+    const url = `${this.at(studentId)}/notes/${encodeURIComponent(noteId)}`;
+    await firstValueFrom(this.http.delete(url));
+  }
+
+  extraAttempts(studentId: string): Promise<ExtraAttempt[]> {
+    return this.get<ExtraAttempt[]>(`${this.at(studentId)}/extra-attempts`);
+  }
+
+  async grantAttempts(examId: string, input: ExtraAttemptInput): Promise<ExtraAttempt> {
+    const url = `${API}/workspace/exams/${encodeURIComponent(examId)}/extra-attempts`;
+    return (await firstValueFrom(this.http.post<{ data: ExtraAttempt }>(url, input))).data;
+  }
+
+  /** The student's help requests with this teacher. */
+  help(studentId: string): Promise<HelpRequestSummary[]> {
+    return this.get<HelpRequestSummary[]>(
+      `${API}/workspace/help/students/${encodeURIComponent(studentId)}`,
+    );
+  }
+
+  private at(studentId: string): string {
+    return `${this.base}/${encodeURIComponent(studentId)}`;
+  }
+
+  private async get<T>(url: string): Promise<T> {
+    return (await firstValueFrom(this.http.get<{ data: T }>(url))).data;
+  }
+}

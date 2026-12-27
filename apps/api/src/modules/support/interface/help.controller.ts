@@ -163,6 +163,15 @@ export class HelpDeskController {
     return { data: await this.desk.members() };
   }
 
+  /** A student's requests with this teacher, for the student's page (M4.4b). */
+  @Get('students/:id')
+  @RequirePermission('support.ticket.view')
+  async ofStudent(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: HelpRequestSummary[] }> {
+    return { data: await this.desk.ofStudent(id) };
+  }
+
   @Get(':id')
   @RequirePermission('support.ticket.view')
   async detail(

@@ -114,3 +114,23 @@ export function assignmentDeadline(
   if (!dueAt || now >= dueAt) return null;
   return changing || !assignment.acceptLate ? dueAt : null;
 }
+
+/**
+ * The exam as one student sees it once given extra attempts (M4.4b, D94): its attempts plus all
+ * the extra ones, and the latest own closing time when it is later than the exam's.
+ */
+export function withExtraAttempts<
+  T extends { maxAttempts: number; closesAt: Date | null; opensAt: Date | null },
+>(exam: T, extras: { attempts: number; closesAt: Date | null }[]): T {
+  if (extras.length === 0) return exam;
+  const own = extras
+    .map((e) => e.closesAt)
+    .filter((d): d is Date => d !== null)
+    .reduce<Date | null>((a, b) => (!a || b > a ? b : a), null);
+  const closesAt = exam.closesAt && own && own > exam.closesAt ? own : exam.closesAt;
+  return {
+    ...exam,
+    maxAttempts: exam.maxAttempts + extras.reduce((n, e) => n + e.attempts, 0),
+    closesAt,
+  };
+}

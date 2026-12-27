@@ -22,6 +22,7 @@ const ICONS: Record<NotificationKind, IconName> = {
   HELP_LATE: 'clock',
   FOLLOWUP_ALERTS: 'phone',
   FOLLOWUP_DUE: 'calendar',
+  EXTRA_ATTEMPT: 'exam',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
 };

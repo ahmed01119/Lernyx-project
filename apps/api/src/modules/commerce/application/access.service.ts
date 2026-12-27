@@ -233,7 +233,7 @@ function checkEnd(endsOn: string | null): void {
   }
 }
 
-function toGrant(row: ListedRow): AccessGrant {
+export function toGrant(row: ListedRow): AccessGrant {
   const g = row.grant;
   return {
     id: g.id,

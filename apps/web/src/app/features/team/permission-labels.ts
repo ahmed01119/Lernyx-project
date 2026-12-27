@@ -10,7 +10,6 @@ export const COMING_PERMISSIONS: ReadonlySet<string> = new Set([
   'students.remove',
   'students.ban',
   'students.progress.view',
-  'students.notes.manage',
   'students.export',
   'commerce.product.manage',
   'commerce.order.view',

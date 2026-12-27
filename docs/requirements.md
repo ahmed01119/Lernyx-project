@@ -1379,6 +1379,15 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Help requests waiting too long (`HELP_WAITING`, 24 hours by default): the hourly `help-watch` tells the holder, or everyone with `support.ticket.reply` when nobody holds it (`HELP_LATE`, folded), once per wait (`tickets.late_told_at`); a new student message starts a new wait. With the rule off, nobody is told.
 - The preset Student affairs role now holds `learning.alert.view` (its follow-up permission needs the list); existing workspaces got it where the role keeps its preset name. The team picker no longer marks the follow-up and help-request permissions as coming soon.
 
+### 10.41 Implementation Notes (M4.4b: the student's page, private notes and extra attempts)
+
+- The student's page (`/w/:slug/students/:id`, `students.view`) gathers one student with this teacher: how to reach them (WhatsApp and copying the phone), each course with lessons finished out of those out now (a ready video or file), books, marks with extra attempts given, the follow-up card opened (with `learning.alert.view`; "no alerts" when the student never had one), help requests (with `support.ticket.view`) and the team's notes. A student of this teacher is anyone given a course or book here, ended grants included; anyone else is a 404 (`STUDENT_NOT_FOUND`). The name opens the page from the students list, the follow-up card and a help request.
+- The learning module builds the page through other modules' services: grants from commerce (`AccessLookup.studentGrants`), progress from content (`StudySignals.progress`), help requests from support (`GET /workspace/help/students/:id`) and extra attempts from assessment.
+- Private notes (`student_notes`): the team reads them with `students.view` and writes with `students.notes.manage`. Only the author changes the words (marked edited); the author or the teacher deletes; anyone who writes notes pins one on top. At most 200 per student (`STUDENT_NOTE_LIMIT`). RLS hides them from the student they are about. Adding, changing and deleting a note go to the team's activity.
+- Extra attempts (`extra_attempts`, `assessment.attempt.grant`, added to the Student affairs preset where the role keeps its preset name): 1 to 5 attempts at a time, at most 10 for one student and exam (`EXTRA_ATTEMPT_LIMIT`), with a required reason. Only for a student who holds the course (`EXTRA_ATTEMPT_NOT_HELD`). Refused once the student asked for the right answers (D90, `EXTRA_ATTEMPT_ANSWERS_SEEN`). A closed exam needs a closing time of the student's own, ahead and within 90 days (`EXTRA_ATTEMPT_NEEDS_CLOSE`). The student is told (`EXTRA_ATTEMPT`, linking to the exam) and the team's activity keeps it with the reason.
+- For that student the exam's attempts are its own plus all the extra ones, and its closing time is the latest own closing time when that is later than the exam's (`withExtraAttempts`). An exam with no closing time stays open. Showing the right answers "after closing" follows the student's own closing time.
+- The button "Extra attempt" sits beside each exam in the marks on the student's page and on missed-exam and low-mark alerts about an exam in the follow-up card (`FollowupAlert.itemId`).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1780,7 +1789,7 @@ work it reuses.
 | M4.3b-1 | Help requests: taking and giving requests, handing over to the teacher, team notes, the history lines (D92, D93, see 10.38) | Done 2026-12-26 |
 | M4.3b-2 | Help requests: saved replies, the student's past requests (D93, see 10.39) | Done 2026-12-26 |
 | M4.4a | Student follow-up: preset alert rules worked out every morning, the follow-up list with taking, calls and closing, help requests waiting too long (D94, see 10.40) | Done 2026-12-26 |
-| M4.4b | The student's page, private notes, an extra attempt for a student (D94) | Planned |
+| M4.4b | The student's page, private notes, an extra attempt for a student (D94, see 10.41) | Done 2026-12-27 |
 | M4.5 | Reports and Excel export, the assistant's "my work today", new console cards, platform numbers for the admin | Planned |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

@@ -305,6 +305,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/students/students.page').then((m) => m.StudentsPage),
       },
+      // The student's page (M4.4b).
+      {
+        path: 'students/:id',
+        canActivate: [permissionGuard('students.view')],
+        loadComponent: () => import('./features/students/student.page').then((m) => m.StudentPage),
+      },
       // Prepaid access codes (M2.2a).
       // Marking written answers (M3.3a) and hand-ins (M3.5a).
       {

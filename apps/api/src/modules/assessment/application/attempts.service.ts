@@ -34,11 +34,13 @@ import {
   isRevealed,
   mark,
   windowState,
+  withExtraAttempts,
 } from '../domain/grading.js';
 import { isLate } from '../domain/hand-in-file.js';
 import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
 import { type AnswerInput, AttemptRepository } from '../infrastructure/attempt.repository.js';
 import { ExamRepository, type PlacedQuestion } from '../infrastructure/exam.repository.js';
+import { ExtraAttemptRepository } from '../infrastructure/extra-attempt.repository.js';
 import type {
   AssignmentRow,
   AttemptAnswerRow,
@@ -83,6 +85,7 @@ export class AttemptsService {
     private readonly exams: ExamRepository,
     private readonly attempts: AttemptRepository,
     private readonly assignments: AssignmentRepository,
+    private readonly extras: ExtraAttemptRepository,
     private readonly items: OutlineItems,
     private readonly holdings: AccessLookup,
     private readonly access: WorkspaceAccessService,
@@ -334,13 +337,22 @@ export class AttemptsService {
     const found = assignments
       ? await this.items.questioned(tx, examId)
       : await this.items.exam(tx, examId);
-    const exam = found && (await this.exams.findExam(tx, examId));
+    const settings = found && (await this.exams.findExam(tx, examId));
     const assignment = found ? await this.assignmentOf(tx, found) : null;
     const missing = assignment ? 'ASSIGNMENT_NOT_FOUND' : 'EXAM_NOT_FOUND';
     // An assignment's questions count only while it is a questions assignment.
-    if (!found || !exam || (found.item.kind === 'ASSIGNMENT' && assignment?.type !== 'QUESTIONS')) {
+    if (
+      !found ||
+      !settings ||
+      (found.item.kind === 'ASSIGNMENT' && assignment?.type !== 'QUESTIONS')
+    ) {
       throw new AppError(missing, HttpStatus.NOT_FOUND);
     }
+    // Extra attempts given to this student (M4.4b): more tries and maybe a later closing time.
+    const exam =
+      scope.staff || assignment
+        ? settings
+        : withExtraAttempts(settings, await this.extras.of(tx, examId, scope.userId));
     const placed = await this.exams.placed(tx, examId);
     if (scope.staff) return { found, exam, assignment, placed, locked: false, waitsFor: null };
     if (!placed.length || !isLessonReleased(found.course, found.item)) {
@@ -440,10 +452,15 @@ export class AttemptsService {
       throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
     const found = await this.items.questioned(tx, attempt.examId);
-    const exam = found && (await this.exams.findExam(tx, attempt.examId));
-    if (!found || !exam) throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const settings = found && (await this.exams.findExam(tx, attempt.examId));
+    if (!found || !settings) throw new AppError('ATTEMPT_NOT_FOUND', HttpStatus.NOT_FOUND);
     const placed = await this.exams.placed(tx, attempt.examId);
     const assignment = await this.assignmentOf(tx, found);
+    // The exam as this student sees it (M4.4b): right answers after closing wait for their own
+    // closing time.
+    const exam = assignment
+      ? settings
+      : withExtraAttempts(settings, await this.extras.of(tx, attempt.examId, scope.userId));
     return {
       attempt,
       loaded: { found, exam, assignment, placed, locked: false, waitsFor: null },

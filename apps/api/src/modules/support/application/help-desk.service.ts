@@ -101,6 +101,18 @@ export class HelpDeskService {
     });
   }
 
+  /** A student's requests with this teacher, for the student's page (M4.4b). */
+  async ofStudent(studentId: string): Promise<HelpRequestSummary[]> {
+    const { workspaceId } = actingMember();
+    return this.database.transaction(async (tx) =>
+      this.view.summaries(
+        tx,
+        await this.repo.byStudent(tx, workspaceId, studentId, OTHERS_LIMIT),
+        true,
+      ),
+    );
+  }
+
   /** Members who can answer requests, the teacher first: whom a request can be given to. */
   async members(): Promise<HelpTeamMember[]> {
     return this.database.transaction(async (tx) => {

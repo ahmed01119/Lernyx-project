@@ -795,7 +795,11 @@
         "learning_followup_release": "Let go of a student",
         "learning_followup_contact": "Wrote down a contact with a student",
         "learning_alert_close": "Closed a student's alerts",
-        "learning_alert_rules": "Changed the alert rules"
+        "learning_alert_rules": "Changed the alert rules",
+        "assessment_attempt_grant": "gave a student an extra attempt",
+        "students_note_add": "wrote a note about a student",
+        "students_note_edit": "changed a note about a student",
+        "students_note_delete": "deleted a note about a student"
       }
     },
     "reviews": {
@@ -1018,7 +1022,14 @@
     "SAVED_REPLY_LIMIT": "You reached the limit of {{n}} saved replies. Delete one to add another.",
     "SAVED_REPLY_NOT_FOUND": "This reply no longer exists.",
     "FOLLOWUP_NOT_FOUND": "This student has nothing to follow up.",
-    "FOLLOWUP_TAKEN": "Another member follows this student up."
+    "FOLLOWUP_TAKEN": "Another member follows this student up.",
+    "STUDENT_NOT_FOUND": "This student is not one of your students.",
+    "STUDENT_NOTE_NOT_FOUND": "This note is gone, or you cannot change it.",
+    "STUDENT_NOTE_LIMIT": "This student has the most notes kept (200). Delete some first.",
+    "EXTRA_ATTEMPT_NOT_HELD": "The student does not hold this course now.",
+    "EXTRA_ATTEMPT_ANSWERS_SEEN": "The student saw the right answers to this exam, so another attempt would mean nothing.",
+    "EXTRA_ATTEMPT_LIMIT": "A student can be given at most 10 extra attempts at one exam.",
+    "EXTRA_ATTEMPT_NEEDS_CLOSE": "The exam has closed: pick a closing time for this student."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1253,6 +1264,10 @@
       "followup": {
         "title": "A follow-up list every morning",
         "body": "Each morning your team sees who stopped watching, fell behind, missed an exam or is about to lose access, reaches them on WhatsApp and writes down every call and the next one."
+      },
+      "studentPage": {
+        "title": "A page for each student",
+        "body": "Everything about a student in one place: courses and progress, marks, follow-up and help requests, with notes for the team only and an extra exam attempt given with a written reason."
       }
     },
     "steps": {
@@ -2714,7 +2729,8 @@
       "centers_import": "Import from Excel",
       "live_session_manage": "Manage live classes",
       "reviews_reply": "Answer ratings",
-      "ai_assistant_use": "Use the AI assistant"
+      "ai_assistant_use": "Use the AI assistant",
+      "assessment_attempt_grant": "Give an extra attempt at an exam"
     },
     "group": {
       "workspace": "Platform",
@@ -2858,6 +2874,10 @@
       "FOLLOWUP_DUE": {
         "title": "Time to get in touch",
         "body": "It is time to contact {{student}} at {{workspace}}."
+      },
+      "EXTRA_ATTEMPT": {
+        "title": "Extra attempt",
+        "body": "Your teacher gave you extra attempts at “{{title}}”: {{attempts}}."
       }
     }
   },
@@ -3127,6 +3147,47 @@
       },
       "range": "Write a number from {{min}} to {{max}}.",
       "when7": "Rules are worked out every day at 7 a.m. Cairo time."
+    }
+  },
+  "extraAttempt": {
+    "button": "Extra attempt",
+    "title": "Extra attempt for this student",
+    "attempts": "Attempts",
+    "closesAt": "Own closing time (optional)",
+    "closesHint": "If the exam has closed, pick a time it stays open until for this student only. The student is told in a notification.",
+    "reason": "Reason",
+    "reasonPlaceholder": "The reason, e.g. was ill on the exam day",
+    "save": "Give the attempt",
+    "closesError": "Pick a time ahead, within 90 days."
+  },
+  "studentPage": {
+    "back": "All students",
+    "courses": "Courses and books",
+    "noLessons": "No lessons out yet",
+    "marks": "Marks",
+    "extras": "Extra attempts given",
+    "extraCount": {
+      "one": "1 attempt",
+      "other": "{{n}} attempts"
+    },
+    "extraUntil": "until {{at}}",
+    "followup": "Follow-up",
+    "noFollowup": "No alerts for this student now.",
+    "help": "Help requests",
+    "noHelp": "No help requests yet.",
+    "notes": {
+      "title": "Team notes",
+      "hint": "For the team only; the student never sees them.",
+      "new": "New note",
+      "placeholder": "Write a note about the student for the team",
+      "add": "Add note",
+      "none": "No notes yet.",
+      "pinned": "Pinned",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "edit": "Edit note",
+      "delete": "Delete note",
+      "edited": "edited"
     }
   }
 }

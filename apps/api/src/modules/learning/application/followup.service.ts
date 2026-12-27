@@ -317,6 +317,7 @@ function alertView(a: StudentAlertRow, names: Names): FollowupAlert {
     rule: a.rule as StudentAlertRule,
     status: a.status,
     course: a.courseId ? { id: a.courseId, title: a.courseTitle ?? '' } : null,
+    itemId: a.targetId,
     details: a.details,
     openedAt: a.openedAt.toISOString(),
     closedAt: a.closedAt?.toISOString() ?? null,

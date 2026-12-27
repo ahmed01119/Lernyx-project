@@ -8,6 +8,7 @@ import {
   isRevealed,
   mark,
   windowState,
+  withExtraAttempts,
 } from './grading.js';
 
 const answer = (optionIds: string[] = [], tf: boolean | null = null, text = '') => ({
@@ -96,5 +97,33 @@ describe('time and order', () => {
     const shuffled = arrange([1, 2, 3, 4], true, () => 0);
     expect(shuffled).toEqual([2, 3, 4, 1]);
     expect([...shuffled].sort()).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('extra attempts', () => {
+  const exam = {
+    maxAttempts: 2,
+    opensAt: null,
+    closesAt: new Date('2026-05-10T10:00:00Z'),
+  };
+
+  it('leaves the exam as it is without extra attempts', () => {
+    expect(withExtraAttempts(exam, [])).toBe(exam);
+  });
+
+  it('adds up the attempts and takes the latest own closing time', () => {
+    const seen = withExtraAttempts(exam, [
+      { attempts: 1, closesAt: new Date('2026-05-12T10:00:00Z') },
+      { attempts: 2, closesAt: new Date('2026-05-15T10:00:00Z') },
+      { attempts: 1, closesAt: null },
+    ]);
+    expect(seen.maxAttempts).toBe(6);
+    expect(seen.closesAt).toEqual(new Date('2026-05-15T10:00:00Z'));
+  });
+
+  it('never closes an exam earlier, and never closes one that stays open', () => {
+    const early = [{ attempts: 1, closesAt: new Date('2026-05-01T10:00:00Z') }];
+    expect(withExtraAttempts(exam, early).closesAt).toEqual(exam.closesAt);
+    expect(withExtraAttempts({ ...exam, closesAt: null }, early).closesAt).toBeNull();
   });
 });

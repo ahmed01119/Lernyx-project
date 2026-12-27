@@ -294,6 +294,40 @@ export const handInFiles = pgTable(
   ],
 );
 
+/**
+ * More attempts at an exam for one student (M4.4b, D94), with a reason and, when the exam has
+ * closed, a closing time of their own. A student's grants add up; the latest own closing time
+ * counts. Written once, never changed.
+ */
+export const extraAttempts = pgTable(
+  'extra_attempts',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    examId: uuid()
+      .notNull()
+      .references(() => exams.lessonId, { onDelete: 'cascade' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    attempts: integer().notNull(),
+    closesAt: timestamptz(),
+    reason: text().notNull(),
+    grantedByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.examId, t.studentUserId),
+    index().on(t.workspaceId, t.studentUserId),
+    index().on(t.studentUserId),
+    index().on(t.grantedByUserId),
+    check('extra_attempts_count', sql`${t.attempts} between 1 and 5`),
+    check('extra_attempts_reason', sql`char_length(${t.reason}) between 1 and 300`),
+  ],
+);
+
 export type ExamRow = typeof exams.$inferSelect;
 export type ExamAttemptRow = typeof examAttempts.$inferSelect;
 export type AttemptAnswerRow = typeof attemptAnswers.$inferSelect;
@@ -303,3 +337,4 @@ export type ExamQuestionRow = typeof examQuestions.$inferSelect;
 export type AssignmentRow = typeof assignments.$inferSelect;
 export type HandInRow = typeof handIns.$inferSelect;
 export type HandInFileRow = typeof handInFiles.$inferSelect;
+export type ExtraAttemptRow = typeof extraAttempts.$inferSelect;

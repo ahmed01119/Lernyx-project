@@ -154,7 +154,36 @@ export const followupContacts = pgTable(
   ],
 );
 
+/**
+ * The team's private notes about a student (M4.4b, D94): read by everyone with `students.view`,
+ * written with `students.notes.manage`; never shown to the student.
+ */
+export const studentNotes = pgTable(
+  'student_notes',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    authorUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    body: text().notNull(),
+    pinned: boolean().notNull().default(false),
+    editedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.workspaceId, t.studentUserId, t.createdAt),
+    index().on(t.studentUserId),
+    index().on(t.authorUserId),
+    check('student_notes_body', sql`char_length(${t.body}) between 1 and 2000`),
+  ],
+);
+
 export type AlertRuleRow = typeof alertRules.$inferSelect;
 export type StudentAlertRow = typeof studentAlerts.$inferSelect;
 export type StudentFollowupRow = typeof studentFollowups.$inferSelect;
 export type FollowupContactRow = typeof followupContacts.$inferSelect;
+export type StudentNoteRow = typeof studentNotes.$inferSelect;

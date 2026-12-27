@@ -12,3 +12,9 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+
+# Patched versions of libraries exceljs pulls in (M4.5a). exceljs 4.4.0 is its latest release and
+# still asks for older ones; the app only writes sheets, it never opens uploaded ones.
+overrides:
+  'exceljs>unzipper': '^0.12.5'
+  'exceljs>uuid': '^11.1.1'

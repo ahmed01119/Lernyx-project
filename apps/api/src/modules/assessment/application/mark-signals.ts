@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { FOLLOWUP_LIMITS } from '@edu/shared';
-import { sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 
 /** A student holding a course since a time (from commerce). */
@@ -8,6 +8,21 @@ export interface HeldCourse {
   studentUserId: string;
   courseId: string;
   since: Date;
+}
+
+/** An exam or assignment in the teacher's report (M4.5a). */
+export interface ItemFigures {
+  id: string;
+  kind: 'EXAM' | 'ASSIGNMENT';
+  title: string;
+  courseId: string;
+  courseTitle: string;
+  sat: number;
+  average: number | null;
+  passed: number | null;
+  waiting: number;
+  /** An exam that closed in the period: everyone who ever sat it; otherwise null. */
+  closedSat: string[] | null;
 }
 
 export interface MarkSignal {
@@ -106,6 +121,153 @@ export class MarkSignals {
       title: r.title,
       percent: Number(r.percent),
       exam: r.kind === 'EXAM',
+    }));
+  }
+
+  /**
+   * A course's marks sheet (M4.5a): its exams and assignments in the outline's order, and each
+   * student's best mark in them (a hand-in once marked).
+   */
+  async sheet(
+    tx: Tx,
+    courseId: string,
+  ): Promise<{
+    items: { id: string; kind: 'EXAM' | 'ASSIGNMENT'; title: string }[];
+    marks: Map<string, { score: number; max: number }>;
+  }> {
+    const items = await tx.execute<{ id: string; kind: 'EXAM' | 'ASSIGNMENT'; title: string }>(sql`
+      select l.id, l.kind, l.title from lessons l join course_units u on u.id = l.unit_id
+      where l.course_id = ${courseId} and l.kind in ('EXAM', 'ASSIGNMENT')
+        and l.visibility <> 'HIDDEN'
+      order by u.position, l.position`);
+    const marks = new Map<string, { score: number; max: number }>();
+    const ids = items.rows.map((r) => r.id);
+    if (ids.length) {
+      const list = `{${ids.join(',')}}`;
+      const best = await tx.execute<{
+        item: string;
+        student: string;
+        score: number | string;
+        max: number | string;
+      }>(sql`
+        select distinct on (a.exam_id, a.student_user_id) a.exam_id as item,
+          a.student_user_id as student, a.score, a.max_score as max
+        from exam_attempts a
+        where a.exam_id = any(${list}::uuid[]) and a.submitted_at is not null and a.max_score > 0
+        order by a.exam_id, a.student_user_id, a.score::float / a.max_score desc
+      `);
+      const files = await tx.execute<{
+        item: string;
+        student: string;
+        score: number | string;
+        max: number | string;
+      }>(sql`
+        select h.assignment_id as item, h.student_user_id as student, h.score, s.max_score as max
+        from hand_ins h join assignments s on s.lesson_id = h.assignment_id
+        where h.assignment_id = any(${list}::uuid[]) and h.score is not null`);
+      for (const r of [...best.rows, ...files.rows]) {
+        marks.set(`${r.item}:${r.student}`, { score: Number(r.score), max: Number(r.max) });
+      }
+    }
+    return { items: items.rows, marks };
+  }
+
+  /** Each student's average best mark in percent across what they sent here (M4.5a). */
+  async averages(tx: Tx, studentIds: string[]): Promise<Map<string, number>> {
+    if (studentIds.length === 0) return new Map();
+    const list = `{${studentIds.join(',')}}`;
+    const result = await tx.execute<{ student: string; average: number | string }>(sql`
+      with best as (
+        select a.student_user_id as student, a.exam_id,
+          max(a.score::float / nullif(a.max_score, 0)) as best
+        from exam_attempts a
+        where a.student_user_id = any(${list}::uuid[]) and a.submitted_at is not null
+        group by 1, 2
+        union all
+        select h.student_user_id, h.assignment_id, h.score::float / nullif(s.max_score, 0)
+        from hand_ins h join assignments s on s.lesson_id = h.assignment_id
+        where h.student_user_id = any(${list}::uuid[]) and h.score is not null
+      )
+      select student, avg(best) * 100 as average from best where best is not null group by 1`);
+    return new Map(result.rows.map((r) => [r.student, Math.round(Number(r.average))]));
+  }
+
+  /**
+   * For the teacher's reports (M4.5a, D95): each exam or assignment sent in the period (between
+   * `start` and `end`) with how many sent it, the average of their best marks, who passed and
+   * what waits to be marked; and exams that closed in the period with everyone who ever sat them,
+   * so the caller counts holders who missed them.
+   */
+  async report(tx: Tx, start: SQL, end: SQL, courseId?: string): Promise<ItemFigures[]> {
+    const course = courseId ? sql`and l.course_id = ${courseId}` : sql``;
+    const sent = await tx.execute<{
+      id: string;
+      kind: 'EXAM' | 'ASSIGNMENT';
+      title: string;
+      course: string;
+      course_title: string;
+      pass_percent: number | null;
+      sat: number | string;
+      average: number | string | null;
+      passed: number | string;
+      waiting: number | string;
+      closed: boolean;
+    }>(sql`
+      with best as (
+        select a.exam_id, a.student_user_id,
+          max(a.score::float / nullif(a.max_score, 0)) as best,
+          bool_or(a.pending_essays > 0) as waiting
+        from exam_attempts a
+        where a.submitted_at >= ${start} and a.submitted_at < ${end}
+        group by a.exam_id, a.student_user_id
+      ),
+      files as (
+        select h.assignment_id as exam_id, h.student_user_id,
+          h.score::float / nullif(s.max_score, 0) as best, h.marked_at is null as waiting
+        from hand_ins h join assignments s on s.lesson_id = h.assignment_id
+        where h.submitted_at >= ${start} and h.submitted_at < ${end}
+      ),
+      sent as (select * from best union all select * from files)
+      select l.id, l.kind, l.title, l.course_id as course, c.title as course_title,
+        case when l.kind = 'EXAM' then e.pass_percent end as pass_percent,
+        count(sent.student_user_id) as sat,
+        avg(sent.best) * 100 as average,
+        count(*) filter (
+          where l.kind = 'EXAM' and e.pass_percent is not null
+            and sent.best * 100 >= e.pass_percent) as passed,
+        count(*) filter (where sent.waiting) as waiting,
+        coalesce(l.kind = 'EXAM' and e.closes_at >= ${start} and e.closes_at < ${end}
+          and e.closes_at <= now(), false) as closed
+      from lessons l
+      join courses c on c.id = l.course_id
+      left join exams e on e.lesson_id = l.id
+      left join sent on sent.exam_id = l.id
+      where l.kind in ('EXAM', 'ASSIGNMENT') and l.visibility <> 'HIDDEN' ${course}
+      group by l.id, l.kind, l.title, l.course_id, c.title, e.pass_percent, e.closes_at
+      having count(sent.student_user_id) > 0
+        or (l.kind = 'EXAM' and e.closes_at >= ${start} and e.closes_at < ${end}
+          and e.closes_at <= now())
+      order by c.title, l.title`);
+    const closed = sent.rows.filter((r) => r.closed).map((r) => r.id);
+    const ever = new Map<string, string[]>();
+    if (closed.length) {
+      const sat = await tx.execute<{ exam: string; students: string[] }>(sql`
+        select exam_id as exam, array_agg(distinct student_user_id) as students
+        from exam_attempts where exam_id = any(${`{${closed.join(',')}}`}::uuid[])
+        group by exam_id`);
+      for (const r of sat.rows) ever.set(r.exam, r.students);
+    }
+    return sent.rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      courseId: r.course,
+      courseTitle: r.course_title,
+      sat: Number(r.sat),
+      average: r.average === null ? null : Math.round(Number(r.average)),
+      passed: r.pass_percent === null ? null : Number(r.passed),
+      waiting: Number(r.waiting),
+      closedSat: r.closed ? (ever.get(r.id) ?? []) : null,
     }));
   }
 }

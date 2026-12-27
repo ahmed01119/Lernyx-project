@@ -125,6 +125,65 @@ export class StudySignals {
     );
   }
 
+  /**
+   * For the teacher's reports (M4.5a): per course, lessons out now with a ready video or file,
+   * the lessons each student finished among them, and who watched since a time.
+   */
+  async courseWatching(
+    tx: Tx,
+    courseIds: string[],
+    since: Date,
+  ): Promise<{
+    lessons: Map<string, number>;
+    finished: Map<string, Map<string, number>>;
+    watched: Map<string, Set<string>>;
+  }> {
+    const lessons = new Map<string, number>();
+    const finished = new Map<string, Map<string, number>>();
+    const watched = new Map<string, Set<string>>();
+    if (courseIds.length === 0) return { lessons, finished, watched };
+    const ids = `{${courseIds.join(',')}}`;
+    const out = sql`
+      select l.id, l.course_id from lessons l join courses c on c.id = l.course_id
+      where l.course_id = any(${ids}::uuid[]) and l.kind = 'LESSON' and l.visibility <> 'HIDDEN'
+        and c.publish_at is not null
+        and greatest(c.publish_at, coalesce(l.release_at, c.publish_at)) <= now()
+        and exists (
+          select 1 from lesson_media lm join media_assets m on m.id = lm.media_asset_id
+          where lm.lesson_id = l.id and m.status = 'READY'
+        )`;
+    const counts = await tx.execute<{ course: string; n: number | string }>(sql`
+      with out as (${out}) select course_id as course, count(*) as n from out group by course_id`);
+    for (const r of counts.rows) lessons.set(r.course, Number(r.n));
+    const done = await tx.execute<{ course: string; student: string; n: number | string }>(sql`
+      with out as (${out})
+      select out.course_id as course, p.user_id as student, count(*) as n
+      from lesson_progress p join out on out.id = p.lesson_id
+      where p.completed_at is not null
+      group by out.course_id, p.user_id`);
+    for (const r of done.rows) {
+      const m = finished.get(r.course) ?? new Map<string, number>();
+      m.set(r.student, Number(r.n));
+      finished.set(r.course, m);
+    }
+    const seen = await tx.execute<{ course: string; student: string }>(sql`
+      select distinct course_id as course, user_id as student from lesson_progress
+      where course_id = any(${ids}::uuid[]) and updated_at >= ${since.toISOString()}::timestamptz`);
+    for (const r of seen.rows) {
+      const set = watched.get(r.course) ?? new Set<string>();
+      set.add(r.student);
+      watched.set(r.course, set);
+    }
+    return { lessons, finished, watched };
+  }
+
+  /** The workspace's courses not deleted, by title, for the reports' filter (M4.5a). */
+  async courseList(tx: Tx): Promise<{ id: string; title: string }[]> {
+    const result = await tx.execute<{ id: string; title: string }>(sql`
+      select id, title from courses where deleted_at is null order by title`);
+    return result.rows;
+  }
+
   /** The last time each student watched a lesson of the scoped workspace. */
   async lastWatched(tx: Tx, studentIds: string[]): Promise<Map<string, Date>> {
     if (studentIds.length === 0) return new Map();

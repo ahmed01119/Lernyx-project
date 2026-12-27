@@ -404,6 +404,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/followup/followup.page').then((m) => m.FollowupPage),
       },
+      // The teacher's reports (M4.5a).
+      {
+        path: 'reports',
+        canActivate: [permissionGuard('reports.view')],
+        loadComponent: () => import('./features/reports/reports.page').then((m) => m.ReportsPage),
+      },
       {
         path: 'followup/rules',
         canActivate: [permissionGuard('learning.alert.manage')],

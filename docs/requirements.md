@@ -116,6 +116,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D92 | Help requests (M4.3) | (1) Two steps: M4.3a asking and answering; M4.3b assigning, handing over to the teacher, saved replies and the request history. (2) A student has at most 3 open requests with one teacher. (3) A request the team answered closes on its own after 7 days without a reply from the student. (4) The team may attach one picture to an answer, on the same terms as the student. (5) Pictures are deleted 6 months after their request closes; the words stay. | 2026-12-24 |
 | D93 | Help requests: the team's tools (M4.3b) | (1) Two steps: M4.3b-1 taking and giving requests, handing over to the teacher, team notes and the history lines; M4.3b-2 saved replies and the student's past requests. (2) The first member to answer a free request takes it. (3) The student sees that their question went to the teacher, without the assistant's name. (4) Team notes can be written at any time, not only when handing over; the student never receives them (row-level security). (5) Saved replies are managed by the teacher and holders of `support.ticket.assign`, with no new permission; everyone who answers uses them. | 2026-12-26 |
 | D94 | Student follow-up (M4.4) | (1) Two steps: M4.4a alert rules, the morning job, the follow-up list with taking, calls and closing, and help requests waiting too long; M4.4b the student's page, private notes and an extra attempt. (2) Five preset rules with numbers the teacher sets: stopped watching (7 days), behind on lessons (3), missed an exam with a closing time (no number), low mark (under 50%), access ending (5 days). (3) Worked out once a day at 7:00 Cairo time, not hourly; one alert per student and case, closed by itself when the cause goes. (4) A help request waiting for the team is a notification after 24 hours (to its holder, or the team), not a row in the follow-up list. (5) Private notes (M4.4b) are seen by the whole team with `students.view` and written with `students.notes.manage`. (6) An extra attempt (M4.4b) gets its own new permission, added to the Student affairs preset. | 2026-12-26 |
+| D95 | Reports and dashboards (M4.5) | (1) Three steps: M4.5a the teacher's reports (students, marks, sales) with Excel sheets; M4.5b console cards by permission, the assistant's "my work today" and the student's "coming up" card; M4.5c platform reports for the Super Admin, with charts. (2) Sheets download at once, up to 10,000 rows (`REPORT_TOO_LARGE` above that); background jobs wait until needed. (3) Codes used and access given by hand count at the course or book's current price, shown apart from approved transfers (money received). (4) Dashboard numbers are counted when the page opens, kept 60 seconds in Redis, instead of summaries the worker works out ahead (section 11.2 updated). (5) Charts are simple bars drawn by the app, no chart library, one per report. (6) The Super Admin's audit log (A6) stays; M4.5c adds reports of everything happening on the platform. | 2026-12-27 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1388,6 +1389,14 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - For that student the exam's attempts are its own plus all the extra ones, and its closing time is the latest own closing time when that is later than the exam's (`withExtraAttempts`). An exam with no closing time stays open. Showing the right answers "after closing" follows the student's own closing time.
 - The button "Extra attempt" sits beside each exam in the marks on the student's page and on missed-exam and low-mark alerts about an exam in the follow-up card (`FollowupAlert.itemId`).
 
+### 10.42 Implementation Notes (M4.5a: the teacher's reports and Excel sheets)
+
+- A new `reports` module builds the reports from figures the other modules export (section 7.1): commerce's `CommerceFigures` (holders, new students, ended access, sales), content's `StudySignals` (lessons out, finished, watched in the last 7 days, the course list) and assessment's `MarkSignals` (marks in a period, a course's sheet, averages). Periods are Cairo days, both ends included, at most a year; up to 62 days the bars are days, longer periods months, with zero for days or months with nothing.
+- The reports page (`/w/:slug/reports`, `reports.view`) has three tabs, a period (7 days, 30 days, this month, or two dates) and a course filter. Students: holding something now, new in the period (first given anything here), new students per day, and per course holders, new, watched in the last 7 days, average progress (lessons finished out of those out now) and access ended in the period. Marks: each exam or assignment sent in the period with how many sent it, the average best mark, who passed (with a pass mark), who missed it (exams that closed in the period, among holders now) and what waits to be marked. Sales (`reports.financial.view`): approved transfers (money received), codes used and access given by hand (worth at the current price), sales per day (transfers and codes), and per course or book.
+- Excel sheets (exceljs, built in the API): the students list (`students.export`: name, phone, email, what they hold, last day, progress, last watch, average mark), a course's marks sheet (`reports.export`: one row per holder, one column per exam or assignment in the outline's order, the best mark) and sales (`reports.export` and `reports.financial.view`: one row per sale). Right to left with Arabic headers, or English; header row bold and frozen, with filters; at most 10,000 rows. Each download is kept in the team's activity (`reports.export.students`, `.marks`, `.sales`).
+- The chart (`app-bar-chart`) is plain HTML bars: thin rounded bars on faint guide lines, whole steps for counts, the hovered or focused bar in the accent with its value, arrow keys to move, and a hidden table for screen readers. Time runs left to right in both languages.
+- The team picker no longer marks `reports.view`, `reports.export`, `reports.financial.view` and `students.export` as coming soon.
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
@@ -1415,8 +1424,8 @@ Never cached: exam answers, payments, OTPs, anything user-specific at the CDN. C
 ### 11.2 Hot Paths
 - **Exams at peak:** questions loaded once per exam into Redis at start; each answer auto-saved by a small idempotent upsert; the end time is computed and enforced by the server, not the client; grading runs in the worker; submission retried safely (idempotency key). Load-tested before the pilot.
 - **Video progress:** player heartbeat every ~15 s; `lesson_progress` upserted; raw `watch_events` queued and inserted in batches into a monthly-partitioned table.
-- **Dashboards & alerts:** precomputed summaries refreshed by the worker, not heavy queries per page load.
-- **Reports & exports:** large ones run as background jobs; user is notified with a download link.
+- **Dashboards & alerts:** dashboard numbers are counted on request with indexed queries and kept 60 seconds in Redis (D95); alerts are worked out by the worker.
+- **Reports & exports:** sheets download at once up to 10,000 rows (D95); larger ones would run as background jobs with a download link in a notification, when needed.
 - **Plan usage counters:** maintained incrementally, not counted on demand.
 
 ### 11.3 Database
@@ -1790,7 +1799,9 @@ work it reuses.
 | M4.3b-2 | Help requests: saved replies, the student's past requests (D93, see 10.39) | Done 2026-12-26 |
 | M4.4a | Student follow-up: preset alert rules worked out every morning, the follow-up list with taking, calls and closing, help requests waiting too long (D94, see 10.40) | Done 2026-12-26 |
 | M4.4b | The student's page, private notes, an extra attempt for a student (D94, see 10.41) | Done 2026-12-27 |
-| M4.5 | Reports and Excel export, the assistant's "my work today", new console cards, platform numbers for the admin | Planned |
+| M4.5a | The teacher's reports (students, marks, sales) with charts and Excel sheets (D95, see 10.42) | Done 2026-12-27 |
+| M4.5b | Console cards by permission, the assistant's "my work today", the student's "coming up" card (D95) | Planned |
+| M4.5c | Platform reports for the Super Admin, with charts (D95) | Planned |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

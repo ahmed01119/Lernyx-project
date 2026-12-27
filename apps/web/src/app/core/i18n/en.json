@@ -48,7 +48,8 @@
     "team": "Team",
     "help": "Help",
     "myHelp": "My questions",
-    "followup": "Follow-up"
+    "followup": "Follow-up",
+    "reports": "Reports"
   },
   "auth": {
     "login": {
@@ -799,7 +800,10 @@
         "assessment_attempt_grant": "gave a student an extra attempt",
         "students_note_add": "wrote a note about a student",
         "students_note_edit": "changed a note about a student",
-        "students_note_delete": "deleted a note about a student"
+        "students_note_delete": "deleted a note about a student",
+        "reports_export_students": "exported the students list",
+        "reports_export_marks": "exported a marks sheet",
+        "reports_export_sales": "exported sales"
       }
     },
     "reviews": {
@@ -1029,7 +1033,8 @@
     "EXTRA_ATTEMPT_NOT_HELD": "The student does not hold this course now.",
     "EXTRA_ATTEMPT_ANSWERS_SEEN": "The student saw the right answers to this exam, so another attempt would mean nothing.",
     "EXTRA_ATTEMPT_LIMIT": "A student can be given at most 10 extra attempts at one exam.",
-    "EXTRA_ATTEMPT_NEEDS_CLOSE": "The exam has closed: pick a closing time for this student."
+    "EXTRA_ATTEMPT_NEEDS_CLOSE": "The exam has closed: pick a closing time for this student.",
+    "REPORT_TOO_LARGE": "The file would pass 10,000 rows. Pick a course or a shorter period."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1268,6 +1273,10 @@
       "studentPage": {
         "title": "A page for each student",
         "body": "Everything about a student in one place: courses and progress, marks, follow-up and help requests, with notes for the team only and an extra exam attempt given with a written reason."
+      },
+      "reports": {
+        "title": "Reports and Excel export",
+        "body": "New students, watching, marks and sales over any period, with simple charts, and the students list, marks sheet and sales exported to Excel."
       }
     },
     "steps": {
@@ -3188,6 +3197,74 @@
       "edit": "Edit note",
       "delete": "Delete note",
       "edited": "edited"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Students, marks and sales over a period you choose.",
+    "tabsLabel": "Report",
+    "tab": {
+      "students": "Students",
+      "marks": "Marks",
+      "sales": "Sales"
+    },
+    "period": "Period",
+    "span": {
+      "7": "7 days",
+      "30": "30 days",
+      "month": "This month",
+      "custom": "Other"
+    },
+    "from": "From",
+    "to": "To",
+    "course": "Course",
+    "allCourses": "All courses",
+    "tooLong": "Pick a period of a year at most.",
+    "students": {
+      "holders": "Students holding a course or book now",
+      "added": "New students in the period",
+      "chart": {
+        "DAY": "New students per day",
+        "MONTH": "New students per month"
+      },
+      "courses": "Courses",
+      "none": "No students in courses yet.",
+      "holdersCol": "Holding it",
+      "addedCol": "New in period",
+      "watchedCol": "Watched in 7 days",
+      "progressCol": "Average progress",
+      "endedCol": "Access ended in period"
+    },
+    "marks": {
+      "none": "Nobody sat an exam or handed in an assignment in this period.",
+      "item": "Exam or assignment",
+      "sat": "Sat",
+      "average": "Average mark",
+      "passed": "Passed",
+      "missed": "Missed",
+      "waiting": "Waiting to mark"
+    },
+    "sales": {
+      "source": {
+        "RECEIPT": "Transfers approved",
+        "CODE": "Codes used",
+        "MANUAL": "Given by hand"
+      },
+      "count": "Count: {{n}}",
+      "atPrice": "at the current price",
+      "chart": {
+        "DAY": "Sales per day",
+        "MONTH": "Sales per month"
+      },
+      "chartHint": "Approved transfers and the worth of codes used, at the course or book's current price.",
+      "targets": "By course or book",
+      "none": "No sales in this period."
+    },
+    "sheet": {
+      "students": "Export students",
+      "marks": "Export marks sheet",
+      "sales": "Export sales",
+      "pickCourse": "Pick a course first to export its marks sheet."
     }
   }
 }

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { STUDENT_USAGE } from '../workspaces/application/student-usage.port.js';
 import { AccessLookup } from './application/access-lookup.js';
+import { CommerceFigures } from './application/commerce-figures.js';
 import { AccessRepository } from './infrastructure/access.repository.js';
 import { CodeRepository } from './infrastructure/code.repository.js';
 import { PaymentRepository } from './infrastructure/payment.repository.js';
@@ -16,8 +17,16 @@ import { PaymentRepository } from './infrastructure/payment.repository.js';
     CodeRepository,
     PaymentRepository,
     AccessLookup,
+    CommerceFigures,
     { provide: STUDENT_USAGE, useExisting: AccessLookup },
   ],
-  exports: [AccessRepository, CodeRepository, PaymentRepository, AccessLookup, STUDENT_USAGE],
+  exports: [
+    AccessRepository,
+    CodeRepository,
+    PaymentRepository,
+    AccessLookup,
+    CommerceFigures,
+    STUDENT_USAGE,
+  ],
 })
 export class AccessLookupModule {}

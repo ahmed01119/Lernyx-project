@@ -60,6 +60,7 @@ const NAV: NavItem[] = [
   },
   { key: 'nav.help', icon: 'chat', path: 'help', permission: 'support.ticket.view' },
   { key: 'nav.followup', icon: 'phone', path: 'followup', permission: 'learning.alert.view' },
+  { key: 'nav.reports', icon: 'chart', path: 'reports', permission: 'reports.view' },
   { key: 'nav.reviews', icon: 'star', path: 'reviews', permission: 'reviews.reply' },
   {
     key: 'nav.publicPage',

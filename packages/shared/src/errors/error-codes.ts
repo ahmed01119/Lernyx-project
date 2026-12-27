@@ -196,6 +196,7 @@ export const ERROR_CODES = [
   'SAVED_REPLY_NOT_FOUND',
   // Student follow-up (M4.4a): no open follow-up for the student, or another member holds it.
   'FOLLOWUP_NOT_FOUND',
+  'REPORT_TOO_LARGE',
   'FOLLOWUP_TAKEN',
   // The student's page (M4.4b): not a student of this teacher; a note gone or not the member's;
   // too many notes; an extra attempt at an exam the student no longer holds, after they saw the

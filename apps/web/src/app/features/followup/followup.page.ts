@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   FOLLOWUP_TABS,
   type FollowupDetail,
@@ -158,7 +158,10 @@ export class FollowupPage {
   private readonly language = inject(LanguageService);
 
   protected readonly rules = STUDENT_ALERT_RULES;
-  protected readonly tab = signal<FollowupTab>('ALL');
+  /** Opens on the member's own students when the home links there (`?tab=MINE`). */
+  protected readonly tab = signal<FollowupTab>(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('tab') === 'MINE' ? 'MINE' : 'ALL',
+  );
   protected readonly rule = signal<StudentAlertRule | ''>('');
   protected readonly courseId = signal('');
   protected readonly pageNo = signal(1);

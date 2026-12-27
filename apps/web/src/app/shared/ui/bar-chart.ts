@@ -29,7 +29,7 @@ export function scaleTop(max: number, whole = true): number {
   host: { class: 'block' },
   template: `
     <figure class="m-0 flex flex-col gap-2" dir="ltr">
-      <div class="h-52 pt-7">
+      <div class="pt-7" [class]="compact() ? 'h-36' : 'h-52'">
         <div class="relative h-full">
           <!-- Guide lines and their values -->
           @for (t of ticks(); track t.at) {
@@ -116,6 +116,8 @@ export class BarChart {
   readonly bucket = input<ReportBucket>('DAY');
   /** What the chart shows, for screen readers. */
   readonly label = input('');
+  /** A shorter chart, for a card on the console home (M4.5b-1). */
+  readonly compact = input(false);
   /** How a value reads (a count, an amount). */
   readonly format = input<(value: number) => string>((v) => String(v));
 

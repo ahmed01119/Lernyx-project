@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ContinueItem, CourseSummary, LibraryItem } from '@edu/shared';
+import type { ContinueItem, CourseSummary, LibraryItem, WorkspaceDashboard } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -19,13 +19,22 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { CoursesApi } from '../courses/courses.api';
 import { LearnApi } from '../learn/learn.api';
 import { LibraryCard } from '../library/library-card';
+import { DashboardApi } from './dashboard.api';
+import {
+  DashDeadlines,
+  DashEngagement,
+  DashMoney,
+  DashStudents,
+  WorkToday,
+} from './dashboard-parts';
 
 /** Courses and books shown on the student home; the rest are a tap away. */
 const HELD_ON_HOME = 6;
 
 /**
- * Workspace console home. Round 6 cards (engagement, weekly bars, follow-up, ...) arrive with the
- * features that produce their data (D71); today it shows the real workspace and plan state.
+ * Workspace console home: the plan, the member's work waiting today, the figures their
+ * permissions allow (M4.5b-1, D95) and the latest courses. Every card has real data behind it
+ * (D71); with none of them, an empty state says what comes.
  */
 @Component({
   selector: 'app-workspace-home',
@@ -38,7 +47,13 @@ const HELD_ON_HOME = 6;
     Button,
     Icon,
     EmptyState,
+    ErrorState,
     SkeletonRows,
+    WorkToday,
+    DashStudents,
+    DashEngagement,
+    DashMoney,
+    DashDeadlines,
   ],
   template: `
     @if (access(); as a) {
@@ -79,6 +94,36 @@ const HELD_ON_HOME = 6;
             </span>
           </div>
         </div>
+
+        @if (dashError()) {
+          <section class="rounded-card bg-card shadow-card">
+            <app-error-state [messageKey]="dashError()!" (retry)="loadDashboard()" />
+          </section>
+        } @else if (dash(); as d) {
+          @if (d.work) {
+            <app-work-today [items]="d.work" />
+          }
+          @if (d.students || d.engagement || d.money) {
+            <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              @if (d.students) {
+                <app-dash-students [data]="d.students" class="md:col-span-2 xl:col-span-1" />
+              }
+              @if (d.engagement) {
+                <app-dash-engagement [data]="d.engagement" />
+              }
+              @if (d.money) {
+                <app-dash-money [data]="d.money" />
+              }
+            </div>
+          }
+          @if (d.deadlines) {
+            <app-dash-deadlines [items]="d.deadlines" [linked]="canViewCourses" />
+          }
+        } @else {
+          <section class="rounded-card bg-card p-5 shadow-card">
+            <app-skeleton-rows [rows]="3" />
+          </section>
+        }
 
         @if (canViewCourses) {
           <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
@@ -139,13 +184,15 @@ const HELD_ON_HOME = 6;
           </section>
         }
 
-        <section class="rounded-card bg-card shadow-card">
-          <app-empty-state
-            icon="chart"
-            [title]="'home.workspaceEmptyTitle' | transloco"
-            [body]="'home.workspaceEmptyBody' | transloco"
-          />
-        </section>
+        @if (empty()) {
+          <section class="rounded-card bg-card shadow-card">
+            <app-empty-state
+              icon="chart"
+              [title]="'home.workspaceEmptyTitle' | transloco"
+              [body]="'home.workspaceEmptyBody' | transloco"
+            />
+          </section>
+        }
       </div>
     }
   `,
@@ -153,19 +200,39 @@ const HELD_ON_HOME = 6;
 export class WorkspaceHomePage implements OnInit {
   private readonly workspace = inject(WorkspaceContext);
   private readonly coursesApi = inject(CoursesApi);
+  private readonly dashboardApi = inject(DashboardApi);
   protected readonly access = this.workspace.access;
+  /** The console's figures and work; null while loading. */
+  protected readonly dash = signal<WorkspaceDashboard | null>(null);
+  protected readonly dashError = signal<string | null>(null);
+  /** Nothing to show yet: no card the member may see, and no courses. */
+  protected readonly empty = computed(() => {
+    const d = this.dash();
+    if (!d || this.courses()?.length) return false;
+    return !d.work && !d.students && !d.engagement && !d.money && !d.deadlines;
+  });
   protected readonly canViewCourses = this.workspace.can('content.course.view');
   protected readonly canCreateCourses = this.workspace.can('content.course.create');
   /** The three most recent courses; null while loading. */
   protected readonly courses = signal<CourseSummary[] | null>(null);
 
   ngOnInit(): void {
+    void this.loadDashboard();
     if (!this.canViewCourses) return;
     this.coursesApi.list(null, 3).then(
       (page) => this.courses.set(page.items),
       () => this.courses.set([]),
     );
   }
+  protected async loadDashboard(): Promise<void> {
+    this.dashError.set(null);
+    try {
+      this.dash.set(await this.dashboardApi.get());
+    } catch (e) {
+      this.dashError.set(toApiError(e).messageKey);
+    }
+  }
+
   /** Red only when the plan needs attention (R1). */
   protected readonly planTone = computed(() => {
     const state = this.access()?.subscription.state;

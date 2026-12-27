@@ -193,6 +193,100 @@ export class MarkSignals {
   }
 
   /**
+   * Marking waiting for the team (M4.5b-1): written answers of sent attempts, and hand-ins, with
+   * when the oldest of each was sent.
+   */
+  async waitingWork(tx: Tx): Promise<{
+    answers: { count: number; since: Date | null };
+    handIns: { count: number; since: Date | null };
+  }> {
+    const result = await tx.execute<{
+      answers: number | string;
+      answers_since: string | Date | null;
+      hand_ins: number | string;
+      hand_ins_since: string | Date | null;
+    }>(sql`
+      select
+        (select count(*) from attempt_answers w
+          join exam_attempts a on a.id = w.attempt_id and a.submitted_at is not null
+          join questions q on q.id = w.question_id and q.kind = 'ESSAY'
+          join exam_questions eq on eq.exam_id = a.exam_id and eq.question_id = w.question_id
+          where w.earned is null) as answers,
+        (select min(a.submitted_at) from attempt_answers w
+          join exam_attempts a on a.id = w.attempt_id and a.submitted_at is not null
+          join questions q on q.id = w.question_id and q.kind = 'ESSAY'
+          join exam_questions eq on eq.exam_id = a.exam_id and eq.question_id = w.question_id
+          where w.earned is null) as answers_since,
+        (select count(*) from hand_ins where marked_at is null) as hand_ins,
+        (select min(submitted_at) from hand_ins where marked_at is null) as hand_ins_since`);
+    const r = result.rows[0];
+    const at = (v: string | Date | null | undefined) => (v ? new Date(v) : null);
+    return {
+      answers: { count: Number(r?.answers ?? 0), since: at(r?.answers_since) },
+      handIns: { count: Number(r?.hand_ins ?? 0), since: at(r?.hand_ins_since) },
+    };
+  }
+
+  /**
+   * Exams closing and assignments due between now and `days` ahead (M4.5b-1), soonest first, in
+   * published courses and visible to students, with the students who already sent each.
+   */
+  async deadlines(
+    tx: Tx,
+    days: number,
+    limit: number,
+  ): Promise<
+    {
+      id: string;
+      kind: 'EXAM' | 'ASSIGNMENT';
+      title: string;
+      courseId: string;
+      courseTitle: string;
+      at: Date;
+      sentBy: string[];
+    }[]
+  > {
+    const result = await tx.execute<{
+      id: string;
+      kind: 'EXAM' | 'ASSIGNMENT';
+      title: string;
+      course: string;
+      course_title: string;
+      at: string | Date;
+      sent_by: string[] | null;
+    }>(sql`
+      with due as (
+        select e.lesson_id as id, e.closes_at as at from exams e
+        where e.closes_at > now() and e.closes_at <= now() + make_interval(days => ${days})
+          and exists (select 1 from exam_questions q where q.exam_id = e.lesson_id)
+        union all
+        select s.lesson_id, s.due_at from assignments s
+        where s.due_at > now() and s.due_at <= now() + make_interval(days => ${days})
+      )
+      select l.id, l.kind, l.title, l.course_id as course, c.title as course_title, due.at,
+        case when l.kind = 'EXAM' then
+          (select array_agg(distinct a.student_user_id) from exam_attempts a
+            where a.exam_id = l.id and a.submitted_at is not null)
+        else
+          (select array_agg(h.student_user_id) from hand_ins h where h.assignment_id = l.id)
+        end as sent_by
+      from due
+      join lessons l on l.id = due.id and l.visibility <> 'HIDDEN'
+      join courses c on c.id = l.course_id and c.status = 'PUBLISHED'
+      order by due.at, l.title
+      limit ${limit}`);
+    return result.rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      title: r.title,
+      courseId: r.course,
+      courseTitle: r.course_title,
+      at: new Date(r.at),
+      sentBy: r.sent_by ?? [],
+    }));
+  }
+
+  /**
    * For the teacher's reports (M4.5a, D95): each exam or assignment sent in the period (between
    * `start` and `end`) with how many sent it, the average of their best marks, who passed and
    * what waits to be marked; and exams that closed in the period with everyone who ever sat them,

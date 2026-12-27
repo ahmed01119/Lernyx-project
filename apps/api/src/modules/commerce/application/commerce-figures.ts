@@ -158,6 +158,15 @@ export class CommerceFigures {
     }));
   }
 
+  /** Transfers waiting for the team's review, and when the oldest was sent (M4.5b-1). */
+  async pendingTransfers(tx: Tx): Promise<{ count: number; since: Date | null }> {
+    const result = await tx.execute<{ n: number | string; since: string | Date | null }>(sql`
+      select count(*) as n, min(created_at) as since
+      from payment_requests where state = 'PENDING'`);
+    const r = result.rows[0];
+    return { count: Number(r?.n ?? 0), since: r?.since ? new Date(r.since) : null };
+  }
+
   /** Receipts' money and codes' worth together, per day or month. */
   async salesSeries(
     tx: Tx,

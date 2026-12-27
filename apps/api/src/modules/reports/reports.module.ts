@@ -3,15 +3,28 @@ import { AdminModule } from '../admin/admin.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
+import { LearningModule } from '../learning/learning.module.js';
+import { SupportModule } from '../support/support.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
+import { DashboardService } from './application/dashboard.service.js';
 import { ReportsService } from './application/reports.service.js';
+import { DashboardController } from './interface/dashboard.controller.js';
 import { ReportsController } from './interface/reports.controller.js';
 
-// Reports module (M4.5a, D95): the teacher's reports and Excel sheets, built from the figures the
-// other modules export (commerce through the global access lookup, content, assessment).
+// Reports module (M4.5a, D95): the teacher's reports and Excel sheets, and the console home's
+// figures and work waiting (M4.5b-1), built from what the other modules export (commerce through
+// the global access lookup, content, assessment, support, learning).
 @Module({
-  imports: [AdminModule, WorkspacesModule, ContentModule, AssessmentModule, IdentityModule],
-  controllers: [ReportsController],
-  providers: [ReportsService],
+  imports: [
+    AdminModule,
+    WorkspacesModule,
+    ContentModule,
+    AssessmentModule,
+    IdentityModule,
+    SupportModule,
+    LearningModule,
+  ],
+  controllers: [ReportsController, DashboardController],
+  providers: [ReportsService, DashboardService],
 })
 export class ReportsModule {}

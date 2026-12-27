@@ -8,6 +8,7 @@ import { AlertRules } from './application/alert-rules.js';
 import { AlertWatch } from './application/alert-watch.js';
 import { FollowupWatch } from './application/followup-watch.js';
 import { FollowupService } from './application/followup.service.js';
+import { FollowupWork } from './application/followup-work.js';
 import { FollowupRepository } from './infrastructure/followup.repository.js';
 import { StudentPageService } from './application/student-page.service.js';
 import { StudentNoteRepository } from './infrastructure/student-note.repository.js';
@@ -29,7 +30,8 @@ import { AlertRulesController, FollowupController } from './interface/followup.c
     FollowupService,
     AlertWatch,
     FollowupWatch,
+    FollowupWork,
   ],
-  exports: [AlertRules],
+  exports: [AlertRules, FollowupWork],
 })
 export class LearningModule {}

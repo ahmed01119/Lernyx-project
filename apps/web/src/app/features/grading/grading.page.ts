@@ -6,6 +6,7 @@ import {
   type OnInit,
   signal,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import type { GradingItem, GradingPage } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -170,7 +171,10 @@ export class MarkingPage implements OnInit {
   protected readonly page = signal<GradingPage | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
-  protected readonly kind = signal<Kind>('answers');
+  /** Opens on hand-ins when the home links there (`?kind=handIns`). */
+  protected readonly kind = signal<Kind>(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('kind') === 'handIns' ? 'handIns' : 'answers',
+  );
 
   protected readonly kinds = computed<SegmentOption<Kind>[]>(() => {
     this.language.lang();

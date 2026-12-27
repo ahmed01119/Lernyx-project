@@ -8,6 +8,7 @@ import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { HelpDeskService } from './application/help-desk.service.js';
 import { HelpView } from './application/help-view.js';
 import { HelpWatch } from './application/help-watch.js';
+import { HelpWork } from './application/help-work.js';
 import { HelpService } from './application/help.service.js';
 import { HelpPictureStore } from './infrastructure/help-picture.store.js';
 import { TicketRepository } from './infrastructure/ticket.repository.js';
@@ -41,6 +42,8 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     HelpWatch,
     SavedReplyRepository,
     SavedRepliesService,
+    HelpWork,
   ],
+  exports: [HelpWork],
 })
 export class SupportModule {}

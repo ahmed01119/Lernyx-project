@@ -155,7 +155,47 @@
     "held": "Your courses and books",
     "allHeld": "See all",
     "endedTitle": "Nothing is open for you now",
-    "endedBody": "Your access has ended. You can renew it from the page of each course or book."
+    "endedBody": "Your access has ended. You can renew it from the page of each course or book.",
+    "dash": {
+      "reports": "Reports",
+      "work": {
+        "title": "Your work today",
+        "since": "oldest {{ago}}",
+        "allDone": "Nothing is waiting for you now. Help requests, transfers and marking show here when they arrive.",
+        "HELP_MINE": "Help requests you hold",
+        "HELP_WAITING": "New help requests nobody holds",
+        "TRANSFERS": "Transfers to review",
+        "ANSWERS": "Written answers to mark",
+        "HAND_INS": "Hand-ins to mark",
+        "FOLLOWUP_MINE": "Students you follow up who need contact",
+        "FOLLOWUP_NEW": "Students with alerts nobody follows up"
+      },
+      "students": {
+        "title": "Students now",
+        "added": "New in the last 7 days: {{n}}",
+        "chart": "New students per day, last 7 days"
+      },
+      "engagement": {
+        "title": "Engagement, last 7 days",
+        "body": "{{watched}} of {{holders}} students watched a lesson"
+      },
+      "money": {
+        "title": "Transfers this month",
+        "count": "Transfers approved: {{n}}",
+        "before": "Same days last month: {{amount}}",
+        "up": "{{p}}% higher",
+        "down": "{{p}}% lower",
+        "same": "The same amount"
+      },
+      "deadlines": {
+        "title": "Coming deadlines",
+        "subtitle": "Exams closing and assignments due in the next 7 days",
+        "EXAM": "closes {{when}}",
+        "ASSIGNMENT": "due {{when}}",
+        "sent": "{{sent}} of {{holders}} sent",
+        "none": "Nothing is due in the next 7 days."
+      }
+    }
   },
   "account": {
     "title": "Account",
@@ -1277,6 +1317,10 @@
       "reports": {
         "title": "Reports and Excel export",
         "body": "New students, watching, marks and sales over any period, with simple charts, and the students list, marks sheet and sales exported to Excel."
+      },
+      "workToday": {
+        "title": "A home that shows today's work",
+        "body": "Each team member sees what waits for them: help requests, transfers, marking and follow-up, with student, engagement, transfer and deadline figures by their permissions."
       }
     },
     "steps": {

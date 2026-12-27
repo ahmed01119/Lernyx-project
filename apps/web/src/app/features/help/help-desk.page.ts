@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HELP_QUEUE_TABS, type HelpQueuePage, type HelpQueueTab } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -175,7 +175,10 @@ export class HelpDeskPage {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
-  protected readonly status = signal<HelpQueueTab>('NEW');
+  /** Opens on the member's own requests when the home links there (`?tab=MINE`). */
+  protected readonly status = signal<HelpQueueTab>(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('tab') === 'MINE' ? 'MINE' : 'NEW',
+  );
   protected readonly courseId = signal('');
   protected readonly pageNo = signal(1);
   protected readonly page = signal<HelpQueuePage | null>(null);

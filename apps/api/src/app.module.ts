@@ -24,6 +24,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { SupportModule } from './modules/support/support.module.js';
 import { LearningModule } from './modules/learning/learning.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { BranchLookupModule } from './modules/centers/branch-lookup.module.js';
+import { CentersModule } from './modules/centers/centers.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
 @Module({
@@ -43,6 +45,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     MediaUsageModule,
     AccessLookupModule,
     ReviewLookupModule,
+    BranchLookupModule,
     ExamItemsModule,
     ContentModule,
     PublicPageModule,
@@ -52,6 +55,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     SupportModule,
     LearningModule,
     ReportsModule,
+    CentersModule,
     HealthModule,
   ],
 })

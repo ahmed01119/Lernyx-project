@@ -9,18 +9,21 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  type CenterApplication,
+  GOVERNORATES,
+  type Governorate,
   type SlugAvailability,
   slugSchema,
   suggestSlug,
-  type TeacherApplication,
   normalizeEgyptianMobile,
 } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { debounceTime, distinctUntilChanged, firstValueFrom } from 'rxjs';
 import { API, toApiError } from '../../core/api/api-error';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { LanguageService } from '../../core/i18n/language.service';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
@@ -37,15 +40,20 @@ const slug: ValidatorFn = (c) => {
 const optionalPhone: ValidatorFn = (c) =>
   !c.value || normalizeEgyptianMobile(String(c.value)) ? null : { code: 'INVALID_PHONE' };
 
+/** Whose application the page holds (route data `kind`): a teacher's, or a center's (M5.1). */
+type Kind = 'TEACHER' | 'CENTER';
+
 /**
- * A teacher's workspace application (M0.4 API): the form, then its review status. Once the
- * platform team approves it, the teacher lands in the workspace console.
+ * A teacher's or a center's workspace application (M0.4, M5.1): the form, then its review status.
+ * Once the platform team approves it, the owner lands in the workspace console. A center gives
+ * its governorate and a phone number.
  */
 @Component({
   selector: 'app-teacher-application-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     TranslocoPipe,
     LxDatePipe,
     Alert,
@@ -57,7 +65,7 @@ const optionalPhone: ValidatorFn = (c) =>
   ],
   template: `
     <div class="mx-auto flex max-w-[640px] flex-col gap-5">
-      <h1 class="m-0 text-title font-semibold">{{ 'teacher.title' | transloco }}</h1>
+      <h1 class="m-0 text-title font-semibold">{{ t('title') | transloco }}</h1>
 
       @if (application.isLoading()) {
         <section class="rounded-card bg-card p-5 shadow-card">
@@ -126,7 +134,7 @@ const optionalPhone: ValidatorFn = (c) =>
               </div>
               <dl class="m-0 flex flex-col gap-2">
                 <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                  <dt class="text-caption text-muted">{{ 'teacher.workspaceName' | transloco }}</dt>
+                  <dt class="text-caption text-muted">{{ t('workspaceName') | transloco }}</dt>
                   <dd class="m-0 truncate font-medium">
                     <bdi>{{ app.workspace.name }}</bdi>
                   </dd>
@@ -137,6 +145,14 @@ const optionalPhone: ValidatorFn = (c) =>
                     <bdi dir="ltr">/t/{{ app.workspace.slug }}</bdi>
                   </dd>
                 </div>
+                @if (app.governorate) {
+                  <div
+                    class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3"
+                  >
+                    <dt class="text-caption text-muted">{{ 'center.governorate' | transloco }}</dt>
+                    <dd class="m-0 font-medium">{{ governorateName(app.governorate) }}</dd>
+                  </div>
+                }
               </dl>
               @if (app.workspace.status !== 'SUSPENDED') {
                 <button
@@ -155,7 +171,7 @@ const optionalPhone: ValidatorFn = (c) =>
 
         @if (!current() || editing()) {
           <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card">
-            <p class="m-0 text-caption text-muted">{{ 'teacher.subtitle' | transloco }}</p>
+            <p class="m-0 text-caption text-muted">{{ t('subtitle') | transloco }}</p>
             @if (state.error(); as error) {
               <app-alert>{{ error.messageKey | transloco }}</app-alert>
             }
@@ -168,8 +184,8 @@ const optionalPhone: ValidatorFn = (c) =>
             >
               <app-field
                 for="workspaceName"
-                [label]="'teacher.workspaceName' | transloco"
-                [hint]="'teacher.workspaceNameHint' | transloco"
+                [label]="t('workspaceName') | transloco"
+                [hint]="t('workspaceNameHint') | transloco"
                 [error]="state.field('workspaceName')"
               >
                 <input
@@ -209,11 +225,31 @@ const optionalPhone: ValidatorFn = (c) =>
                 }
               </app-field>
 
+              @if (kind() === 'CENTER') {
+                <app-field
+                  for="governorate"
+                  [label]="'center.governorate' | transloco"
+                  [error]="state.field('governorate')"
+                >
+                  <select
+                    class="lx-input"
+                    id="governorate"
+                    formControlName="governorate"
+                    [attr.aria-invalid]="!!state.field('governorate')"
+                  >
+                    <option value="" disabled>{{ 'center.governoratePick' | transloco }}</option>
+                    @for (g of governorates; track g.code) {
+                      <option [value]="g.code">{{ governorateName(g.code) }}</option>
+                    }
+                  </select>
+                </app-field>
+              }
+
               <app-field
                 for="phone"
                 [label]="'teacher.phone' | transloco"
-                [optional]="true"
-                [hint]="'teacher.phoneHint' | transloco"
+                [optional]="kind() === 'TEACHER'"
+                [hint]="t('phoneHint') | transloco"
                 [error]="state.field('phone')"
               >
                 <input
@@ -246,6 +282,16 @@ const optionalPhone: ValidatorFn = (c) =>
               </div>
             </form>
           </section>
+          @if (!current()) {
+            <p class="m-0 text-center text-caption text-muted">
+              {{ t('other') | transloco }}
+              <a
+                [routerLink]="kind() === 'CENTER' ? '/teacher' : '/center'"
+                class="font-medium text-fg"
+                >{{ t('otherLink') | transloco }}</a
+              >
+            </p>
+          }
         }
       }
     </div>
@@ -254,9 +300,16 @@ const optionalPhone: ValidatorFn = (c) =>
 export class TeacherApplicationPage {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly language = inject(LanguageService);
 
-  protected readonly application = httpResource<{ data: TeacherApplication | null }>(
-    () => `${API}/teacher-application`,
+  protected readonly kind = signal<Kind>(
+    inject(ActivatedRoute).snapshot.data['kind'] === 'CENTER' ? 'CENTER' : 'TEACHER',
+  );
+  private readonly endpoint = `${API}/${this.kind() === 'CENTER' ? 'center' : 'teacher'}-application`;
+  protected readonly governorates = GOVERNORATES;
+
+  protected readonly application = httpResource<{ data: CenterApplication | null }>(
+    () => this.endpoint,
   );
   protected readonly current = computed(() => this.application.value()?.data ?? null);
   protected readonly loadError = computed(() => toApiError(this.application.error()).messageKey);
@@ -265,7 +318,8 @@ export class TeacherApplicationPage {
   protected readonly form = inject(NonNullableFormBuilder).group({
     workspaceName: ['', [required, minLength(3)]],
     slug: ['', [required, slug]],
-    phone: ['', [optionalPhone]],
+    phone: ['', this.kind() === 'CENTER' ? [required, optionalPhone] : [optionalPhone]],
+    governorate: ['', this.kind() === 'CENTER' ? [required] : []],
   });
   protected readonly state = new FormState(this.form);
 
@@ -276,7 +330,10 @@ export class TeacherApplicationPage {
   private readonly availability = httpResource<{ data: SlugAvailability }>(() => {
     const value = this.slugValue();
     if (!value || !slugSchema.safeParse(value).success) return undefined;
-    return { url: `${API}/workspaces/slug-availability`, params: { slug: value } };
+    return {
+      url: `${API}/workspaces/slug-availability`,
+      params: { slug: value, type: this.kind() },
+    };
   });
   protected readonly slugOk = computed(() => {
     const result = this.availability.value()?.data;
@@ -308,11 +365,22 @@ export class TeacherApplicationPage {
     });
   }
 
-  protected startEdit(app: TeacherApplication): void {
+  /** The key for this kind of application: centers have their own wording where it differs. */
+  protected t(key: string): string {
+    return `${this.kind() === 'CENTER' ? 'center' : 'teacher'}.${key}`;
+  }
+
+  protected governorateName(code: Governorate): string {
+    const g = GOVERNORATES.find((x) => x.code === code);
+    return g ? (this.language.lang() === 'ar' ? g.ar : g.en) : code;
+  }
+
+  protected startEdit(app: CenterApplication): void {
     this.form.setValue({
       workspaceName: app.workspace.name,
       slug: app.workspace.slug,
       phone: app.contactPhone ?? '',
+      governorate: app.governorate ?? '',
     });
     this.slugEdited = true;
     this.editing.set(true);
@@ -320,13 +388,16 @@ export class TeacherApplicationPage {
 
   protected async submit(): Promise<void> {
     if (this.slugTaken()) return;
-    const { workspaceName, slug: slugValue, phone } = this.form.getRawValue();
-    const body = { workspaceName, slug: slugValue, ...(phone ? { phone } : {}) };
+    const { workspaceName, slug: slugValue, phone, governorate } = this.form.getRawValue();
+    const body = {
+      workspaceName,
+      slug: slugValue,
+      ...(phone ? { phone } : {}),
+      ...(this.kind() === 'CENTER' ? { governorate } : {}),
+    };
     const ok = await this.state.submit(() =>
       firstValueFrom(
-        this.current()
-          ? this.http.patch(`${API}/teacher-application`, body)
-          : this.http.post(`${API}/teacher-application`, body),
+        this.current() ? this.http.patch(this.endpoint, body) : this.http.post(this.endpoint, body),
       ),
     );
     if (ok) {

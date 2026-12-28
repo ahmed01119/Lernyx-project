@@ -27,7 +27,7 @@
     "account": "Account",
     "admin": "Admin",
     "adminHome": "Home",
-    "adminWorkspaces": "Teachers",
+    "adminWorkspaces": "Teachers and centres",
     "adminPlans": "Plans",
     "adminTaxonomy": "Curriculum",
     "adminAudit": "Audit log",
@@ -50,7 +50,8 @@
     "myHelp": "My questions",
     "followup": "Follow-up",
     "reports": "Reports",
-    "adminReports": "Reports"
+    "adminReports": "Reports",
+    "branches": "Branches"
   },
   "auth": {
     "login": {
@@ -226,6 +227,14 @@
       "WEB": "Browser",
       "ANDROID": "Android",
       "IOS": "iOS"
+    },
+    "workspaces": "Workspaces",
+    "applyCenter": "Register a centre",
+    "workspaceState": {
+      "PENDING_APPROVAL": "Under review",
+      "ACTIVE": "Active",
+      "REJECTED": "Not approved",
+      "SUSPENDED": "Suspended"
     }
   },
   "teacher": {
@@ -248,7 +257,9 @@
     "rejectedBody": "Edit the details and send the application again.",
     "suspendedTitle": "Workspace suspended",
     "suspendedBody": "Contact the platform team to learn why.",
-    "edit": "Edit application"
+    "edit": "Edit application",
+    "other": "Running a centre?",
+    "otherLink": "Register the centre"
   },
   "courses": {
     "title": "Courses",
@@ -456,8 +467,8 @@
       "REJECTED": "Rejected"
     },
     "workspaces": {
-      "title": "Teachers",
-      "subtitle": "New teacher applications and existing workspaces.",
+      "title": "Teachers and centres",
+      "subtitle": "New teacher and centre applications, and running workspaces.",
       "filter": "Filter by status",
       "tab": {
         "PENDING_APPROVAL": "Awaiting review",
@@ -477,6 +488,13 @@
         "SUSPENDED": "No suspended workspaces",
         "REJECTED": "No rejected applications",
         "ALL": "No workspaces yet"
+      },
+      "kind": {
+        "label": "Workspace kind",
+        "ALL": "All",
+        "TEACHER": "Teachers",
+        "CENTER": "Centres",
+        "oneCenter": "Centre"
       }
     },
     "workspace": {
@@ -498,19 +516,19 @@
       "students": "Students",
       "assistants": "Assistants",
       "actions": "Actions",
-      "pendingHint": "Check the details, then approve or reject the application. The teacher is emailed the decision.",
-      "activeHint": "The workspace is active. Suspending it stops the teacher and assistants from opening it until it is reactivated.",
-      "suspendedHint": "The workspace is suspended. Reactivating it lets the teacher and assistants back in.",
-      "rejectedHint": "The application was rejected. It comes back here once the teacher edits and resends it.",
+      "pendingHint": "Check the details, then approve or reject the application. The applicant is emailed the decision.",
+      "activeHint": "The workspace is active. Suspending it stops the owner and the team from opening it until it is reactivated.",
+      "suspendedHint": "The workspace is suspended. Reactivating it lets the owner and the team back in.",
+      "rejectedHint": "The application was rejected. It comes back here once the applicant edits and resends it.",
       "approve": "Approve application",
       "reject": "Reject application",
       "suspend": "Suspend workspace",
       "reactivate": "Reactivate",
       "confirm": {
-        "approve": "The workspace becomes active and the free trial starts now. The teacher is emailed.",
-        "reject": "Write the reason. The teacher sees it, edits the application and resends it.",
-        "suspend": "Write the reason. The teacher receives it and, with the assistants, cannot open the workspace until it is reactivated.",
-        "reactivate": "The teacher and assistants get the workspace back. The teacher is emailed."
+        "approve": "The workspace becomes active and the free trial starts now. The owner is emailed.",
+        "reject": "Write the reason. The applicant sees it, edits the application and resends it.",
+        "suspend": "Write the reason. The owner receives it and, with the team, cannot open the workspace until it is reactivated.",
+        "reactivate": "The owner and the team get the workspace back. The owner is emailed."
       },
       "confirmButton": {
         "approve": "Confirm approval",
@@ -526,7 +544,9 @@
         "suspend": "Suspended. The reason was sent to the teacher.",
         "reactivate": "The workspace is active again."
       },
-      "auditLink": "Audit log"
+      "auditLink": "Audit log",
+      "governorate": "Governorate",
+      "branches": "Open branches"
     },
     "billing": {
       "title": "Subscription",
@@ -583,7 +603,8 @@
       "usageOf": {
         "students": "Students",
         "assistants": "Assistants",
-        "storageGb": "Storage (GB)"
+        "storageGb": "Storage (GB)",
+        "branches": "Branches"
       },
       "level": {
         "NEAR_LIMIT": "Close to the plan limit.",
@@ -641,9 +662,16 @@
           "terms": "Save new version"
         },
         "ownPlatform": "Own platform under the teacher's name",
-        "ownPlatformHint": "The teacher can ask for a platform at their own address with their name and logo; the team approves it."
+        "ownPlatformHint": "The teacher can ask for a platform at their own address with their name and logo; the team approves it.",
+        "audience": "Plan for",
+        "audienceHint": "Fixed once the plan is created. Centre plans include a number of branches.",
+        "maxBranches": "Branches"
       },
-      "ownPlatform": "Own platform"
+      "ownPlatform": "Own platform",
+      "audience": {
+        "TEACHER": "Teachers",
+        "CENTER": "Centres"
+      }
     },
     "taxonomy": {
       "title": "Systems, grades and subjects",
@@ -856,7 +884,15 @@
         "reports_export_marks": "exported a marks sheet",
         "reports_export_sales": "exported sales",
         "admin_reports_export_teachers": "exported the teachers list",
-        "admin_reports_export_payments": "exported the payments"
+        "admin_reports_export_payments": "exported the payments",
+        "centers_branch_create": "Branch added",
+        "centers_branch_update": "Branch edited",
+        "centers_branch_archive": "Branch archived",
+        "centers_branch_restore": "Branch brought back",
+        "centers_room_create": "Room added",
+        "centers_room_update": "Room edited",
+        "centers_room_archive": "Room archived",
+        "centers_room_restore": "Room brought back"
       }
     },
     "reviews": {
@@ -1188,7 +1224,15 @@
     "EXTRA_ATTEMPT_ANSWERS_SEEN": "The student saw the right answers to this exam, so another attempt would mean nothing.",
     "EXTRA_ATTEMPT_LIMIT": "A student can be given at most 10 extra attempts at one exam.",
     "EXTRA_ATTEMPT_NEEDS_CLOSE": "The exam has closed: pick a closing time for this student.",
-    "REPORT_TOO_LARGE": "The file would pass 10,000 rows. Pick a course or a shorter period."
+    "REPORT_TOO_LARGE": "The file would pass 10,000 rows. Pick a course or a shorter period.",
+    "CENTER_WORKSPACE_EXISTS": "This account already has a centre.",
+    "CENTER_ONLY": "This page is for centres only.",
+    "BRANCH_NOT_FOUND": "Branch not found.",
+    "BRANCH_NAME_TAKEN": "An open branch already has this name.",
+    "ROOM_NOT_FOUND": "Room not found.",
+    "ROOM_NAME_TAKEN": "A room in this branch already has this name.",
+    "ROOM_LIMIT": "This branch has the most rooms allowed.",
+    "BRANCH_ARCHIVED": "The branch is archived. Bring it back first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1439,6 +1483,10 @@
       "comingUp": {
         "title": "Coming up, for students",
         "body": "Students see on their home what needs them in the next two weeks: exams closing or opening, assignments due, extra attempts from the teacher and access about to end, across every teacher."
+      },
+      "centers": {
+        "title": "Centres with branches and rooms",
+        "body": "A centre applies, and once approved adds its branches in any governorate and the rooms in each with their seats, within its plan."
       }
     },
     "steps": {
@@ -3427,6 +3475,69 @@
       "marks": "Export marks sheet",
       "sales": "Export sales",
       "pickCourse": "Pick a course first to export its marks sheet."
+    }
+  },
+  "center": {
+    "title": "Register a centre",
+    "subtitle": "Enter your centre’s details. The platform team reviews the application before activating it; then you add your branches and rooms.",
+    "workspaceName": "Centre name",
+    "workspaceNameHint": "Shown to students and parents, e.g. Al Nour learning centre",
+    "phoneHint": "The platform team uses it to reach the centre during the review.",
+    "governorate": "Governorate",
+    "governoratePick": "Choose the governorate",
+    "other": "Teaching on your own?",
+    "otherLink": "Apply for a teacher workspace"
+  },
+  "branches": {
+    "title": "Branches",
+    "subtitle": "The centre’s branches, the rooms in each and their seats.",
+    "usage": "{{used}} of {{limit}} branches",
+    "add": "Add a branch",
+    "new": "New branch",
+    "full": "You have reached the branches your plan allows. Archive a branch you no longer use or change the plan.",
+    "view": {
+      "open": "Open",
+      "archived": "Archived"
+    },
+    "rooms": "Rooms",
+    "seats": "Seats",
+    "empty": {
+      "open": "No branches yet",
+      "archived": "No archived branches"
+    },
+    "emptyBody": "Add the centre’s first branch, then its rooms.",
+    "back": "All branches",
+    "archivedTag": "Archived",
+    "edit": "Edit branch",
+    "archive": "Archive",
+    "restore": "Bring back",
+    "details": "Branch details",
+    "openMap": "Open the location on the map",
+    "roomsTitle": "Rooms",
+    "addRoom": "Add a room",
+    "editRoom": "Edit {{name}}",
+    "roomName": "Room name",
+    "noRooms": "No rooms in this branch",
+    "noRoomsBody": "Add the rooms and the seats in each, to use them for groups.",
+    "roomCount": {
+      "zero": "No rooms",
+      "one": "1 room",
+      "other": "{{n}} rooms"
+    },
+    "seatCount": {
+      "zero": "0 seats",
+      "one": "1 seat",
+      "other": "{{n}} seats"
+    },
+    "form": {
+      "name": "Branch name",
+      "nameHint": "e.g. Dokki branch",
+      "area": "Area",
+      "areaHint": "The district or town in the governorate",
+      "phone": "Branch phone",
+      "address": "Address",
+      "mapUrl": "Map link",
+      "mapUrlHint": "Copy the branch’s location link from Google Maps."
     }
   }
 }

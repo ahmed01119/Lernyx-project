@@ -1,6 +1,12 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { BRANCH_USAGE, type BranchUsage } from './branch-usage.port.js';
 import { STUDENT_USAGE, type StudentUsage } from './student-usage.port.js';
-import type { AdminWorkspaceDetail, AdminWorkspaceSummary, WorkspaceStatus } from '@edu/shared';
+import type {
+  AdminWorkspaceDetail,
+  AdminWorkspaceSummary,
+  Governorate,
+  WorkspaceStatus,
+} from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { MAIL_SENDER, type MailSender } from '../../../common/mail/mail-sender.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -45,10 +51,12 @@ export class AdminWorkspacesService {
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENV) private readonly env: Env,
     @Inject(STUDENT_USAGE) private readonly students: StudentUsage,
+    @Inject(BRANCH_USAGE) private readonly branches: BranchUsage,
   ) {}
 
   async list(query: {
     status?: WorkspaceStatus;
+    type?: 'TEACHER' | 'CENTER';
     q?: string;
     cursor?: string;
     limit: number;
@@ -60,7 +68,7 @@ export class AdminWorkspacesService {
         : undefined;
       const rows = await this.repo.adminListWorkspaces(
         tx,
-        { status: query.status, q: query.q, ownerUserId: owner?.id },
+        { status: query.status, type: query.type, q: query.q, ownerUserId: owner?.id },
         query.limit + 1,
         query.cursor,
       );
@@ -102,7 +110,7 @@ export class AdminWorkspacesService {
           : {}),
         rejectionReason: decision === 'reject' || decision === 'suspend' ? (reason ?? null) : null,
       });
-      if (decision === 'approve') await this.lifecycle.onApproved(tx, workspace.id);
+      if (decision === 'approve') await this.lifecycle.onApproved(tx, workspace.id, workspace.type);
       await this.audit.record(tx, {
         action: `workspace.${decision}`,
         entityType: 'workspace',
@@ -132,6 +140,8 @@ export class AdminWorkspacesService {
       ...toAdminSummary(workspace, owner),
       staffCount: await this.repo.countStaff(tx, workspace.id),
       studentCount: await this.students.countActiveStudents(tx, workspace.id),
+      branchCount:
+        workspace.type === 'CENTER' ? await this.branches.countOpenBranches(tx, workspace.id) : 0,
     };
   }
 
@@ -163,6 +173,7 @@ function toAdminSummary(workspace: WorkspaceRow, owner?: AccountInfo): AdminWork
       phone: owner?.phone ?? null,
     },
     contactPhone: workspace.contactPhone,
+    governorate: (workspace.governorate as Governorate | null) ?? null,
     submittedAt: workspace.submittedAt.toISOString(),
     reviewedAt: workspace.reviewedAt?.toISOString() ?? null,
     rejectionReason: workspace.rejectionReason,

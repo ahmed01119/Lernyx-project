@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Patch, Post, Query } from '@nestjs/common';
 import {
+  type CenterApplication,
+  centerApplicationSchema,
   OWNER_ONLY_PERMISSIONS,
   PERMISSION_GROUPS,
   PRESET_ROLES,
@@ -42,7 +44,9 @@ export class TeacherApplicationController {
   async slugAvailability(
     @Query({ schema: slugQuerySchema }) query: z.output<typeof slugQuerySchema>,
   ): Promise<{ data: SlugAvailability }> {
-    return { data: await this.applications.slugAvailability(query.slug, currentUserId()) };
+    return {
+      data: await this.applications.slugAvailability(query.slug, currentUserId(), query.type),
+    };
   }
 
   /** Permission catalog for the role editor. */
@@ -51,5 +55,30 @@ export class TeacherApplicationController {
     return {
       data: { groups: PERMISSION_GROUPS, ownerOnly: OWNER_ONLY_PERMISSIONS, presets: PRESET_ROLES },
     };
+  }
+}
+
+/** An account's application for a center (M5.1, D96): reviewed like a teacher's. */
+@Controller('center-application')
+export class CenterApplicationController {
+  constructor(private readonly applications: TeacherApplicationService) {}
+
+  @Post()
+  async submit(
+    @Body({ schema: centerApplicationSchema }) body: z.output<typeof centerApplicationSchema>,
+  ): Promise<{ data: CenterApplication }> {
+    return { data: await this.applications.submit(currentUserId(), body, 'CENTER') };
+  }
+
+  @Get()
+  async mine(): Promise<{ data: CenterApplication | null }> {
+    return { data: await this.applications.mine(currentUserId(), 'CENTER') };
+  }
+
+  @Patch()
+  async update(
+    @Body({ schema: centerApplicationSchema }) body: z.output<typeof centerApplicationSchema>,
+  ): Promise<{ data: CenterApplication }> {
+    return { data: await this.applications.update(currentUserId(), body, 'CENTER') };
   }
 }

@@ -246,6 +246,13 @@
       "when": 1798352438340,
       "tag": "0034_student_page",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798460343208,
+      "tag": "0035_centers",
+      "breakpoints": true
     }
   ]
 }

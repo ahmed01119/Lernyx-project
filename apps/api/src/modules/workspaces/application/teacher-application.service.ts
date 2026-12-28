@@ -1,32 +1,45 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  type CenterApplication,
+  type Governorate,
   PRESET_ROLE_NAMES,
   PRESET_ROLES,
   slugSchema,
   type SlugAvailability,
-  type TeacherApplication,
-  type teacherApplicationSchema,
   type WorkspaceSummary,
 } from '@edu/shared';
-import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
-import { isUniqueViolation } from '../../../database/errors.js';
+import { isUniqueViolation, violatedConstraint } from '../../../database/errors.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import type { WorkspaceRow } from '../infrastructure/workspaces.schema.js';
 import { WorkspacesRepository } from '../infrastructure/workspaces.repository.js';
 import { WorkspaceAccessService } from './workspace-access.service.js';
 
-type ApplicationInput = z.output<typeof teacherApplicationSchema>;
+type WorkspaceType = WorkspaceRow['type'];
+
+/** A teacher's or a center's application; only a center gives a governorate (M5.1). */
+export interface ApplicationInput {
+  workspaceName: string;
+  slug: string;
+  phone?: string;
+  governorate?: Governorate;
+}
+
+const EXISTS = {
+  TEACHER: 'TEACHER_WORKSPACE_EXISTS',
+  CENTER: 'CENTER_WORKSPACE_EXISTS',
+} as const;
 
 const slugTaken = () =>
   new AppError('SLUG_TAKEN', HttpStatus.CONFLICT, { errors: [{ field: 'slug', code: 'TAKEN' }] });
 
 /**
- * Teacher onboarding (D65): a teacher with a verified email applies for a workspace, which stays
- * PENDING_APPROVAL until a platform admin approves it (M0.5). Nothing can be prepared before that:
- * every workspace route refuses a workspace that is not ACTIVE.
+ * Teacher and center onboarding (D65, D96): an account with a verified email applies for a
+ * workspace, which stays PENDING_APPROVAL until a platform admin approves it (M0.5). Nothing can
+ * be prepared before that: every workspace route refuses a workspace that is not ACTIVE. An
+ * account may hold one teacher workspace and one center.
  */
 @Injectable()
 export class TeacherApplicationService {
@@ -38,24 +51,29 @@ export class TeacherApplicationService {
     private readonly access: WorkspaceAccessService,
   ) {}
 
-  async submit(userId: string, input: ApplicationInput): Promise<TeacherApplication> {
+  async submit(
+    userId: string,
+    input: ApplicationInput,
+    type: WorkspaceType = 'TEACHER',
+  ): Promise<CenterApplication> {
     try {
       return await this.database.transaction(async (tx) => {
         const account = await this.accounts.find(tx, userId);
         if (!account?.emailVerified) {
           throw new AppError('TEACHER_EMAIL_REQUIRED', HttpStatus.FORBIDDEN);
         }
-        if (await this.repo.findTeacherWorkspaceOf(tx, userId)) {
-          throw new AppError('TEACHER_WORKSPACE_EXISTS', HttpStatus.CONFLICT);
+        if (await this.repo.findOwnWorkspaceOf(tx, userId, type)) {
+          throw new AppError(EXISTS[type], HttpStatus.CONFLICT);
         }
         if (await this.repo.isSlugTaken(tx, input.slug)) throw slugTaken();
 
         const workspace = await this.repo.insertWorkspace(tx, {
-          type: 'TEACHER',
+          type,
           name: input.workspaceName,
           slug: input.slug,
           ownerUserId: userId,
           contactPhone: input.phone ?? null,
+          governorate: type === 'CENTER' ? (input.governorate ?? null) : null,
         });
         await setWorkspaceScope(tx, workspace.id);
         await this.repo.insertMember(tx, {
@@ -78,29 +96,38 @@ export class TeacherApplicationService {
           action: 'workspace.application.submit',
           entityType: 'workspace',
           entityId: workspace.id,
-          after: { name: workspace.name, slug: workspace.slug },
+          after: { type, name: workspace.name, slug: workspace.slug },
         });
         return toApplication(workspace);
       });
     } catch (error) {
       // Two submissions racing for one slug or one account: the unique indexes decide.
-      if (isUniqueViolation(error)) throw slugTaken();
+      if (isUniqueViolation(error)) {
+        if (violatedConstraint(error)?.startsWith('workspaces_one_')) {
+          throw new AppError(EXISTS[type], HttpStatus.CONFLICT);
+        }
+        throw slugTaken();
+      }
       throw error;
     }
   }
 
-  async mine(userId: string): Promise<TeacherApplication | null> {
+  async mine(userId: string, type: WorkspaceType = 'TEACHER'): Promise<CenterApplication | null> {
     return this.database.transaction(async (tx) => {
-      const workspace = await this.repo.findTeacherWorkspaceOf(tx, userId);
+      const workspace = await this.repo.findOwnWorkspaceOf(tx, userId, type);
       return workspace ? toApplication(workspace) : null;
     });
   }
 
   /** Edits an application that is waiting or was rejected; a rejected one goes back to the queue. */
-  async update(userId: string, input: ApplicationInput): Promise<TeacherApplication> {
+  async update(
+    userId: string,
+    input: ApplicationInput,
+    type: WorkspaceType = 'TEACHER',
+  ): Promise<CenterApplication> {
     try {
       const updated = await this.database.transaction(async (tx) => {
-        const workspace = await this.repo.findTeacherWorkspaceOf(tx, userId);
+        const workspace = await this.repo.findOwnWorkspaceOf(tx, userId, type);
         if (!workspace) throw new AppError('WORKSPACE_NOT_FOUND', HttpStatus.NOT_FOUND);
         if (workspace.status !== 'PENDING_APPROVAL' && workspace.status !== 'REJECTED') {
           throw new AppError('APPLICATION_NOT_EDITABLE', HttpStatus.CONFLICT);
@@ -111,6 +138,7 @@ export class TeacherApplicationService {
           name: input.workspaceName,
           slug: input.slug,
           contactPhone: input.phone ?? null,
+          ...(type === 'CENTER' ? { governorate: input.governorate ?? null } : {}),
         });
         await this.audit.record(tx, {
           action: 'workspace.application.resubmit',
@@ -129,7 +157,11 @@ export class TeacherApplicationService {
     }
   }
 
-  async slugAvailability(rawSlug: string, userId: string): Promise<SlugAvailability> {
+  async slugAvailability(
+    rawSlug: string,
+    userId: string,
+    type: WorkspaceType = 'TEACHER',
+  ): Promise<SlugAvailability> {
     const parsed = slugSchema.safeParse(rawSlug);
     if (!parsed.success) {
       return {
@@ -141,7 +173,7 @@ export class TeacherApplicationService {
     const slug = parsed.data;
     const taken = await this.database.transaction(async (tx: Tx) => {
       // The user's own application keeps its slug when edited.
-      const own = await this.repo.findTeacherWorkspaceOf(tx, userId);
+      const own = await this.repo.findOwnWorkspaceOf(tx, userId, type);
       return this.repo.isSlugTaken(tx, slug, own?.id);
     });
     return { slug, available: !taken, reason: taken ? 'TAKEN' : null };
@@ -171,10 +203,11 @@ export function toSummary(workspace: WorkspaceRow, isOwner: boolean): WorkspaceS
   };
 }
 
-function toApplication(workspace: WorkspaceRow): TeacherApplication {
+function toApplication(workspace: WorkspaceRow): CenterApplication {
   return {
     workspace: toSummary(workspace, true),
     contactPhone: workspace.contactPhone,
+    governorate: (workspace.governorate as Governorate | null) ?? null,
     submittedAt: workspace.submittedAt.toISOString(),
     reviewedAt: workspace.reviewedAt?.toISOString() ?? null,
   };

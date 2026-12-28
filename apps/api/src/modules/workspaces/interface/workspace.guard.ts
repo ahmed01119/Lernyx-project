@@ -71,6 +71,7 @@ export class WorkspaceGuard implements CanActivate {
     store.workspaceId = access.workspace.id;
     store.memberId = access.memberId;
     store.permissions = access.permissions;
+    store.workspaceType = access.workspace.type;
     if (!access.isOwner) await this.access.touch(access.workspace.id, access.memberId);
     return true;
   }

@@ -208,7 +208,11 @@ export interface StaffOverviewEntry {
   topActions: { action: string; count: number }[];
 }
 
-export const slugQuerySchema = z.object({ slug: z.string().max(100) });
+export const slugQuerySchema = z.object({
+  slug: z.string().max(100),
+  // The application the address is for: the user's own one keeps its address when edited.
+  type: z.enum(['TEACHER', 'CENTER']).default('TEACHER'),
+});
 
 /** The signed-in teacher's own application (one per account, D65). */
 export interface TeacherApplication {

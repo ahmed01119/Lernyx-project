@@ -7,6 +7,7 @@ export interface ActingMember {
   workspaceId: string;
   memberId: string;
   permissions: readonly Permission[];
+  workspaceType: 'TEACHER' | 'CENTER';
 }
 
 export function actingMember(): ActingMember {
@@ -20,6 +21,7 @@ export function actingMember(): ActingMember {
     workspaceId: context.workspaceId,
     memberId: context.memberId,
     permissions: context.permissions as readonly Permission[],
+    workspaceType: context.workspaceType ?? 'TEACHER',
   };
 }
 

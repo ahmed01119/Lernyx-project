@@ -57,13 +57,22 @@ export class WorkspacesRepository {
   }
 
   async findTeacherWorkspaceOf(tx: Tx, ownerUserId: string): Promise<WorkspaceRow | undefined> {
+    return this.findOwnWorkspaceOf(tx, ownerUserId, 'TEACHER');
+  }
+
+  /** The account's own teacher workspace or center: at most one of each (D65, D96). */
+  async findOwnWorkspaceOf(
+    tx: Tx,
+    ownerUserId: string,
+    type: WorkspaceRow['type'],
+  ): Promise<WorkspaceRow | undefined> {
     const [row] = await tx
       .select()
       .from(workspaces)
       .where(
         and(
           eq(workspaces.ownerUserId, ownerUserId),
-          eq(workspaces.type, 'TEACHER'),
+          eq(workspaces.type, type),
           isNull(workspaces.deletedAt),
         ),
       );
@@ -86,7 +95,8 @@ export class WorkspacesRepository {
 
   async insertWorkspace(
     tx: Tx,
-    data: Pick<WorkspaceRow, 'type' | 'name' | 'slug' | 'ownerUserId' | 'contactPhone'>,
+    data: Pick<WorkspaceRow, 'type' | 'name' | 'slug' | 'ownerUserId' | 'contactPhone'> &
+      Partial<Pick<WorkspaceRow, 'governorate'>>,
   ): Promise<WorkspaceRow> {
     const [row] = await tx.insert(workspaces).values(data).returning();
     return row;
@@ -96,7 +106,8 @@ export class WorkspacesRepository {
   async resubmitApplication(
     tx: Tx,
     id: string,
-    data: Pick<WorkspaceRow, 'name' | 'slug' | 'contactPhone'>,
+    data: Pick<WorkspaceRow, 'name' | 'slug' | 'contactPhone'> &
+      Partial<Pick<WorkspaceRow, 'governorate'>>,
   ): Promise<WorkspaceRow> {
     const [row] = await tx
       .update(workspaces)
@@ -396,7 +407,12 @@ export class WorkspacesRepository {
 
   async adminListWorkspaces(
     tx: Tx,
-    filter: { status?: WorkspaceRow['status']; q?: string; ownerUserId?: string },
+    filter: {
+      status?: WorkspaceRow['status'];
+      type?: WorkspaceRow['type'];
+      q?: string;
+      ownerUserId?: string;
+    },
     limit: number,
     cursor?: string,
   ): Promise<WorkspaceRow[]> {
@@ -408,6 +424,7 @@ export class WorkspacesRepository {
         and(
           isNull(workspaces.deletedAt),
           filter.status ? eq(workspaces.status, filter.status) : undefined,
+          filter.type ? eq(workspaces.type, filter.type) : undefined,
           pattern || filter.ownerUserId
             ? or(
                 pattern ? ilike(workspaces.name, pattern) : undefined,

@@ -213,6 +213,26 @@ export const routes: Routes = [
       notificationsRoute,
     ],
   },
+  // A center's application (M5.1): the same page, with the center's fields.
+  {
+    path: 'center',
+    canMatch: [offPlatform],
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        data: { kind: 'CENTER' },
+        loadComponent: () =>
+          import('./features/teacher/teacher-application.page').then(
+            (m) => m.TeacherApplicationPage,
+          ),
+      },
+      accountRoute,
+      notificationsRoute,
+    ],
+  },
   // Invitations to join a team (M4.1): the address the invitation email links to.
   {
     path: 'invitations',
@@ -295,6 +315,22 @@ export const routes: Routes = [
             path: ':bookId',
             loadComponent: () =>
               import('./features/books/book-editor.page').then((m) => m.BookEditorPage),
+          },
+        ],
+      },
+      // A center's branches and rooms (M5.1); the API answers CENTER_ONLY elsewhere.
+      {
+        path: 'branches',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./features/centers/branches.page').then((m) => m.BranchesPage),
+          },
+          {
+            path: ':branchId',
+            loadComponent: () => import('./features/centers/branch.page').then((m) => m.BranchPage),
           },
         ],
       },

@@ -39,6 +39,8 @@ interface NavItem {
   base?: string;
   /** An address outside the area (e.g. the admin area from a console). */
   href?: string;
+  /** Shown only in a center's console (M5.1). */
+  centerOnly?: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ interface NavItem {
  */
 const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
+  { key: 'nav.branches', icon: 'building', path: 'branches', centerOnly: true },
   { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
   { key: 'nav.books', icon: 'book', path: 'books', permission: 'content.book.view' },
   { key: 'nav.students', icon: 'users', path: 'students', permission: 'students.view' },
@@ -291,7 +294,8 @@ export class AppShell {
     const items = NAV.filter(
       (item) =>
         (!item.base || item.base === this.base()) &&
-        (!item.permission || (inWorkspace && this.workspace.can(item.permission))),
+        (!item.permission || (inWorkspace && this.workspace.can(item.permission))) &&
+        (!item.centerOnly || (inWorkspace && this.workspace.access()?.workspace.type === 'CENTER')),
     );
     // The admin area is on Lernyx only.
     return this.admin.isAdmin() && !this.platform.brand()

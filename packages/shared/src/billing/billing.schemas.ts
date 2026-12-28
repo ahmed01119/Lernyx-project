@@ -19,7 +19,13 @@ const limitsSchema = z.object({
   maxAssistants: z.number().int().min(0).max(1_000),
   // A platform under the teacher's own name (M2.5, D84 decision 1).
   ownPlatform: z.boolean().default(false),
+  // Branches a center may keep open (M5.1, D96); teacher plans keep 0.
+  maxBranches: z.number().int().min(0).max(1_000).default(0),
 });
+
+/** Who a plan is sold to (M5.1, D96). Set when the plan is created and never changed. */
+export const PLAN_AUDIENCES = ['TEACHER', 'CENTER'] as const;
+export type PlanAudience = (typeof PLAN_AUDIENCES)[number];
 
 /** Prices in piasters (1 EGP = 100 piasters) per period in months; omit a period not offered. */
 const pricesSchema = z
@@ -46,6 +52,7 @@ export const createPlanSchema = planVersionSchema.extend({
   nameAr: z.string().trim().min(2, 'TOO_SHORT').max(60, 'TOO_LONG'),
   nameEn: z.string().trim().min(2, 'TOO_SHORT').max(60, 'TOO_LONG'),
   sortOrder: z.number().int().min(0).max(1000).default(0),
+  audience: z.enum(PLAN_AUDIENCES, 'INVALID').default('TEACHER'),
 });
 
 export const updatePlanSchema = z.object({
@@ -84,6 +91,7 @@ export interface PlanLimits {
   maxStorageGb: number;
   maxAssistants: number;
   ownPlatform: boolean;
+  maxBranches: number;
 }
 
 export interface PlanSummary {
@@ -93,6 +101,7 @@ export interface PlanSummary {
   nameEn: string;
   isTrial: boolean;
   isActive: boolean;
+  audience: PlanAudience;
   sortOrder: number;
   version: number;
   versionId: string;
@@ -144,7 +153,13 @@ export interface WorkspaceBilling {
   state: SubscriptionState;
   current: SubscriptionSummary | null;
   next: SubscriptionSummary | null;
-  usage: { students: UsageItem; assistants: UsageItem; storageGb: UsageItem };
+  usage: {
+    students: UsageItem;
+    assistants: UsageItem;
+    storageGb: UsageItem;
+    /** Centers only (M5.1): open branches against the plan's limit. */
+    branches?: UsageItem;
+  };
 }
 
 /** The Super Admin's view of one workspace's subscriptions. */

@@ -17,6 +17,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { GovernoratePipe } from '../centers/governorate.pipe';
 import { AdminApi, type WorkspaceDecision } from './admin.api';
 import { WorkspaceBilling } from './workspace-billing';
 import { WorkspaceStatusTag } from './workspace-status';
@@ -34,6 +35,7 @@ const REASON_MAX = 500;
   selector: 'app-admin-workspace',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GovernoratePipe,
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
@@ -124,6 +126,12 @@ const REASON_MAX = 500;
                 <dd class="num m-0" dir="ltr">{{ w.contactPhone ?? '—' }}</dd>
                 <dt class="text-muted">{{ 'admin.workspace.type' | transloco }}</dt>
                 <dd class="m-0">{{ 'admin.workspace.types.' + w.type | transloco }}</dd>
+                @if (w.type === 'CENTER') {
+                  <dt class="text-muted">{{ 'admin.workspace.governorate' | transloco }}</dt>
+                  <dd class="m-0">{{ (w.governorate | lxGovernorate) || '—' }}</dd>
+                  <dt class="text-muted">{{ 'admin.workspace.branches' | transloco }}</dt>
+                  <dd class="num m-0">{{ w.branchCount | lxNumber }}</dd>
+                }
               </dl>
             </section>
 
@@ -274,7 +282,7 @@ const REASON_MAX = 500;
         </div>
 
         @if (hasBilling()) {
-          <app-workspace-billing [workspaceId]="w.id" />
+          <app-workspace-billing [workspaceId]="w.id" [audience]="w.type" />
         }
       } @else {
         <section class="rounded-card bg-card p-5 shadow-card">

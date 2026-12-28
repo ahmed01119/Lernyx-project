@@ -69,12 +69,14 @@ export class AdminApi {
   /** Newest first. `q` matches the name, the link or the owner's email. */
   workspaces(query: {
     status?: WorkspaceStatus;
+    type?: 'TEACHER' | 'CENTER';
     q?: string;
     cursor?: string;
     limit?: number;
   }): Promise<AdminWorkspacePage> {
     let params = new HttpParams();
     if (query.status) params = params.set('status', query.status);
+    if (query.type) params = params.set('type', query.type);
     if (query.q) params = params.set('q', query.q);
     if (query.cursor) params = params.set('cursor', query.cursor);
     if (query.limit) params = params.set('limit', query.limit);

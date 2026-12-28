@@ -51,8 +51,14 @@ describe('subscription state', () => {
 
 describe('start of a new subscription', () => {
   const now = at('2026-03-01T00:00:00Z');
-  const small = { maxStudents: 100, maxStorageGb: 10, maxAssistants: 1, ownPlatform: false };
-  const big = { maxStudents: 500, maxStorageGb: 50, maxAssistants: 3, ownPlatform: false };
+  const small = {
+    maxStudents: 100,
+    maxStorageGb: 10,
+    maxAssistants: 1,
+    ownPlatform: false,
+    maxBranches: 0,
+  };
+  const big = { ...small, maxStudents: 500, maxStorageGb: 50, maxAssistants: 3 };
   const end = at('2026-05-01T00:00:00Z');
 
   it('starts an upgrade at once', () => {
@@ -71,6 +77,13 @@ describe('start of a new subscription', () => {
       startsAt: end,
       upgrade: false,
     });
+  });
+
+  it('treats more branches as an upgrade for a center', () => {
+    const one = { ...small, maxBranches: 1 };
+    const three = { ...small, maxBranches: 3 };
+    expect(startOfNewSubscription(now, 'ACTIVE', one, three, end).upgrade).toBe(true);
+    expect(startOfNewSubscription(now, 'ACTIVE', three, one, end).upgrade).toBe(false);
   });
 
   it('starts at once when nothing is running', () => {

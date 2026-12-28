@@ -8,14 +8,16 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { PLAN_PERIODS, type PlanPeriod, type PlanSummary } from '@edu/shared';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { type PlanAudience, PLAN_PERIODS, type PlanPeriod, type PlanSummary } from '@edu/shared';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
+import { LanguageService } from '../../core/i18n/language.service';
 import { Alert } from '../../shared/ui/alert';
 import { Autofocus } from '../../shared/ui/autofocus';
 import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
+import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { AdminApi } from './admin.api';
 
 /**
@@ -53,7 +55,7 @@ function piasters(text: string): number | null {
 @Component({
   selector: 'app-plan-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxCountPipe, Alert, Autofocus, Button, FormField],
+  imports: [TranslocoPipe, LxCountPipe, Alert, Autofocus, Button, FormField, Segmented],
   template: `
     <form
       class="flex flex-col gap-4"
@@ -61,6 +63,23 @@ function piasters(text: string): number | null {
       novalidate
       [attr.aria-label]="'admin.plans.form.title.' + mode() | transloco"
     >
+      @if (mode() === 'create') {
+        <div class="flex flex-col gap-1.5">
+          <span class="text-caption font-medium" id="plan-audience-label">{{
+            'admin.plans.form.audience' | transloco
+          }}</span>
+          <app-segmented
+            class="sm:max-w-xs"
+            [options]="audiences()"
+            [label]="'admin.plans.form.audience' | transloco"
+            [(value)]="audience"
+          />
+          <span class="text-caption text-muted">{{
+            'admin.plans.form.audienceHint' | transloco
+          }}</span>
+        </div>
+      }
+
       @if (mode() !== 'terms') {
         <div class="grid gap-4 sm:grid-cols-2">
           @if (mode() === 'create') {
@@ -181,7 +200,7 @@ function piasters(text: string): number | null {
           <legend class="mb-3 p-0 text-caption font-semibold">
             {{ 'admin.plans.form.limits' | transloco }}
           </legend>
-          <div class="grid gap-4 sm:grid-cols-3">
+          <div class="grid gap-4" [class]="forCenters() ? 'sm:grid-cols-4' : 'sm:grid-cols-3'">
             <app-field
               for="plan-students"
               [label]="'admin.plans.form.maxStudents' | transloco"
@@ -239,6 +258,28 @@ function piasters(text: string): number | null {
                 "
               />
             </app-field>
+            @if (forCenters()) {
+              <app-field
+                for="plan-branches"
+                [label]="'admin.plans.form.maxBranches' | transloco"
+                [error]="err('maxBranches', need(maxBranches(), branches()))"
+              >
+                <input
+                  #branchesBox
+                  id="plan-branches"
+                  class="lx-input num"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  dir="ltr"
+                  [value]="maxBranches()"
+                  (input)="maxBranches.set(branchesBox.value)"
+                  [attr.aria-invalid]="
+                    !!err('maxBranches', need(maxBranches(), branches())) || null
+                  "
+                />
+              </app-field>
+            }
           </div>
         </fieldset>
 
@@ -329,6 +370,8 @@ function piasters(text: string): number | null {
 })
 export class PlanForm implements OnInit {
   private readonly api = inject(AdminApi);
+  private readonly labels = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
 
   readonly mode = input.required<PlanFormMode>();
   /** The plan being edited; none when creating. */
@@ -348,6 +391,9 @@ export class PlanForm implements OnInit {
   protected readonly maxStudents = signal('');
   protected readonly maxStorageGb = signal('');
   protected readonly maxAssistants = signal('');
+  protected readonly maxBranches = signal('1');
+  /** Who a new plan is for; fixed once created (D96). */
+  protected readonly audience = signal<PlanAudience>('TEACHER');
   protected readonly trialMonths = signal('');
   protected readonly prices = signal<Prices>({ '1': '', '3': '', '6': '', '12': '' });
 
@@ -358,6 +404,17 @@ export class PlanForm implements OnInit {
   private readonly serverErrors = signal<{ field: string; code: string }[]>([]);
 
   protected readonly isTrial = computed(() => this.plan()?.isTrial ?? false);
+  protected readonly forCenters = computed(
+    () => (this.plan()?.audience ?? this.audience()) === 'CENTER',
+  );
+  protected readonly audiences = computed<SegmentOption<PlanAudience>[]>(() => {
+    this.language.lang();
+    return [
+      { value: 'TEACHER', label: this.labels.translate('admin.plans.audience.TEACHER') },
+      { value: 'CENTER', label: this.labels.translate('admin.plans.audience.CENTER') },
+    ];
+  });
+  protected readonly branches = computed(() => whole(this.maxBranches(), 0, 1_000));
   protected readonly students = computed(() => whole(this.maxStudents(), 1, 1_000_000));
   protected readonly storage = computed(() => whole(this.maxStorageGb(), 0, 100_000));
   protected readonly assistants = computed(() => whole(this.maxAssistants(), 0, 1_000));
@@ -378,6 +435,7 @@ export class PlanForm implements OnInit {
     this.maxStudents.set(String(plan.limits.maxStudents));
     this.maxStorageGb.set(String(plan.limits.maxStorageGb));
     this.maxAssistants.set(String(plan.limits.maxAssistants));
+    this.maxBranches.set(String(plan.limits.maxBranches));
     this.trialMonths.set(plan.trialMonths ? String(plan.trialMonths) : '');
     const prices = { ...this.prices() };
     for (const p of PLAN_PERIODS) {
@@ -460,6 +518,7 @@ export class PlanForm implements OnInit {
       if (this.students() === null || this.storage() === null || this.assistants() === null) {
         return false;
       }
+      if (this.forCenters() && this.branches() === null) return false;
       if (this.isTrial()) return this.months() !== null;
       if (!this.anyPrice() || PLAN_PERIODS.some((p) => this.priceInvalid(p))) return false;
     }
@@ -477,6 +536,7 @@ export class PlanForm implements OnInit {
       maxStorageGb: this.storage()!,
       maxAssistants: this.assistants()!,
       ownPlatform: this.ownPlatform(),
+      maxBranches: this.forCenters() ? this.branches()! : 0,
       prices: this.isTrial() ? {} : prices,
       ...(this.isTrial() ? { trialMonths: this.months()! } : {}),
     };
@@ -491,6 +551,7 @@ export class PlanForm implements OnInit {
           nameAr: this.nameAr().trim(),
           nameEn: this.nameEn().trim(),
           sortOrder: this.order()!,
+          audience: this.audience(),
           ...this.terms(),
         });
       case 'details':

@@ -41,6 +41,8 @@ export const workspaces = pgTable(
       .references(() => users.id, { onDelete: 'restrict' }),
     // Contact number given in the application (optional while WhatsApp is postponed, D65).
     contactPhone: text(),
+    // A center's governorate, from its application (M5.1); null for teachers.
+    governorate: text(),
     submittedAt: timestamptz().notNull().defaultNow(),
     reviewedAt: timestamptz(),
     reviewedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
@@ -57,6 +59,10 @@ export const workspaces = pgTable(
     uniqueIndex('workspaces_one_teacher_per_owner')
       .on(t.ownerUserId)
       .where(sql`${t.type} = 'TEACHER' and ${t.deletedAt} is null`),
+    // One center per account for now (M5.1, D96).
+    uniqueIndex('workspaces_one_center_per_owner')
+      .on(t.ownerUserId)
+      .where(sql`${t.type} = 'CENTER' and ${t.deletedAt} is null`),
     index('workspaces_review_queue').on(t.status, t.submittedAt),
     index('workspaces_reviewed_by')
       .on(t.reviewedByUserId)

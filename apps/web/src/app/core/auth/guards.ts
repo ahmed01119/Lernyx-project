@@ -48,6 +48,13 @@ export class Landing {
     // A Super Admin with no console of their own opens the admin area.
     if ((await this.admin.load()).isAdmin) return this.router.createUrlTree(['/admin']);
     // A teacher who has not applied yet has no role at all (sign-up as TEACHER does not make a student).
+    // A center waiting for review, with no teacher application of its own (M5.1).
+    if (
+      mine.some((w) => w.isOwner && w.type === 'CENTER') &&
+      !mine.some((w) => w.type === 'TEACHER')
+    ) {
+      return this.router.createUrlTree(['/center']);
+    }
     const roles = this.auth.user()?.roles ?? [];
     const teacher =
       roles.includes('TEACHER') || mine.some((w) => w.isOwner) || !roles.includes('STUDENT');

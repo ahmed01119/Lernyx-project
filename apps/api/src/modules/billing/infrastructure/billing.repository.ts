@@ -49,11 +49,12 @@ export class BillingRepository {
     return version ? { plan, version } : undefined;
   }
 
-  async findTrialPlan(tx: Tx) {
+  /** The free trial for teachers or for centers (M5.1, D96). */
+  async findTrialPlan(tx: Tx, audience: PlanRow['audience']) {
     const [row] = await tx
       .select({ id: platformPlans.id })
       .from(platformPlans)
-      .where(eq(platformPlans.isTrial, true))
+      .where(and(eq(platformPlans.isTrial, true), eq(platformPlans.audience, audience)))
       .orderBy(asc(platformPlans.sortOrder))
       .limit(1);
     return row ? this.findPlan(tx, row.id) : undefined;
@@ -61,7 +62,7 @@ export class BillingRepository {
 
   async insertPlan(
     tx: Tx,
-    data: Pick<PlanRow, 'code' | 'nameAr' | 'nameEn' | 'sortOrder'>,
+    data: Pick<PlanRow, 'code' | 'nameAr' | 'nameEn' | 'sortOrder' | 'audience'>,
   ): Promise<PlanRow> {
     const [row] = await tx.insert(platformPlans).values(data).returning();
     return row;

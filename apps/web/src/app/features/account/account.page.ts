@@ -1,17 +1,22 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
-import type { CurrentUser, DeviceSummary } from '@edu/shared';
+import { RouterLink } from '@angular/router';
+import type { CurrentUser, DeviceSummary, WorkspaceSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { API, toApiError } from '../../core/api/api-error';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 
-/** The signed-in user's details and registered devices (GET /me, GET /me/devices). */
+/**
+ * The signed-in user's details, registered devices and workspaces (GET /me, /me/devices,
+ * /me/workspaces). An account may own a teacher workspace and a center (M5.1): the list is the
+ * way from one console to the other.
+ */
 @Component({
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Icon, EmptyState, ErrorState, SkeletonRows],
+  imports: [RouterLink, TranslocoPipe, LxDatePipe, Icon, EmptyState, ErrorState, SkeletonRows],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'account.title' | transloco }}</h1>
@@ -111,15 +116,72 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
           }
         </section>
       </div>
+
+      @if (workspaces.value()?.data; as list) {
+        @if (list.length) {
+          <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="m-0 text-heading font-semibold">
+                {{ 'account.workspaces' | transloco }}
+              </h2>
+              @if (!hasCenter()) {
+                <a
+                  routerLink="/center"
+                  class="flex items-center gap-1.5 text-caption font-medium text-fg"
+                  ><app-icon name="building" [size]="15" />{{
+                    'account.applyCenter' | transloco
+                  }}</a
+                >
+              }
+            </div>
+            <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
+              @for (w of list; track w.id) {
+                <li>
+                  <a
+                    [routerLink]="linkOf(w)"
+                    class="flex items-center gap-3 rounded-row bg-row px-3.5 py-3 text-fg no-underline transition-colors duration-150 hover:bg-track"
+                  >
+                    <span
+                      class="flex size-9 flex-none items-center justify-center rounded-full bg-card"
+                      aria-hidden="true"
+                    >
+                      <app-icon [name]="w.type === 'CENTER' ? 'building' : 'user'" [size]="16" />
+                    </span>
+                    <span class="flex min-w-0 flex-1 flex-col leading-snug">
+                      <bdi class="truncate font-medium">{{ w.name }}</bdi>
+                      <span class="text-caption text-muted"
+                        >{{ 'admin.workspace.types.' + w.type | transloco }} ·
+                        {{ 'account.workspaceState.' + w.status | transloco }}</span
+                      >
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      }
     </div>
   `,
 })
 export class AccountPage {
   protected readonly me = httpResource<{ data: CurrentUser }>(() => `${API}/me`);
   protected readonly devices = httpResource<{ data: DeviceSummary[] }>(() => `${API}/me/devices`);
+  protected readonly workspaces = httpResource<{ data: WorkspaceSummary[] }>(
+    () => `${API}/me/workspaces`,
+  );
+  protected readonly hasCenter = computed(
+    () => this.workspaces.value()?.data.some((w) => w.isOwner && w.type === 'CENTER') ?? false,
+  );
 
   protected readonly meError = computed(() => toApiError(this.me.error()).messageKey);
   protected readonly devicesError = computed(() => toApiError(this.devices.error()).messageKey);
+
+  /** An active workspace opens its console; one being reviewed opens its application. */
+  protected linkOf(w: WorkspaceSummary): string {
+    if (w.status === 'ACTIVE') return `/w/${w.slug}`;
+    return w.type === 'CENTER' ? '/center' : '/teacher';
+  }
 
   protected tag(ok: boolean): string {
     const tone = ok ? 'bg-positive-soft text-positive' : 'bg-track text-muted';

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -9,21 +10,25 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { AdminWorkspaceSummary, WorkspaceStatus } from '@edu/shared';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
+import { LanguageService } from '../../core/i18n/language.service';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { AdminApi } from './admin.api';
 import { WorkspaceStatusTag } from './workspace-status';
 
 type Tab = WorkspaceStatus | 'ALL';
+type Kind = 'ALL' | 'TEACHER' | 'CENTER';
 const TABS: Tab[] = ['PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'REJECTED', 'ALL'];
 const PAGE = 20;
 
 /**
- * Teacher applications and workspaces (A2): status tabs with their counts, search by name, link or
- * owner email, newest first. Tab and search live in the address (?status=&q=).
+ * Teacher and center applications and workspaces (A2, M5.1): status tabs with their counts, teachers
+ * or centers, search by name, link or owner email, newest first. Tab, kind and search live in the
+ * address (?status=&type=&q=).
  */
 @Component({
   selector: 'app-admin-workspaces',
@@ -38,6 +43,7 @@ const PAGE = 20;
     EmptyState,
     ErrorState,
     SkeletonRows,
+    Segmented,
     WorkspaceStatusTag,
   ],
   template: `
@@ -66,7 +72,7 @@ const PAGE = 20;
                 "
               >
                 {{ 'admin.workspaces.tab.' + t | transloco }}
-                @if (!query() && counts()[t] !== undefined) {
+                @if (!query() && kind() === 'ALL' && counts()[t] !== undefined) {
                   <span
                     class="num rounded-full px-1.5 text-tag"
                     [class]="
@@ -83,24 +89,33 @@ const PAGE = 20;
             }
           </nav>
 
-          <form
-            role="search"
-            class="flex gap-2"
-            (submit)="$event.preventDefault(); search(box.value)"
-          >
-            <input
-              #box
-              type="search"
-              class="lx-input h-9 min-w-0 flex-1 lg:w-72"
-              [value]="query()"
-              maxlength="100"
-              [placeholder]="'admin.workspaces.search' | transloco"
-              [attr.aria-label]="'admin.workspaces.search' | transloco"
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <app-segmented
+              class="sm:w-64"
+              [options]="kinds()"
+              [label]="'admin.workspaces.kind.label' | transloco"
+              [value]="kind()"
+              (valueChange)="pickKind($event)"
             />
-            <button appButton type="submit" variant="outline" size="sm">
-              {{ 'admin.workspaces.searchButton' | transloco }}
-            </button>
-          </form>
+            <form
+              role="search"
+              class="flex gap-2"
+              (submit)="$event.preventDefault(); search(box.value)"
+            >
+              <input
+                #box
+                type="search"
+                class="lx-input h-9 min-w-0 flex-1 lg:w-72"
+                [value]="query()"
+                maxlength="100"
+                [placeholder]="'admin.workspaces.search' | transloco"
+                [attr.aria-label]="'admin.workspaces.search' | transloco"
+              />
+              <button appButton type="submit" variant="outline" size="sm">
+                {{ 'admin.workspaces.searchButton' | transloco }}
+              </button>
+            </form>
+          </div>
         </div>
 
         @if (failed()) {
@@ -125,6 +140,12 @@ const PAGE = 20;
                       <span class="truncate font-medium"
                         ><bdi>{{ w.name }}</bdi></span
                       >
+                      @if (w.type === 'CENTER') {
+                        <span
+                          class="inline-flex flex-none items-center rounded-full bg-card px-2 py-0.5 text-tag font-medium"
+                          >{{ 'admin.workspaces.kind.oneCenter' | transloco }}</span
+                        >
+                      }
                       @if (tab() === 'ALL') {
                         <app-workspace-status [status]="w.status" />
                       }
@@ -186,6 +207,17 @@ export class AdminWorkspacesPage {
   /** From the address: `?status=` (absent = awaiting review) and `?q=`. */
   readonly status = input<string>();
   readonly q = input<string>();
+  /** `?type=TEACHER|CENTER`; absent = both. */
+  readonly type = input<string>();
+  private readonly labels = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
+  protected readonly kinds = computed<SegmentOption<Kind>[]>(() => {
+    this.language.lang();
+    return (['ALL', 'TEACHER', 'CENTER'] as const).map((value) => ({
+      value,
+      label: this.labels.translate(`admin.workspaces.kind.${value}`),
+    }));
+  });
 
   protected readonly tabs = TABS;
   protected readonly items = signal<AdminWorkspaceSummary[] | null>(null);
@@ -199,6 +231,18 @@ export class AdminWorkspacesPage {
     return TABS.includes(s as Tab) ? (s as Tab) : 'PENDING_APPROVAL';
   }
 
+  protected kind(): Kind {
+    const t = this.type();
+    return t === 'TEACHER' || t === 'CENTER' ? t : 'ALL';
+  }
+
+  protected pickKind(kind: Kind): void {
+    void this.router.navigate([], {
+      queryParams: { type: kind === 'ALL' ? null : kind },
+      queryParamsHandling: 'merge',
+    });
+  }
+
   protected query(): string {
     return (this.q() ?? '').trim();
   }
@@ -210,6 +254,7 @@ export class AdminWorkspacesPage {
     effect(() => {
       const tab = this.tab();
       const q = this.query();
+      this.kind();
       untracked(() => void this.load(tab, q));
     });
     void this.loadCounts();
@@ -243,9 +288,14 @@ export class AdminWorkspacesPage {
     }
   }
 
-  private filter(): { status?: WorkspaceStatus; q?: string } {
+  private filter(): { status?: WorkspaceStatus; type?: 'TEACHER' | 'CENTER'; q?: string } {
     const tab = this.tab();
-    return { status: tab === 'ALL' ? undefined : tab, q: this.query() || undefined };
+    const kind = this.kind();
+    return {
+      status: tab === 'ALL' ? undefined : tab,
+      type: kind === 'ALL' ? undefined : kind,
+      q: this.query() || undefined,
+    };
   }
 
   private async load(_tab: Tab, _q: string): Promise<void> {

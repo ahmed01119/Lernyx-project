@@ -12,6 +12,7 @@ import {
   PLAN_PERIODS,
   type AdminWorkspaceBilling,
   type PlanPeriod,
+  type PlanAudience,
   type PlanSummary,
   type SubscriptionState,
   type SubscriptionSummary,
@@ -405,6 +406,8 @@ export class WorkspaceBilling implements OnInit {
   private readonly language = inject(LanguageService);
 
   readonly workspaceId = input.required<string>();
+  /** Centers buy center plans, teachers teacher plans (D96). */
+  readonly audience = input<PlanAudience>('TEACHER');
 
   protected readonly billing = signal<AdminWorkspaceBilling | null>(null);
   protected readonly plans = signal<PlanSummary[] | null>(null);
@@ -429,10 +432,14 @@ export class WorkspaceBilling implements OnInit {
   protected readonly notesMax = NOTES_MAX;
   protected readonly today = dayOf(new Date());
 
-  /** Plans a teacher can pay for: active, not the trial, with at least one price. */
+  /** Plans this workspace can pay for: its kind, active, not a trial, with at least one price. */
   protected readonly paidPlans = computed(() =>
     (this.plans() ?? []).filter(
-      (p) => p.isActive && !p.isTrial && PLAN_PERIODS.some((m) => p.prices[`${m}`] !== undefined),
+      (p) =>
+        p.audience === this.audience() &&
+        p.isActive &&
+        !p.isTrial &&
+        PLAN_PERIODS.some((m) => p.prices[`${m}`] !== undefined),
     ),
   );
   protected readonly plan = computed(() => this.paidPlans().find((p) => p.id === this.planId()));
@@ -508,6 +515,7 @@ export class WorkspaceBilling implements OnInit {
       { key: 'students', item: billing.usage.students },
       { key: 'assistants', item: billing.usage.assistants },
       { key: 'storageGb', item: billing.usage.storageGb },
+      ...(billing.usage.branches ? [{ key: 'branches', item: billing.usage.branches }] : []),
     ];
   }
 

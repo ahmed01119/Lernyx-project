@@ -25,7 +25,7 @@ interface Editing {
 }
 
 /**
- * Teacher plans for the Super Admin (A4, D25, D27): limits, prices per period, whether new
+ * Teacher and center plans for the Super Admin (A4, D25, D27, D96): limits, prices per period, whether new
  * teachers can buy them, and running subscriptions. Changing limits or prices makes a new
  * version; subscriptions already bought keep theirs until they end (W7).
  */
@@ -88,6 +88,10 @@ interface Editing {
                       [class]="tone(plan)"
                       >{{ 'admin.plans.tag.' + tag(plan) | transloco }}</span
                     >
+                    <span
+                      class="inline-flex items-center rounded-full bg-row px-2.5 py-1 text-tag font-medium"
+                      >{{ 'admin.plans.audience.' + plan.audience | transloco }}</span
+                    >
                   </div>
                   <span class="num text-caption text-muted">
                     <bdi dir="ltr">{{ plan.code }}</bdi> ·
@@ -106,7 +110,10 @@ interface Editing {
                 }}</app-alert>
               }
 
-              <dl class="m-0 grid grid-cols-3 gap-3">
+              <dl
+                class="m-0 grid grid-cols-3 gap-3"
+                [class.sm:grid-cols-4]="plan.audience === 'CENTER'"
+              >
                 <div class="flex flex-col gap-1 rounded-row bg-row px-3.5 py-3">
                   <dt class="text-tag text-muted">
                     {{ 'admin.billing.usageOf.students' | transloco }}
@@ -131,6 +138,16 @@ interface Editing {
                     {{ plan.limits.maxAssistants | lxNumber }}
                   </dd>
                 </div>
+                @if (plan.audience === 'CENTER') {
+                  <div class="flex flex-col gap-1 rounded-row bg-row px-3.5 py-3">
+                    <dt class="text-tag text-muted">
+                      {{ 'admin.billing.usageOf.branches' | transloco }}
+                    </dt>
+                    <dd class="num m-0 text-body font-semibold">
+                      {{ plan.limits.maxBranches | lxNumber }}
+                    </dd>
+                  </div>
+                }
               </dl>
 
               @if (plan.limits.ownPlatform) {
@@ -223,12 +240,13 @@ export class AdminPlansPage implements OnInit {
   protected readonly periods = PLAN_PERIODS;
 
   protected readonly creating = computed(() => this.editing()?.mode === 'create');
-  /** The order teachers see them in; the trial first when orders tie. */
+  /** Teachers' plans, then centers'; each in the order buyers see them, the trial first on ties. */
   protected readonly sorted = computed(() =>
     this.plans()
       ?.slice()
       .sort(
         (a, b) =>
+          Number(a.audience === 'CENTER') - Number(b.audience === 'CENTER') ||
           a.sortOrder - b.sortOrder ||
           Number(b.isTrial) - Number(a.isTrial) ||
           a.code.localeCompare(b.code),

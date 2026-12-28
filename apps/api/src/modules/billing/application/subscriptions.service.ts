@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type {
   PaymentSummary,
+  PlanAudience,
   PlanLimits,
   recordSubscriptionSchema,
   SubscriptionState,
@@ -62,6 +63,7 @@ const NO_LIMITS: PlanLimits = {
   maxStorageGb: 0,
   maxAssistants: 0,
   ownPlatform: false,
+  maxBranches: 0,
 };
 
 /**
@@ -75,10 +77,13 @@ export class SubscriptionsService implements WorkspaceLifecycle {
     private readonly audit: AuditLogWriter,
   ) {}
 
-  /** Starts the free trial when a teacher is approved (D24, D27). Called once per workspace. */
-  async onApproved(tx: Tx, workspaceId: string): Promise<void> {
+  /**
+   * Starts the free trial when a teacher or a center is approved (D24, D27, D96), each on its
+   * own trial plan. Called once per workspace.
+   */
+  async onApproved(tx: Tx, workspaceId: string, type: PlanAudience): Promise<void> {
     if ((await this.repo.listSubscriptions(tx, workspaceId)).length > 0) return;
-    const trial = await this.repo.findTrialPlan(tx);
+    const trial = await this.repo.findTrialPlan(tx, type);
     if (!trial) throw new Error('No trial plan configured');
     const now = new Date();
     const sub = await this.repo.insertSubscription(tx, {
@@ -191,10 +196,21 @@ export class SubscriptionsService implements WorkspaceLifecycle {
    * replaces any not-yet-started subscription; a renewal or downgrade starts when the paid time
    * ends (D64). Transaction scope: Super Admin, workspace set for the audit rows.
    */
-  async record(tx: Tx, workspaceId: string, input: RecordInput): Promise<void> {
+  async record(
+    tx: Tx,
+    workspaceId: string,
+    audience: PlanAudience,
+    input: RecordInput,
+  ): Promise<void> {
     const found = await this.repo.findPlan(tx, input.planId);
     if (!found) throw new AppError('PLAN_NOT_FOUND', HttpStatus.NOT_FOUND);
     const { plan, version } = found;
+    // A center buys a center plan, a teacher a teacher plan (D96).
+    if (plan.audience !== audience) {
+      throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+        errors: [{ field: 'planId', code: 'INVALID' }],
+      });
+    }
     if (plan.isTrial || version.prices[String(input.periodMonths) as '1'] === undefined) {
       throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
         errors: [{ field: 'periodMonths', code: 'INVALID' }],
@@ -265,6 +281,7 @@ function limitsOf(sub: { version: SubscriptionWithPlan['version'] }): PlanLimits
     maxStorageGb: sub.version.maxStorageGb,
     maxAssistants: sub.version.maxAssistants,
     ownPlatform: sub.version.ownPlatform,
+    maxBranches: sub.version.maxBranches,
   };
 }
 

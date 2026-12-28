@@ -16,13 +16,17 @@ import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js
 
 // Platform billing: what teachers pay the platform (section 8.2, D24–D28, D41 W7).
 
-/** Plans are created by the Super Admin (D25); only the free trial is seeded. */
+/** Who a plan is sold to (M5.1, D96). */
+export const planAudience = pgEnum('plan_audience', ['TEACHER', 'CENTER']);
+
+/** Plans are created by the Super Admin (D25); only the free trials are seeded. */
 export const platformPlans = pgTable('platform_plans', {
   id: primaryId(),
   code: text().notNull().unique(),
   nameAr: text().notNull(),
   nameEn: text().notNull(),
   isTrial: boolean().notNull().default(false),
+  audience: planAudience().notNull().default('TEACHER'),
   // Offered for new subscriptions; existing subscriptions are unaffected.
   isActive: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
@@ -49,6 +53,8 @@ export const platformPlanVersions = pgTable(
     maxAssistants: integer().notNull(),
     // A platform under the teacher's own name (M2.5, D84).
     ownPlatform: boolean().notNull().default(false),
+    // Branches a center may keep open (M5.1).
+    maxBranches: integer().notNull().default(0),
     // Trial length; null for paid plans (their length is the period bought).
     trialMonths: integer(),
     prices: jsonb().$type<PlanPrices>().notNull().default({}),

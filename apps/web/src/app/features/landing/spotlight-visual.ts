@@ -541,7 +541,7 @@ import type { SpotlightLook } from './feature-catalogue';
           >
             <span class="flex items-center gap-3">
               <span
-                class="flex size-10 flex-none items-center justify-center rounded-full bg-[#a3161c] text-white"
+                class="flex size-10 flex-none items-center justify-center rounded-full bg-accent text-white"
               >
                 <app-icon name="ticket" [size]="18" />
               </span>
@@ -557,7 +557,7 @@ import type { SpotlightLook } from './feature-catalogue';
                     @for (d of [0, 1, 2, 3]; track d) {
                       <span
                         class="block h-4 w-2.5 rounded-[3px]"
-                        [class]="(g + d) % 3 ? 'bg-[#111212]' : 'bg-[#e5383b]'"
+                        [class]="(g + d) % 3 ? 'bg-[#1d1f1f]' : 'bg-accent'"
                       ></span>
                     }
                   </span>
@@ -583,7 +583,7 @@ import type { SpotlightLook } from './feature-catalogue';
           <span
             class="sv-open absolute end-2 bottom-0 flex items-center gap-3 rounded-full bg-[#111212] py-2.5 ps-2.5 pe-5 text-white shadow-[0_18px_36px_rgba(0,0,0,0.35)]"
           >
-            <span class="flex size-9 items-center justify-center rounded-full bg-[#1f8a5b]">
+            <span class="flex size-9 items-center justify-center rounded-full bg-positive">
               <app-icon name="unlock" [size]="16" />
             </span>
             <span class="block h-1.5 w-20 rounded-full bg-white/60"></span>
@@ -594,7 +594,7 @@ import type { SpotlightLook } from './feature-catalogue';
         <!-- A transfer receipt that is read, then accepted. -->
         <div class="sv-slot relative mx-auto w-full max-w-[340px]" dir="ltr">
           <span
-            class="relative z-10 block h-7 rounded-full bg-[#072d1d] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
+            class="relative z-10 block h-7 rounded-full bg-[#1d1f1f] shadow-[0_14px_30px_rgba(0,0,0,0.35)]"
           >
             <span class="absolute inset-x-6 top-3 block h-1 rounded-full bg-black/60"></span>
           </span>
@@ -602,7 +602,7 @@ import type { SpotlightLook } from './feature-catalogue';
             <div class="sv-slip relative flex h-[300px] flex-col gap-5 bg-white px-6 pt-10 pb-8">
               <span class="flex items-center gap-3">
                 <span
-                  class="flex size-10 flex-none items-center justify-center rounded-full bg-[#0d4f33] text-white"
+                  class="flex size-10 flex-none items-center justify-center rounded-full bg-accent text-white"
                 >
                   <app-icon name="wallet" [size]="18" />
                 </span>
@@ -620,9 +620,9 @@ import type { SpotlightLook } from './feature-catalogue';
                   ></span>
                 </span>
               }
-              <span class="sv-read absolute inset-x-3 h-0.5 rounded-full bg-[#1f8a5b]"></span>
+              <span class="sv-read absolute inset-x-3 h-0.5 rounded-full bg-positive"></span>
               <span
-                class="sv-stamp absolute end-5 bottom-9 flex size-20 items-center justify-center rounded-full border-4 border-[#1f8a5b] text-[#1f8a5b]"
+                class="sv-stamp absolute end-5 bottom-9 flex size-20 items-center justify-center rounded-full border-4 border-positive text-positive"
               >
                 <app-icon name="check" [size]="38" [stroke]="2.6" />
               </span>
@@ -636,10 +636,10 @@ import type { SpotlightLook } from './feature-catalogue';
           <span class="flex gap-2" dir="ltr">
             @for (n of [0, 1, 2, 3, 4]; track n) {
               <svg viewBox="0 0 24 24" class="w-[clamp(44px,13vw,64px)]">
-                <path [attr.d]="starShape" fill="rgb(255 255 255 / 0.12)" />
+                <path [attr.d]="starShape" fill="var(--lx-card)" />
                 <path
                   [attr.d]="starShape"
-                  fill="#f4bd3f"
+                  fill="var(--lx-star)"
                   class="sv-light [transform-box:fill-box]"
                   [style.--n]="n"
                 />
@@ -652,7 +652,7 @@ import type { SpotlightLook } from './feature-catalogue';
                 <span
                   class="flex transition-transform duration-500 ease-lx group-hover:-translate-y-1.5 items-center gap-3 rounded-[18px] p-4"
                   [class]="
-                    n === 1 ? 'ms-10 bg-[#f4bd3f] text-[#16233f]' : 'me-10 bg-white/10 text-white'
+                    n === 1 ? 'ms-10 bg-ink text-on-ink' : 'me-10 bg-card text-fg'
                   "
                   [style.transition-delay.ms]="n * 60"
                 >
@@ -697,7 +697,7 @@ import type { SpotlightLook } from './feature-catalogue';
                 cy="20"
                 r="15.9"
                 fill="none"
-                stroke="#c6f432"
+                stroke="var(--lx-accent)"
                 stroke-width="4"
                 stroke-linecap="round"
                 pathLength="100"
@@ -716,7 +716,7 @@ import type { SpotlightLook } from './feature-catalogue';
                   >
                     @if (b === row) {
                       <span
-                        class="sv-bubble absolute inset-[3px] rounded-full bg-[#c6f432]"
+                        class="sv-bubble absolute inset-[3px] rounded-full bg-accent"
                         [style.--n]="r"
                       ></span>
                     }
@@ -724,7 +724,7 @@ import type { SpotlightLook } from './feature-catalogue';
                 }
               </span>
               <span
-                class="sv-bubble grid size-6 flex-none place-items-center rounded-full bg-white text-[#24262b]"
+                class="sv-bubble grid size-6 flex-none place-items-center rounded-full bg-white text-[#1d1f1f]"
                 [style.--n]="r + 0.5"
               >
                 <app-icon name="check" [size]="14" [stroke]="2.8" />
@@ -737,7 +737,7 @@ import type { SpotlightLook } from './feature-catalogue';
         <!-- An open book whose page turns; a name is printed faintly across it. -->
         <div class="sv-stage relative mx-auto w-full max-w-[460px]" dir="ltr">
           <div
-            class="relative flex aspect-[4/3] rounded-[14px] bg-[#a3161c] p-2.5 shadow-[0_26px_50px_rgba(60,40,10,0.3)]"
+            class="relative flex aspect-[4/3] rounded-[14px] bg-accent p-2.5 shadow-[0_26px_50px_rgba(60,40,10,0.3)]"
           >
             <div class="relative flex flex-1">
               @for (side of [0, 1]; track side) {
@@ -753,7 +753,7 @@ import type { SpotlightLook } from './feature-catalogue';
               <span class="sv-leaf absolute inset-y-0 left-1/2 block w-1/2">
                 @for (face of ['', 'sv-back']; track face) {
                   <span
-                    class="sv-face absolute inset-0 flex flex-col justify-between overflow-hidden bg-[#fffdf8] p-6"
+                    class="sv-face absolute inset-0 flex flex-col justify-between overflow-hidden bg-white p-6"
                     [class]="face ? face + ' rounded-l-[8px]' : 'rounded-r-[8px]'"
                   >
                     <span class="mb-1 block h-3 w-1/2 rounded-full bg-[#1d1f1f]"></span>
@@ -763,8 +763,8 @@ import type { SpotlightLook } from './feature-catalogue';
                     <span
                       class="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] gap-2"
                     >
-                      <span class="block h-3 w-20 rounded-full bg-[#e5383b]/25"></span>
-                      <span class="block h-3 w-9 rounded-full bg-[#e5383b]/25"></span>
+                      <span class="block h-3 w-20 rounded-full bg-accent/25"></span>
+                      <span class="block h-3 w-9 rounded-full bg-accent/25"></span>
                     </span>
                   </span>
                 }
@@ -783,7 +783,7 @@ import type { SpotlightLook } from './feature-catalogue';
       @case ('skins') {
         <!-- One window, three teachers: each comes with their own logo, colour and address. -->
         <div
-          class="sv-window relative mx-auto w-full max-w-[440px] overflow-hidden rounded-[16px] bg-white shadow-[0_26px_50px_rgba(11,43,40,0.18)]"
+          class="sv-window relative mx-auto w-full max-w-[440px] overflow-hidden rounded-[16px] bg-white shadow-[0_26px_50px_rgba(0,0,0,0.12)]"
           dir="ltr"
         >
           <div class="flex items-center gap-3 border-b border-black/8 px-4 py-3">
@@ -880,7 +880,8 @@ export class SpotlightVisual {
   protected readonly starShape =
     'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z';
   /** Three of the colours a teacher can pick for their platform (PLATFORM_COLORS). */
-  protected readonly skins = ['#0f766e', '#7c3aed', '#c2410c'];
+  // Three teachers' colours, from the palette: accent, ink and the positive green.
+  protected readonly skins = ['var(--lx-accent)', '#1d1f1f', 'var(--lx-positive)'];
   /** Which bubble each row of the answer sheet fills. */
   protected readonly sheet = [1, 3, 0, 2, 1];
   /** Widths of the lines on a page, in percent. */

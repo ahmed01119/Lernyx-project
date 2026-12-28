@@ -71,53 +71,50 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
     muted: 'text-muted',
     chip: 'bg-row',
   },
-  // The red of a prepaid card, the same in both themes.
+  // The rest keep to the palette (canvas, card, ink, accent), like the other sections.
+  // Dark in both themes, like the player: a prepaid card on the table.
   card: {
-    section: 'bg-[#a3161c] text-white',
+    section: 'bg-[#1d1f1f] text-white ring-1 ring-white/5',
     card: '',
-    icon: 'bg-white text-[#a3161c]',
-    muted: 'text-white/85',
-    chip: 'bg-white/15',
+    icon: 'bg-accent text-white',
+    muted: 'text-white/70',
+    chip: 'bg-white/10',
   },
-  // Paper, the same in both themes: it frames an open book.
-  leaf: {
-    section: 'bg-[#efe6d5] text-[#1d1f1f]',
-    card: '',
-    icon: 'bg-[#1d1f1f] text-white',
-    muted: 'text-[#4b4a44]',
-    chip: 'bg-black/10',
-  },
-  // Deep blue night, the same in both themes: the stars light up on it.
-  stars: {
-    section: 'bg-[#16233f] text-white',
-    card: '',
-    icon: 'bg-[#f4bd3f] text-[#16233f]',
-    muted: 'text-white/80',
-    chip: 'bg-white/12',
-  },
-  // A pale sea green, the same in both themes: three teachers' colours change on it.
-  skins: {
-    section: 'bg-[#e6f2ef] text-[#0b2b28]',
-    card: '',
-    icon: 'bg-[#0f766e] text-white',
-    muted: 'text-[#35504c]',
-    chip: 'bg-[#0f766e]/10',
-  },
-  // Graphite, the same in both themes: an answer sheet filled in with a lime pen.
-  sheet: {
-    section: 'bg-[#24262b] text-white',
-    card: '',
-    icon: 'bg-[#c6f432] text-[#24262b]',
-    muted: 'text-white/80',
-    chip: 'bg-white/12',
-  },
-  // The green of an accepted transfer, the same in both themes.
   slip: {
-    section: 'bg-[#0d4f33] text-white',
+    section: 'bg-canvas',
     card: '',
-    icon: 'bg-white text-[#0d4f33]',
-    muted: 'text-white/85',
-    chip: 'bg-white/15',
+    icon: 'bg-ink text-on-ink',
+    muted: 'text-muted',
+    chip: 'bg-card',
+  },
+  stars: {
+    section: 'bg-accent-soft',
+    card: '',
+    icon: 'bg-accent text-on-accent',
+    muted: 'text-fg/70',
+    chip: 'bg-card/70',
+  },
+  leaf: {
+    section: 'bg-card ring-1 ring-line',
+    card: '',
+    icon: 'bg-accent-soft text-accent-text',
+    muted: 'text-muted',
+    chip: 'bg-row',
+  },
+  skins: {
+    section: 'bg-canvas',
+    card: '',
+    icon: 'bg-ink text-on-ink',
+    muted: 'text-muted',
+    chip: 'bg-card',
+  },
+  // Dark in both themes, like the player: an answer sheet filled in with the red pen.
+  sheet: {
+    section: 'bg-[#1d1f1f] text-white ring-1 ring-white/5',
+    card: '',
+    icon: 'bg-accent text-white',
+    muted: 'text-white/70',
+    chip: 'bg-white/10',
   },
 };
 

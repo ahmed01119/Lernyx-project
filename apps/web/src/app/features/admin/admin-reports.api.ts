@@ -1,6 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { PlatformActivity, PlatformGrowth, PlatformTeachers, ReportLang } from '@edu/shared';
+import type {
+  PlatformActivity,
+  PlatformGrowth,
+  PlatformRenewals,
+  PlatformRevenue,
+  PlatformTeachers,
+  ReportLang,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 import { downloadSheet } from '../reports/reports.api';
@@ -10,7 +17,7 @@ export interface PeriodFilter {
   to: string;
 }
 
-/** The Super Admin's platform reports (M4.5c-1). */
+/** The Super Admin's platform reports (M4.5c). */
 @Injectable({ providedIn: 'root' })
 export class AdminReportsApi {
   private readonly http = inject(HttpClient);
@@ -28,13 +35,25 @@ export class AdminReportsApi {
     return this.get<PlatformTeachers>('teachers', f);
   }
 
-  teachersSheet(f: PeriodFilter, lang: ReportLang): Promise<void> {
+  revenue(f: PeriodFilter): Promise<PlatformRevenue> {
+    return this.get<PlatformRevenue>('revenue', f);
+  }
+
+  /** Not tied to a period: what ends within 30 days, counted now. */
+  async renewals(): Promise<PlatformRenewals> {
+    return (
+      await firstValueFrom(this.http.get<{ data: PlatformRenewals }>(`${this.base}/renewals`))
+    ).data;
+  }
+
+  /** `teachers` or `payments`. */
+  sheet(kind: 'teachers' | 'payments', f: PeriodFilter, lang: ReportLang): Promise<void> {
     const params = new HttpParams().set('from', f.from).set('to', f.to).set('lang', lang);
     return downloadSheet(
       this.http,
-      `${this.base}/sheets/teachers`,
+      `${this.base}/sheets/${kind}`,
       params,
-      `teachers-${f.from}-${f.to}.xlsx`,
+      `${kind}-${f.from}-${f.to}.xlsx`,
     );
   }
 

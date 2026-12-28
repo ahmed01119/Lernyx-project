@@ -1,6 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { PlatformActivity, PlatformGrowth, PlatformTeachers } from '@edu/shared';
+import type {
+  PlatformActivity,
+  PlatformGrowth,
+  PlatformRenewals,
+  PlatformRevenue,
+  PlatformTeachers,
+} from '@edu/shared';
 import type { CourseDetail } from '@edu/shared';
 import ExcelJS from 'exceljs';
 import request from 'supertest';
@@ -23,8 +29,8 @@ import { join } from 'node:path';
 
 const mediaDir = mkdtempSync(join(tmpdir(), 'lx-media-'));
 
-// The Super Admin's platform reports over HTTP (M4.5c-1): growth, activity, teachers and the
-// teachers sheet, kept 5 minutes.
+// The Super Admin's platform reports over HTTP (M4.5c): growth, activity, teachers and the
+// teachers sheet, kept 5 minutes (M4.5c-1); revenue, renewals and the payments sheet (M4.5c-2).
 
 class Capture<T> {
   readonly sent: T[] = [];
@@ -365,6 +371,138 @@ describe("platform reports: the Super Admin's view", () => {
     expect(row.slice(3, 7)).toEqual(['Active', 2, 2, 2]);
     const kept = await owner.pool.query(
       `select 1 from audit_logs where action = 'admin.reports.export.teachers'`,
+    );
+    expect(kept.rowCount).toBeGreaterThanOrEqual(1);
+  });
+
+  /** Reads a downloaded sheet's rows, the header first. */
+  async function sheetRows(url: string, headers: Record<string, string>) {
+    const res = await http.get(url).set(headers).buffer(true).parse(binary).expect(200);
+    const book = new ExcelJS.Workbook();
+    const body = res.body as Buffer;
+    await book.xlsx.load(
+      body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer,
+    );
+    const rows: unknown[][] = [];
+    book.worksheets[0].eachRow((row) => rows.push((row.values as unknown[]).slice(1)));
+    return rows;
+  }
+
+  it('counts revenue by paid date, lists renewals live and exports the payments', async () => {
+    await owner.pool.query(`
+      insert into platform_plans (code, name_ar, name_en) values ('PLATREP_PRO', 'محترف', 'Pro')
+      on conflict (code) do nothing`);
+    await owner.pool.query(`
+      insert into platform_plan_versions (plan_id, version, max_students, max_storage_gb, max_assistants, prices)
+      select id, 1, 1000, 100, 50, '{"1": 50000}' from platform_plans where code = 'PLATREP_PRO'
+      on conflict do nothing`);
+    const planId = (
+      await owner.pool.query<{ id: string }>(
+        `select id from platform_plans where code = 'PLATREP_PRO'`,
+      )
+    ).rows[0].id;
+    const ends = (workspaceId: string, interval: string, trial = false) =>
+      owner.pool.query(
+        `update workspace_subscriptions set ends_at = now() + $2::interval, is_trial = $3
+         where workspace_id = $1`,
+        [workspaceId, interval, trial],
+      );
+    // Paid time ends in 10 days; ended 2 days ago (grace); a trial ends in 60 days.
+    const soon = await teacherWorkspace();
+    await ends(soon.workspaceId, '10 days');
+    const grace = await teacherWorkspace();
+    await ends(grace.workspaceId, '-2 days');
+    const later = await teacherWorkspace();
+    await ends(later.workspaceId, '60 days', true);
+    const boss = await admin();
+
+    await http.get('/api/v1/admin/reports/renewals').set(soon.headers).expect(404);
+    const due = async () =>
+      (
+        (await http.get('/api/v1/admin/reports/renewals').set(boss).expect(200)).body
+          .data as PlatformRenewals
+      ).renewals;
+    let list = await due();
+    expect(list[0].state).toBe('GRACE');
+    expect(list.find((r) => r.id === grace.workspaceId)?.state).toBe('GRACE');
+    expect(list.find((r) => r.id === soon.workspaceId)).toMatchObject({
+      state: 'ACTIVE',
+      slug: soon.slug,
+      plan: { ar: 'فريق', en: 'Team' },
+    });
+    expect(list.find((r) => r.id === later.workspaceId)).toBeUndefined();
+
+    // A renewal for "soon" (queued after its paid time), a first paid plan for "later".
+    const record = (workspaceId: string, payment: Record<string, unknown>) =>
+      http
+        .post(`/api/v1/admin/workspaces/${workspaceId}/subscriptions`)
+        .set(boss)
+        .send({ planId, periodMonths: 1, payment })
+        .expect(201);
+    await record(soon.workspaceId, {
+      amountPiasters: 50000,
+      method: 'INSTAPAY',
+      reference: 'PLATREP-IP-1',
+      notes: 'an internal note',
+    });
+    await record(later.workspaceId, {
+      amountPiasters: 30000,
+      method: 'CASH',
+      paidAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+    });
+    // Off the list at once: renewals are never cached.
+    list = await due();
+    expect(list.find((r) => r.id === soon.workspaceId)).toBeUndefined();
+    expect(list.find((r) => r.id === grace.workspaceId)).toBeDefined();
+
+    const period = `from=${cairoDay(-6)}&to=${cairoDay()}`;
+    const revenue = (
+      await http.get(`/api/v1/admin/reports/revenue?${period}`).set(boss).expect(200)
+    ).body.data as PlatformRevenue;
+    expect(revenue.payments.series).toHaveLength(7);
+    expect(revenue.payments.series.reduce((n, x) => n + x.value, 0)).toBe(
+      revenue.payments.piasters,
+    );
+    expect(revenue.payments.piasters).toBeGreaterThanOrEqual(80000);
+    expect(revenue.newPaid + revenue.renewals).toBe(revenue.payments.count);
+    expect(revenue.newPaid).toBeGreaterThanOrEqual(1);
+    expect(revenue.renewals).toBeGreaterThanOrEqual(1);
+    expect(revenue.states.GRACE).toBeGreaterThanOrEqual(1);
+    expect(revenue.plans.find((x) => x.id === planId)).toMatchObject({
+      name: { ar: 'محترف', en: 'Pro' },
+      count: 2,
+      piasters: 80000,
+      // Both bought time queued after what they have now (same limits), so nobody is on it yet.
+      workspaces: 0,
+    });
+    const method = (m: string) => revenue.methods.find((x) => x.method === m);
+    expect(method('INSTAPAY')?.piasters).toBeGreaterThanOrEqual(50000);
+    expect(method('CASH')?.piasters).toBeGreaterThanOrEqual(30000);
+    expect(revenue.sales.sources.map((x) => x.source)).toEqual(['RECEIPT', 'CODE', 'MANUAL']);
+    expect(revenue.sales.series).toHaveLength(7);
+    expect(revenue.sales.pending).toBeGreaterThanOrEqual(0);
+
+    // The payments sheet: no notes, and kept in the activity.
+    const rows = await sheetRows(`/api/v1/admin/reports/sheets/payments?${period}&lang=en`, boss);
+    expect(rows[0]).toEqual([
+      'Date',
+      'Teacher',
+      'Account owner',
+      'Plan',
+      'Months',
+      'Kind',
+      'Amount (EGP)',
+      'Paid by',
+      'Reference',
+      'Recorded by',
+    ]);
+    const row = rows.find((r) => r[8] === 'PLATREP-IP-1')!;
+    expect(row.slice(3, 8)).toEqual(['Pro', 1, 'Renewal', 500, 'InstaPay']);
+    expect(String(row[9])).toMatch(/^User \d+$/);
+    expect(rows.find((r) => r[7] === 'Cash' && r[6] === 300)?.[5]).toBe('New subscription');
+    expect(JSON.stringify(rows)).not.toContain('an internal note');
+    const kept = await owner.pool.query(
+      `select 1 from audit_logs where action = 'admin.reports.export.payments'`,
     );
     expect(kept.rowCount).toBeGreaterThanOrEqual(1);
   });

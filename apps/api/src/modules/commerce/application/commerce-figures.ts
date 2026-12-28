@@ -215,6 +215,17 @@ export class CommerceFigures {
     return result.rows.map((r) => ({ at: r.at, value: Number(r.piasters) }));
   }
 
+  /** Approved transfers' money per day or month (M4.5c-2, platform totals). */
+  async receiptSeries(tx: Tx, p: Period, bucket: ReportBucket): Promise<ReportPoint[]> {
+    const { start, end } = bounds(p);
+    const result = await tx.execute<{ at: string; piasters: number | string }>(sql`
+      select ${bucketOf(sql`reviewed_at`, bucket)} as at, sum(price_piasters) as piasters
+      from payment_requests
+      where state = 'APPROVED' and reviewed_at >= ${start} and reviewed_at < ${end}
+      group by 1 order by 1`);
+    return result.rows.map((r) => ({ at: r.at, value: Number(r.piasters) }));
+  }
+
   /** One row per sale in the period, newest first, for the Excel sheet. */
   async saleList(
     tx: Tx,

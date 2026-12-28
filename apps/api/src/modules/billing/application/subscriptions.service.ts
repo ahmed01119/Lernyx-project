@@ -37,11 +37,23 @@ export interface PlanInForce {
 
 /** A workspace's plan for the platform reports: the one in force, else the latest one. */
 export interface WorkspacePlan {
+  planId: string;
+  /** The free trial plan, which the platform reports keep apart from paid plans. */
+  trialPlan: boolean;
   state: SubscriptionState;
   endsAt: string;
   name: { ar: string; en: string };
   /** Storage allowed now; 0 with no plan in force. */
   storageGb: number;
+}
+
+/** A workspace to remind about renewing (M4.5c-2). */
+export interface RenewalDue {
+  workspaceId: string;
+  state: 'TRIAL' | 'ACTIVE' | 'GRACE';
+  plan: { ar: string; en: string };
+  endsAt: Date;
+  graceEndsAt: Date;
 }
 
 // With no subscription (never approved, or expired), nothing new can be added.
@@ -112,6 +124,8 @@ export class SubscriptionsService implements WorkspaceLifecycle {
       const current = currentOf(subs, now);
       const shown = current ?? subs[0];
       plans.set(workspaceId, {
+        planId: shown.plan.id,
+        trialPlan: shown.plan.isTrial,
         state: stateOf(current, now),
         endsAt: shown.endsAt.toISOString(),
         name: { ar: shown.plan.nameAr, en: shown.plan.nameEn },
@@ -119,6 +133,39 @@ export class SubscriptionsService implements WorkspaceLifecycle {
       });
     }
     return plans;
+  }
+
+  /**
+   * Workspaces whose paid time or trial ends within `days`, or that are in their grace days,
+   * with no renewal scheduled after it (M4.5c-2, Super Admin scope). Grace first, then by end.
+   */
+  async renewalsDue(tx: Tx, days: number): Promise<RenewalDue[]> {
+    const now = new Date();
+    const until = new Date(now.getTime() + days * 86_400_000);
+    const byWorkspace = new Map<string, SubscriptionWithPlan[]>();
+    for (const s of await this.repo.listAllSubscriptions(tx)) {
+      byWorkspace.set(s.workspaceId, [...(byWorkspace.get(s.workspaceId) ?? []), s]);
+    }
+    const due: RenewalDue[] = [];
+    for (const [workspaceId, subs] of byWorkspace) {
+      const current = currentOf(subs, now);
+      if (!current || nextOf(subs, now)) continue;
+      const state = stateOf(current, now);
+      if (state === 'NONE' || state === 'EXPIRED') continue;
+      if (state !== 'GRACE' && current.endsAt > until) continue;
+      due.push({
+        workspaceId,
+        state,
+        plan: { ar: current.plan.nameAr, en: current.plan.nameEn },
+        endsAt: current.endsAt,
+        graceEndsAt: graceEndsAt(current),
+      });
+    }
+    return due.sort(
+      (a, b) =>
+        Number(b.state === 'GRACE') - Number(a.state === 'GRACE') ||
+        a.endsAt.getTime() - b.endsAt.getTime(),
+    );
   }
 
   async overview(tx: Tx, workspaceId: string) {

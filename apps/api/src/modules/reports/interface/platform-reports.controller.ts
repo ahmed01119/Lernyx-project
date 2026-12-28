@@ -2,6 +2,8 @@ import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import {
   type PlatformActivity,
   type PlatformGrowth,
+  type PlatformRenewals,
+  type PlatformRevenue,
   type PlatformTeachers,
   periodQuerySchema,
   periodSheetQuerySchema,
@@ -13,7 +15,7 @@ import { download } from './reports.controller.js';
 
 type PeriodQuery = z.output<typeof periodQuerySchema>;
 
-/** The Super Admin's platform reports (M4.5c-1, D95). */
+/** The Super Admin's platform reports (M4.5c, D95). */
 @Controller('admin/reports')
 @AdminRoute()
 export class PlatformReportsController {
@@ -38,6 +40,27 @@ export class PlatformReportsController {
     @Query({ schema: periodQuerySchema }) q: PeriodQuery,
   ): Promise<{ data: PlatformTeachers }> {
     return { data: await this.reports.teachers(q) };
+  }
+
+  @Get('revenue')
+  async revenue(
+    @Query({ schema: periodQuerySchema }) q: PeriodQuery,
+  ): Promise<{ data: PlatformRevenue }> {
+    return { data: await this.reports.revenue(q) };
+  }
+
+  @Get('renewals')
+  @Header('Cache-Control', 'no-store')
+  async renewals(): Promise<{ data: PlatformRenewals }> {
+    return { data: await this.reports.renewals() };
+  }
+
+  @Get('sheets/payments')
+  @Header('Cache-Control', 'no-store')
+  async paymentsSheet(
+    @Query({ schema: periodSheetQuerySchema }) q: z.output<typeof periodSheetQuerySchema>,
+  ): Promise<StreamableFile> {
+    return download(await this.reports.paymentsSheet(q.lang, q));
   }
 
   @Get('sheets/teachers')

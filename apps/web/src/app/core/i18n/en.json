@@ -855,7 +855,8 @@
         "reports_export_students": "exported the students list",
         "reports_export_marks": "exported a marks sheet",
         "reports_export_sales": "exported sales",
-        "admin_reports_export_teachers": "exported the teachers list"
+        "admin_reports_export_teachers": "exported the teachers list",
+        "admin_reports_export_payments": "exported the payments"
       }
     },
     "reviews": {
@@ -921,13 +922,18 @@
     },
     "reports": {
       "title": "Platform reports",
-      "subtitle": "Platform growth, student activity and each teacher's numbers over any period.",
+      "subtitle": "Platform growth, student activity, each teacher's numbers and revenue over any period, and subscriptions about to end.",
       "tab": {
         "growth": "Growth",
         "activity": "Activity",
-        "teachers": "Teachers"
+        "teachers": "Teachers",
+        "revenue": "Revenue",
+        "renewals": "Renewals"
       },
-      "sheet": "Export the teachers list",
+      "sheet": {
+        "teachers": "Export the teachers list",
+        "payments": "Export the payments"
+      },
       "cached": "These numbers refresh every 5 minutes.",
       "growth": {
         "students": "Student accounts now",
@@ -974,6 +980,45 @@
         "noMatch": "No teacher matches this search.",
         "showing": "Showing {{shown}} of {{total}}",
         "more": "Show more"
+      },
+      "live": "This list is counted on every visit, so a workspace leaves it as soon as its renewal is recorded.",
+      "revenue": {
+        "paid": "Platform revenue in the period",
+        "payments": "Payments: {{n}}",
+        "newPaid": "New paid subscriptions",
+        "newPaidHint": "A workspace's first paid subscription",
+        "renewals": "Renewals",
+        "renewalsHint": "A paid subscription for a workspace that had one before",
+        "chart": {
+          "DAY": "Revenue per day",
+          "MONTH": "Revenue per month"
+        },
+        "chartHint": "By the paid date recorded.",
+        "byPlan": "By plan",
+        "byMethod": "By payment method",
+        "onPlan": "Workspaces on it now: {{n}}",
+        "states": "Teachers' subscriptions now",
+        "none": "No payments in this period.",
+        "sales": {
+          "title": "Teachers' sales to their students",
+          "hint": "Platform totals only, never per teacher.",
+          "pending": "Transfers waiting for review",
+          "pendingHint": "Now, across all teachers",
+          "chart": {
+            "DAY": "Approved transfers per day",
+            "MONTH": "Approved transfers per month"
+          }
+        },
+        "morePlans": "Show other plans ({{n}})"
+      },
+      "renewals": {
+        "title": "Subscriptions ending within {{n}} days",
+        "hint": "Workspaces in their grace period come first. Workspaces with a renewal recorded are left out.",
+        "none": "No subscriptions end within {{n}} days.",
+        "left": "{{days}} left",
+        "ends": "Ends {{date}}",
+        "graceLeft": "Grace ends in {{days}}",
+        "ended": "Ended {{date}}"
       }
     }
   },

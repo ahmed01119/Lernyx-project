@@ -651,9 +651,7 @@ import type { SpotlightLook } from './feature-catalogue';
               <span class="sv-light sv-note block" [style.--n]="n + 6">
                 <span
                   class="flex transition-transform duration-500 ease-lx group-hover:-translate-y-1.5 items-center gap-3 rounded-[18px] p-4"
-                  [class]="
-                    n === 1 ? 'ms-10 bg-ink text-on-ink' : 'me-10 bg-card text-fg'
-                  "
+                  [class]="n === 1 ? 'ms-10 bg-ink text-on-ink' : 'me-10 bg-card text-fg'"
                   [style.transition-delay.ms]="n * 60"
                 >
                   <span class="size-9 flex-none rounded-full bg-current opacity-25"></span>

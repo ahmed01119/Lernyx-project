@@ -193,7 +193,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
             <app-notification-bell class="md:hidden" [allLink]="notificationsLink()" />
           }
           @if (consoleUrl(); as url) {
-            <!-- Consoles stay on Lernyx; a teacher who signed in here finds the way (M2.5b). -->
+            <!-- Consoles stay on Lernova; a teacher who signed in here finds the way (M2.5b). -->
             <a
               [href]="url"
               class="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-tag font-medium text-muted no-underline ring-1 ring-line hover:text-fg sm:flex"
@@ -276,7 +276,7 @@ export class AppShell {
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
   protected readonly platform = inject(PlatformContext);
-  /** On a teacher's platform, Lernyx itself for anyone who also teaches or assists. */
+  /** On a teacher's platform, Lernova itself for anyone who also teaches or assists. */
   protected readonly consoleUrl = computed(() => {
     const brand = this.platform.brand();
     const roles = this.auth.user()?.roles ?? [];
@@ -297,7 +297,7 @@ export class AppShell {
         (!item.permission || (inWorkspace && this.workspace.can(item.permission))) &&
         (!item.centerOnly || (inWorkspace && this.workspace.access()?.workspace.type === 'CENTER')),
     );
-    // The admin area is on Lernyx only.
+    // The admin area is on Lernova only.
     return this.admin.isAdmin() && !this.platform.brand()
       ? [...items.slice(0, -1), ADMIN_LINK, items.at(-1)!]
       : items;

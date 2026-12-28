@@ -583,13 +583,13 @@ function invitationEmail(to: string, workspace: WorkspaceRow, inviterName: strin
   const link = `${appUrl}/invitations`;
   return {
     to,
-    subject: `دعوة للانضمام إلى ${workspace.name} | Invitation to join ${workspace.name} — Lernyx`,
+    subject: `دعوة للانضمام إلى ${workspace.name} | Invitation to join ${workspace.name} — Lernova`,
     text: [
-      `${inviterName} دعاك للانضمام إلى فريق "${workspace.name}" على Lernyx.`,
+      `${inviterName} دعاك للانضمام إلى فريق "${workspace.name}" على Lernova.`,
       `سجّل الدخول (أو أنشئ حسابًا) بهذا البريد ثم افتح: ${link}`,
       `الدعوة صالحة لمدة ${INVITATION_DAYS} أيام.`,
       '',
-      `${inviterName} invited you to join the "${workspace.name}" team on Lernyx.`,
+      `${inviterName} invited you to join the "${workspace.name}" team on Lernova.`,
       `Sign in (or create an account) with this email, then open: ${link}`,
       `The invitation is valid for ${INVITATION_DAYS} days.`,
     ].join('\n'),

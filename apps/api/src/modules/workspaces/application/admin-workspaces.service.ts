@@ -153,7 +153,7 @@ export class AdminWorkspacesService {
     if (reason) lines.push(`${text.reason}: ${reason}`);
     lines.push(this.env.APP_URL);
     await this.mail
-      .send({ to: owner.email!, subject: `${text.subject} — Lernyx`, text: lines.join('\n\n') })
+      .send({ to: owner.email!, subject: `${text.subject} — Lernova`, text: lines.join('\n\n') })
       .catch((error: unknown) =>
         this.logger.error(`Decision email to ${owner.email} failed: ${String(error)}`),
       );

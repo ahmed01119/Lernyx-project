@@ -32,7 +32,7 @@ const notificationsRoute = {
 export const routes: Routes = [
   // A teacher's own platform (M2.5b): an address nobody holds shows "not found" everywhere.
   { path: '**', canMatch: [unknownPlatform], component: NotFoundPage },
-  // A stopped platform, or one no longer in the plan: one page that sends its students to Lernyx.
+  // A stopped platform, or one no longer in the plan: one page that sends its students to Lernova.
   {
     path: '**',
     canMatch: [endedPlatform],

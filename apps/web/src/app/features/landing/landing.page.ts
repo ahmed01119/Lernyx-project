@@ -408,7 +408,7 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
       class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-6 sm:px-8"
     >
       <app-logo [height]="20" />
-      <span class="num text-tag text-muted" dir="ltr">© 2026 Lernyx</span>
+      <span class="num text-tag text-muted" dir="ltr">© 2026 Lernova</span>
     </footer>
   `,
 })

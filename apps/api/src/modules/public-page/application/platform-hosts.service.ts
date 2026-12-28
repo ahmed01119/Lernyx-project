@@ -62,7 +62,7 @@ export class PlatformHostsService {
   async resolve(host: string): Promise<PlatformHost> {
     const address = this.addressOf(host);
     if (address === null) return MAIN;
-    // `www.<domain>` and the other names the platform keeps are Lernyx itself.
+    // `www.<domain>` and the other names the platform keeps are Lernova itself.
     if (RESERVED_PLATFORM_ADDRESSES.has(address)) return MAIN;
     if (!address) return UNKNOWN;
     const key = `plat:host:${address}`;
@@ -92,7 +92,7 @@ export class PlatformHostsService {
       if (!workspace) return UNKNOWN;
       const row = await this.repo.platform(tx, workspace.id);
       if (!row?.liveAddress || !row.liveName) return UNKNOWN;
-      // Stopped, or no longer in the plan: the address says so and sends students to Lernyx.
+      // Stopped, or no longer in the plan: the address says so and sends students to Lernova.
       const ended: PlatformHost = { kind: 'ENDED', name: row.liveName, mainUrl: this.mainUrl };
       if (row.suspendedAt) return ended;
       const plan = await this.subscriptions.planInForce(tx, workspace.id);

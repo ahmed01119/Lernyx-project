@@ -49,7 +49,7 @@ export const appConfig: ApplicationConfig = {
       const language = inject(LanguageService);
       const transloco = inject(TranslocoService);
       const auth = inject(AuthService);
-      // Which site this is (M2.5b): Lernyx, or a teacher's own platform with its own colour.
+      // Which site this is (M2.5b): Lernova, or a teacher's own platform with its own colour.
       const platform = inject(PlatformContext);
       await Promise.all([
         firstValueFrom(transloco.load(language.lang())),

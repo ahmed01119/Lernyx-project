@@ -1,4 +1,4 @@
-# Lernyx
+# Lernova
 
 Multi-tenant education platform for independent teachers, tutoring centers and students (offline, online and hybrid teaching).
 

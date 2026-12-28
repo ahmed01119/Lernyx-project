@@ -1,17 +1,17 @@
 # WhatsApp OTP Setup (Meta WhatsApp Cloud API)
 
-Lernyx sends verification codes as WhatsApp **authentication template** messages through Meta's
+Lernova sends verification codes as WhatsApp **authentication template** messages through Meta's
 Cloud API directly (no reseller), D21. Until this is set up, codes are printed in the API terminal
 (`OTP_WHATSAPP_MODE=console`).
 
 ## Part 1: try it today with Meta's free test number
 
 1. **Meta Business Portfolio.** At <https://business.facebook.com>, create a portfolio named
-   **Lernyx**. Set the business **country to Egypt**: Meta charges a much higher
+   **Lernova**. Set the business **country to Egypt**: Meta charges a much higher
    "authentication-international" rate when the business is registered outside the recipient's
    country.
 2. **Developer app.** At <https://developers.facebook.com/apps>, choose *Create app* → use case
-   *Connect with customers through WhatsApp* (type **Business**) → select the Lernyx portfolio.
+   *Connect with customers through WhatsApp* (type **Business**) → select the Lernova portfolio.
 3. **WhatsApp → API Setup.** Meta gives you:
    - a **test phone number** and its **Phone number ID**;
    - a **temporary access token** (valid 24 hours);
@@ -44,7 +44,7 @@ example an expired token, or a template not approved yet) in the API terminal.
 1. **Business verification.** In Business Settings → *Security Center*, verify the business. Use
    the commercial register / tax card documents. This lifts the messaging limits.
 2. **Real phone number.** Add a number that is **not** registered on the WhatsApp or WhatsApp
-   Business app (or delete that account first). Set the display name **Lernyx** and wait for its
+   Business app (or delete that account first). Set the display name **Lernova** and wait for its
    approval.
 3. **Permanent token.** Business Settings → *Users* → *System users* → add an admin system user →
    assign the app and the WhatsApp account → *Generate token* with `whatsapp_business_messaging`

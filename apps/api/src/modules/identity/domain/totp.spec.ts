@@ -33,7 +33,7 @@ describe('TOTP', () => {
     expect(secret).toMatch(/^[A-Z2-7]{32}$/);
     expect(base32Encode(base32Decode(secret))).toBe(secret);
     expect(totpUri(secret, 'admin@lernyx.app')).toBe(
-      `otpauth://totp/Lernyx%3Aadmin%40lernyx.app?secret=${secret}&issuer=Lernyx&algorithm=SHA1&digits=6&period=30`,
+      `otpauth://totp/Lernova%3Aadmin%40lernyx.app?secret=${secret}&issuer=Lernova&algorithm=SHA1&digits=6&period=30`,
     );
   });
 });

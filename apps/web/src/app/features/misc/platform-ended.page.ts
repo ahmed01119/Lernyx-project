@@ -8,7 +8,7 @@ import { Icon } from '../../shared/ui/icon';
 
 /**
  * Every page of a teacher's platform that was stopped or is no longer in the plan (D86 decision 7).
- * Search engines are told it is gone; students are told their account still works on Lernyx,
+ * Search engines are told it is gone; students are told their account still works on Lernova,
  * whether they had it before or signed up here.
  */
 @Component({
@@ -40,10 +40,10 @@ import { Icon } from '../../shared/ui/icon';
             <ul class="m-0 flex list-none flex-col gap-3 p-0">
               <li class="flex flex-col gap-0.5 rounded-row bg-row p-4">
                 <span class="text-caption font-semibold">{{
-                  'platformSite.ended.lernyxTitle' | transloco
+                  'platformSite.ended.mainTitle' | transloco
                 }}</span>
                 <span class="text-caption text-muted">{{
-                  'platformSite.ended.lernyxBody' | transloco
+                  'platformSite.ended.mainBody' | transloco
                 }}</span>
               </li>
               <li class="flex flex-col gap-0.5 rounded-row bg-row p-4">

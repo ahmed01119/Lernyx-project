@@ -7,7 +7,7 @@ export interface OtpMessage {
   code: string;
   locale: 'ar' | 'en';
   /**
-   * The teacher's platform the code was asked on (M2.5b), named in the email instead of Lernyx.
+   * The teacher's platform the code was asked on (M2.5b), named in the email instead of Lernova.
    * WhatsApp authentication templates take no added text, so they stay as they are.
    */
   brand?: string;

@@ -203,7 +203,7 @@ type Kind = 'TEACHER' | 'CENTER';
                 [error]="state.field('slug') ?? slugTaken()"
               >
                 <div dir="ltr" class="lx-input flex items-center gap-1 ps-3.5 pe-0">
-                  <span class="text-caption text-muted">lernyx.app/t/</span>
+                  <span class="text-caption text-muted">lernova.app/t/</span>
                   <input
                     id="slug"
                     formControlName="slug"

@@ -51,7 +51,7 @@ describe('ResendEmailSender', () => {
   it('sends a localized plain-text email', async () => {
     const fetchFn = fakeFetch();
     await new ResendEmailSender(
-      { apiKey: 're_x', from: 'Lernyx <no-reply@lernyx.app>' },
+      { apiKey: 're_x', from: 'Lernova <no-reply@lernyx.app>' },
       fetchFn,
     ).send({
       channel: 'EMAIL',
@@ -62,14 +62,14 @@ describe('ResendEmailSender', () => {
     const body = JSON.parse(fetchFn.mock.calls[0][1]!.body as string);
     expect(body).toMatchObject({
       to: ['sara@example.com'],
-      subject: '123456 is your Lernyx verification code',
+      subject: '123456 is your Lernova verification code',
     });
   });
 
   it("names the teacher's platform the code was asked on", async () => {
     const fetchFn = fakeFetch();
     await new ResendEmailSender(
-      { apiKey: 're_x', from: 'Lernyx <no-reply@lernyx.app>' },
+      { apiKey: 're_x', from: 'Lernova <no-reply@lernyx.app>' },
       fetchFn,
     ).send({
       channel: 'EMAIL',

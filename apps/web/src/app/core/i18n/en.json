@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Lernyx",
+    "appName": "Lernova",
     "loading": "Loading",
     "retry": "Try again",
     "save": "Save",
@@ -84,7 +84,7 @@
       "haveAccount": "Already have an account?",
       "login": "Sign in",
       "step": "Takes less than a minute",
-      "platformSubtitle": "A student account on {{name}}. It also signs you in on Lernyx."
+      "platformSubtitle": "A student account on {{name}}. It also signs you in on Lernova."
     },
     "verify": {
       "title": "Enter the verification code",
@@ -1308,7 +1308,7 @@
       },
       "workspace": {
         "title": "A workspace for every teacher",
-        "body": "Teachers apply for a workspace with their name and page address on lernyx.app; the platform team reviews it before activation."
+        "body": "Teachers apply for a workspace with their name and page address on lernova.app; the platform team reviews it before activation."
       },
       "devices": {
         "title": "Your devices in one place",
@@ -1335,7 +1335,7 @@
         "body": "A page in your name with your photo, a short bio and your published courses. Students open it from one link and message you on WhatsApp with the course name already typed.",
         "points": {
           "1": "Your photo, a short bio and your published courses on one page.",
-          "2": "One link in your name on lernyx.app to share with students.",
+          "2": "One link in your name on lernova.app to share with students.",
           "3": "A WhatsApp button that opens the chat with the course name typed."
         }
       },
@@ -1420,7 +1420,7 @@
         "points": {
           "1": "Your logo and colour on every page and in the browser tab.",
           "2": "Your students sign up and sign in at your address, and no other teacher's courses show to them.",
-          "3": "The Lernyx team reviews the name and address before they go live."
+          "3": "The Lernova team reviews the name and address before they go live."
         }
       },
       "exams": {
@@ -1589,13 +1589,13 @@
     "noCourses": "No published courses yet",
     "noCoursesBody": "The teacher’s courses show here once they are published.",
     "whatsapp": "Message me on WhatsApp",
-    "whatsappHello": "Hello, I found you through your Lernyx page and would like to ask about your courses.",
+    "whatsappHello": "Hello, I found you through your Lernova page and would like to ask about your courses.",
     "askTeacher": "Ask about joining",
     "askTeacherHint": "Opens a WhatsApp chat with the teacher, with the course name already typed.",
     "joinHello": "Hello, I would like to join the course “{{title}}”.",
     "locked": "For subscribers",
     "noLessonsYet": "This course has no published lessons yet.",
-    "metaFallback": "{{name}}’s courses on Lernyx",
+    "metaFallback": "{{name}}’s courses on Lernova",
     "watchFree": "Watch free",
     "books": "Books",
     "bookCount": {
@@ -1803,7 +1803,7 @@
       "other": "{{n}} students have access now"
     },
     "add": "Give a student access",
-    "addHint": "For students who paid you directly. The student needs a Lernyx student account.",
+    "addHint": "For students who paid you directly. The student needs a Lernova student account.",
     "noTargets": "There are no courses or books yet. Create one first.",
     "emptyTitle": "No students yet",
     "emptyBody": "Every student you give a course or book shows here, with when their access ends.",
@@ -1821,7 +1821,7 @@
     "revokeConfirm": "The student loses access now; the record is kept.",
     "grant": {
       "identifier": "Student's mobile number or email",
-      "identifierHint": "As they signed up on Lernyx.",
+      "identifierHint": "As they signed up on Lernova.",
       "target": "Course or book",
       "choose": "Choose",
       "ending": "Access period",
@@ -2214,9 +2214,9 @@
     "subtitle": "A platform with your name, logo and colour at your own address. Your students sign in there and see only your courses and books.",
     "state": {
       "LIVE": "Your platform is live at",
-      "PENDING": "Your request was sent; the Lernyx team is reviewing it. You can still change it.",
-      "REJECTED": "The Lernyx team turned your request down. Reason:",
-      "SUSPENDED": "The Lernyx team stopped your platform. Reason:"
+      "PENDING": "Your request was sent; the Lernova team is reviewing it. You can still change it.",
+      "REJECTED": "The Lernova team turned your request down. Reason:",
+      "SUSPENDED": "The Lernova team stopped your platform. Reason:"
     },
     "change": {
       "PENDING": "Change waiting for review:",
@@ -2231,7 +2231,7 @@
     },
     "notAllowed": {
       "title": "Not in your plan",
-      "body": "An own platform comes with the plans that include it. Contact the Lernyx team to upgrade."
+      "body": "An own platform comes with the plans that include it. Contact the Lernova team to upgrade."
     },
     "logo": {
       "title": "Logo",
@@ -2259,11 +2259,11 @@
     },
     "send": "Send request",
     "sendChange": "Send change for review",
-    "reviewNote": "The Lernyx team checks the name and address before they go live.",
+    "reviewNote": "The Lernova team checks the name and address before they go live.",
     "sent": "Sent. The decision will show here.",
     "savedColor": "Colour saved and live on your platform.",
     "sentOn": "Sent on",
-    "poweredBy": "Powered by Lernyx",
+    "poweredBy": "Powered by Lernova",
     "preview": {
       "title": "Preview",
       "caption": "This is how your platform looks at",
@@ -2281,15 +2281,15 @@
   },
   "platformSite": {
     "poweredBy": "Powered by",
-    "console": "Console on Lernyx",
+    "console": "Console on Lernova",
     "ended": {
       "title": "{{name}} is no longer available",
-      "body": "This platform has stopped. Your account and what you joined were not deleted; you will find them on Lernyx.",
-      "lernyxTitle": "You have a Lernyx account",
-      "lernyxBody": "Sign in on Lernyx as usual.",
+      "body": "This platform has stopped. Your account and what you joined were not deleted; you will find them on Lernova.",
+      "mainTitle": "You have a Lernova account",
+      "mainBody": "Sign in on Lernova as usual.",
       "newTitle": "You signed up on {{name}}",
-      "newBody": "Your account works on Lernyx with the same email or mobile number and password.",
-      "go": "Go to Lernyx"
+      "newBody": "Your account works on Lernova with the same email or mobile number and password.",
+      "go": "Go to Lernova"
     }
   },
   "exams": {
@@ -3576,7 +3576,7 @@
     "usage": "{{used}} of {{limit}} teachers",
     "invite": "Invite a teacher",
     "new": "Invite a new teacher",
-    "newHint": "The invitation goes to the teacher's email, and they accept it from their Lernyx account. A teacher can work in several centres and keep a platform of their own.",
+    "newHint": "The invitation goes to the teacher's email, and they accept it from their Lernova account. A teacher can work in several centres and keep a platform of their own.",
     "send": "Send invitation",
     "sent": "Invitation sent to {{email}}.",
     "full": "You have reached your plan's number of teachers. Open invitations count too. Revoke an invitation, suspend a teacher or change the plan.",

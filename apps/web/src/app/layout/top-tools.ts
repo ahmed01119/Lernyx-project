@@ -3,24 +3,21 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../core/i18n/language.service';
 import { PlatformContext } from '../core/platform/platform-context';
 import { ThemeService } from '../core/theme/theme.service';
-import { LOGO_AR, LOGO_EN } from '../shared/brand/logo-paths';
+import { LOGO_EN, LOGO_MARK } from '../shared/brand/logo-paths';
 import { Icon } from '../shared/ui/icon';
 
-let logoId = 0;
-
 /**
- * The Lernyx wordmark: «Lernyx» in English, «لــيرنكــسـ» in Arabic. Letters take the text colour
- * and the accent part (the x, the final seen) the accent colour, so it follows light and dark mode.
- * Source files: docs/brand. On a teacher's own platform (M2.5b) the teacher's logo and name show
- * in its place, except where `lernyx` asks for the wordmark ("Powered by Lernyx").
+ * The Lernova logo: the mark (an open book, a reader and a star) in the accent colour, with
+ * «LERNOVA» in English or «لـيـرنُفـــا» in Arabic in the text colour, so it follows light and dark
+ * mode. Source files: docs/brand. On a teacher's own platform (M2.5b) the teacher's logo and name
+ * show in its place, except where `lernova` asks for the logo ("Powered by Lernova").
  */
 @Component({
   selector: 'app-logo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'inline-flex items-center',
-    '[style.--lx-accent]': 'ownRed()?.accent',
-    '[style.--lx-accent-deep]': 'ownRed()?.deep',
+    '[style.--lx-accent]': 'ownRed()',
   },
   template: `
     @if (brand(); as b) {
@@ -43,39 +40,32 @@ let logoId = 0;
         >
       </span>
     } @else if (language.lang() === 'ar') {
-      <svg
-        [attr.viewBox]="'0 0 ' + ar.w + ' ' + ar.h"
-        [style.height.px]="height() * 1.18"
-        role="img"
-        aria-label="ليرنكس"
-        class="block w-auto text-fg"
-      >
-        <path fill="currentColor" [attr.d]="ar.ink" />
-        <path fill="var(--lx-accent)" [attr.d]="ar.accent" />
-      </svg>
+      <span class="flex items-center gap-[0.3em] text-fg" role="img" aria-label="ليرنُفا">
+        <svg
+          [attr.viewBox]="'0 0 ' + mark.w + ' ' + mark.h"
+          [style.height.px]="height() * 1.3"
+          aria-hidden="true"
+          class="block w-auto"
+        >
+          <path fill="var(--lx-accent)" fill-rule="evenodd" [attr.d]="mark.d" />
+        </svg>
+        <span
+          class="font-bold leading-none whitespace-nowrap"
+          aria-hidden="true"
+          [style.font-size.px]="height() * 0.95"
+          >لـيـرنُفـــا</span
+        >
+      </span>
     } @else {
       <svg
         [attr.viewBox]="'0 0 ' + en.w + ' ' + en.h"
-        [style.height.px]="height()"
+        [style.height.px]="height() * 1.15"
         role="img"
-        aria-label="Lernyx"
+        aria-label="Lernova"
         class="block w-auto text-fg"
       >
-        <defs>
-          <radialGradient
-            [attr.id]="gradientId"
-            gradientUnits="userSpaceOnUse"
-            [attr.cx]="en.cross[0]"
-            [attr.cy]="en.cross[1]"
-            [attr.r]="en.radius"
-          >
-            <stop offset="0" stop-color="var(--lx-accent)" />
-            <stop offset="1" stop-color="var(--lx-accent-deep)" />
-          </radialGradient>
-        </defs>
-        <path fill="currentColor" [attr.d]="en.letters" />
-        <path [attr.fill]="gradientUrl" [attr.d]="en.back" />
-        <path fill="var(--lx-accent)" [attr.d]="en.front" />
+        <path fill="currentColor" fill-rule="evenodd" [attr.d]="en.letters" />
+        <path fill="var(--lx-accent)" fill-rule="evenodd" [attr.d]="en.mark" />
       </svg>
     }
   `,
@@ -83,24 +73,20 @@ let logoId = 0;
 export class Logo {
   protected readonly language = inject(LanguageService);
   private readonly platform = inject(PlatformContext);
-  /** Height of the English wordmark in px; the Arabic one is sized to look the same. */
+  /** Height of the logo in px; the Arabic one is sized to look the same. */
   readonly height = input(26);
-  /** Always the Lernyx wordmark, also on a teacher's platform. */
-  readonly lernyx = input(false);
-  protected readonly brand = computed(() => (this.lernyx() ? null : this.platform.brand()));
+  /** Always the Lernova logo, also on a teacher's platform. */
+  readonly lernova = input(false);
+  protected readonly brand = computed(() => (this.lernova() ? null : this.platform.brand()));
   protected readonly Math = Math;
   private readonly theme = inject(ThemeService);
-  /** The wordmark keeps Lernyx's red on a platform with another colour (styles.css values). */
+  /** The logo keeps Lernova's red on a platform with another colour (styles.css values). */
   protected readonly ownRed = computed(() => {
-    if (!this.lernyx() || !this.platform.brand()) return null;
-    return this.theme.dark()
-      ? { accent: '#ff5a5f', deep: '#b8262c' }
-      : { accent: '#e5383b', deep: '#a3161c' };
+    if (!this.lernova() || !this.platform.brand()) return null;
+    return this.theme.dark() ? '#ff5a5f' : '#e5383b';
   });
   protected readonly en = LOGO_EN;
-  protected readonly ar = LOGO_AR;
-  protected readonly gradientId = `lx-logo-${++logoId}`;
-  protected readonly gradientUrl = `url(#${this.gradientId})`;
+  protected readonly mark = LOGO_MARK;
 }
 
 /**

@@ -26,7 +26,7 @@ export function platformColorsCss(color: PlatformBrand['color']): string {
 }
 
 /**
- * Which site this is (M2.5b): Lernyx itself, or a teacher's own platform at `<address>.<domain>`.
+ * Which site this is (M2.5b): Lernova itself, or a teacher's own platform at `<address>.<domain>`.
  * Asked once on start-up, on the server and in the browser. On a platform the page takes its
  * colour, name and logo; an old address or a stopped platform sends the visitor on.
  */
@@ -63,7 +63,7 @@ export class PlatformContext {
         )
       ).data;
     } catch {
-      // The API cannot be reached: the page shows as Lernyx and its own calls report the error.
+      // The API cannot be reached: the page shows as Lernova and its own calls report the error.
       return;
     }
     this.answer.set(answer);

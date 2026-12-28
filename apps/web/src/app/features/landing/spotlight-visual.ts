@@ -472,7 +472,7 @@ import type { SpotlightLook } from './feature-catalogue';
               <span class="block h-2 w-3/4 rounded-full bg-fg/10"></span>
             </span>
             <span class="rounded-full bg-row px-2.5 py-1 text-tag text-muted" dir="ltr"
-              >lernyx.app/t/…</span
+              >lernova.app/t/…</span
             >
           </div>
           <div class="mt-5 grid grid-cols-2 gap-3">

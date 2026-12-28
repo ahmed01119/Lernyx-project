@@ -47,7 +47,7 @@ export function verifyTotp(
 }
 
 /** `otpauth://` URI that authenticator apps read from a QR code. */
-export function totpUri(secret: string, account: string, issuer = 'Lernyx'): string {
+export function totpUri(secret: string, account: string, issuer = 'Lernova'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   const params = new URLSearchParams({
     secret,

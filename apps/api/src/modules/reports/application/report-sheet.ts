@@ -20,7 +20,7 @@ export async function sheetFile(
   rows: (string | number | null)[][],
 ): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
-  book.creator = 'Lernyx';
+  book.creator = 'Lernova';
   book.created = new Date();
   const sheet = book.addWorksheet(name.slice(0, 31), {
     views: [{ rightToLeft: lang === 'ar', state: 'frozen', ySplit: 1 }],

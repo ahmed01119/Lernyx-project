@@ -180,15 +180,15 @@ export interface PlatformBrand {
   origin: string;
   color: PlatformColor;
   logoUrl: string | null;
-  /** Lernyx itself (`APP_URL`), for "Powered by Lernyx" and the teacher's console. */
+  /** Lernova itself (`APP_URL`), for "Powered by Lernova" and the teacher's console. */
   mainUrl: string;
 }
 
 /**
- * What a host name opened in the browser is (M2.5b). MAIN: Lernyx itself, or any host that is not
+ * What a host name opened in the browser is (M2.5b). MAIN: Lernova itself, or any host that is not
  * `<address>.<domain>`. PLATFORM: a live teacher's platform. MOVED: an old address (D86 decision
  * 2); go to `to` with the same path. ENDED: the platform was stopped or its plan no longer
- * includes it; every page says so and points its students to Lernyx (D86 decision 7). UNKNOWN: no
+ * includes it; every page says so and points its students to Lernova (D86 decision 7). UNKNOWN: no
  * platform at that address.
  */
 export type PlatformHost =

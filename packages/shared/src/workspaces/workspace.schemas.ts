@@ -37,6 +37,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'student',
   'students',
   'lernyx',
+  'lernova',
   'www',
   'mail',
   'status',

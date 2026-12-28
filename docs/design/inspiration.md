@@ -1,4 +1,4 @@
-# Lernyx — Design Inspiration & Reference Notes
+# Lernova — Design Inspiration & Reference Notes
 
 Working notes collected from reference videos and examples before the UI design direction is agreed (D16: design proposals are approved before any UI work). Nothing here is a decision; items move to `docs/requirements.md` only when approved.
 

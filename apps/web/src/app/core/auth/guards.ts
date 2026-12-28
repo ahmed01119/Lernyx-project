@@ -38,7 +38,7 @@ export class Landing {
   private readonly platform = inject(PlatformContext);
 
   async url(): Promise<UrlTree> {
-    // A teacher's own platform has the student area only; consoles stay on Lernyx (M2.5b).
+    // A teacher's own platform has the student area only; consoles stay on Lernova (M2.5b).
     if (this.platform.brand()) return this.router.createUrlTree(['/learn']);
     const mine = await this.workspaces.mine().catch(() => []);
     // With several workspaces (M5.2), the one opened last; else the first.
@@ -122,7 +122,7 @@ export const adminVerifyGuard: CanActivateFn = async () => {
 /** Routes only a teacher's own platform has (M2.5b): its home is the teacher's page. */
 export const onPlatform: CanMatchFn = () => !!inject(PlatformContext).brand();
 
-/** Routes only Lernyx itself has: the landing page, consoles, the admin area. */
+/** Routes only Lernova itself has: the landing page, consoles, the admin area. */
 export const offPlatform: CanMatchFn = () => !inject(PlatformContext).brand();
 
 /** A platform that was stopped or left the plan. */

@@ -479,7 +479,7 @@ describe('own platforms', () => {
     }).expect(200);
     expect((await host('nour-one.localhost:4200')).platform.color).toBe('blue');
 
-    // Through the platform the student sees that teacher's courses only; on Lernyx, all of them.
+    // Through the platform the student sees that teacher's courses only; on Lernova, all of them.
     const library = async (headers: Record<string, string>) =>
       (
         (await http.get('/api/v1/learn/library').set(headers).expect(200)).body
@@ -495,7 +495,7 @@ describe('own platforms', () => {
       .send({ identifier: student.email })
       .expect(200);
     expect(otp.sent.at(-1)).toMatchObject({ destination: student.email, brand: 'Nour' });
-    // The sign-up code, asked for on Lernyx, did not.
+    // The sign-up code, asked for on Lernova, did not.
     expect(otp.sent.find((m) => m.destination === student.email)?.brand).toBeUndefined();
 
     // A new address: the old one sends visitors on, with the same path.
@@ -513,7 +513,7 @@ describe('own platforms', () => {
     });
     expect((await host('nour-two.localhost:4200')).kind).toBe('PLATFORM');
 
-    // Stopped: the address says it ended and points to Lernyx.
+    // Stopped: the address says it ended and points to Lernova.
     const page = { kind: 'ENDED', name: 'Nour', mainUrl: 'http://localhost:4200' };
     const suspend = async (body: object) =>
       http

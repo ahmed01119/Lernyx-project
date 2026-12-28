@@ -2,14 +2,14 @@ import type { OtpMessage, OtpSender } from '../../application/otp-sender.port.js
 
 export interface ResendConfig {
   apiKey: string;
-  /** e.g. "Lernyx <no-reply@lernyx.app>" (domain verified in Resend). */
+  /** e.g. "Lernova <no-reply@lernyx.app>" (domain verified in Resend). */
   from: string;
 }
 
 const TEXT = {
   ar: {
     subject: (code: string, brand?: string) =>
-      brand ? `${code} هو كود الدخول لمنصة ${brand}` : `${code} هو كود التحقق في Lernyx`,
+      brand ? `${code} هو كود الدخول لمنصة ${brand}` : `${code} هو كود التحقق في Lernova`,
     body: (code: string) =>
       `كود التحقق الخاص بك هو ${code}\nالكود صالح لمدة 5 دقائق. لا تشاركه مع أي شخص.`,
   },
@@ -17,7 +17,7 @@ const TEXT = {
     subject: (code: string, brand?: string) =>
       brand
         ? `${code} is your sign-in code for ${brand}`
-        : `${code} is your Lernyx verification code`,
+        : `${code} is your Lernova verification code`,
     body: (code: string) =>
       `Your verification code is ${code}\nIt expires in 5 minutes. Do not share it with anyone.`,
   },

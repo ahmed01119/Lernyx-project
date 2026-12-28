@@ -122,6 +122,10 @@ export const adminVerifyGuard: CanActivateFn = async () => {
 /** Routes only a teacher's own platform has (M2.5b): its home is the teacher's page. */
 export const onPlatform: CanMatchFn = () => !!inject(PlatformContext).brand();
 
+/** A center's platform (M5.4b): its home is the center's page. */
+export const onCenterPlatform: CanMatchFn = () =>
+  inject(PlatformContext).brand()?.workspaceType === 'CENTER';
+
 /** Routes only Lernova itself has: the landing page, consoles, the admin area. */
 export const offPlatform: CanMatchFn = () => !inject(PlatformContext).brand();
 

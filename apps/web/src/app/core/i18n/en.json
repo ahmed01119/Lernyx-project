@@ -666,8 +666,8 @@
           "details": "Save",
           "terms": "Save new version"
         },
-        "ownPlatform": "Own platform under the teacher's name",
-        "ownPlatformHint": "The teacher can ask for a platform at their own address with their name and logo; the team approves it.",
+        "ownPlatform": "Own platform",
+        "ownPlatformHint": "The teacher or center asks for a platform at its own address with its name and logo, and the team approves it.",
         "audience": "Plan for",
         "audienceHint": "Fixed once the plan is created. Centre plans include a number of branches.",
         "maxBranches": "Branches",
@@ -939,7 +939,7 @@
     },
     "platforms": {
       "title": "Own platforms",
-      "subtitle": "Teachers' requests for a platform under their name. Check the name, address and logo before it goes live.",
+      "subtitle": "Requests from teachers and centers for a platform in their name. Check the name, address and logo before going live.",
       "view": {
         "pending": "Waiting",
         "live": "Live",
@@ -956,7 +956,7 @@
         "reject": "Reason for turning down",
         "suspend": "Reason for stopping"
       },
-      "whyHint": "The teacher sees it.",
+      "whyHint": "The platform owner sees this.",
       "whyNeeded": "Write the reason.",
       "do": {
         "approve": "Approve and go live",
@@ -972,6 +972,10 @@
       "waitingCount": {
         "one": "1 request waiting",
         "other": "{{n}} requests waiting"
+      },
+      "kind": {
+        "TEACHER": "Teacher",
+        "CENTER": "Center"
       }
     },
     "reports": {
@@ -1183,7 +1187,7 @@
     "REVIEW_HIDDEN": "The platform hid this rating, so it cannot be changed.",
     "REVIEW_REPORTED": "This rating was already reported.",
     "PLATFORM_NOT_ALLOWED": "An own platform is not in your plan.",
-    "PLATFORM_NOT_FOUND": "This teacher has no own platform.",
+    "PLATFORM_NOT_FOUND": "This workspace has no own platform.",
     "PLATFORM_ADDRESS_TAKEN": "This address is taken. Choose another.",
     "PLATFORM_LOGO_NEEDED": "Upload the logo first.",
     "PLATFORM_LOGO_INVALID": "The logo must be a square picture of at least 256 pixels.",
@@ -1286,7 +1290,7 @@
     "INVALID_CODE": "A code is 12 letters and digits. Check it against your card.",
     "INVALID_ACCOUNT": "Enter an Egyptian mobile number, or an InstaPay address like name@instapay.",
     "INVALID_REFERENCE": "6 to 40 letters or digits. Copy it from the receipt.",
-    "PLATFORM_TAKEN": "This address belongs to another teacher. Choose another.",
+    "PLATFORM_TAKEN": "This address belongs to another workspace. Choose another.",
     "BEFORE_OPEN": "Must be after the opening time.",
     "TOO_FEW": "Not enough items.",
     "ONE_CORRECT": "Mark exactly one right answer.",
@@ -1524,6 +1528,10 @@
       "centerPage": {
         "title": "A public page for your center",
         "body": "One page with the center's branches and addresses, its teachers, its groups with times and prices, and its courses. Students ask about any group on the branch's WhatsApp."
+      },
+      "centerPlatform": {
+        "title": "An own platform for your center",
+        "body": "A full platform in the center's name, logo and colour at its own address. Its home is the center page with branches and groups, and students see only the center's courses and books there."
       }
     },
     "steps": {

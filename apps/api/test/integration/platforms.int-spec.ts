@@ -535,4 +535,52 @@ describe('own platforms', () => {
     await app.get(RedisService).client.del('plat:host:nour-two');
     expect(await host('nour-two.localhost:4200')).toEqual(page);
   });
+
+  it('opens a center platform on the center page, with the center content only', async () => {
+    const c = await teacherWorkspace();
+    // The same plan and request flow; only the workspace type differs (M5.4b).
+    await owner.pool.query(`update workspaces set type = 'CENTER' where id = $1`, [c.workspaceId]);
+    await app.get(RedisService).client.flushall();
+    const other = await teacherWorkspace();
+    const student = await signUp('STUDENT');
+    const own = await givenCourse(c, 'Center physics', student.email);
+    const theirs = await givenCourse(other, 'Teacher physics', student.email);
+    const admin = await signedInAdmin();
+
+    await upload(c, await logo(512, 512)).expect(200);
+    await send(c, {
+      version: (await mine(c)).version,
+      name: 'Nour Center',
+      address: 'nour-center',
+      color: 'green',
+    }).expect(200);
+    const listed = (await http.get('/api/v1/admin/platforms').set(admin).expect(200)).body
+      .data as AdminPlatform[];
+    expect(listed.find((p) => p.workspace.id === c.workspaceId)?.workspace.type).toBe('CENTER');
+    expect(
+      listed.find((p) => p.workspace.id === other.workspaceId)?.workspace.type,
+    ).toBeUndefined();
+    await http
+      .post(`/api/v1/admin/platforms/${c.workspaceId}/decide`)
+      .set(admin)
+      .send({ version: (await mine(c)).version, approve: true })
+      .expect(200);
+
+    const live = (
+      await http.get('/api/v1/public/platform').query({ host: 'nour-center.localhost:4200' })
+    ).body.data as { kind: string; platform: PlatformBrand };
+    expect(live).toMatchObject({
+      kind: 'PLATFORM',
+      platform: { workspaceId: c.workspaceId, workspaceType: 'CENTER', name: 'Nour Center' },
+    });
+    const library = async (headers: Record<string, string>) =>
+      (
+        (await http.get('/api/v1/learn/library').set(headers).expect(200)).body
+          .data as LibraryItem[]
+      ).map((i) => i.id);
+    expect((await library(as(student.token))).sort()).toEqual([own, theirs].sort());
+    expect(await library({ ...as(student.token), Host: 'nour-center.localhost:4200' })).toEqual([
+      own,
+    ]);
+  });
 });

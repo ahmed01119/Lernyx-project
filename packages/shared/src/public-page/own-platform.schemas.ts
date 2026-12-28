@@ -151,7 +151,8 @@ export interface AddressCheck {
 
 /** What the Super Admin sees of one platform. */
 export interface AdminPlatform {
-  workspace: { id: string; name: string; slug: string };
+  /** A teacher's or a center's platform (M5.4b). */
+  workspace: { id: string; name: string; slug: string; type: 'TEACHER' | 'CENTER' };
   state: OwnPlatformState;
   live: { name: string; address: string; host: string } | null;
   request: PlatformRequest | null;
@@ -171,7 +172,9 @@ export const platformHostQuerySchema = z.object({
 /** A live platform as its visitors see it (M2.5b). */
 export interface PlatformBrand {
   workspaceId: string;
-  /** The teacher's page address: the platform's home is that page. */
+  /** A teacher's platform opens on the teacher's page, a center's on the center's (M5.4b). */
+  workspaceType: 'TEACHER' | 'CENTER';
+  /** The page address: the platform's home is that page. */
   slug: string;
   name: string;
   address: string;

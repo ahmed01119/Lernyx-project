@@ -12,7 +12,12 @@ export type AddressKind = 'LIVE' | 'REQUESTED' | 'OLD';
 export class OwnPlatformRepository {
   async workspace(tx: Tx, id: string) {
     const [row] = await tx
-      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .select({
+        id: workspaces.id,
+        name: workspaces.name,
+        slug: workspaces.slug,
+        type: workspaces.type,
+      })
       .from(workspaces)
       .where(eq(workspaces.id, id));
     return row;
@@ -21,7 +26,7 @@ export class OwnPlatformRepository {
   /** The workspace behind a platform, while it is active. */
   async activeWorkspace(tx: Tx, id: string) {
     const [row] = await tx
-      .select({ id: workspaces.id, slug: workspaces.slug })
+      .select({ id: workspaces.id, slug: workspaces.slug, type: workspaces.type })
       .from(workspaces)
       .where(
         and(eq(workspaces.id, id), eq(workspaces.status, 'ACTIVE'), isNull(workspaces.deletedAt)),
@@ -97,7 +102,12 @@ export class OwnPlatformRepository {
     return tx
       .select({
         platform: ownPlatforms,
-        workspace: { id: workspaces.id, name: workspaces.name, slug: workspaces.slug },
+        workspace: {
+          id: workspaces.id,
+          name: workspaces.name,
+          slug: workspaces.slug,
+          type: workspaces.type,
+        },
       })
       .from(ownPlatforms)
       .innerJoin(workspaces, eq(workspaces.id, ownPlatforms.workspaceId))

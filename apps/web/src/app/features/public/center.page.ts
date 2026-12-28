@@ -22,6 +22,7 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
+import { PlatformContext } from '../../core/platform/platform-context';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { GovernoratePipe } from '../centers/governorate.pipe';
@@ -82,7 +83,7 @@ import { nameIn, whatsappWith } from './public-text';
         @if (teacher(); as t) {
           <!-- One teacher of the center -->
           <a
-            [routerLink]="['/c', c.slug]"
+            [routerLink]="home()"
             class="mt-2 mb-4 flex items-center gap-1.5 self-start text-caption text-muted no-underline hover:text-fg"
             data-back-to-center
           >
@@ -512,6 +513,12 @@ export class CenterPage {
   protected readonly branchId = signal('');
   protected readonly subject = signal('');
   protected readonly grade = signal('');
+
+  private readonly platform = inject(PlatformContext);
+  /** The center's page: the home page on its own platform (M5.4b). */
+  protected readonly home = computed(() =>
+    this.platform.brand()?.slug === this.center()?.slug ? ['/'] : ['/c', this.slug()],
+  );
 
   protected readonly teacher = computed(() => {
     const id = this.teacherId();

@@ -153,7 +153,7 @@ export class AdminPlatformsService {
   private async view(
     tx: Tx,
     row: OwnPlatformRow,
-    workspace?: { id: string; name: string; slug: string },
+    workspace?: { id: string; name: string; slug: string; type: 'TEACHER' | 'CENTER' },
   ): Promise<AdminPlatform> {
     const ws = workspace ?? (await this.repo.workspace(tx, row.workspaceId));
     const plan = await this.subscriptions.planInForce(tx, row.workspaceId);

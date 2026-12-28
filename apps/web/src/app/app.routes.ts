@@ -6,6 +6,7 @@ import {
   adminVerifyGuard,
   endedPlatform,
   offPlatform,
+  onCenterPlatform,
   onPlatform,
   permissionGuard,
   platformSlug,
@@ -41,6 +42,13 @@ export const routes: Routes = [
       import('./features/misc/platform-ended.page').then((m) => m.PlatformEndedPage),
   },
   // On a platform the home page is the teacher's page, for everyone.
+  {
+    path: '',
+    pathMatch: 'full',
+    canMatch: [onCenterPlatform],
+    resolve: { slug: platformSlug },
+    loadComponent: () => import('./features/public/center.page').then((m) => m.CenterPage),
+  },
   {
     path: '',
     pathMatch: 'full',

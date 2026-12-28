@@ -60,6 +60,9 @@ type Form = { id: string; kind: 'reject' | 'suspend' };
                     class="text-body font-semibold text-fg"
                     ><bdi>{{ p.workspace.name }}</bdi></a
                   >
+                  <span class="rounded-full bg-ink px-2.5 py-1 text-tag text-on-ink" data-kind>{{
+                    'admin.platforms.kind.' + p.workspace.type | transloco
+                  }}</span>
                   <span class="rounded-full bg-row px-2.5 py-1 text-tag">{{
                     'ownPlatform.badge.' + p.state | transloco
                   }}</span>

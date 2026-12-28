@@ -26,7 +26,7 @@ const MAIN: PlatformHost = { kind: 'MAIN' };
 const UNKNOWN: PlatformHost = { kind: 'UNKNOWN' };
 
 /**
- * Which teacher's platform a host name opens (M2.5b, D84, D86). Answers are cached in Redis per
+ * Which teacher's or center's platform a host name opens (M2.5b, D84, D86). Answers are cached in Redis per
  * address; every change to a platform or its addresses calls `forget`. Redis being down only
  * means no cache.
  */
@@ -103,6 +103,7 @@ export class PlatformHostsService {
         kind: 'PLATFORM',
         platform: {
           workspaceId: workspace.id,
+          workspaceType: workspace.type,
           slug: workspace.slug,
           name: row.liveName,
           address: row.liveAddress,

@@ -13,6 +13,7 @@ import type { PDFDocument } from 'pdf-lib';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { actingTeacherId } from './teacher-scope.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import {
@@ -53,7 +54,9 @@ export class BooksService {
 
   async list(): Promise<BookSummary[]> {
     return this.database.transaction(async (tx) =>
-      (await this.repo.list(tx, BOOKS_PER_WORKSPACE)).map((b) => this.summary(b)),
+      (await this.repo.list(tx, BOOKS_PER_WORKSPACE, actingTeacherId())).map((b) =>
+        this.summary(b),
+      ),
     );
   }
 
@@ -424,7 +427,7 @@ export class BooksService {
   }
 
   private async found(tx: Tx, id: string): Promise<BookRow> {
-    const book = await this.repo.find(tx, id);
+    const book = await this.repo.find(tx, id, actingTeacherId());
     if (!book) throw notFound();
     return book;
   }

@@ -1,15 +1,21 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { IdentityModule } from '../identity/identity.module.js';
+import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { BranchesService } from './application/branches.service.js';
+import { GroupsService } from './application/groups.service.js';
+import { GroupRepository } from './infrastructure/group.repository.js';
 import { BranchesController } from './interface/branches.controller.js';
+import { GroupsController } from './interface/groups.controller.js';
 
-// Centers module (section 7.1, M5): branches and rooms now; groups, schedules, enrolment and
-// attendance follow (M5.2–M5.8). The repository comes from the global BranchLookupModule.
+// Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3);
+// enrolment, desk payments and attendance follow. The branch repository comes from the global
+// BranchLookupModule.
 @Module({
-  imports: [AdminModule, WorkspacesModule, BillingModule],
-  controllers: [BranchesController],
-  providers: [BranchesService],
+  imports: [AdminModule, WorkspacesModule, BillingModule, IdentityModule, TaxonomyModule],
+  controllers: [BranchesController, GroupsController],
+  providers: [BranchesService, GroupsService, GroupRepository],
 })
 export class CentersModule {}

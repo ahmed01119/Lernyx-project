@@ -334,6 +334,27 @@ export const routes: Routes = [
           },
         ],
       },
+      // A center's groups and weekly timetable (M5.3); members without centers.group.view_all
+      // see the groups they teach.
+      {
+        path: 'groups',
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () => import('./features/centers/groups.page').then((m) => m.GroupsPage),
+          },
+          {
+            path: ':groupId',
+            loadComponent: () => import('./features/centers/group.page').then((m) => m.GroupPage),
+          },
+        ],
+      },
+      {
+        path: 'timetable',
+        loadComponent: () =>
+          import('./features/centers/timetable.page').then((m) => m.TimetablePage),
+      },
       // A center's teachers (M5.2).
       {
         path: 'teachers',

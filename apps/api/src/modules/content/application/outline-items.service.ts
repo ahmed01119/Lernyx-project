@@ -12,6 +12,7 @@ import { LearningRepository, type WatchWorkspace } from '../infrastructure/learn
 import { MediaRepository } from '../infrastructure/media.repository.js';
 import { lessonBefore } from '../domain/video-exams.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
+import { actingTeacherId } from './teacher-scope.js';
 import { CourseOrder } from './course-order.service.js';
 import { toLesson } from './courses.service.js';
 
@@ -136,6 +137,9 @@ export class OutlineItems {
     const item = course && (lock ? await read() : found);
     const unit = item && (await this.repo.findUnit(tx, item.unitId));
     if (!course || !item || !unit) return undefined;
+    // A center's teacher sees the exams and assignments of their own courses only (M5.3).
+    const teacher = actingTeacherId();
+    if (teacher && !(await this.repo.isCourseTeacher(tx, course.id, teacher))) return undefined;
     return { course, unitTitle: unit.title, item };
   }
 

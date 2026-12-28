@@ -199,6 +199,8 @@ export const CENTER_PRESET_ROLES = {
     'students.edit',
     'centers.student.register',
     'centers.group.view_all',
+    'centers.group.manage',
+    'centers.schedule.manage',
     'centers.attendance.mark',
     'centers.payment.collect',
     'centers.payment.view',

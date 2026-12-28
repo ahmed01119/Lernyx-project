@@ -209,6 +209,30 @@ export class ContentRepository {
     return result;
   }
 
+  async coursesById(
+    tx: Tx,
+    ids: string[],
+  ): Promise<Map<string, { id: string; title: string; status: string }>> {
+    if (ids.length === 0) return new Map();
+    const rows = await tx
+      .select({ id: courses.id, title: courses.title, status: courses.status })
+      .from(courses)
+      .where(and(inArray(courses.id, [...new Set(ids)]), isNull(courses.deletedAt)));
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  async recentCourses(
+    tx: Tx,
+    limit: number,
+  ): Promise<{ id: string; title: string; status: string }[]> {
+    return tx
+      .select({ id: courses.id, title: courses.title, status: courses.status })
+      .from(courses)
+      .where(isNull(courses.deletedAt))
+      .orderBy(desc(courses.id))
+      .limit(limit);
+  }
+
   // ---- Units ----
 
   async listUnits(tx: Tx, courseId: string): Promise<UnitRow[]> {

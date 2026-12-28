@@ -26,6 +26,27 @@ export class MediaRepository {
     return row;
   }
 
+  /**
+   * Whether a center teacher may use this file (M5.3): it belongs to a lesson of one of their
+   * courses, or is the file or sample of a book that goes with one.
+   */
+  async teacherMayUse(tx: Tx, assetId: string, teacherUserId: string): Promise<boolean> {
+    const result = await tx.execute<{ ok: boolean }>(sql`
+      select exists (
+        select 1 from lesson_media lm
+          join lessons l on l.id = lm.lesson_id
+          join course_teachers ct on ct.course_id = l.course_id
+          where lm.media_asset_id = ${assetId} and ct.teacher_user_id = ${teacherUserId}
+        union all
+        select 1 from books b
+          join book_courses bc on bc.book_id = b.id
+          join course_teachers ct on ct.course_id = bc.course_id
+          where (b.file_asset_id = ${assetId} or b.sample_asset_id = ${assetId})
+            and ct.teacher_user_id = ${teacherUserId}
+      ) as ok`);
+    return result.rows[0]?.ok ?? false;
+  }
+
   async findAsset(tx: Tx, id: string): Promise<MediaAssetRow | undefined> {
     const [row] = await tx
       .select()

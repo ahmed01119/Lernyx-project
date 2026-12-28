@@ -12,6 +12,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { actingTeacherId } from './teacher-scope.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
@@ -302,13 +303,23 @@ export class MediaService {
     // Files belong to lessons; an exam's pictures are kept with its questions (M3.1).
     const lesson = await this.content.findLesson(tx, lessonId, 'LESSON');
     const course = lesson && (await this.content.lockCourse(tx, lesson.courseId));
-    if (!lesson || !course) throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const teacher = actingTeacherId();
+    if (
+      !lesson ||
+      !course ||
+      (teacher && !(await this.content.isCourseTeacher(tx, course.id, teacher)))
+    ) {
+      throw new AppError('LESSON_NOT_FOUND', HttpStatus.NOT_FOUND);
+    }
     return lesson;
   }
 
   private async found(tx: Tx, mediaId: string): Promise<MediaAssetRow> {
     const asset = await this.media.findAsset(tx, mediaId);
-    if (!asset) throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+    const teacher = actingTeacherId();
+    if (!asset || (teacher && !(await this.media.teacherMayUse(tx, asset.id, teacher)))) {
+      throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+    }
     return asset;
   }
 }

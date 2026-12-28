@@ -15,6 +15,14 @@ export class CourseTeachingLookup implements TeachingUsage {
   coursesOf(tx: Tx, teacherUserIds: string[]): Promise<Map<string, TaughtCourse[]>> {
     return this.repo.coursesOfTeachers(tx, teacherUserIds);
   }
+
+  coursesById(tx: Tx, courseIds: string[]): Promise<Map<string, TaughtCourse>> {
+    return this.repo.coursesById(tx, courseIds);
+  }
+
+  recentCourses(tx: Tx, limit: number): Promise<TaughtCourse[]> {
+    return this.repo.recentCourses(tx, limit);
+  }
 }
 
 /** Global so the workspaces module can list a teacher's courses without importing content. */

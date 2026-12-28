@@ -40,11 +40,12 @@ export type BookChange = Partial<
 /** Books of the workspace in scope (row-level secured), without removed ones. */
 @Injectable()
 export class BookRepository {
-  async list(tx: Tx, limit: number): Promise<BookRow[]> {
+  /** The newest books; for a center teacher (M5.3), only those going with their courses. */
+  async list(tx: Tx, limit: number, teacherUserId: string | null = null): Promise<BookRow[]> {
     return tx
       .select()
       .from(books)
-      .where(isNull(books.deletedAt))
+      .where(and(isNull(books.deletedAt), teacherUserId ? this.taughtBy(teacherUserId) : undefined))
       .orderBy(desc(books.id))
       .limit(limit);
   }
@@ -54,12 +55,29 @@ export class BookRepository {
     return row?.n ?? 0;
   }
 
-  async find(tx: Tx, id: string): Promise<BookRow | undefined> {
+  async find(
+    tx: Tx,
+    id: string,
+    teacherUserId: string | null = null,
+  ): Promise<BookRow | undefined> {
     const [row] = await tx
       .select()
       .from(books)
-      .where(and(eq(books.id, id), isNull(books.deletedAt)));
+      .where(
+        and(
+          eq(books.id, id),
+          isNull(books.deletedAt),
+          teacherUserId ? this.taughtBy(teacherUserId) : undefined,
+        ),
+      );
     return row;
+  }
+
+  /** Books that go with a course the teacher is linked to (M5.3). */
+  private taughtBy(teacherUserId: string) {
+    return sql`exists (select 1 from book_courses bc
+      join course_teachers ct on ct.course_id = bc.course_id
+      where bc.book_id = ${books.id} and ct.teacher_user_id = ${teacherUserId})`;
   }
 
   /** The book, locked for a change. */

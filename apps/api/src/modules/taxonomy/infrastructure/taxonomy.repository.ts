@@ -136,6 +136,15 @@ export class TaxonomyRepository {
     return row?.active === true;
   }
 
+  /** The academic year marked current (M5.3: a new group belongs to it). */
+  async currentAcademicYearId(tx: Tx): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ id: academicYears.id })
+      .from(academicYears)
+      .where(eq(academicYears.isCurrent, true));
+    return row?.id;
+  }
+
   async isActiveSubject(tx: Tx, id: string): Promise<boolean> {
     const [row] = await tx
       .select({ active: subjects.isActive })

@@ -24,6 +24,20 @@ export class WorkspaceTeam {
     return new Set(teachers.filter((t) => t.status === 'ACTIVE').map((t) => t.userId));
   }
 
+  /** The scoped center's active teachers with the subjects and grades they teach (M5.3). */
+  async activeTeachers(
+    tx: Tx,
+  ): Promise<{ userId: string; subjectIds: string[]; gradeLevelIds: string[] }[]> {
+    const teachers = await this.repo.listTeachers(tx);
+    return teachers
+      .filter((t) => t.status === 'ACTIVE')
+      .map((t) => ({
+        userId: t.userId,
+        subjectIds: t.teacherSubjectIds,
+        gradeLevelIds: t.teacherGradeLevelIds,
+      }));
+  }
+
   async holders(tx: Tx, permission: Permission): Promise<TeamMember[]> {
     const members = await this.repo.listActiveMembers(tx);
     const roleIds = await this.repo.memberRoleIds(

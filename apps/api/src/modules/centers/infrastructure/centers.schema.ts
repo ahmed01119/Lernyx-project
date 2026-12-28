@@ -4,13 +4,22 @@ import {
   foreignKey,
   index,
   integer,
+  pgEnum,
   pgTable,
+  smallint,
   text,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
+import { courses } from '../../content/infrastructure/content.schema.js';
+import { users } from '../../identity/infrastructure/identity.schema.js';
+import {
+  academicYears,
+  gradeLevels,
+  subjects,
+} from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 // Centers (section 8.2, M5.1, D96): a center's branches and the rooms in each.
@@ -58,6 +67,8 @@ export const rooms = pgTable(
     ...timestamps,
   },
   (t) => [
+    // Groups and sessions point at (id, workspace_id), so they cannot use another center's room.
+    unique('rooms_id_workspace').on(t.id, t.workspaceId),
     foreignKey({
       name: 'rooms_branch_fk',
       columns: [t.branchId, t.workspaceId],
@@ -73,7 +84,147 @@ export const rooms = pgTable(
   ],
 );
 
+export const groupMode = pgEnum('group_mode', ['IN_PERSON', 'ONLINE', 'BOTH']);
+export const groupPayment = pgEnum('group_payment', ['MONTHLY', 'PER_SESSION', 'FREE_WITH_COURSE']);
+
+/**
+ * A center's group (M5.3, D98): one teacher, one subject and grade, in a branch, for the current
+ * academic year. Archived instead of deleted, because attendance and payments will point at it.
+ */
+export const studyGroups = pgTable(
+  'study_groups',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    name: text().notNull(),
+    teacherUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'restrict' }),
+    gradeLevelId: uuid()
+      .notNull()
+      .references(() => gradeLevels.id, { onDelete: 'restrict' }),
+    branchId: uuid().notNull(),
+    // The usual room; none for an online group.
+    roomId: uuid(),
+    capacity: integer().notNull(),
+    mode: groupMode().notNull(),
+    paymentType: groupPayment().notNull(),
+    // Kept now, collected at the desk later (M5.6).
+    pricePiasters: integer(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    academicYearId: uuid()
+      .notNull()
+      .references(() => academicYears.id, { onDelete: 'restrict' }),
+    archivedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('study_groups_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'study_groups_branch_fk',
+      columns: [t.branchId, t.workspaceId],
+      foreignColumns: [branches.id, branches.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'study_groups_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.workspaceId, t.branchId),
+    index().on(t.workspaceId, t.teacherUserId),
+    check('study_groups_name', sql`char_length(${t.name}) between 2 and 80`),
+    check('study_groups_capacity', sql`${t.capacity} between 1 and 500`),
+    check(
+      'study_groups_payment',
+      sql`(${t.paymentType} = 'FREE_WITH_COURSE') = (${t.courseId} is not null)
+        and (${t.paymentType} = 'FREE_WITH_COURSE') = (${t.pricePiasters} is null)`,
+    ),
+    check('study_groups_room', sql`(${t.mode} = 'ONLINE') = (${t.roomId} is null)`),
+  ],
+);
+
+/** A weekly slot of a group, in Cairo time; its sessions are made from it (M5.3). */
+export const groupSlots = pgTable(
+  'group_slots',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    // 0 is Sunday, as PostgreSQL's dow counts.
+    weekday: smallint().notNull(),
+    startMinute: smallint().notNull(),
+    durationMinutes: smallint().notNull(),
+    roomId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_slots_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'group_slots_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.groupId, t.workspaceId),
+    index().on(t.workspaceId),
+    check('group_slots_weekday', sql`${t.weekday} between 0 and 6`),
+    check(
+      'group_slots_time',
+      sql`${t.startMinute} >= 0 and ${t.durationMinutes} between 30 and 300
+        and ${t.startMinute} + ${t.durationMinutes} <= 1440`,
+    ),
+  ],
+);
+
+/**
+ * One meeting of a group, made from its slots until the end of the academic year (M5.3). The
+ * room and teacher are copied so the database refuses a double booking (exclusion constraints in
+ * migration 0037); attendance will point at sessions (M5.7). A changed slot replaces the sessions
+ * still to come and leaves past ones as they were.
+ */
+export const groupSessions = pgTable(
+  'group_sessions',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    slotId: uuid().references(() => groupSlots.id, { onDelete: 'set null' }),
+    teacherUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    roomId: uuid(),
+    startsAt: timestamptz().notNull(),
+    endsAt: timestamptz().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_sessions_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'group_sessions_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.groupId, t.startsAt),
+    index().on(t.workspaceId, t.startsAt),
+    check('group_sessions_time', sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
 export type BranchRow = typeof branches.$inferSelect;
 export type NewBranchRow = typeof branches.$inferInsert;
 export type RoomRow = typeof rooms.$inferSelect;
 export type NewRoomRow = typeof rooms.$inferInsert;
+export type StudyGroupRow = typeof studyGroups.$inferSelect;
+export type NewStudyGroupRow = typeof studyGroups.$inferInsert;
+export type GroupSlotRow = typeof groupSlots.$inferSelect;
+export type GroupSessionRow = typeof groupSessions.$inferSelect;

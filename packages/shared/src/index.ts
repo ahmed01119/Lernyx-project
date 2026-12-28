@@ -11,6 +11,7 @@ export * from './workspaces/workspace.schemas.js';
 export * from './centers/governorates.js';
 export * from './centers/center.schemas.js';
 export * from './centers/teacher.schemas.js';
+export * from './centers/group.schemas.js';
 export * from './admin/admin.schemas.js';
 export * from './admin/admin-workspaces.schemas.js';
 export * from './billing/billing.schemas.js';

@@ -51,6 +51,8 @@ interface NavItem {
 const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
   { key: 'nav.branches', icon: 'building', path: 'branches', centerOnly: true },
+  { key: 'nav.groups', icon: 'users', path: 'groups', centerOnly: true },
+  { key: 'nav.timetable', icon: 'calendar', path: 'timetable', centerOnly: true },
   {
     key: 'nav.teachers',
     icon: 'users',

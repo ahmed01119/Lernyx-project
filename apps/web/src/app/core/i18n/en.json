@@ -52,7 +52,9 @@
     "reports": "Reports",
     "adminReports": "Reports",
     "branches": "Branches",
-    "teachers": "Teachers"
+    "teachers": "Teachers",
+    "groups": "Groups",
+    "timetable": "Timetable"
   },
   "auth": {
     "login": {
@@ -902,7 +904,12 @@
         "centers_teacher_update": "Edited a teacher's subjects",
         "centers_teacher_suspend": "Suspended a teacher",
         "centers_teacher_restore": "Reactivated a teacher",
-        "content_course_teachers": "Changed a course's teachers"
+        "content_course_teachers": "Changed a course's teachers",
+        "centers_group_create": "Added a group",
+        "centers_group_update": "Edited a group",
+        "centers_group_schedule": "Changed a group's times",
+        "centers_group_archive": "Archived a group",
+        "centers_group_restore": "Restored a group"
       }
     },
     "reviews": {
@@ -1244,7 +1251,11 @@
     "ROOM_LIMIT": "This branch has the most rooms allowed.",
     "BRANCH_ARCHIVED": "The branch is archived. Bring it back first.",
     "TEACHER_NOT_FOUND": "This teacher was not found.",
-    "TEACHER_NOT_SUSPENDED": "The teacher is not suspended."
+    "TEACHER_NOT_SUSPENDED": "The teacher is not suspended.",
+    "GROUP_NOT_FOUND": "We could not find this group.",
+    "GROUP_ARCHIVED": "The group is archived. Restore it first.",
+    "SCHEDULE_CONFLICT": "The time clashes with another session in the same room or for the same teacher.",
+    "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1278,7 +1289,8 @@
     "BEFORE_OPEN": "Must be after the opening time.",
     "TOO_FEW": "Not enough items.",
     "ONE_CORRECT": "Mark exactly one right answer.",
-    "NO_CORRECT": "Mark at least one right answer."
+    "NO_CORRECT": "Mark at least one right answer.",
+    "OVERLAP": "Overlaps another time of this group"
   },
   "landing": {
     "nav": {
@@ -1503,6 +1515,10 @@
       "centerTeachers": {
         "title": "Teachers and staff for centres",
         "body": "A centre invites its teachers and sets what each teaches, and arranges its staff with ready roles: manager, teacher, reception and accountant. A teacher sees only their own courses."
+      },
+      "centerGroups": {
+        "title": "Groups and a clash-free timetable",
+        "body": "A centre arranges each teacher's groups with weekly times, and the sessions show in a timetable per branch and room. A room or teacher is never booked twice at once."
       }
     },
     "steps": {
@@ -3645,6 +3661,121 @@
       "owner": "Owner",
       "teacher": "Teacher",
       "staff": "Staff"
+    }
+  },
+  "groups": {
+    "title": "Groups",
+    "subtitle": "The centre's groups and their weekly times.",
+    "subtitleMine": "The groups you teach at this centre.",
+    "add": "Add group",
+    "new": "New group",
+    "edit": "Edit group",
+    "back": "All groups",
+    "details": "Details",
+    "timetable": "Weekly timetable",
+    "archive": "Archive",
+    "restore": "Restore",
+    "archivedTag": "Archived",
+    "notFound": "We could not find this group, or it is not one of yours.",
+    "view": {
+      "open": "Current",
+      "archived": "Archived"
+    },
+    "empty": {
+      "open": "No groups yet",
+      "archived": "No archived groups"
+    },
+    "emptyBody": "Add a group for a teacher in a branch and room, then set its weekly times and its sessions appear in the timetable.",
+    "filter": {
+      "branch": "Branch",
+      "teacher": "Teacher",
+      "subject": "Subject",
+      "grade": "Grade",
+      "allBranches": "All branches",
+      "allTeachers": "All teachers",
+      "allSubjects": "All subjects",
+      "allGrades": "All grades"
+    },
+    "mode": {
+      "IN_PERSON": "In person",
+      "ONLINE": "Online",
+      "BOTH": "In person and online"
+    },
+    "payment": {
+      "MONTHLY": "Monthly",
+      "PER_SESSION": "Per session",
+      "FREE_WITH_COURSE": "Free with a course"
+    },
+    "priceOf": {
+      "MONTHLY": "EGP {{amount}} a month",
+      "PER_SESSION": "EGP {{amount}} a session"
+    },
+    "freeWith": "Free with the course {{course}}",
+    "next": "Next session",
+    "noNext": "No sessions coming up",
+    "noSlots": "No times set yet",
+    "upcoming": "Coming sessions",
+    "remaining": "Sessions left this year",
+    "students": {
+      "one": "1 student",
+      "other": "{{n}} students"
+    },
+    "seatWarning": "The group ({{capacity}} students) is larger than the seats of {{rooms}}. You can save, but check the room.",
+    "conflict": {
+      "ROOM": "The room is booked for “{{group}}” on {{time}}.",
+      "TEACHER": "The teacher has “{{group}}” on {{time}}."
+    },
+    "form": {
+      "teacher": "Teacher",
+      "subject": "Subject",
+      "grade": "Grade",
+      "name": "Group name",
+      "nameHint": "Suggested from the subject, grade and teacher; you can change it.",
+      "mode": "How it meets",
+      "onlineHint": "The online session link comes with the live classroom.",
+      "capacity": "Students",
+      "branch": "Branch",
+      "room": "Usual room",
+      "seats": "{{count}} seats",
+      "seatWarning": "More than the seats of {{room}} ({{seats}}), a warning only.",
+      "payment": "Payment",
+      "price": {
+        "MONTHLY": "Monthly fee (EGP)",
+        "PER_SESSION": "Price per session (EGP)"
+      },
+      "priceHint": "Kept now and used when collecting at the centre.",
+      "course": "Course",
+      "courseHint": "Students of the course attend the group free.",
+      "pick": "Choose",
+      "noTeachers": "Invite a teacher first from the teachers page."
+    },
+    "slots": {
+      "title": "Weekly times",
+      "edit": "Edit times",
+      "add": "Add time",
+      "remove": "Remove time",
+      "save": "Save times",
+      "day": "Day",
+      "start": "Start",
+      "duration": "Length",
+      "minutes": "{{count}} min",
+      "note": "Changes apply to coming sessions only; past sessions stay as they were. Times are Cairo time.",
+      "rowError": "Time {{row}}: {{message}}"
+    }
+  },
+  "timetable": {
+    "title": "Weekly timetable",
+    "mineTitle": "My timetable",
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "allRooms": "All rooms",
+    "onlyMine": "My sessions only",
+    "toGroups": "Groups",
+    "free": "No sessions",
+    "sessions": {
+      "one": "1 session",
+      "other": "{{n}} sessions"
     }
   }
 }

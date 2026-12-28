@@ -147,6 +147,14 @@ interface Editing {
                       {{ plan.limits.maxBranches | lxNumber }}
                     </dd>
                   </div>
+                  <div class="flex flex-col gap-1 rounded-row bg-row px-3.5 py-3">
+                    <dt class="text-tag text-muted">
+                      {{ 'admin.billing.usageOf.teachers' | transloco }}
+                    </dt>
+                    <dd class="num m-0 text-body font-semibold">
+                      {{ plan.limits.maxTeachers | lxNumber }}
+                    </dd>
+                  </div>
                 }
               </dl>
 

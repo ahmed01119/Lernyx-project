@@ -139,6 +139,7 @@ export class AdminWorkspacesService {
     return {
       ...toAdminSummary(workspace, owner),
       staffCount: await this.repo.countStaff(tx, workspace.id),
+      teacherCount: await this.repo.countActiveTeachers(tx, workspace.id),
       studentCount: await this.students.countActiveStudents(tx, workspace.id),
       branchCount:
         workspace.type === 'CENTER' ? await this.branches.countOpenBranches(tx, workspace.id) : 0,

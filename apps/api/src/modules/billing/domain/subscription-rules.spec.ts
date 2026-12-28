@@ -57,6 +57,7 @@ describe('start of a new subscription', () => {
     maxAssistants: 1,
     ownPlatform: false,
     maxBranches: 0,
+    maxTeachers: 0,
   };
   const big = { ...small, maxStudents: 500, maxStorageGb: 50, maxAssistants: 3 };
   const end = at('2026-05-01T00:00:00Z');
@@ -84,6 +85,13 @@ describe('start of a new subscription', () => {
     const three = { ...small, maxBranches: 3 };
     expect(startOfNewSubscription(now, 'ACTIVE', one, three, end).upgrade).toBe(true);
     expect(startOfNewSubscription(now, 'ACTIVE', three, one, end).upgrade).toBe(false);
+  });
+
+  it('treats more teachers as an upgrade for a center', () => {
+    const two = { ...small, maxTeachers: 2 };
+    const five = { ...small, maxTeachers: 5 };
+    expect(startOfNewSubscription(now, 'ACTIVE', two, five, end).upgrade).toBe(true);
+    expect(startOfNewSubscription(now, 'ACTIVE', five, two, end).upgrade).toBe(false);
   });
 
   it('starts at once when nothing is running', () => {

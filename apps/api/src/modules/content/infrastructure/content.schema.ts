@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, integer, pgEnum, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
@@ -51,6 +61,29 @@ export const courses = pgTable(
     index().on(t.subjectId),
     index().on(t.createdByUserId),
     check('courses_publish_at', sql`(${t.status} = 'DRAFT') = (${t.publishAt} is null)`),
+  ],
+);
+
+/**
+ * The teachers of a center's course (M5.2, R3). The course stays the center's; a teacher linked
+ * here can edit it, and students see their names.
+ */
+export const courseTeachers = pgTable(
+  'course_teachers',
+  {
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    courseId: uuid()
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    teacherUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.courseId, t.teacherUserId] }),
+    index().on(t.workspaceId, t.teacherUserId),
+    index().on(t.teacherUserId),
   ],
 );
 

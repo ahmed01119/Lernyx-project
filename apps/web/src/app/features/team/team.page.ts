@@ -156,6 +156,12 @@ const STATUS_CLASS: Record<InvitationSummary['status'], string> = {
                           <span class="rounded-full bg-ink px-2.5 py-0.5 text-tag text-on-ink">{{
                             'team.members.owner' | transloco
                           }}</span>
+                        } @else if (m.isTeacher) {
+                          <!-- A center's teacher (M5.2): managed on the teachers page. -->
+                          <span
+                            class="rounded-full bg-accent-soft px-2.5 py-0.5 text-tag text-accent-text"
+                            >{{ 'team.members.teacher' | transloco }}</span
+                          >
                         } @else if (m.id === me()) {
                           <span class="rounded-full bg-row px-2.5 py-0.5 text-tag text-muted">{{
                             'team.members.you' | transloco

@@ -64,6 +64,7 @@ const NO_LIMITS: PlanLimits = {
   maxAssistants: 0,
   ownPlatform: false,
   maxBranches: 0,
+  maxTeachers: 0,
 };
 
 /**
@@ -282,6 +283,7 @@ function limitsOf(sub: { version: SubscriptionWithPlan['version'] }): PlanLimits
     maxAssistants: sub.version.maxAssistants,
     ownPlatform: sub.version.ownPlatform,
     maxBranches: sub.version.maxBranches,
+    maxTeachers: sub.version.maxTeachers,
   };
 }
 

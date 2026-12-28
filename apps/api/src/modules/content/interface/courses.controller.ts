@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   courseListQuerySchema,
+  courseTeachersSchema,
   courseVersionSchema,
   lessonReleaseSchema,
   publishCourseSchema,
@@ -87,6 +88,16 @@ export class CoursesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
     await this.courses.remove(id);
+  }
+
+  /** A center's course: its teachers (M5.2, R3). */
+  @Put('courses/:id/teachers')
+  @RequirePermission('content.course.edit')
+  async teachers(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: courseTeachersSchema }) body: z.output<typeof courseTeachersSchema>,
+  ): Promise<{ data: CourseDetail }> {
+    return { data: await this.courses.setTeachers(id, body) };
   }
 
   /** The whole order of units and lessons; answers 409 OUTLINE_CHANGED when out of date. */

@@ -20,6 +20,7 @@ import {
   type UnitOutline,
   type updateCourseSchema,
   type updateLessonSchema,
+  type courseTeachersSchema,
 } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -27,7 +28,9 @@ import { DatabaseService, type Tx } from '../../../database/database.service.js'
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
+import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
+import { WorkspaceTeam } from '../../workspaces/application/workspace-team.js';
 import { isSameOutline, nextPosition } from '../domain/outline.js';
 import { ContentRepository, type OutlineCounts } from '../infrastructure/content.repository.js';
 import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
@@ -43,6 +46,8 @@ type OutlineOrder = z.output<typeof outlineOrderSchema>;
 type PublishCourse = z.output<typeof publishCourseSchema>;
 type CourseVersion = z.output<typeof courseVersionSchema>;
 type LessonRelease = z.output<typeof lessonReleaseSchema>;
+type CourseTeachers = z.output<typeof courseTeachersSchema>;
+type Teachers = Map<string, { userId: string; fullName: string }[]>;
 
 /**
  * Courses and their outline in the acting workspace (M1.1). Permissions are checked by the
@@ -59,20 +64,31 @@ export class CoursesService {
     private readonly media: MediaService,
     private readonly holdings: AccessLookup,
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
+    private readonly team: WorkspaceTeam,
+    private readonly accounts: AccountDirectory,
   ) {}
 
   // ---- Courses ----
 
   async list(query: ListQuery): Promise<CourseList> {
+    const actor = actingMember();
     return this.database.transaction(async (tx) => {
-      const rows = await this.repo.listCourses(tx, { ...query, limit: query.limit + 1 });
+      const rows = await this.repo.listCourses(tx, {
+        ...query,
+        limit: query.limit + 1,
+        teacherUserId: actor.isTeacher ? actor.userId : undefined,
+      });
       const page = rows.slice(0, query.limit);
       const counts = await this.repo.outlineCounts(
         tx,
         page.map((c) => c.id),
       );
+      const teachers = await this.teachersOf(
+        tx,
+        page.map((c) => c.id),
+      );
       return {
-        items: page.map((c) => toSummary(c, counts.get(c.id)!)),
+        items: page.map((c) => toSummary(c, counts.get(c.id)!, teachers.get(c.id))),
         nextCursor: rows.length > query.limit ? page[page.length - 1].id : null,
       };
     });
@@ -91,20 +107,54 @@ export class CoursesService {
         subjectId: input.subjectId,
         createdByUserId: actor.userId,
       });
+      // A center's teacher teaches the course they make (M5.2).
+      if (actor.isTeacher) {
+        await this.repo.replaceCourseTeachers(tx, actor.workspaceId, course.id, [actor.userId]);
+      }
       await this.audit.record(tx, {
         action: 'content.course.create',
         entityType: 'course',
         entityId: course.id,
         after: { title: course.title, kind: course.kind },
       });
-      return toDetail(course, [], [], new Map(), new Map(), new Map());
+      return this.detail(tx, course);
     });
   }
 
   async get(id: string): Promise<CourseDetail> {
     return this.database.transaction(async (tx) => {
       const course = await this.repo.findCourse(tx, id);
-      if (!course) throw notFound('COURSE_NOT_FOUND');
+      if (!course || !(await this.mayWorkOn(tx, course.id))) throw notFound('COURSE_NOT_FOUND');
+      return this.detail(tx, course);
+    });
+  }
+
+  /**
+   * The teachers of a center's course (M5.2, R3): active teachers of the center only. Set by
+   * the center's staff, not by its teachers, so a teacher cannot hand a course to themselves.
+   */
+  async setTeachers(id: string, input: CourseTeachers): Promise<CourseDetail> {
+    const actor = actingMember();
+    if (actor.workspaceType !== 'CENTER') throw new AppError('CENTER_ONLY', HttpStatus.FORBIDDEN);
+    if (actor.isTeacher) throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN);
+    return this.database.transaction(async (tx) => {
+      const course = await this.lockedCourse(tx, id);
+      const active = await this.team.activeTeacherUserIds(tx);
+      const before = (await this.repo.courseTeacherIds(tx, [course.id])).get(course.id) ?? [];
+      // A suspended teacher already linked may stay; nobody else who is not teaching here.
+      if (input.teacherUserIds.some((u) => !active.has(u) && !before.includes(u))) {
+        throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+          errors: [{ field: 'teacherUserIds', code: 'INVALID' }],
+        });
+      }
+      await this.repo.replaceCourseTeachers(tx, actor.workspaceId, course.id, input.teacherUserIds);
+      await this.audit.record(tx, {
+        action: 'content.course.teachers',
+        entityType: 'course',
+        entityId: course.id,
+        before: { teacherUserIds: before },
+        after: { teacherUserIds: input.teacherUserIds },
+      });
       return this.detail(tx, course);
     });
   }
@@ -420,7 +470,28 @@ export class CoursesService {
     const media = await this.media.forLessons(tx, ids);
     const exams = await this.exams.summaries(tx, ids);
     const assignments = await this.exams.assignmentSummaries(tx, ids);
-    return toDetail(fresh, units, lessonRows, media, exams, assignments);
+    const teachers = await this.teachersOf(tx, [course.id]);
+    return toDetail(fresh, units, lessonRows, media, exams, assignments, teachers.get(course.id));
+  }
+
+  /** Names of the teachers linked to each course (M5.2); none outside centers. */
+  private async teachersOf(tx: Tx, courseIds: string[]): Promise<Teachers> {
+    const ids = await this.repo.courseTeacherIds(tx, courseIds);
+    const accounts = await this.accounts.findMany(tx, [...new Set([...ids.values()].flat())]);
+    const result: Teachers = new Map();
+    for (const [courseId, userIds] of ids) {
+      result.set(
+        courseId,
+        userIds.map((userId) => ({ userId, fullName: accounts.get(userId)?.fullName ?? '' })),
+      );
+    }
+    return result;
+  }
+
+  /** A center's teacher works only on the courses linked to them (M5.2, D97). */
+  private async mayWorkOn(tx: Tx, courseId: string): Promise<boolean> {
+    const actor = actingMember();
+    return !actor.isTeacher || this.repo.isCourseTeacher(tx, courseId, actor.userId);
   }
 
   /** One outline item as the editor shows it. */
@@ -466,14 +537,15 @@ export class CoursesService {
 
   private async lockedCourse(tx: Tx, id: string): Promise<CourseRow> {
     const course = await this.repo.lockCourse(tx, id);
-    if (!course) throw notFound('COURSE_NOT_FOUND');
+    if (!course || !(await this.mayWorkOn(tx, course.id))) throw notFound('COURSE_NOT_FOUND');
     return course;
   }
 
   private async lockedUnit(tx: Tx, unitId: string): Promise<{ course: CourseRow; unit: UnitRow }> {
     const unit = await this.repo.findUnit(tx, unitId);
     const course = unit && (await this.repo.lockCourse(tx, unit.courseId));
-    if (!unit || !course) throw notFound('UNIT_NOT_FOUND');
+    if (!unit || !course || !(await this.mayWorkOn(tx, course.id)))
+      throw notFound('UNIT_NOT_FOUND');
     return { course, unit };
   }
 
@@ -485,7 +557,9 @@ export class CoursesService {
     const course = found && (await this.repo.lockCourse(tx, found.courseId));
     // Read again under the lock: the version may have moved while waiting for it.
     const lesson = course && (await this.repo.findLesson(tx, lessonId));
-    if (!lesson || !course) throw notFound('LESSON_NOT_FOUND');
+    if (!lesson || !course || !(await this.mayWorkOn(tx, course.id))) {
+      throw notFound('LESSON_NOT_FOUND');
+    }
     return { course, lesson };
   }
 
@@ -546,7 +620,11 @@ function emptyToNull(text: string | undefined): string | null {
   return text ? text : null;
 }
 
-function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
+function toSummary(
+  c: CourseRow,
+  counts: OutlineCounts,
+  teachers: CourseSummary['teachers'] = [],
+): CourseSummary {
   return {
     id: c.id,
     title: c.title,
@@ -560,6 +638,7 @@ function toSummary(c: CourseRow, counts: OutlineCounts): CourseSummary {
     examCount: counts.exams,
     assignmentCount: counts.assignments,
     fixedOrder: c.fixedOrder,
+    teachers,
     version: c.version,
     createdAt: c.createdAt.toISOString(),
     updatedAt: c.updatedAt.toISOString(),
@@ -613,6 +692,7 @@ function toDetail(
   media: Map<string, MediaSummary[]>,
   exams: Map<string, ExamOutlineInfo>,
   assignments: Map<string, AssignmentOutlineInfo>,
+  teachers: CourseSummary['teachers'] = [],
 ): CourseDetail {
   const outline: UnitOutline[] = units.map((u) => ({
     id: u.id,
@@ -625,12 +705,16 @@ function toDetail(
   }));
   const of = (kind: LessonRow['kind']) => lessonRows.filter((l) => l.kind === kind).length;
   return {
-    ...toSummary(c, {
-      units: units.length,
-      lessons: of('LESSON'),
-      exams: of('EXAM'),
-      assignments: of('ASSIGNMENT'),
-    }),
+    ...toSummary(
+      c,
+      {
+        units: units.length,
+        lessons: of('LESSON'),
+        exams: of('EXAM'),
+        assignments: of('ASSIGNMENT'),
+      },
+      teachers,
+    ),
     description: c.description,
     units: outline,
   };

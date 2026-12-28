@@ -3,7 +3,8 @@ import {
   type CenterApplication,
   type Governorate,
   PRESET_ROLE_NAMES,
-  PRESET_ROLES,
+  presetRolesFor,
+  type PresetRoleKey,
   slugSchema,
   type SlugAvailability,
   type WorkspaceSummary,
@@ -84,9 +85,10 @@ export class TeacherApplicationService {
         });
         await this.repo.insertRoles(
           tx,
-          Object.entries(PRESET_ROLES).map(([key, permissions]) => ({
+          // A center starts with its own presets: manager, teacher, reception, accountant (D97).
+          Object.entries(presetRolesFor(type)).map(([key, permissions]) => ({
             workspaceId: workspace.id,
-            name: PRESET_ROLE_NAMES[key as keyof typeof PRESET_ROLES],
+            name: PRESET_ROLE_NAMES[key as PresetRoleKey],
             description: null,
             presetKey: key,
             permissions: [...permissions],
@@ -184,7 +186,10 @@ export class TeacherApplicationService {
     return this.database.transaction(
       async (tx) => {
         const memberships = await this.repo.listMemberships(tx, userId);
-        return memberships.map(({ workspace, member }) => toSummary(workspace, member.isOwner));
+        return memberships.map(({ workspace, member }) => ({
+          ...toSummary(workspace, member.isOwner),
+          isTeacher: member.isTeacher,
+        }));
       },
       { userId },
     );

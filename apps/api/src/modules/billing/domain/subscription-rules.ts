@@ -43,7 +43,7 @@ export { subscriptionAllowsWrites as allowsWrites } from '@edu/shared';
  * When a newly bought subscription starts (D64):
  * - nothing running (none, grace or expired): now;
  * - a bigger plan (more students, the primary limit, D25; for a center also more branches,
- *   D96): now, as an upgrade;
+ *   D96, or more teachers, D97): now, as an upgrade;
  * - the same or a smaller plan: when everything already bought ends (renewal or downgrade).
  */
 export function startOfNewSubscription(
@@ -58,7 +58,8 @@ export function startOfNewSubscription(
   }
   if (
     newLimits.maxStudents > currentLimits.maxStudents ||
-    newLimits.maxBranches > currentLimits.maxBranches
+    newLimits.maxBranches > currentLimits.maxBranches ||
+    newLimits.maxTeachers > currentLimits.maxTeachers
   ) {
     return { startsAt: now, upgrade: true };
   }

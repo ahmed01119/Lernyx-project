@@ -21,6 +21,8 @@ const limitsSchema = z.object({
   ownPlatform: z.boolean().default(false),
   // Branches a center may keep open (M5.1, D96); teacher plans keep 0.
   maxBranches: z.number().int().min(0).max(1_000).default(0),
+  // Teachers a center may have (M5.2, D97), counted apart from the rest of its staff.
+  maxTeachers: z.number().int().min(0).max(1_000).default(0),
 });
 
 /** Who a plan is sold to (M5.1, D96). Set when the plan is created and never changed. */
@@ -92,6 +94,7 @@ export interface PlanLimits {
   maxAssistants: number;
   ownPlatform: boolean;
   maxBranches: number;
+  maxTeachers: number;
 }
 
 export interface PlanSummary {
@@ -159,6 +162,8 @@ export interface WorkspaceBilling {
     storageGb: UsageItem;
     /** Centers only (M5.1): open branches against the plan's limit. */
     branches?: UsageItem;
+    /** Centers only (M5.2): teachers (active and invited) against the plan's limit. */
+    teachers?: UsageItem;
   };
 }
 

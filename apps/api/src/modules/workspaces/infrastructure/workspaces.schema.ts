@@ -70,7 +70,8 @@ export const workspaces = pgTable(
   ],
 );
 
-export const memberStatus = pgEnum('member_status', ['ACTIVE', 'REMOVED']);
+// SUSPENDED: a center's teacher stopped by the center (M5.2); kept for history, can come back.
+export const memberStatus = pgEnum('member_status', ['ACTIVE', 'REMOVED', 'SUSPENDED']);
 
 /**
  * Staff of a workspace. The owner holds every permission; everyone else gets the union of their
@@ -92,6 +93,17 @@ export const workspaceMembers = pgTable(
       .default(sql`'{}'::text[]`),
     lastActiveAt: timestamptz(),
     removedAt: timestamptz(),
+    // A center's teacher (M5.2, D97), with the subjects and grades they teach there.
+    isTeacher: boolean().notNull().default(false),
+    teacherSubjectIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    teacherGradeLevelIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    suspendedAt: timestamptz(),
     ...timestamps,
   },
   (t) => [
@@ -163,6 +175,16 @@ export const workspaceInvitations = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     status: invitationStatus().notNull().default('PENDING'),
+    // An invitation to teach in a center (M5.2): the member joins as a teacher with this profile.
+    asTeacher: boolean().notNull().default(false),
+    teacherSubjectIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    teacherGradeLevelIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     invitedByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

@@ -31,6 +31,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxDurationPipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { CourseTeachers } from '../centers/course-teachers';
 import { PriceCard } from '../commerce/price-card';
 import { TeachingApi } from '../workspace-settings/settings.api';
 import { Alert } from '../../shared/ui/alert';
@@ -66,6 +67,7 @@ const STALE = new Set([
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PriceCard,
+    CourseTeachers,
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
@@ -199,6 +201,11 @@ const STALE = new Set([
           (changed)="course.set($event)"
           (stale)="refresh()"
         />
+
+        @if (isCenter()) {
+          <!-- A center's course: its teachers (M5.2, R3) -->
+          <app-course-teachers [course]="c" (changed)="course.set($event)" />
+        }
 
         <!-- Price and access (M2.1) -->
         <app-price-card [owner]="{ kind: 'courses', id: c.id }" [canEdit]="canPrice" />
@@ -911,6 +918,7 @@ export class CourseEditorPage implements OnInit {
   protected readonly canUpload = this.workspace.can('content.media.upload');
   protected readonly canPublish = this.workspace.can('content.lesson.publish');
   protected readonly canPrice = this.workspace.can('commerce.price.edit');
+  protected readonly isCenter = () => this.workspace.access()?.workspace.type === 'CENTER';
   protected readonly when = CAIRO_DATE_TIME;
   protected readonly shortWhen: Intl.DateTimeFormatOptions = {
     timeZone: CAIRO_DATE_TIME.timeZone,

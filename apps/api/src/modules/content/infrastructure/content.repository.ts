@@ -5,6 +5,7 @@ import type { Tx } from '../../../database/database.service.js';
 import {
   type CourseRow,
   courses,
+  courseTeachers,
   courseUnits,
   type LessonRow,
   lessons,
@@ -22,7 +23,7 @@ export class ContentRepository {
   /** Newest first; `cursor` is the id of the last course of the previous page. */
   async listCourses(
     tx: Tx,
-    filter: { status?: CourseStatus; cursor?: string; limit: number },
+    filter: { status?: CourseStatus; cursor?: string; limit: number; teacherUserId?: string },
   ): Promise<CourseRow[]> {
     return tx
       .select()
@@ -30,6 +31,16 @@ export class ContentRepository {
       .where(
         and(
           isNull(courses.deletedAt),
+          // A center's teacher sees the courses linked to them only (M5.2).
+          filter.teacherUserId
+            ? inArray(
+                courses.id,
+                tx
+                  .select({ id: courseTeachers.courseId })
+                  .from(courseTeachers)
+                  .where(eq(courseTeachers.teacherUserId, filter.teacherUserId)),
+              )
+            : undefined,
           filter.status ? eq(courses.status, filter.status) : undefined,
           filter.cursor ? lt(courses.id, filter.cursor) : undefined,
         ),
@@ -132,6 +143,68 @@ export class ContentRepository {
     for (const l of lessonRows) {
       const key = l.kind === 'EXAM' ? 'exams' : l.kind === 'ASSIGNMENT' ? 'assignments' : 'lessons';
       result.get(l.courseId)![key] = l.n;
+    }
+    return result;
+  }
+
+  // ---- Teachers of a center's courses (M5.2, R3) ----
+
+  async courseTeacherIds(tx: Tx, courseIds: string[]): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (courseIds.length === 0) return result;
+    const rows = await tx
+      .select()
+      .from(courseTeachers)
+      .where(inArray(courseTeachers.courseId, courseIds))
+      .orderBy(asc(courseTeachers.createdAt));
+    for (const r of rows)
+      result.set(r.courseId, [...(result.get(r.courseId) ?? []), r.teacherUserId]);
+    return result;
+  }
+
+  async isCourseTeacher(tx: Tx, courseId: string, teacherUserId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ courseId: courseTeachers.courseId })
+      .from(courseTeachers)
+      .where(
+        and(eq(courseTeachers.courseId, courseId), eq(courseTeachers.teacherUserId, teacherUserId)),
+      );
+    return !!row;
+  }
+
+  async replaceCourseTeachers(
+    tx: Tx,
+    workspaceId: string,
+    courseId: string,
+    teacherUserIds: string[],
+  ): Promise<void> {
+    await tx.delete(courseTeachers).where(eq(courseTeachers.courseId, courseId));
+    if (teacherUserIds.length === 0) return;
+    await tx
+      .insert(courseTeachers)
+      .values(teacherUserIds.map((teacherUserId) => ({ workspaceId, courseId, teacherUserId })));
+  }
+
+  /** The courses (not removed) each teacher is linked to, for the center's teachers page. */
+  async coursesOfTeachers(
+    tx: Tx,
+    teacherUserIds: string[],
+  ): Promise<Map<string, { id: string; title: string; status: string }[]>> {
+    const result = new Map<string, { id: string; title: string; status: string }[]>();
+    if (teacherUserIds.length === 0) return result;
+    const rows = await tx
+      .select({
+        teacherUserId: courseTeachers.teacherUserId,
+        id: courses.id,
+        title: courses.title,
+        status: courses.status,
+      })
+      .from(courseTeachers)
+      .innerJoin(courses, eq(courses.id, courseTeachers.courseId))
+      .where(and(inArray(courseTeachers.teacherUserId, teacherUserIds), isNull(courses.deletedAt)))
+      .orderBy(desc(courses.id));
+    for (const { teacherUserId, ...course } of rows) {
+      result.set(teacherUserId, [...(result.get(teacherUserId) ?? []), course]);
     }
     return result;
   }

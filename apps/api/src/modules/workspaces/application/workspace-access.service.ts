@@ -14,6 +14,8 @@ export interface ResolvedAccess {
   workspace: Omit<WorkspaceSummary, 'isOwner'>;
   memberId: string;
   isOwner: boolean;
+  /** A center's teacher (M5.2). */
+  isTeacher: boolean;
   permissions: Permission[];
   plan: PlanInForce;
 }
@@ -90,6 +92,7 @@ export class WorkspaceAccessService {
           },
           memberId: member.id,
           isOwner: member.isOwner,
+          isTeacher: member.isTeacher,
           permissions: effectivePermissions(
             member.isOwner,
             roles.map((r) => r.permissions),

@@ -195,7 +195,8 @@ export class WorkspacesRepository {
 
   async insertMember(
     tx: Tx,
-    data: Pick<MemberRow, 'workspaceId' | 'userId' | 'isOwner' | 'extraPermissions'>,
+    data: Pick<MemberRow, 'workspaceId' | 'userId' | 'isOwner' | 'extraPermissions'> &
+      Partial<Pick<MemberRow, 'isTeacher' | 'teacherSubjectIds' | 'teacherGradeLevelIds'>>,
   ): Promise<MemberRow> {
     const [row] = await tx.insert(workspaceMembers).values(data).returning();
     return row;
@@ -214,6 +215,136 @@ export class WorkspacesRepository {
       .set({ status: 'REMOVED', removedAt: now() })
       .where(eq(workspaceMembers.id, memberId));
     await tx.delete(workspaceMemberRoles).where(eq(workspaceMemberRoles.memberId, memberId));
+  }
+
+  // ---- A center's teachers (M5.2) ----
+
+  /** The scoped center's teachers, active and suspended, oldest first. */
+  async listTeachers(tx: Tx): Promise<MemberRow[]> {
+    return tx
+      .select()
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.isTeacher, true),
+          inArray(workspaceMembers.status, ['ACTIVE', 'SUSPENDED']),
+        ),
+      )
+      .orderBy(asc(workspaceMembers.createdAt));
+  }
+
+  async findTeacher(tx: Tx, memberId: string): Promise<MemberRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.id, memberId),
+          eq(workspaceMembers.isTeacher, true),
+          inArray(workspaceMembers.status, ['ACTIVE', 'SUSPENDED']),
+        ),
+      );
+    return row;
+  }
+
+  /** The user's teacher membership in a center, active or suspended. */
+  async findTeacherByUser(
+    tx: Tx,
+    workspaceId: string,
+    userId: string,
+  ): Promise<MemberRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, userId),
+          eq(workspaceMembers.isTeacher, true),
+          inArray(workspaceMembers.status, ['ACTIVE', 'SUSPENDED']),
+        ),
+      );
+    return row;
+  }
+
+  /** Active teachers plus open teacher invitations: what the plan's teacher limit counts. */
+  async countTeacherSeats(tx: Tx, workspaceId: string): Promise<number> {
+    const [members] = await tx
+      .select({ value: count() })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.isTeacher, true),
+          eq(workspaceMembers.status, 'ACTIVE'),
+        ),
+      );
+    const [invitations] = await tx
+      .select({ value: count() })
+      .from(workspaceInvitations)
+      .where(
+        and(
+          eq(workspaceInvitations.workspaceId, workspaceId),
+          eq(workspaceInvitations.asTeacher, true),
+          eq(workspaceInvitations.status, 'PENDING'),
+          gt(workspaceInvitations.expiresAt, now()),
+        ),
+      );
+    return members.value + invitations.value;
+  }
+
+  async countActiveTeachers(tx: Tx, workspaceId: string): Promise<number> {
+    const [row] = await tx
+      .select({ value: count() })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.isTeacher, true),
+          eq(workspaceMembers.status, 'ACTIVE'),
+        ),
+      );
+    return row.value;
+  }
+
+  async setTeacherProfile(
+    tx: Tx,
+    memberId: string,
+    profile: { subjectIds: string[]; gradeLevelIds: string[] },
+  ): Promise<void> {
+    await tx
+      .update(workspaceMembers)
+      .set({ teacherSubjectIds: profile.subjectIds, teacherGradeLevelIds: profile.gradeLevelIds })
+      .where(eq(workspaceMembers.id, memberId));
+  }
+
+  /** Suspends or brings back a teacher; their roles stay, so coming back restores their access. */
+  async setTeacherSuspended(tx: Tx, memberId: string, suspended: boolean): Promise<MemberRow> {
+    const [row] = await tx
+      .update(workspaceMembers)
+      .set(
+        suspended
+          ? { status: 'SUSPENDED', suspendedAt: now() }
+          : { status: 'ACTIVE', suspendedAt: null },
+      )
+      .where(eq(workspaceMembers.id, memberId))
+      .returning();
+    return row;
+  }
+
+  /** Open teacher invitations of the scoped center, newest first. */
+  async listOpenTeacherInvitations(tx: Tx): Promise<InvitationRow[]> {
+    return tx
+      .select()
+      .from(workspaceInvitations)
+      .where(
+        and(
+          eq(workspaceInvitations.asTeacher, true),
+          eq(workspaceInvitations.status, 'PENDING'),
+          gt(workspaceInvitations.expiresAt, now()),
+        ),
+      )
+      .orderBy(desc(workspaceInvitations.createdAt));
   }
 
   async touchMember(tx: Tx, memberId: string): Promise<void> {
@@ -300,7 +431,8 @@ export class WorkspacesRepository {
     data: Pick<
       InvitationRow,
       'workspaceId' | 'email' | 'roleIds' | 'extraPermissions' | 'invitedByUserId' | 'expiresAt'
-    >,
+    > &
+      Partial<Pick<InvitationRow, 'asTeacher' | 'teacherSubjectIds' | 'teacherGradeLevelIds'>>,
   ): Promise<InvitationRow> {
     const [row] = await tx.insert(workspaceInvitations).values(data).returning();
     return row;
@@ -350,7 +482,12 @@ export class WorkspacesRepository {
       .select({ value: count() })
       .from(workspaceInvitations)
       .where(
-        and(eq(workspaceInvitations.status, 'PENDING'), gt(workspaceInvitations.expiresAt, now())),
+        and(
+          eq(workspaceInvitations.status, 'PENDING'),
+          gt(workspaceInvitations.expiresAt, now()),
+          // Teacher invitations hold a teacher place instead (M5.2).
+          eq(workspaceInvitations.asTeacher, false),
+        ),
       );
     return row.value;
   }
@@ -510,6 +647,8 @@ export class WorkspacesRepository {
         and(
           eq(workspaceMembers.isOwner, false),
           eq(workspaceMembers.status, 'ACTIVE'),
+          // A center's teachers have their own limit (M5.2).
+          eq(workspaceMembers.isTeacher, false),
           workspaceId ? eq(workspaceMembers.workspaceId, workspaceId) : undefined,
         ),
       );

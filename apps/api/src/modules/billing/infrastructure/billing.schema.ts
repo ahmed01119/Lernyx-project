@@ -55,6 +55,8 @@ export const platformPlanVersions = pgTable(
     ownPlatform: boolean().notNull().default(false),
     // Branches a center may keep open (M5.1).
     maxBranches: integer().notNull().default(0),
+    // Teachers a center may have (M5.2), apart from its other staff.
+    maxTeachers: integer().notNull().default(0),
     // Trial length; null for paid plans (their length is the period bought).
     trialMonths: integer(),
     prices: jsonb().$type<PlanPrices>().notNull().default({}),

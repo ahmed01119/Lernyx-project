@@ -41,7 +41,9 @@ export class Landing {
     // A teacher's own platform has the student area only; consoles stay on Lernyx (M2.5b).
     if (this.platform.brand()) return this.router.createUrlTree(['/learn']);
     const mine = await this.workspaces.mine().catch(() => []);
-    const active = mine.find((w) => w.status === 'ACTIVE');
+    // With several workspaces (M5.2), the one opened last; else the first.
+    const usable = mine.filter((w) => w.status === 'ACTIVE');
+    const active = usable.find((w) => w.slug === this.workspaces.last()) ?? usable[0];
     if (active) return this.router.createUrlTree(['/w', active.slug]);
     // Someone invited to a team, with no console yet, answers the invitation first (M4.1).
     if (await this.workspaces.hasInvitations()) return this.router.createUrlTree(['/invitations']);

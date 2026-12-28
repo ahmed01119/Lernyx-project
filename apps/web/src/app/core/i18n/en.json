@@ -51,7 +51,8 @@
     "followup": "Follow-up",
     "reports": "Reports",
     "adminReports": "Reports",
-    "branches": "Branches"
+    "branches": "Branches",
+    "teachers": "Teachers"
   },
   "auth": {
     "login": {
@@ -546,7 +547,8 @@
       },
       "auditLink": "Audit log",
       "governorate": "Governorate",
-      "branches": "Open branches"
+      "branches": "Open branches",
+      "teachers": "Active teachers"
     },
     "billing": {
       "title": "Subscription",
@@ -604,7 +606,8 @@
         "students": "Students",
         "assistants": "Assistants",
         "storageGb": "Storage (GB)",
-        "branches": "Branches"
+        "branches": "Branches",
+        "teachers": "Teachers"
       },
       "level": {
         "NEAR_LIMIT": "Close to the plan limit.",
@@ -665,7 +668,8 @@
         "ownPlatformHint": "The teacher can ask for a platform at their own address with their name and logo; the team approves it.",
         "audience": "Plan for",
         "audienceHint": "Fixed once the plan is created. Centre plans include a number of branches.",
-        "maxBranches": "Branches"
+        "maxBranches": "Branches",
+        "maxTeachers": "Teachers"
       },
       "ownPlatform": "Own platform",
       "audience": {
@@ -892,7 +896,13 @@
         "centers_room_create": "Room added",
         "centers_room_update": "Room edited",
         "centers_room_archive": "Room archived",
-        "centers_room_restore": "Room brought back"
+        "centers_room_restore": "Room brought back",
+        "centers_teacher_invite": "Invited a teacher",
+        "centers_teacher_join": "A teacher joined",
+        "centers_teacher_update": "Edited a teacher's subjects",
+        "centers_teacher_suspend": "Suspended a teacher",
+        "centers_teacher_restore": "Reactivated a teacher",
+        "content_course_teachers": "Changed a course's teachers"
       }
     },
     "reviews": {
@@ -1232,7 +1242,9 @@
     "ROOM_NOT_FOUND": "Room not found.",
     "ROOM_NAME_TAKEN": "A room in this branch already has this name.",
     "ROOM_LIMIT": "This branch has the most rooms allowed.",
-    "BRANCH_ARCHIVED": "The branch is archived. Bring it back first."
+    "BRANCH_ARCHIVED": "The branch is archived. Bring it back first.",
+    "TEACHER_NOT_FOUND": "This teacher was not found.",
+    "TEACHER_NOT_SUSPENDED": "The teacher is not suspended."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1487,6 +1499,10 @@
       "centers": {
         "title": "Centres with branches and rooms",
         "body": "A centre applies, and once approved adds its branches in any governorate and the rooms in each with their seats, within its plan."
+      },
+      "centerTeachers": {
+        "title": "Teachers and staff for centres",
+        "body": "A centre invites its teachers and sets what each teaches, and arranges its staff with ready roles: manager, teacher, reception and accountant. A teacher sees only their own courses."
       }
     },
     "steps": {
@@ -2807,7 +2823,8 @@
       "remove": "Remove from team",
       "removeConfirm": "They lose access to your console at once.",
       "aloneTitle": "You work alone for now",
-      "aloneBody": "Invite an assistant to grade, check receipts or follow up students, and give them only what they need."
+      "aloneBody": "Invite an assistant to grade, check receipts or follow up students, and give them only what they need.",
+      "teacher": "Teacher"
     },
     "invitations": {
       "sent": "Sent {{date}}",
@@ -2949,7 +2966,12 @@
       "live_session_manage": "Manage live classes",
       "reviews_reply": "Answer ratings",
       "ai_assistant_use": "Use the AI assistant",
-      "assessment_attempt_grant": "Give an extra attempt at an exam"
+      "assessment_attempt_grant": "Give an extra attempt at an exam",
+      "centers_teacher_manage": "Manage teachers",
+      "centers_group_view_all": "See all groups",
+      "centers_student_register": "Register students",
+      "centers_payment_collect": "Collect payments",
+      "centers_payment_view": "See collections"
     },
     "group": {
       "workspace": "Platform",
@@ -2975,7 +2997,11 @@
       "GRADING": "Grading",
       "CONTENT": "Content",
       "STUDENT_AFFAIRS": "Student affairs",
-      "SUPERVISOR": "Team supervisor"
+      "SUPERVISOR": "Team supervisor",
+      "MANAGER": "Manager",
+      "TEACHER": "Teacher",
+      "RECEPTION": "Reception",
+      "ACCOUNTANT": "Accountant"
     },
     "presetHint": {
       "SUPPORT": "Answers students and checks their devices and progress",
@@ -2983,7 +3009,11 @@
       "GRADING": "Grades written answers and assignments and sees results",
       "CONTENT": "Adds and publishes courses, lessons and books",
       "STUDENT_AFFAIRS": "Students’ details, devices and follow-up",
-      "SUPERVISOR": "Follows the assistants’ work"
+      "SUPERVISOR": "Follows the assistants’ work",
+      "MANAGER": "Runs the whole centre except the subscription, ownership and payout accounts",
+      "TEACHER": "Teaches their groups, edits their courses and takes attendance",
+      "RECEPTION": "Registers students, takes attendance and collects payments",
+      "ACCOUNTANT": "Follows collections and financial reports, no content"
     }
   },
   "notifications": {
@@ -3538,6 +3568,83 @@
       "address": "Address",
       "mapUrl": "Map link",
       "mapUrlHint": "Copy the branch’s location link from Google Maps."
+    }
+  },
+  "teachers": {
+    "title": "Teachers",
+    "subtitle": "The centre's teachers and what each one teaches.",
+    "usage": "{{used}} of {{limit}} teachers",
+    "invite": "Invite a teacher",
+    "new": "Invite a new teacher",
+    "newHint": "The invitation goes to the teacher's email, and they accept it from their Lernyx account. A teacher can work in several centres and keep a platform of their own.",
+    "send": "Send invitation",
+    "sent": "Invitation sent to {{email}}.",
+    "full": "You have reached your plan's number of teachers. Open invitations count too. Revoke an invitation, suspend a teacher or change the plan.",
+    "view": {
+      "ACTIVE": "Active",
+      "INVITED": "Invited",
+      "SUSPENDED": "Suspended"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "INVITED": "Invited",
+      "SUSPENDED": "Suspended"
+    },
+    "teaches": "Teaches",
+    "noSubjects": "No subjects set",
+    "noGrades": "No grades set",
+    "expires": "Invitation ends {{date}}",
+    "revoke": "Revoke invitation",
+    "open": "Details",
+    "courseCount": {
+      "zero": "No courses",
+      "one": "1 course",
+      "two": "2 courses",
+      "few": "{{n}} courses",
+      "many": "{{n}} courses",
+      "other": "{{n}} courses"
+    },
+    "empty": {
+      "ACTIVE": "No teachers yet",
+      "INVITED": "No open invitations",
+      "SUSPENDED": "No suspended teachers"
+    },
+    "emptyBody": "Invite the centre's teachers by email and set the subjects and grades they teach.",
+    "back": "All teachers",
+    "edit": "Edit subjects and grades",
+    "suspend": "Suspend",
+    "restore": "Reactivate",
+    "suspendTitle": "Suspend this teacher",
+    "suspendBody": "The teacher can no longer enter the centre. Their courses stay with the centre and their history is kept; you can reactivate them later if the plan has room.",
+    "joinedOn": "Joined {{date}}",
+    "suspendedOn": "Suspended {{date}}",
+    "courses": "Their courses here",
+    "noCourses": "No courses linked to them",
+    "noCoursesBody": "Link the teacher to a course from the course's page.",
+    "form": {
+      "email": "Teacher's email",
+      "subjects": "Subjects",
+      "grades": "Grades"
+    }
+  },
+  "courseTeachers": {
+    "title": "Course teachers",
+    "hint": "The course belongs to the centre; the teachers linked to it can edit it, and students see their names.",
+    "edit": "Edit teachers",
+    "empty": "No teacher is linked to this course yet.",
+    "none": "The centre has no active teachers. Invite one from the teachers page."
+  },
+  "switcher": {
+    "open": "Workspaces",
+    "title": "Workspaces",
+    "type": {
+      "TEACHER": "Teacher platform",
+      "CENTER": "Centre"
+    },
+    "role": {
+      "owner": "Owner",
+      "teacher": "Teacher",
+      "staff": "Staff"
     }
   }
 }

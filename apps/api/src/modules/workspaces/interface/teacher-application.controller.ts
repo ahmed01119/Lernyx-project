@@ -5,6 +5,7 @@ import {
   OWNER_ONLY_PERMISSIONS,
   PERMISSION_GROUPS,
   PRESET_ROLES,
+  CENTER_PRESET_ROLES,
   slugQuerySchema,
   teacherApplicationSchema,
   type PermissionCatalog,
@@ -53,7 +54,11 @@ export class TeacherApplicationController {
   @Get('permissions')
   catalog(): { data: PermissionCatalog } {
     return {
-      data: { groups: PERMISSION_GROUPS, ownerOnly: OWNER_ONLY_PERMISSIONS, presets: PRESET_ROLES },
+      data: {
+        groups: PERMISSION_GROUPS,
+        ownerOnly: OWNER_ONLY_PERMISSIONS,
+        presets: { ...PRESET_ROLES, ...CENTER_PRESET_ROLES },
+      },
     };
   }
 }

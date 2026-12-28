@@ -125,6 +125,7 @@ export class PlansService {
       ownPlatform: input.ownPlatform,
       // Only centers have branches (D96).
       maxBranches: plan.audience === 'CENTER' ? input.maxBranches : 0,
+      maxTeachers: plan.audience === 'CENTER' ? input.maxTeachers : 0,
       trialMonths: input.trialMonths ?? null,
       prices: input.prices,
       createdByUserId: requestContext.get()?.userId ?? null,
@@ -140,6 +141,7 @@ function versionData(v: PlanVersionRow) {
     maxAssistants: v.maxAssistants,
     ownPlatform: v.ownPlatform,
     maxBranches: v.maxBranches,
+    maxTeachers: v.maxTeachers,
     trialMonths: v.trialMonths,
     prices: v.prices,
   };
@@ -163,6 +165,7 @@ function toSummary(plan: PlanRow, version: PlanVersionRow, active: number): Plan
       maxAssistants: version.maxAssistants,
       ownPlatform: version.ownPlatform,
       maxBranches: version.maxBranches,
+      maxTeachers: version.maxTeachers,
     },
     trialMonths: version.trialMonths,
     prices: version.prices,

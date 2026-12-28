@@ -95,6 +95,10 @@ export class BillingViewService {
                 await this.branches.countOpenBranches(tx, workspaceId),
                 limits.maxBranches,
               ),
+              teachers: usage(
+                await this.repo.countTeacherSeats(tx, workspaceId),
+                limits.maxTeachers,
+              ),
             }
           : {}),
       },

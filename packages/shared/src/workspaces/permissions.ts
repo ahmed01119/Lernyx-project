@@ -73,6 +73,13 @@ export const PERMISSION_GROUPS = {
     'centers.attendance.mark',
     'centers.attendance.edit',
     'centers.import',
+    // M5.2 (D97): the center's teachers, every group (without it a member sees only the groups
+    // they teach), registering students, and cash collection (used from M5.4 and M5.7).
+    'centers.teacher.manage',
+    'centers.group.view_all',
+    'centers.student.register',
+    'centers.payment.collect',
+    'centers.payment.view',
   ],
   live: ['live.session.manage'],
   reviews: ['reviews.reply'],
@@ -163,7 +170,60 @@ export const PRESET_ROLES = {
   SUPERVISOR: ['staff.activity.view', 'staff.performance.view', 'members.view'],
 } as const satisfies Record<string, readonly GrantablePermission[]>;
 
-export type PresetRoleKey = keyof typeof PRESET_ROLES;
+/**
+ * Preset roles of a center (M5.2, D97), created instead of the teacher presets. Editable like them.
+ * The manager holds everything staff can hold; the owner-only permissions stay the owner's.
+ */
+export const CENTER_PRESET_ROLES = {
+  MANAGER: GRANTABLE_PERMISSIONS,
+  TEACHER: [
+    'content.course.view',
+    'content.course.create',
+    'content.course.edit',
+    'content.lesson.publish',
+    'content.media.upload',
+    'content.book.view',
+    'students.view',
+    'students.progress.view',
+    'assessment.exam.view',
+    'assessment.exam.manage',
+    'assessment.question.manage',
+    'assessment.assignment.manage',
+    'assessment.grade',
+    'assessment.result.view',
+    'centers.attendance.mark',
+    'learning.alert.view',
+  ],
+  RECEPTION: [
+    'students.view',
+    'students.edit',
+    'centers.student.register',
+    'centers.group.view_all',
+    'centers.attendance.mark',
+    'centers.payment.collect',
+    'centers.payment.view',
+  ],
+  ACCOUNTANT: [
+    'students.view',
+    'centers.group.view_all',
+    'centers.payment.view',
+    'commerce.receipt.view',
+    'commerce.order.view',
+    'reports.view',
+    'reports.financial.view',
+    'reports.export',
+  ],
+} as const satisfies Record<string, readonly GrantablePermission[]>;
+
+export type CenterPresetRoleKey = keyof typeof CENTER_PRESET_ROLES;
+export type PresetRoleKey = keyof typeof PRESET_ROLES | CenterPresetRoleKey;
+
+/** The preset roles a new workspace of this type starts with. */
+export function presetRolesFor(
+  type: 'TEACHER' | 'CENTER',
+): Record<string, readonly GrantablePermission[]> {
+  return type === 'CENTER' ? CENTER_PRESET_ROLES : PRESET_ROLES;
+}
 
 /**
  * English names stored with the presets. While a preset role keeps its stored name, the web app
@@ -176,4 +236,8 @@ export const PRESET_ROLE_NAMES: Record<PresetRoleKey, string> = {
   CONTENT: 'Content',
   STUDENT_AFFAIRS: 'Student affairs',
   SUPERVISOR: 'Supervisor',
+  MANAGER: 'Manager',
+  TEACHER: 'Teacher',
+  RECEPTION: 'Reception',
+  ACCOUNTANT: 'Accountant',
 };

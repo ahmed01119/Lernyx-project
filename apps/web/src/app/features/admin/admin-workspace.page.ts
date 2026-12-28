@@ -131,6 +131,8 @@ const REASON_MAX = 500;
                   <dd class="m-0">{{ (w.governorate | lxGovernorate) || '—' }}</dd>
                   <dt class="text-muted">{{ 'admin.workspace.branches' | transloco }}</dt>
                   <dd class="num m-0">{{ w.branchCount | lxNumber }}</dd>
+                  <dt class="text-muted">{{ 'admin.workspace.teachers' | transloco }}</dt>
+                  <dd class="num m-0">{{ w.teacherCount | lxNumber }}</dd>
                 }
               </dl>
             </section>

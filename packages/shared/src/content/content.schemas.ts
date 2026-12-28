@@ -136,6 +136,8 @@ export interface CourseSummary {
   assignmentCount: number;
   /** Lessons and exams open one after another (M3.4, D88). */
   fixedOrder: boolean;
+  /** A center's course (M5.2, R3): the center's teachers linked to it; empty elsewhere. */
+  teachers: { userId: string; fullName: string }[];
   version: number;
   createdAt: string;
   updatedAt: string;

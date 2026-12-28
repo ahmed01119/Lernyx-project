@@ -1,8 +1,11 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import type { Permission, WorkspaceAccess, WorkspaceSummary } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../api/api-error';
+
+const LAST_WORKSPACE_KEY = 'lx.lastWorkspace';
 
 /**
  * The active workspace for the console under /w/:slug. Its id is sent as `X-Workspace-Id` on every
@@ -11,6 +14,7 @@ import { API } from '../api/api-error';
 @Injectable({ providedIn: 'root' })
 export class WorkspaceContext {
   private readonly http = inject(HttpClient);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly id = signal<string | null>(null);
   readonly access = signal<WorkspaceAccess | null>(null);
@@ -47,11 +51,17 @@ export class WorkspaceContext {
         this.http.get<{ data: WorkspaceAccess }>(`${API}/workspace`),
       );
       this.access.set(res.data);
+      if (this.browser) localStorage.setItem(LAST_WORKSPACE_KEY, target.slug);
       return true;
     } catch {
       this.close();
       return false;
     }
+  }
+
+  /** The workspace opened last on this browser (M5.2): where an account with several lands. */
+  last(): string | null {
+    return this.browser ? localStorage.getItem(LAST_WORKSPACE_KEY) : null;
   }
 
   close(): void {

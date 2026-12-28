@@ -334,6 +334,24 @@ export const routes: Routes = [
           },
         ],
       },
+      // A center's teachers (M5.2).
+      {
+        path: 'teachers',
+        canActivate: [permissionGuard('centers.teacher.manage')],
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('./features/centers/teachers.page').then((m) => m.TeachersPage),
+          },
+          {
+            path: ':memberId',
+            loadComponent: () =>
+              import('./features/centers/teacher.page').then((m) => m.TeacherPage),
+          },
+        ],
+      },
       // Students and their access (M2.1b).
       {
         path: 'students',

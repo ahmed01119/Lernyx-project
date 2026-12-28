@@ -18,6 +18,12 @@ export interface TeamMember {
 export class WorkspaceTeam {
   constructor(private readonly repo: WorkspacesRepository) {}
 
+  /** The user ids of the scoped center's active teachers (M5.2). */
+  async activeTeacherUserIds(tx: Tx): Promise<Set<string>> {
+    const teachers = await this.repo.listTeachers(tx);
+    return new Set(teachers.filter((t) => t.status === 'ACTIVE').map((t) => t.userId));
+  }
+
   async holders(tx: Tx, permission: Permission): Promise<TeamMember[]> {
     const members = await this.repo.listActiveMembers(tx);
     const roleIds = await this.repo.memberRoleIds(

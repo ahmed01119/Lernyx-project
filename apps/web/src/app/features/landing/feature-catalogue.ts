@@ -272,6 +272,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-28',
     milestone: 'M5.1',
   },
+  {
+    key: 'centerTeachers',
+    icon: 'users',
+    audience: 'teacher',
+    shippedOn: '2026-12-28',
+    milestone: 'M5.2',
+  },
 ];
 
 /** Number of points each main feature shows (`landing.items.<key>.points.N`). */

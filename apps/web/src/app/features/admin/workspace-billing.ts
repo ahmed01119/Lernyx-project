@@ -516,6 +516,7 @@ export class WorkspaceBilling implements OnInit {
       { key: 'assistants', item: billing.usage.assistants },
       { key: 'storageGb', item: billing.usage.storageGb },
       ...(billing.usage.branches ? [{ key: 'branches', item: billing.usage.branches }] : []),
+      ...(billing.usage.teachers ? [{ key: 'teachers', item: billing.usage.teachers }] : []),
     ];
   }
 

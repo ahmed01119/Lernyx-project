@@ -37,6 +37,8 @@ export interface AdminWorkspaceDetail extends AdminWorkspaceSummary {
   studentCount: number;
   /** Branches not archived; always 0 for a teacher (M5.1). */
   branchCount: number;
+  /** Active teachers of a center; always 0 for a teacher's workspace (M5.2). */
+  teacherCount: number;
 }
 
 export const adminAuditQuerySchema = z.object({

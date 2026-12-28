@@ -13,6 +13,7 @@ import { TaxonomyModule } from './modules/taxonomy/taxonomy.module.js';
 import { ContentModule } from './modules/content/content.module.js';
 import { PublicPageModule } from './modules/public-page/public-page.module.js';
 import { MediaUsageModule } from './modules/content/media-usage.module.js';
+import { CourseTeachingModule } from './modules/content/course-teaching.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 import { AccessLookupModule } from './modules/commerce/access-lookup.module.js';
 import { ReviewLookupModule } from './modules/reviews/review-lookup.module.js';
@@ -43,6 +44,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     PlatformModule,
     TaxonomyModule,
     MediaUsageModule,
+    CourseTeachingModule,
     AccessLookupModule,
     ReviewLookupModule,
     BranchLookupModule,

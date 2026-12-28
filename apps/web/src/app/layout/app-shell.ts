@@ -27,6 +27,7 @@ import { Icon, type IconName } from '../shared/ui/icon';
 import { PlatformContext } from '../core/platform/platform-context';
 import { PoweredBy } from './powered-by';
 import { Logo, TopTools } from './top-tools';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 interface NavItem {
   key: string;
@@ -50,6 +51,13 @@ interface NavItem {
 const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
   { key: 'nav.branches', icon: 'building', path: 'branches', centerOnly: true },
+  {
+    key: 'nav.teachers',
+    icon: 'users',
+    path: 'teachers',
+    permission: 'centers.teacher.manage',
+    centerOnly: true,
+  },
   { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
   { key: 'nav.books', icon: 'book', path: 'books', permission: 'content.book.view' },
   { key: 'nav.students', icon: 'users', path: 'students', permission: 'students.view' },
@@ -115,6 +123,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
     TopTools,
     PoweredBy,
     NotificationBell,
+    WorkspaceSwitcher,
   ],
   template: `
     <div class="mx-auto flex min-h-screen max-w-[1360px] flex-col gap-5 px-4 pt-5 pb-10 sm:px-6">
@@ -194,21 +203,12 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
             </a>
           }
           @if (user(); as u) {
-            <span class="hidden flex-col items-end leading-tight sm:flex">
-              <bdi class="max-w-[150px] truncate text-caption font-medium" [title]="u.fullName">{{
-                u.fullName
-              }}</bdi>
-              @if (inAdmin()) {
-                <span class="text-tag text-muted">{{ 'admin.areaName' | transloco }}</span>
-              } @else if (workspaceName()) {
-                <bdi class="max-w-[150px] truncate text-tag text-muted">{{ workspaceName() }}</bdi>
-              }
-            </span>
-            <span
-              aria-hidden="true"
-              class="flex size-9 items-center justify-center rounded-full bg-ink font-semibold text-on-ink"
-              >{{ initial() }}</span
-            >
+            <!-- The name opens the list of the account's workspaces (M5.2). -->
+            <app-workspace-switcher
+              [fullName]="u.fullName"
+              [subtitle]="inAdmin() ? ('admin.areaName' | transloco) : workspaceName()"
+              [accountLink]="link({ key: 'nav.account', icon: 'user', path: 'account' })"
+            />
           }
         </div>
       </header>
@@ -352,7 +352,6 @@ export class AppShell {
     if (this.user()) untracked(() => void this.notifications.refreshUnread(30_000));
   });
   protected readonly user = this.auth.user;
-  protected readonly initial = computed(() => this.user()?.fullName.trim().charAt(0) ?? '');
   protected readonly workspaceName = computed(() => this.workspace.access()?.workspace.name ?? '');
 
   private readonly url = toSignal(

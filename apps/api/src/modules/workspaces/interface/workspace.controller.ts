@@ -61,6 +61,7 @@ export class WorkspaceController {
       data: {
         workspace: { ...access.workspace, isOwner: access.isOwner },
         memberId: access.memberId,
+        isTeacher: access.isTeacher,
         permissions: access.permissions,
         subscription: { state: access.plan.state, endsAt: access.plan.endsAt },
       },

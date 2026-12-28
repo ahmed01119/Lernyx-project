@@ -279,6 +279,26 @@ function piasters(text: string): number | null {
                   "
                 />
               </app-field>
+              <app-field
+                for="plan-teachers"
+                [label]="'admin.plans.form.maxTeachers' | transloco"
+                [error]="err('maxTeachers', need(maxTeachers(), teachers()))"
+              >
+                <input
+                  #teachersBox
+                  id="plan-teachers"
+                  class="lx-input num"
+                  type="number"
+                  inputmode="numeric"
+                  min="0"
+                  dir="ltr"
+                  [value]="maxTeachers()"
+                  (input)="maxTeachers.set(teachersBox.value)"
+                  [attr.aria-invalid]="
+                    !!err('maxTeachers', need(maxTeachers(), teachers())) || null
+                  "
+                />
+              </app-field>
             }
           </div>
         </fieldset>
@@ -392,6 +412,7 @@ export class PlanForm implements OnInit {
   protected readonly maxStorageGb = signal('');
   protected readonly maxAssistants = signal('');
   protected readonly maxBranches = signal('1');
+  protected readonly maxTeachers = signal('5');
   /** Who a new plan is for; fixed once created (D96). */
   protected readonly audience = signal<PlanAudience>('TEACHER');
   protected readonly trialMonths = signal('');
@@ -415,6 +436,7 @@ export class PlanForm implements OnInit {
     ];
   });
   protected readonly branches = computed(() => whole(this.maxBranches(), 0, 1_000));
+  protected readonly teachers = computed(() => whole(this.maxTeachers(), 0, 1_000));
   protected readonly students = computed(() => whole(this.maxStudents(), 1, 1_000_000));
   protected readonly storage = computed(() => whole(this.maxStorageGb(), 0, 100_000));
   protected readonly assistants = computed(() => whole(this.maxAssistants(), 0, 1_000));
@@ -436,6 +458,7 @@ export class PlanForm implements OnInit {
     this.maxStorageGb.set(String(plan.limits.maxStorageGb));
     this.maxAssistants.set(String(plan.limits.maxAssistants));
     this.maxBranches.set(String(plan.limits.maxBranches));
+    this.maxTeachers.set(String(plan.limits.maxTeachers));
     this.trialMonths.set(plan.trialMonths ? String(plan.trialMonths) : '');
     const prices = { ...this.prices() };
     for (const p of PLAN_PERIODS) {
@@ -518,7 +541,7 @@ export class PlanForm implements OnInit {
       if (this.students() === null || this.storage() === null || this.assistants() === null) {
         return false;
       }
-      if (this.forCenters() && this.branches() === null) return false;
+      if (this.forCenters() && (this.branches() === null || this.teachers() === null)) return false;
       if (this.isTrial()) return this.months() !== null;
       if (!this.anyPrice() || PLAN_PERIODS.some((p) => this.priceInvalid(p))) return false;
     }
@@ -537,6 +560,7 @@ export class PlanForm implements OnInit {
       maxAssistants: this.assistants()!,
       ownPlatform: this.ownPlatform(),
       maxBranches: this.forCenters() ? this.branches()! : 0,
+      maxTeachers: this.forCenters() ? this.teachers()! : 0,
       prices: this.isTrial() ? {} : prices,
       ...(this.isTrial() ? { trialMonths: this.months()! } : {}),
     };

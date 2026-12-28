@@ -17,6 +17,8 @@ export interface RequestContext {
   permissions?: readonly string[];
   /** Teacher workspace or center (M5.1), set by the workspace guard with the member. */
   workspaceType?: 'TEACHER' | 'CENTER';
+  /** A center's teacher (M5.2), set by the workspace guard with the member. */
+  isTeacher?: boolean;
   /** Set by AdminGuard once the user is a Super Admin with a verified TOTP for this session. */
   platformAdmin?: boolean;
   /**

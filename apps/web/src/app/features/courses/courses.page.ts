@@ -5,6 +5,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { LanguageService } from '../../core/i18n/language.service';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Button } from '../../shared/ui/button';
@@ -79,6 +80,12 @@ import { CourseChips } from './course-chips';
                     {{ taxonomy.gradeName(course.gradeLevelId) }} ·
                     {{ taxonomy.subjectName(course.subjectId) }}
                   </p>
+                  @if (course.teachers.length) {
+                    <!-- A center's course (M5.2): who teaches it. -->
+                    <p class="m-0 truncate text-caption">
+                      <bdi>{{ teacherNames(course.teachers) }}</bdi>
+                    </p>
+                  }
                 </div>
                 <div class="mt-auto flex items-center justify-between gap-3">
                   <span class="num text-caption font-medium">
@@ -115,6 +122,11 @@ export class CoursesPage implements OnInit {
   protected readonly canCreate = inject(WorkspaceContext).can('content.course.create');
 
   protected readonly courses = signal<CourseSummary[]>([]);
+  private readonly language = inject(LanguageService);
+
+  protected teacherNames(teachers: CourseSummary['teachers']): string {
+    return teachers.map((t) => t.fullName).join(this.language.lang() === 'ar' ? '، ' : ', ');
+  }
   protected readonly nextCursor = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadingMore = signal(false);

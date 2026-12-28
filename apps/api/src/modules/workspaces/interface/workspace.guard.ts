@@ -72,6 +72,8 @@ export class WorkspaceGuard implements CanActivate {
     store.memberId = access.memberId;
     store.permissions = access.permissions;
     store.workspaceType = access.workspace.type;
+    // Cached entries from before M5.2 have no flag: not a teacher.
+    store.isTeacher = access.isTeacher ?? false;
     if (!access.isOwner) await this.access.touch(access.workspace.id, access.memberId);
     return true;
   }

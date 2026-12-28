@@ -253,6 +253,13 @@
       "when": 1798460343208,
       "tag": "0035_centers",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798470225187,
+      "tag": "0036_center_teachers",
+      "breakpoints": true
     }
   ]
 }

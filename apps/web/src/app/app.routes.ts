@@ -1,5 +1,6 @@
 import { isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
+import { centerAddress } from './features/public/center-address';
 import {
   adminGuard,
   adminVerifyGuard,
@@ -86,8 +87,19 @@ export const routes: Routes = [
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',
-    canActivate: [platformTeacher],
+    canActivate: [platformTeacher, centerAddress],
     loadComponent: () => import('./features/public/teacher.page').then((m) => m.TeacherPage),
+  },
+  // A center's page (M5.4a), and one of its teachers inside it.
+  {
+    path: 'c/:slug',
+    canActivate: [platformTeacher],
+    loadComponent: () => import('./features/public/center.page').then((m) => m.CenterPage),
+  },
+  {
+    path: 'c/:slug/teachers/:teacherId',
+    canActivate: [platformTeacher],
+    loadComponent: () => import('./features/public/center.page').then((m) => m.CenterPage),
   },
   {
     path: 't/:slug/c/:courseId',

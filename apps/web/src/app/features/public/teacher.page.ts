@@ -17,11 +17,9 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { Stars } from '../../shared/ui/stars';
-import { BookCover } from '../books/book-cover';
-import { LxMoneyPipe } from '../commerce/price-text';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
+import { PublicBookGrid, PublicCourseGrid } from './public-cards';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
 
@@ -42,9 +40,8 @@ import { nameIn, whatsappWith } from './public-text';
     ErrorState,
     SkeletonRows,
     PublicFrame,
-    BookCover,
-    LxMoneyPipe,
-    Stars,
+    PublicCourseGrid,
+    PublicBookGrid,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -166,55 +163,7 @@ import { nameIn, whatsappWith } from './public-text';
               />
             </div>
           } @else {
-            <ul class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
-              @for (c of t.courses; track c.id) {
-                <li>
-                  <a
-                    [routerLink]="['c', c.id]"
-                    class="flex h-full flex-col gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
-                  >
-                    <span class="flex flex-wrap gap-1.5">
-                      @if (c.kind === 'REVISION') {
-                        <span
-                          class="rounded-full bg-ink px-2.5 py-0.5 text-tag font-medium text-on-ink"
-                          >{{ 'courses.kind.REVISION' | transloco }}</span
-                        >
-                      }
-                      @if (c.freeLessonCount) {
-                        <span
-                          class="num rounded-full bg-positive-soft px-2.5 py-0.5 text-tag font-medium text-positive"
-                          >{{ c.freeLessonCount | lxCount: 'courses.freeLessonCount' }}</span
-                        >
-                      }
-                    </span>
-                    <strong class="text-body font-semibold break-words"
-                      ><bdi>{{ c.title }}</bdi></strong
-                    >
-                    <span class="text-caption text-muted"
-                      >{{ name(c.grade) }} · {{ name(c.subject) }}</span
-                    >
-                    @if (c.rating; as rating) {
-                      <span class="num flex items-center gap-1.5 text-caption">
-                        <app-stars [value]="rating.average" [size]="14" />
-                        <strong class="font-semibold">{{ rating.average }}</strong>
-                        <span class="text-muted">({{ rating.count }})</span>
-                      </span>
-                    }
-                    <span class="mt-auto flex flex-wrap items-baseline justify-between gap-2">
-                      <span class="num text-caption text-muted">
-                        {{ c.unitCount | lxCount: 'courses.unitCount' }} ·
-                        {{ c.lessonCount | lxCount: 'courses.lessonCount' }}
-                      </span>
-                      @if (c.price) {
-                        <strong class="num text-body font-semibold">{{
-                          c.price.pricePiasters | lxMoney
-                        }}</strong>
-                      }
-                    </span>
-                  </a>
-                </li>
-              }
-            </ul>
+            <app-public-course-grid [slug]="t.slug" [courses]="t.courses" />
           }
         </section>
 
@@ -230,43 +179,7 @@ import { nameIn, whatsappWith } from './public-text';
                 t.books.length | lxCount: 'publicPages.bookCount'
               }}</span>
             </div>
-            <ul class="m-0 grid list-none grid-cols-2 gap-4 p-0 sm:grid-cols-3 lg:grid-cols-5">
-              @for (b of t.books; track b.id) {
-                <li>
-                  <a
-                    [routerLink]="['b', b.id]"
-                    class="flex h-full flex-col gap-2.5 rounded-card bg-card p-3 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
-                  >
-                    <app-book-cover [url]="b.coverUrl" [title]="b.title" />
-                    <span class="flex flex-wrap gap-1">
-                      @if (b.samplePages) {
-                        <span
-                          class="rounded-full bg-positive-soft px-2 py-0.5 text-tag font-medium text-positive"
-                          >{{ 'publicPages.freeSample' | transloco }}</span
-                        >
-                      }
-                      @if (b.alsoPrinted) {
-                        <span
-                          class="rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
-                          >{{ 'publicPages.printed' | transloco }}</span
-                        >
-                      }
-                    </span>
-                    <strong class="line-clamp-2 text-caption font-semibold break-words"
-                      ><bdi>{{ b.title }}</bdi></strong
-                    >
-                    <span class="text-tag text-muted"
-                      >{{ name(b.grade) }} · {{ name(b.subject) }}</span
-                    >
-                    @if (b.price) {
-                      <strong class="num mt-auto text-caption font-semibold">{{
-                        b.price.pricePiasters | lxMoney
-                      }}</strong>
-                    }
-                  </a>
-                </li>
-              }
-            </ul>
+            <app-public-book-grid [slug]="t.slug" [books]="t.books" />
           </section>
         }
       }

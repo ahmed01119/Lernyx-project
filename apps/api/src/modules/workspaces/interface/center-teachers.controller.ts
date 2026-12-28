@@ -1,12 +1,26 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   type InvitationSummary,
+  type PublicTeacherSetting,
+  publicTeachersSchema,
   teacherInvitationSchema,
   type TeacherDetail,
   type TeacherList,
   teacherProfileSchema,
 } from '@edu/shared';
 import { z } from 'zod';
+import { ForgetPublicPage } from '../../public-page/application/public-page.cache.js';
 import { CenterTeachersService } from '../application/center-teachers.service.js';
 import {
   RequireActivePlan,
@@ -20,12 +34,28 @@ const idSchema = z.uuid('INVALID');
 @Controller('workspace/teachers')
 @WorkspaceRoute()
 @RequirePermission('centers.teacher.manage')
+@UseInterceptors(ForgetPublicPage)
 export class CenterTeachersController {
   constructor(private readonly teachers: CenterTeachersService) {}
 
   @Get()
   async list(): Promise<{ data: TeacherList }> {
     return { data: await this.teachers.list() };
+  }
+
+  /** The teachers on the center's public page, in order (M5.4a). */
+  @Get('on-page')
+  @RequirePermission('workspace.public_page.edit')
+  async onPage(): Promise<{ data: PublicTeacherSetting[] }> {
+    return { data: await this.teachers.onPage() };
+  }
+
+  @Put('on-page')
+  @RequirePermission('workspace.public_page.edit')
+  async setOnPage(
+    @Body({ schema: publicTeachersSchema }) body: z.output<typeof publicTeachersSchema>,
+  ): Promise<{ data: PublicTeacherSetting[] }> {
+    return { data: await this.teachers.setOnPage(body) };
   }
 
   @Post()

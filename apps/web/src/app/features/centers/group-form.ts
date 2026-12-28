@@ -206,6 +206,20 @@ const whole =
         }
       </div>
 
+      <div class="flex items-start gap-2.5 text-caption">
+        <input
+          id="group-listed"
+          type="checkbox"
+          class="lx-checkbox mt-px"
+          formControlName="listed"
+          data-group-listed
+        />
+        <label for="group-listed" class="flex cursor-pointer flex-col gap-0.5">
+          <span class="font-medium">{{ 'groups.form.listed' | transloco }}</span>
+          <span class="text-muted">{{ 'groups.form.listedHint' | transloco }}</span>
+        </label>
+      </div>
+
       @if (state.error(); as error) {
         <app-alert>{{ error.messageKey | transloco }}</app-alert>
       }
@@ -249,6 +263,7 @@ export class GroupForm implements OnInit {
     paymentType: this.fb.control<GroupPayment>('MONTHLY'),
     price: ['', [whole(0.5, GROUP_LIMITS.maxPricePiasters / 100)]],
     courseId: [''],
+    listed: [true],
   });
   protected readonly state = new FormState(this.form);
 
@@ -332,6 +347,7 @@ export class GroupForm implements OnInit {
       paymentType: g.paymentType,
       price: g.pricePiasters ? String(g.pricePiasters / 100) : '',
       courseId: g.course?.id ?? '',
+      listed: g.listed,
     });
   }
 
@@ -369,6 +385,7 @@ export class GroupForm implements OnInit {
           ? null
           : Math.round(Number(v.price) * 100),
       courseId: v.paymentType === 'FREE_WITH_COURSE' ? v.courseId || null : null,
+      listed: v.listed,
     };
     const g = this.group();
     let result: GroupDetail | undefined;

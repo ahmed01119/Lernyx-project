@@ -6,6 +6,8 @@ import {
   type LocalizedName,
   type PublicBook,
   type PublicBookCard,
+  type PublicCenter,
+  type PublicGroup,
   type PublicCourse,
   type PublicCourseCard,
   type CourseRating,
@@ -13,11 +15,14 @@ import {
   type PublicPrice,
   type PublicTeacher,
   type PublicTeacherSummary,
+  WEEK_ORDER,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { PublicPageRepository } from '../infrastructure/public-page.repository.js';
 import { PublicReadRepository } from '../infrastructure/public-read.repository.js';
+import { PublicCenterRepository } from '../infrastructure/public-center.repository.js';
+import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { ReviewLookup } from '../../reviews/application/review-lookup.js';
@@ -27,6 +32,7 @@ import { PUBLIC_CACHE_SECONDS, PublicPageCache } from './public-page.cache.js';
 type LiveCourse = Awaited<ReturnType<PublicReadRepository['liveCourses']>>[number];
 type LessonRow = Awaited<ReturnType<PublicReadRepository['lessons']>>[number];
 type BookRow = Awaited<ReturnType<PublicReadRepository['liveBooks']>>[number];
+type Workspace = { id: string; name: string; slug: string; type: 'TEACHER' | 'CENTER' };
 
 /**
  * The public pages (M1.4b): a teacher's page and each live course, for anyone, without signing in.
@@ -42,6 +48,8 @@ export class PublicReadService {
     private readonly cache: PublicPageCache,
     private readonly sales: AccessLookup,
     private readonly reviews: ReviewLookup,
+    private readonly centers: PublicCenterRepository,
+    private readonly accounts: AccountDirectory,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
@@ -59,41 +67,133 @@ export class PublicReadService {
   }
 
   async teacher(slug: string): Promise<PublicTeacher> {
-    return this.cached(slug, 'teacher', async (tx, workspace, now) => {
-      const summary = await this.summary(tx, workspace);
-      const profile = await this.profiles.profile(tx, workspace.id);
-      const live = await this.read.liveCourses(tx, now);
-      const lessons = await this.read.lessons(
+    return this.cached(slug, 'teacher', (tx, workspace, now) => this.page(tx, workspace, now));
+  }
+
+  private async page(tx: Tx, workspace: Workspace, now: Date): Promise<PublicTeacher> {
+    const summary = await this.summary(tx, workspace);
+    const profile = await this.profiles.profile(tx, workspace.id);
+    const live = await this.read.liveCourses(tx, now);
+    const lessons = await this.read.lessons(
+      tx,
+      live.map((c) => c.id),
+    );
+    const units = await this.read.units(
+      tx,
+      live.map((c) => c.id),
+    );
+    const ratings = await this.reviews.publicRatings(tx, workspace.id);
+    const cards = live.map((c) =>
+      card(
+        c,
+        units.filter((u) => u.courseId === c.id).length,
+        lessons.filter((l) => l.courseId === c.id && released(c, l, now)),
+        ratings.get(c.id) ?? null,
+      ),
+    );
+    const books = (await this.read.liveBooks(tx)).map((b) => this.bookCard(b));
+    return {
+      ...summary,
+      bio: profile?.bio ?? null,
+      links: {
+        facebook: profile?.facebookUrl ?? null,
+        youtube: profile?.youtubeUrl ?? null,
+        tiktok: profile?.tiktokUrl ?? null,
+        telegram: profile?.telegramUrl ?? null,
+      },
+      subjects: distinct([...cards, ...books].map((c) => c.subject)),
+      grades: distinct([...cards, ...books].map((c) => c.grade)),
+      courses: cards,
+      books,
+    };
+  }
+
+  /**
+   * A center's page (M5.4a): its own page data, plus open branches, the teachers it shows, and the
+   * listed groups of the current academic year with their weekly times. A group shows only with
+   * an open branch, a shown teacher and at least one slot. Not found for a teacher's workspace.
+   */
+  async center(slug: string): Promise<PublicCenter> {
+    return this.cached(slug, 'center', async (tx, workspace, now) => {
+      if (workspace.type !== 'CENTER') throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+      const page = await this.page(tx, workspace, now);
+      const branches = await this.centers.openBranches(tx);
+      const open = new Set(branches.map((b) => b.id));
+      const members = await this.centers.shownTeachers(tx);
+      const memberOf = new Map(members.map((m) => [m.userId, m.id]));
+      const people = await this.accounts.findMany(
         tx,
-        live.map((c) => c.id),
+        members.map((m) => m.userId),
       );
-      const units = await this.read.units(
+      const names = await this.centers.names(
         tx,
-        live.map((c) => c.id),
+        [...new Set(members.flatMap((m) => m.subjectIds))],
+        [...new Set(members.flatMap((m) => m.gradeLevelIds))],
       );
-      const ratings = await this.reviews.publicRatings(tx, workspace.id);
-      const cards = live.map((c) =>
-        card(
-          c,
-          units.filter((u) => u.courseId === c.id).length,
-          lessons.filter((l) => l.courseId === c.id && released(c, l, now)),
-          ratings.get(c.id) ?? null,
-        ),
+      const teachers = members.map((m) => ({
+        id: m.id,
+        name: people.get(m.userId)?.fullName ?? '',
+        subjects: names.subjects.filter((n) => m.subjectIds.includes(n.id)).map(localized),
+        grades: names.grades.filter((n) => m.gradeLevelIds.includes(n.id)).map(localized),
+      }));
+
+      const rows = (await this.centers.listedGroups(tx)).filter(
+        (g) => open.has(g.branchId) && memberOf.has(g.teacherUserId),
       );
-      const books = (await this.read.liveBooks(tx)).map((b) => this.bookCard(b));
+      const slots = await this.centers.slots(
+        tx,
+        rows.map((g) => g.id),
+      );
+      const live = new Map(page.courses.map((c) => [c.id, c.title]));
+      const groups: PublicGroup[] = rows
+        .map((g) => ({
+          id: g.id,
+          name: g.name,
+          teacherId: memberOf.get(g.teacherUserId)!,
+          branchId: g.branchId,
+          subject: { ar: g.subjectAr, en: g.subjectEn },
+          grade: { ar: g.gradeAr, en: g.gradeEn },
+          mode: g.mode,
+          paymentType: g.paymentType,
+          pricePiasters: g.pricePiasters,
+          course:
+            g.courseId && live.has(g.courseId)
+              ? { id: g.courseId, title: live.get(g.courseId)! }
+              : null,
+          slots: slots
+            .filter((s) => s.groupId === g.id)
+            .map(({ weekday, startMinute, durationMinutes }) => ({
+              weekday,
+              startMinute,
+              durationMinutes,
+            }))
+            .sort(
+              (a, b) =>
+                WEEK_ORDER.indexOf(a.weekday as never) - WEEK_ORDER.indexOf(b.weekday as never) ||
+                a.startMinute - b.startMinute,
+            ),
+        }))
+        .filter((g) => g.slots.length);
+
+      const links = await this.centers.courseTeachers(
+        tx,
+        page.courses.map((c) => c.id),
+      );
+      const courses = page.courses.map((c) => ({
+        ...c,
+        teacherIds: links
+          .filter((l) => l.courseId === c.id && memberOf.has(l.teacherUserId))
+          .map((l) => memberOf.get(l.teacherUserId)!),
+      }));
       return {
-        ...summary,
-        bio: profile?.bio ?? null,
-        links: {
-          facebook: profile?.facebookUrl ?? null,
-          youtube: profile?.youtubeUrl ?? null,
-          tiktok: profile?.tiktokUrl ?? null,
-          telegram: profile?.telegramUrl ?? null,
-        },
-        subjects: distinct([...cards, ...books].map((c) => c.subject)),
-        grades: distinct([...cards, ...books].map((c) => c.grade)),
-        courses: cards,
-        books,
+        ...page,
+        kind: 'CENTER',
+        subjects: distinct([...groups, ...courses, ...page.books].map((c) => c.subject)),
+        grades: distinct([...groups, ...courses, ...page.books].map((c) => c.grade)),
+        branches,
+        teachers,
+        groups,
+        courses,
       };
     });
   }
@@ -206,12 +306,10 @@ export class PublicReadService {
     };
   }
 
-  private async summary(
-    tx: Tx,
-    workspace: { name: string; slug: string; id: string },
-  ): Promise<PublicTeacherSummary> {
+  private async summary(tx: Tx, workspace: Workspace): Promise<PublicTeacherSummary> {
     const profile = await this.profiles.profile(tx, workspace.id);
     return {
+      kind: workspace.type,
       slug: workspace.slug,
       name: workspace.name,
       headline: profile?.headline ?? null,
@@ -224,7 +322,7 @@ export class PublicReadService {
   private async cached<T>(
     slug: string,
     part: string,
-    build: (tx: Tx, workspace: { id: string; name: string; slug: string }, now: Date) => Promise<T>,
+    build: (tx: Tx, workspace: Workspace, now: Date) => Promise<T>,
   ): Promise<T> {
     return this.database.transaction(async (tx) => {
       const workspace = await this.read.activeWorkspace(tx, slug.toLowerCase());
@@ -296,6 +394,10 @@ function publicPrice(row: PriceColumns): PublicPrice | null {
     return { pricePiasters: row.pricePiasters, access: { kind: 'DAYS', days: row.accessDays! } };
   }
   return { pricePiasters: row.pricePiasters, access: { kind: 'FOREVER' } };
+}
+
+function localized(n: { ar: string; en: string }): LocalizedName {
+  return { ar: n.ar, en: n.en };
 }
 
 function distinct(names: LocalizedName[]): LocalizedName[] {

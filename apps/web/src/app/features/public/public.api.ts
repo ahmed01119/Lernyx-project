@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { PublicBook, PublicCourse, PublicTeacher } from '@edu/shared';
+import type { PublicBook, PublicCenter, PublicCourse, PublicTeacher } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -8,10 +8,22 @@ import { API } from '../../core/api/api-error';
 @Injectable({ providedIn: 'root' })
 export class PublicApi {
   private readonly http = inject(HttpClient);
+  /** The last page asked for: the address guard and the page share one request. */
+  private last: { slug: string; at: number; page: Promise<PublicTeacher> } | null = null;
 
   async teacher(slug: string): Promise<PublicTeacher> {
+    if (this.last?.slug === slug && Date.now() - this.last.at < 5000) return this.last.page;
     const url = `${API}/public/teachers/${encodeURIComponent(slug)}`;
-    return (await firstValueFrom(this.http.get<{ data: PublicTeacher }>(url))).data;
+    const page = firstValueFrom(this.http.get<{ data: PublicTeacher }>(url)).then((r) => r.data);
+    this.last = { slug, at: Date.now(), page };
+    page.catch(() => (this.last = null));
+    return page;
+  }
+
+  /** A center's page (M5.4a). */
+  async center(slug: string): Promise<PublicCenter> {
+    const url = `${API}/public/centers/${encodeURIComponent(slug)}`;
+    return (await firstValueFrom(this.http.get<{ data: PublicCenter }>(url))).data;
   }
 
   async course(slug: string, courseId: string): Promise<PublicCourse> {
@@ -29,3 +41,9 @@ export class PublicApi {
 /** The free sample's address: the server sends it on to a signed file (M1.6b). */
 export const bookSampleUrl = (slug: string, bookId: string): string =>
   `${API}/public/teachers/${encodeURIComponent(slug)}/books/${encodeURIComponent(bookId)}/sample`;
+
+/** A teacher's or a center's page address (M5.4a). */
+export const pageLink = (who: { kind: 'TEACHER' | 'CENTER'; slug: string }): string[] => [
+  who.kind === 'CENTER' ? '/c' : '/t',
+  who.slug,
+];

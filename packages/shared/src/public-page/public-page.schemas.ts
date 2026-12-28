@@ -153,6 +153,8 @@ export interface PublicCourseCard {
 }
 
 export interface PublicTeacherSummary {
+  /** A center's page lives at /c/:slug (M5.4); its course and book pages keep /t/:slug/…. */
+  kind: 'TEACHER' | 'CENTER';
   slug: string;
   name: string;
   headline: string | null;
@@ -224,4 +226,77 @@ export interface PublicBook extends PublicBookCard {
   teacher: PublicTeacherSummary;
   /** Can be paid for by transfer (M2.3). */
   transfer: boolean;
+}
+
+// ---- A center's page, /c/:slug (M5.4a) ----
+
+export interface PublicBranch {
+  id: string;
+  name: string;
+  /** A code from GOVERNORATES. */
+  governorate: string;
+  area: string | null;
+  address: string | null;
+  /** E.164 mobile; the page offers WhatsApp on it. */
+  phone: string | null;
+  mapUrl: string | null;
+}
+
+/** A teacher as the center shows them; `id` is their place in the center, not their account. */
+export interface PublicCenterTeacher {
+  id: string;
+  name: string;
+  subjects: LocalizedName[];
+  grades: LocalizedName[];
+}
+
+export interface PublicGroupSlot {
+  /** 0 is Sunday. */
+  weekday: number;
+  startMinute: number;
+  durationMinutes: number;
+}
+
+/** A listed group of the current academic year, with its weekly times. */
+export interface PublicGroup {
+  id: string;
+  name: string;
+  teacherId: string;
+  branchId: string;
+  subject: LocalizedName;
+  grade: LocalizedName;
+  mode: 'IN_PERSON' | 'ONLINE' | 'BOTH';
+  paymentType: 'MONTHLY' | 'PER_SESSION' | 'FREE_WITH_COURSE';
+  pricePiasters: number | null;
+  /** The live course that comes with a free group; null when it is not live. */
+  course: { id: string; title: string } | null;
+  slots: PublicGroupSlot[];
+}
+
+export interface PublicCenterCourseCard extends PublicCourseCard {
+  /** The shown teachers linked to the course. */
+  teacherIds: string[];
+}
+
+export interface PublicCenter extends PublicTeacher {
+  kind: 'CENTER';
+  branches: PublicBranch[];
+  /** Shown teachers, in the order the center set. */
+  teachers: PublicCenterTeacher[];
+  groups: PublicGroup[];
+  courses: PublicCenterCourseCard[];
+}
+
+/** The center's order of its teachers on its page, and which are hidden (M5.4a). */
+export const publicTeachersSchema = z.object({
+  order: z.array(z.uuid('INVALID')).max(500, 'INVALID'),
+  hidden: z.array(z.uuid('INVALID')).max(500, 'INVALID'),
+});
+export type PublicTeachersInput = z.input<typeof publicTeachersSchema>;
+
+export interface PublicTeacherSetting {
+  /** The teacher's place in the center. */
+  id: string;
+  fullName: string;
+  hidden: boolean;
 }

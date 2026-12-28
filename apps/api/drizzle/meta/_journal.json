@@ -267,6 +267,13 @@
       "when": 1798473445867,
       "tag": "0037_groups_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798476872173,
+      "tag": "0038_center_public_page",
+      "breakpoints": true
     }
   ]
 }

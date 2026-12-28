@@ -41,6 +41,21 @@ export class PageMeta {
     }
   }
 
+  /**
+   * Structured data for search engines (schema.org JSON-LD), one script per page; null removes it.
+   * `<` is escaped so text from the page cannot close the script.
+   */
+  structured(data: object | null): void {
+    const id = 'lx-structured';
+    this.document.getElementById(id)?.remove();
+    if (!data) return;
+    const script = this.document.createElement('script');
+    script.id = id;
+    script.type = 'application/ld+json';
+    script.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
+    this.document.head.appendChild(script);
+  }
+
   /** The page does not exist: search engines and link previews are told so. */
   notFound(title: string): void {
     this.title.setTitle(title);

@@ -29,7 +29,7 @@ import { LearnApi } from '../learn/learn.api';
 import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
-import { PublicApi } from './public.api';
+import { pageLink, PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
 
@@ -86,7 +86,7 @@ import { nameIn, whatsappWith } from './public-text';
         </section>
       } @else if (course(); as c) {
         <a
-          [routerLink]="['/t', c.teacher.slug]"
+          [routerLink]="pageLink(c.teacher)"
           class="mt-2 mb-4 flex items-center gap-1.5 self-start text-caption text-muted no-underline hover:text-fg"
         >
           <app-icon name="arrow-back" [size]="16" class="rtl:-scale-x-100" /><bdi>{{
@@ -263,7 +263,7 @@ import { nameIn, whatsappWith } from './public-text';
             class="flex flex-col gap-4 rounded-card bg-card p-6 shadow-card lg:sticky lg:top-6"
           >
             <a
-              [routerLink]="['/t', c.teacher.slug]"
+              [routerLink]="pageLink(c.teacher)"
               class="flex items-center gap-3 text-fg no-underline"
             >
               <span
@@ -401,6 +401,7 @@ import { nameIn, whatsappWith } from './public-text';
 })
 export class PublicCoursePage {
   private readonly api = inject(PublicApi);
+  protected readonly pageLink = pageLink;
   private readonly meta = inject(PageMeta);
   private readonly tasks = inject(PendingTasks);
   private readonly transloco = inject(TranslocoService);

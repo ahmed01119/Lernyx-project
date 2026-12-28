@@ -17,9 +17,14 @@ export class PublicReadRepository {
   async activeWorkspace(
     tx: Tx,
     slug: string,
-  ): Promise<{ id: string; name: string; slug: string } | undefined> {
+  ): Promise<{ id: string; name: string; slug: string; type: 'TEACHER' | 'CENTER' } | undefined> {
     const [row] = await tx
-      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .select({
+        id: workspaces.id,
+        name: workspaces.name,
+        slug: workspaces.slug,
+        type: workspaces.type,
+      })
       .from(workspaces)
       .where(
         and(

@@ -2,6 +2,8 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import type {
   CenterTeacher,
   InvitationSummary,
+  PublicTeacherSetting,
+  publicTeachersSchema,
   teacherInvitationSchema,
   TeacherDetail,
   TeacherList,
@@ -25,6 +27,7 @@ import { WorkspaceAccessService } from './workspace-access.service.js';
 
 type Profile = z.output<typeof teacherProfileSchema>;
 type Invitation = z.output<typeof teacherInvitationSchema>;
+type OnPage = z.output<typeof publicTeachersSchema>;
 
 /**
  * A center's teachers (M5.2, D97). A teacher is a member of the center flagged as such, with the
@@ -117,6 +120,58 @@ export class CenterTeachersService {
       ]);
       return teacher;
     });
+  }
+
+  /**
+   * The active teachers in the order the center's page shows them (M5.4a): the set places first,
+   * then the rest by when they joined. Suspended teachers never show, so they are not listed.
+   */
+  async onPage(): Promise<PublicTeacherSetting[]> {
+    center();
+    return this.database.transaction(async (tx) => this.pageOrder(tx));
+  }
+
+  /** Saves the order and the hidden teachers; ids that are not active teachers are refused. */
+  async setOnPage(input: OnPage): Promise<PublicTeacherSetting[]> {
+    const actor = center();
+    return this.database.transaction(async (tx) => {
+      const active = (await this.repo.listTeachers(tx)).filter((t) => t.status === 'ACTIVE');
+      const ids = new Set(active.map((t) => t.id));
+      const unknown = [...input.order, ...input.hidden].find((id) => !ids.has(id));
+      if (unknown || new Set(input.order).size !== input.order.length) {
+        throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
+          errors: [{ field: 'order', code: 'INVALID' }],
+        });
+      }
+      const hidden = new Set(input.hidden);
+      await this.repo.setTeachersOnPage(
+        tx,
+        active.map((t) => {
+          const at = input.order.indexOf(t.id);
+          return { memberId: t.id, position: at < 0 ? null : at, hidden: hidden.has(t.id) };
+        }),
+      );
+      await this.audit.record(tx, {
+        action: 'centers.teacher.page',
+        entityType: 'workspace',
+        entityId: actor.workspaceId,
+        after: input,
+      });
+      return this.pageOrder(tx);
+    });
+  }
+
+  private async pageOrder(tx: Tx): Promise<PublicTeacherSetting[]> {
+    const active = (await this.repo.listTeachers(tx)).filter((t) => t.status === 'ACTIVE');
+    const names = await this.accounts.findMany(
+      tx,
+      active.map((t) => t.userId),
+    );
+    return sortForPage(active).map((t) => ({
+      id: t.id,
+      fullName: names.get(t.userId)?.fullName ?? '',
+      hidden: t.publicHidden,
+    }));
   }
 
   /** Stops the teacher's access to the center; their courses and history stay (D97). */
@@ -251,6 +306,13 @@ export class CenterTeachersService {
 }
 
 /** The acting member, in a center: teachers are a center's (M5.2). */
+/** Set places first, then the rest by when they joined (listTeachers' order). */
+function sortForPage<T extends { publicPosition: number | null }>(teachers: T[]): T[] {
+  const placed = teachers.filter((t) => t.publicPosition !== null);
+  placed.sort((a, b) => a.publicPosition! - b.publicPosition!);
+  return [...placed, ...teachers.filter((t) => t.publicPosition === null)];
+}
+
 function center(): ActingMember {
   const actor = actingMember();
   if (actor.workspaceType !== 'CENTER') throw new AppError('CENTER_ONLY', HttpStatus.FORBIDDEN);

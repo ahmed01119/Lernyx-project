@@ -356,6 +356,7 @@ export class GroupsService {
       paymentType: g.paymentType,
       pricePiasters: g.pricePiasters,
       course: g.courseId ? { id: g.courseId, title: courses.get(g.courseId)?.title ?? '' } : null,
+      listed: g.listed,
       academicYearId: g.academicYearId,
       archivedAt: g.archivedAt?.toISOString() ?? null,
       slots: slots
@@ -405,6 +406,7 @@ function fields(input: GroupInput): Omit<GroupFields, 'workspaceId' | 'academicY
     paymentType: input.paymentType,
     pricePiasters: input.pricePiasters,
     courseId: input.courseId,
+    listed: input.listed,
   };
 }
 

@@ -318,6 +318,19 @@ export class WorkspacesRepository {
       .where(eq(workspaceMembers.id, memberId));
   }
 
+  /** Sets each teacher's place and whether they are hidden on the center's page (M5.4a). */
+  async setTeachersOnPage(
+    tx: Tx,
+    places: { memberId: string; position: number | null; hidden: boolean }[],
+  ): Promise<void> {
+    for (const p of places) {
+      await tx
+        .update(workspaceMembers)
+        .set({ publicPosition: p.position, publicHidden: p.hidden })
+        .where(eq(workspaceMembers.id, p.memberId));
+    }
+  }
+
   /** Suspends or brings back a teacher; their roles stay, so coming back restores their access. */
   async setTeacherSuspended(tx: Tx, memberId: string, suspended: boolean): Promise<MemberRow> {
     const [row] = await tx

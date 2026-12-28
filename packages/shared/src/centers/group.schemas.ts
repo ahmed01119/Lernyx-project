@@ -44,6 +44,8 @@ export const groupSchema = z
       .max(GROUP_LIMITS.maxPricePiasters, 'INVALID')
       .nullish(),
     courseId: id.nullish(),
+    /** Shown on the center's public page (M5.4a). */
+    listed: z.boolean('INVALID').default(true),
   })
   .superRefine((g, ctx) => {
     if (g.mode !== 'ONLINE' && !g.roomId) {
@@ -167,6 +169,8 @@ export interface GroupSummary {
   paymentType: GroupPayment;
   pricePiasters: number | null;
   course: { id: string; title: string } | null;
+  /** Shown on the center's public page (M5.4a). */
+  listed: boolean;
   academicYearId: string;
   archivedAt: string | null;
   slots: GroupSlot[];

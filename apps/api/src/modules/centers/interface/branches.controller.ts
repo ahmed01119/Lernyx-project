@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseInterceptors } from '@nestjs/common';
 import {
   type BranchDetail,
   type BranchList,
@@ -7,6 +7,7 @@ import {
   roomSchema,
 } from '@edu/shared';
 import { z } from 'zod';
+import { ForgetPublicPage } from '../../public-page/application/public-page.cache.js';
 import {
   RequireActivePlan,
   RequirePermission,
@@ -22,6 +23,8 @@ const idSchema = z.uuid('INVALID');
  */
 @Controller('workspace')
 @WorkspaceRoute()
+// Branches, groups and their times show on the center's public page (M5.4a).
+@UseInterceptors(ForgetPublicPage)
 export class BranchesController {
   constructor(private readonly branches: BranchesService) {}
 

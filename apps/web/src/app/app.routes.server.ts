@@ -18,5 +18,7 @@ export const serverRoutes: ServerRoute[] = [
   { path: 't/:slug/b/:bookId/read', renderMode: RenderMode.Client },
   { path: 't/:slug/b/:bookId/sample', renderMode: RenderMode.Client },
   { path: 't/**', renderMode: RenderMode.Server },
+  // A center's page and its teachers (M5.4a).
+  { path: 'c/**', renderMode: RenderMode.Server },
   { path: '**', renderMode: RenderMode.Client },
 ];

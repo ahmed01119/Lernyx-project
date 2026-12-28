@@ -9,6 +9,7 @@ import {
   Post,
   Put,
   Query,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   type GroupDetail,
@@ -21,6 +22,7 @@ import {
   timetableQuerySchema,
 } from '@edu/shared';
 import { z } from 'zod';
+import { ForgetPublicPage } from '../../public-page/application/public-page.cache.js';
 import {
   RequireActivePlan,
   RequirePermission,
@@ -36,6 +38,8 @@ const idSchema = z.uuid('INVALID');
  */
 @Controller('workspace')
 @WorkspaceRoute()
+// Branches, groups and their times show on the center's public page (M5.4a).
+@UseInterceptors(ForgetPublicPage)
 export class GroupsController {
   constructor(private readonly groups: GroupsService) {}
 

@@ -66,6 +66,14 @@ import { SlotsEditor } from './slots-editor';
                 <span class="rounded-full bg-track px-2.5 py-1 text-tag font-medium text-muted">{{
                   'groups.archivedTag' | transloco
                 }}</span>
+              } @else if (!g.listed) {
+                <span
+                  class="flex items-center gap-1 rounded-full bg-track px-2.5 py-1 text-tag font-medium text-muted"
+                  data-unlisted
+                  ><app-icon name="eye-off" [size]="12" />{{
+                    'groups.unlistedTag' | transloco
+                  }}</span
+                >
               }
             </div>
             <span class="text-caption text-muted">

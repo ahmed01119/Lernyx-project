@@ -6,6 +6,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   uniqueIndex,
   uuid,
@@ -104,6 +105,10 @@ export const workspaceMembers = pgTable(
       .notNull()
       .default(sql`'{}'::uuid[]`),
     suspendedAt: timestamptz(),
+    // A center's teacher on its public page (M5.4a): hidden, and the place the center set
+    // (null comes after, by when they joined).
+    publicHidden: boolean().notNull().default(false),
+    publicPosition: smallint(),
     ...timestamps,
   },
   (t) => [

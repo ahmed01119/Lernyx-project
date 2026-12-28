@@ -1,5 +1,11 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import type { PublicBook, PublicCourse, PublicReviewPage, PublicTeacher } from '@edu/shared';
+import type {
+  PublicBook,
+  PublicCenter,
+  PublicCourse,
+  PublicReviewPage,
+  PublicTeacher,
+} from '@edu/shared';
 import { z } from 'zod';
 import { Public } from '../../../common/auth/public.decorator.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -64,5 +70,26 @@ export class PublicReadController {
 
   private async limit(): Promise<void> {
     await this.limiter.hit(PUBLIC_READS, requestContext.get()?.ip ?? 'unknown');
+  }
+}
+
+/**
+ * A center's page, /c/:slug (M5.4a). Its course and book pages are read through the teacher
+ * routes above, by the same address.
+ */
+@Controller('public/centers')
+@Public()
+export class PublicCentersController {
+  constructor(
+    private readonly pages: PublicReadService,
+    private readonly limiter: RateLimiter,
+  ) {}
+
+  @Get(':slug')
+  async center(
+    @Param('slug', { schema: slugSchema }) slug: string,
+  ): Promise<{ data: PublicCenter }> {
+    await this.limiter.hit(PUBLIC_READS, requestContext.get()?.ip ?? 'unknown');
+    return { data: await this.pages.center(slug) };
   }
 }

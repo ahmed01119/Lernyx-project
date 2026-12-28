@@ -1,6 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { PublicPageInput, PublicPageSettings } from '@edu/shared';
+import type {
+  PublicPageInput,
+  PublicPageSettings,
+  PublicTeacherSetting,
+  PublicTeachersInput,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -30,5 +35,16 @@ export class PublicPageApi {
     return (
       await firstValueFrom(this.http.delete<{ data: PublicPageSettings }>(`${this.base}/photo`))
     ).data;
+  }
+
+  /** A center's teachers on its page, in order (M5.4a). */
+  async teachers(): Promise<PublicTeacherSetting[]> {
+    const url = `${API}/workspace/teachers/on-page`;
+    return (await firstValueFrom(this.http.get<{ data: PublicTeacherSetting[] }>(url))).data;
+  }
+
+  async saveTeachers(input: PublicTeachersInput): Promise<PublicTeacherSetting[]> {
+    const url = `${API}/workspace/teachers/on-page`;
+    return (await firstValueFrom(this.http.put<{ data: PublicTeacherSetting[] }>(url, input))).data;
   }
 }

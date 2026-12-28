@@ -909,7 +909,8 @@
         "centers_group_update": "Edited a group",
         "centers_group_schedule": "Changed a group's times",
         "centers_group_archive": "Archived a group",
-        "centers_group_restore": "Restored a group"
+        "centers_group_restore": "Restored a group",
+        "centers_teacher_page": "Ordered teachers on the public page"
       }
     },
     "reviews": {
@@ -1519,10 +1520,13 @@
       "centerGroups": {
         "title": "Groups and a clash-free timetable",
         "body": "A centre arranges each teacher's groups with weekly times, and the sessions show in a timetable per branch and room. A room or teacher is never booked twice at once."
+      },
+      "centerPage": {
+        "title": "A public page for your center",
+        "body": "One page with the center's branches and addresses, its teachers, its groups with times and prices, and its courses. Students ask about any group on the branch's WhatsApp."
       }
     },
     "steps": {
-      "title": "How to start",
       "1": {
         "title": "Create your account",
         "body": "With your mobile number or email, in under a minute."
@@ -1534,7 +1538,8 @@
       "3": {
         "title": "Start",
         "body": "Students go straight to their page; teachers apply for a workspace."
-      }
+      },
+      "title": "How to start"
     },
     "more": {
       "eyebrow": "And more",
@@ -1586,7 +1591,15 @@
     "copy": "Copy link",
     "copied": "Copied",
     "share": "Send on WhatsApp",
-    "savedFirst": "The page shows your last saved version."
+    "savedFirst": "The page shows your last saved version.",
+    "teachers": {
+      "title": "Teachers on the center page",
+      "body": "Put them in the order visitors should see. A hidden teacher's groups do not show on the page either.",
+      "none": "The center has no active teachers yet.",
+      "shown": "Shown",
+      "up": "Move up",
+      "down": "Move down"
+    }
   },
   "publicPages": {
     "home": "Home",
@@ -3747,7 +3760,9 @@
       "course": "Course",
       "courseHint": "Students of the course attend the group free.",
       "pick": "Choose",
-      "noTeachers": "Invite a teacher first from the teachers page."
+      "noTeachers": "Invite a teacher first from the teachers page.",
+      "listed": "Show on the center's public page",
+      "listedHint": "Visitors see its times and price and can ask about it on WhatsApp."
     },
     "slots": {
       "title": "Weekly times",
@@ -3761,7 +3776,8 @@
       "minutes": "{{count}} min",
       "note": "Changes apply to coming sessions only; past sessions stay as they were. Times are Cairo time.",
       "rowError": "Time {{row}}: {{message}}"
-    }
+    },
+    "unlistedTag": "Hidden from the public page"
   },
   "timetable": {
     "title": "Weekly timetable",
@@ -3776,6 +3792,35 @@
     "sessions": {
       "one": "1 session",
       "other": "{{n}} sessions"
+    }
+  },
+  "centerPage": {
+    "branches": "Branches",
+    "teachers": "Teachers",
+    "groups": "Groups",
+    "map": "Map",
+    "whatsapp": "Message us on WhatsApp",
+    "whatsappHello": "Hello, I found you through your center page on Lernova and would like to ask about your groups.",
+    "groupHello": "Hello, I would like to ask about the group \"{{name}}\" at the {{branch}} branch.",
+    "ask": "Ask",
+    "teacherAt": "Teacher at {{center}}",
+    "metaFallback": "Groups and courses of {{name}} on Lernova",
+    "noGroups": "No groups shown yet",
+    "noGroupsBody": "The center's groups and their times show here once added.",
+    "branchCount": {
+      "one": "1 branch",
+      "other": "{{n}} branches",
+      "zero": "No branches"
+    },
+    "teacherCount": {
+      "one": "1 teacher",
+      "other": "{{n}} teachers",
+      "zero": "No teachers"
+    },
+    "groupCount": {
+      "one": "1 group",
+      "other": "{{n}} groups",
+      "zero": "No groups"
     }
   }
 }

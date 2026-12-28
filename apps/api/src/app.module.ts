@@ -12,6 +12,7 @@ import { BillingModule } from './modules/billing/billing.module.js';
 import { TaxonomyModule } from './modules/taxonomy/taxonomy.module.js';
 import { ContentModule } from './modules/content/content.module.js';
 import { PublicPageModule } from './modules/public-page/public-page.module.js';
+import { PublicCacheModule } from './modules/public-page/public-cache.module.js';
 import { MediaUsageModule } from './modules/content/media-usage.module.js';
 import { CourseTeachingModule } from './modules/content/course-teaching.module.js';
 import { MailModule } from './common/mail/mail.module.js';
@@ -50,6 +51,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     BranchLookupModule,
     ExamItemsModule,
     ContentModule,
+    PublicCacheModule,
     PublicPageModule,
     CommerceModule,
     ReviewsModule,

@@ -31,6 +31,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { FormState } from '../auth/form-helpers';
 import { PhotoCropper } from './photo-cropper';
 import { PublicPageApi } from './public-page.api';
+import { TeachersOnPage } from './teachers-on-page';
 
 const maxLength =
   (n: number): ValidatorFn =>
@@ -74,6 +75,7 @@ const EXAMPLES: Record<SocialNetwork, string> = {
     SkeletonRows,
     PhotoCropper,
     RouterLink,
+    TeachersOnPage,
   ],
   template: `
     <div class="mx-auto flex max-w-[1100px] flex-col gap-5">
@@ -295,6 +297,10 @@ const EXAMPLES: Record<SocialNetwork, string> = {
             </form>
           </section>
 
+          @if (isCenter()) {
+            <app-teachers-on-page class="lg:col-start-1" />
+          }
+
           <!-- Preview: the top of the public page, from what is typed now. -->
           <aside class="flex flex-col gap-3 lg:sticky lg:top-6">
             <span class="text-caption font-medium text-muted">{{
@@ -387,7 +393,13 @@ const EXAMPLES: Record<SocialNetwork, string> = {
 })
 export class PublicPageSettingsPage implements OnInit {
   private readonly api = inject(PublicPageApi);
-  protected readonly canOwnPlatform = inject(WorkspaceContext).can('workspace.own_platform.manage');
+  private readonly workspace = inject(WorkspaceContext);
+  protected readonly canOwnPlatform = this.workspace.can('workspace.own_platform.manage');
+  /** A center's page is at /c/ and orders its teachers (M5.4a). */
+  protected readonly isCenter = computed(
+    () => this.workspace.access()?.workspace.type === 'CENTER',
+  );
+  private readonly prefix = computed(() => (this.isCenter() ? 'c' : 't'));
   private readonly fb = inject(NonNullableFormBuilder);
 
   protected readonly headlineMax = HEADLINE_MAX;
@@ -419,8 +431,12 @@ export class PublicPageSettingsPage implements OnInit {
   }) as () => ReturnType<typeof this.form.getRawValue>;
 
   protected readonly initial = computed(() => this.page()?.name.trim().charAt(0) ?? '');
-  protected readonly address = computed(() => `${location.host}/t/${this.page()?.slug ?? ''}`);
-  protected readonly pageUrl = computed(() => `${location.origin}/t/${this.page()?.slug ?? ''}`);
+  protected readonly address = computed(
+    () => `${location.host}/${this.prefix()}/${this.page()?.slug ?? ''}`,
+  );
+  protected readonly pageUrl = computed(
+    () => `${location.origin}/${this.prefix()}/${this.page()?.slug ?? ''}`,
+  );
   protected readonly shareUrl = computed(
     () => `https://wa.me/?text=${encodeURIComponent(this.pageUrl())}`,
   );

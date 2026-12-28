@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -118,6 +119,8 @@ export const studyGroups = pgTable(
     academicYearId: uuid()
       .notNull()
       .references(() => academicYears.id, { onDelete: 'restrict' }),
+    // Shown on the center's public page (M5.4a).
+    listed: boolean().notNull().default(true),
     archivedAt: timestamptz(),
     ...timestamps,
   },

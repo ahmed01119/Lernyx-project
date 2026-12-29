@@ -223,6 +223,82 @@ export const groupSessions = pgTable(
   ],
 );
 
+/**
+ * A student of a center (M5.5a, D103), known by phone. The desk can register a student who has no
+ * account yet; `user_id` is filled when an account with that phone exists, or when the student
+ * signs up and verifies that phone later (claimed on their first visit to "my groups").
+ */
+export const centerStudents = pgTable(
+  'center_students',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    fullName: text().notNull(),
+    // E.164 (+2010…).
+    phone: text().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('center_students_id_workspace').on(t.id, t.workspaceId),
+    uniqueIndex('center_students_phone_unique').on(t.workspaceId, t.phone),
+    index('center_students_by_phone')
+      .on(t.phone)
+      .where(sql`${t.userId} is null`),
+    index('center_students_by_user')
+      .on(t.userId)
+      .where(sql`${t.userId} is not null`),
+    index().on(t.createdByUserId),
+    check('center_students_name', sql`char_length(${t.fullName}) between 2 and 80`),
+  ],
+);
+
+export const enrollmentStatus = pgEnum('enrollment_status', ['ACTIVE', 'ENDED']);
+
+/**
+ * A student's place in a group (M5.5a). One active place per student and group; a place that
+ * ends (withdrawal, transfer: M5.5c) stays as history.
+ */
+export const groupEnrollments = pgTable(
+  'group_enrollments',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: enrollmentStatus().notNull().default('ACTIVE'),
+    startedAt: timestamptz().notNull().defaultNow(),
+    endedAt: timestamptz(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_enrollments_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_enrollments_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_enrollments_one_active')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} = 'ACTIVE'`),
+    index().on(t.groupId, t.workspaceId, t.status),
+    index().on(t.studentId, t.workspaceId),
+    index().on(t.workspaceId, t.status),
+    index().on(t.createdByUserId),
+    check('group_enrollments_end', sql`(${t.status} = 'ENDED') = (${t.endedAt} is not null)`),
+  ],
+);
+
 export type BranchRow = typeof branches.$inferSelect;
 export type NewBranchRow = typeof branches.$inferInsert;
 export type RoomRow = typeof rooms.$inferSelect;
@@ -231,3 +307,5 @@ export type StudyGroupRow = typeof studyGroups.$inferSelect;
 export type NewStudyGroupRow = typeof studyGroups.$inferInsert;
 export type GroupSlotRow = typeof groupSlots.$inferSelect;
 export type GroupSessionRow = typeof groupSessions.$inferSelect;
+export type CenterStudentRow = typeof centerStudents.$inferSelect;
+export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;

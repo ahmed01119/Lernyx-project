@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+  EnrollInput,
+  EnrollResult,
+  GroupStudents,
+  StudentLookup,
   GroupDetail,
   GroupList,
   GroupOptions,
@@ -85,5 +89,24 @@ export class GroupsApi {
     return this.data(
       this.http.get<{ data: Timetable }>(`${this.base}/timetable`, { params: params(filter) }),
     );
+  }
+
+  /** The group's students now (M5.5a). */
+  async students(id: string): Promise<GroupStudents> {
+    const url = `${API}/workspace/groups/${id}/students`;
+    return (await firstValueFrom(this.http.get<{ data: GroupStudents }>(url))).data;
+  }
+
+  /** What the platform knows about a phone, before the desk types a name. */
+  async lookup(phone: string): Promise<StudentLookup> {
+    const url = `${API}/workspace/center-students/lookup`;
+    return (
+      await firstValueFrom(this.http.get<{ data: StudentLookup }>(url, { params: { phone } }))
+    ).data;
+  }
+
+  async enroll(id: string, body: EnrollInput): Promise<EnrollResult> {
+    const url = `${API}/workspace/groups/${id}/students`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, body))).data;
   }
 }

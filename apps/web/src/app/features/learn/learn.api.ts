@@ -10,6 +10,7 @@ import type {
   HeartbeatResult,
   LearnLesson,
   LibraryItem,
+  MyGroup,
   PlayTicket,
   TeacherDirectory,
 } from '@edu/shared';
@@ -31,6 +32,12 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** The student's groups in centers, soonest first (M5.5a). */
+  async groups(): Promise<MyGroup[]> {
+    const url = `${API}/learn/groups`;
+    return (await firstValueFrom(this.http.get<{ data: MyGroup[] }>(url))).data;
   }
 
   /** Teachers and centers on the platform, the student's own first (D102). */

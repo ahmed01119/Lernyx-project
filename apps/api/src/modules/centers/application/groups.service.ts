@@ -20,7 +20,8 @@ import { isExclusionViolation } from '../../../database/errors.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
-import { actingMember, type ActingMember } from '../../workspaces/application/acting-member.js';
+import type { ActingMember } from '../../workspaces/application/acting-member.js';
+import { center, seesAll } from './center-member.js';
 import {
   TEACHING_USAGE,
   type TeachingUsage,
@@ -33,6 +34,7 @@ import {
   GroupRepository,
   type SlotFields,
 } from '../infrastructure/group.repository.js';
+import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
 
 type GroupInput = z.output<typeof groupSchema>;
 type SlotsInput = z.output<typeof groupSlotsSchema>;
@@ -60,6 +62,7 @@ export class GroupsService {
     private readonly accounts: AccountDirectory,
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
+    private readonly enrollments: EnrollmentRepository,
     @Inject(TEACHING_USAGE) private readonly teaching: TeachingUsage,
   ) {}
 
@@ -127,6 +130,9 @@ export class GroupsService {
       await this.repo.lockTimetable(tx, member.workspaceId);
       const before = await this.open(tx, member.workspaceId, id);
       await this.check(tx, member.workspaceId, input);
+      // Places are taken under the same lock: none can slip in past a smaller capacity.
+      const enrolled = (await this.enrollments.activeCounts(tx, [id])).get(id) ?? 0;
+      if (input.capacity < enrolled) throw invalid('capacity', 'BELOW_ENROLLED');
       await this.repo.update(tx, member.workspaceId, id, fields(input));
       if (before.branchId !== input.branchId || before.mode !== input.mode) {
         await this.repo.moveSlots(tx, id, null, input.roomId);
@@ -343,6 +349,7 @@ export class GroupsService {
       rows.map((g) => g.courseId).filter((c): c is string => !!c),
     );
     const next = await this.repo.nextSessions(tx, ids);
+    const enrolled = await this.enrollments.activeCounts(tx, ids);
     return rows.map((g) => ({
       id: g.id,
       name: g.name,
@@ -352,6 +359,7 @@ export class GroupsService {
       branch: { id: g.branchId, name: branchNames.get(g.branchId) ?? '' },
       room: roomRef(rooms, g.roomId),
       capacity: g.capacity,
+      enrolledCount: enrolled.get(g.id) ?? 0,
       mode: g.mode,
       paymentType: g.paymentType,
       pricePiasters: g.pricePiasters,
@@ -380,17 +388,6 @@ export class GroupsService {
   ): Promise<void> {
     return this.audit.record(tx, { action, entityType: 'group', entityId, after });
   }
-}
-
-/** The acting member, in a center. */
-function center(): ActingMember {
-  const member = actingMember();
-  if (member.workspaceType !== 'CENTER') throw new AppError('CENTER_ONLY', HttpStatus.FORBIDDEN);
-  return member;
-}
-
-function seesAll(member: ActingMember): boolean {
-  return member.permissions.includes('centers.group.view_all');
 }
 
 function fields(input: GroupInput): Omit<GroupFields, 'workspaceId' | 'academicYearId'> {

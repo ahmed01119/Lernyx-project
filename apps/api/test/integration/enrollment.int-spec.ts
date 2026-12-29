@@ -1,0 +1,445 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { inject } from 'vitest';
+import { AppModule } from '../../src/app.module.js';
+import { configureApp } from '../../src/app.setup.js';
+import { createPlatformAdmin } from '../../src/cli/admin-create.js';
+import { MAIL_SENDER } from '../../src/common/mail/mail-sender.js';
+import { RedisService } from '../../src/redis/redis.service.js';
+import {
+  OTP_SENDER,
+  type OtpMessage,
+} from '../../src/modules/identity/application/otp-sender.port.js';
+import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
+import { connect, type TestDatabase } from './database-helpers.js';
+
+// A center's students in groups (M5.5a, D103): registering by phone (a new record, an account's
+// name, a record claimed when the student signs up later), capacity, clashes as warnings, who
+// sees and who registers, the student's own groups, and the plan's student limit.
+
+const ENCRYPTION_KEY = 'integration-test-data-key-0123456789';
+const PASSWORD = 'kitab-el-fizya-2026';
+let counter = 0;
+const device = (n: number) => ({
+  id: `enrol-device-${n}-${'w'.repeat(16)}`,
+  platform: 'ANDROID',
+  label: `Device ${n}`,
+});
+
+describe('students in groups', () => {
+  let app: INestApplication<App>;
+  let http: ReturnType<typeof request>;
+  const otp: OtpMessage[] = [];
+  let appDb: TestDatabase;
+  let owner: TestDatabase;
+  let admin: { token: string };
+  let gradeLevelId: string;
+  let subjectId: string;
+
+  beforeAll(async () => {
+    Object.assign(process.env, {
+      NODE_ENV: 'test',
+      DATABASE_URL: inject('appDatabaseUrl'),
+      REDIS_URL: inject('redisUrl'),
+      JWT_SECRET: 'integration-test-jwt-secret-0123456789',
+      OTP_PEPPER: 'integration-test-otp-pepper-0123456789',
+      DATA_ENCRYPTION_KEY: ENCRYPTION_KEY,
+      COOKIE_SECURE: 'false',
+    });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(OTP_SENDER)
+      .useValue({ send: (m: OtpMessage) => (otp.push(m), Promise.resolve()) })
+      .overrideProvider(MAIL_SENDER)
+      .useValue({ send: () => Promise.resolve() })
+      .compile();
+    app = configureApp(moduleRef.createNestApplication()) as INestApplication<App>;
+    await app.init();
+    http = request(app.getHttpServer());
+    appDb = connect(inject('appDatabaseUrl'));
+    owner = connect(inject('ownerDatabaseUrl'));
+    gradeLevelId = (
+      await owner.pool.query<{ id: string }>(
+        `select id from grade_levels where is_active order by sort_order limit 1`,
+      )
+    ).rows[0].id;
+    subjectId = (
+      await owner.pool.query<{ id: string }>(`select id from subjects where code = 'PHYSICS'`)
+    ).rows[0].id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await appDb.pool.end();
+    await owner.pool.end();
+  });
+
+  beforeEach(async () => {
+    await app.get(RedisService).client.flushall();
+    // Rate limits were cleared; the admin's TOTP session is per test.
+    const user = await signUp();
+    const { secret } = await createPlatformAdmin(appDb.db, user.email, ENCRYPTION_KEY);
+    await http
+      .post('/api/v1/admin/session/verify')
+      .set(auth(user.token))
+      .send({ code: totpCode(secret, totpStep(Date.now())) })
+      .expect(200);
+    admin = user;
+  });
+
+  const auth = (token: string, workspaceId?: string) => ({
+    Authorization: `Bearer ${token}`,
+    ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
+  });
+
+  async function signUp(accountType: 'STUDENT' | 'TEACHER' = 'STUDENT') {
+    const n = ++counter;
+    const email = `enrol-${n}@example.com`;
+    const reg = await http
+      .post('/api/v1/auth/register')
+      .send({
+        fullName: `Person ${n}`,
+        identifier: email,
+        password: PASSWORD,
+        locale: 'en',
+        acceptTerms: true,
+        accountType,
+        device: device(n),
+      })
+      .expect(201);
+    const code = otp.findLast((m) => m.destination === email)!.code;
+    const verified = await http
+      .post('/api/v1/auth/otp/verify')
+      .send({ verificationId: reg.body.data.challenge.verificationId, code, device: device(n) })
+      .expect(200);
+    return { email, token: verified.body.data.accessToken as string };
+  }
+
+  async function approve(workspaceId: string) {
+    await http
+      .post(`/api/v1/admin/workspaces/${workspaceId}/approve`)
+      .set(auth(admin.token))
+      .send({})
+      .expect(200);
+  }
+
+  /** An approved center, through the real application and review. */
+  async function approvedCenter() {
+    const user = await signUp('TEACHER');
+    const res = await http
+      .post('/api/v1/center-application')
+      .set(auth(user.token))
+      .send({
+        workspaceName: `Nour center ${counter}`,
+        slug: `enrol-nour-${counter}`,
+        phone: '01012345678',
+        governorate: 'GIZA',
+      })
+      .expect(201);
+    const workspaceId = res.body.data.workspace.id as string;
+    await approve(workspaceId);
+    return { user, workspaceId, as: auth(user.token, workspaceId) };
+  }
+
+  /** Invites `teacher` to the center and accepts; returns their member id. */
+  async function branchWithRooms(as: ReturnType<typeof auth>) {
+    const branch = await http
+      .post('/api/v1/workspace/branches')
+      .set(as)
+      .send({ name: `Dokki ${counter}`, governorate: 'GIZA' })
+      .expect(201);
+    const id = branch.body.data.id as string;
+    await http
+      .post(`/api/v1/workspace/branches/${id}/rooms`)
+      .set(as)
+      .send({ name: 'A', seats: 10 })
+      .expect(201);
+    const full = await http
+      .post(`/api/v1/workspace/branches/${id}/rooms`)
+      .set(as)
+      .send({ name: 'B', seats: 40 })
+      .expect(201);
+    const [small, large] = full.body.data.roomList as { id: string }[];
+    return { branchId: id, small: small.id, large: large.id };
+  }
+
+  async function teacherUserId(as: ReturnType<typeof auth>, email: string) {
+    const list = await http.get('/api/v1/workspace/teachers').set(as).expect(200);
+    return list.body.data.teachers.find((t: { email: string }) => t.email === email)
+      .userId as string;
+  }
+
+  const group = (over: Record<string, unknown>) => ({
+    name: `Physics ${++counter}`,
+    subjectId,
+    gradeLevelId,
+    capacity: 20,
+    mode: 'IN_PERSON',
+    paymentType: 'MONTHLY',
+    pricePiasters: 30000,
+    ...over,
+  });
+
+  /** Saturday 16:00 for 90 minutes, unless told otherwise. */
+  const slot = (over: Record<string, unknown> = {}) => ({
+    weekday: 6,
+    startMinute: 960,
+    durationMinutes: 90,
+    ...over,
+  });
+
+  /** A center with a branch, two rooms (10 and 40 seats) and two teachers. */
+  async function setUp() {
+    const center = await approvedCenter();
+    const places = await branchWithRooms(center.as);
+    const a = await signUp('TEACHER');
+    const b = await signUp('TEACHER');
+    await joinAsTeacher(center, a);
+    await joinAsTeacher(center, b);
+    return {
+      center,
+      ...places,
+      a: {
+        ...a,
+        id: await teacherUserId(center.as, a.email),
+        as: auth(a.token, center.workspaceId),
+      },
+      b: {
+        ...b,
+        id: await teacherUserId(center.as, b.email),
+        as: auth(b.token, center.workspaceId),
+      },
+    };
+  }
+
+  async function newGroup(as: ReturnType<typeof auth>, body: Record<string, unknown>) {
+    const res = await http.post('/api/v1/workspace/groups').set(as).send(body).expect(201);
+    return res.body.data as { id: string; name: string };
+  }
+
+  async function joinAsTeacher(
+    center: { workspaceId: string; as: ReturnType<typeof auth> },
+    teacher: { email: string; token: string },
+  ) {
+    await http
+      .post('/api/v1/workspace/teachers')
+      .set(center.as)
+      .send({ email: teacher.email, subjectIds: [subjectId], gradeLevelIds: [gradeLevelId] })
+      .expect(201);
+    const mine = await http.get('/api/v1/me/invitations').set(auth(teacher.token)).expect(200);
+    const invitation = mine.body.data.find(
+      (i: { workspace: { id: string } }) => i.workspace.id === center.workspaceId,
+    );
+    await http
+      .post(`/api/v1/me/invitations/${invitation.id}/accept`)
+      .set(auth(teacher.token))
+      .expect(200);
+    const list = await http.get('/api/v1/workspace/teachers').set(center.as).expect(200);
+    return list.body.data.teachers.find(
+      (t: { email: string; status: string }) => t.email === teacher.email && t.status === 'ACTIVE',
+    ).memberId as string;
+  }
+
+  // Other test files share the database: phones carry this run's digits.
+  const base = 10_000_000 + (Date.now() % 40_000_000);
+  const phoneNo = (n: number) =>
+    `010${String(base + n * 97)
+      .padStart(8, '0')
+      .slice(-8)}`;
+  const e164 = (local: string) => `+2${local}`;
+
+  /** A student who signed up with a phone and confirmed it. */
+  async function phoneStudent(phone: string, fullName: string) {
+    const n = ++counter;
+    const reg = await http
+      .post('/api/v1/auth/register')
+      .send({
+        fullName,
+        identifier: phone,
+        password: PASSWORD,
+        locale: 'ar',
+        acceptTerms: true,
+        accountType: 'STUDENT',
+        device: device(n),
+      })
+      .expect(201);
+    const code = otp.findLast((m) => m.destination === e164(phone))!.code;
+    const verified = await http
+      .post('/api/v1/auth/otp/verify')
+      .send({ verificationId: reg.body.data.challenge.verificationId, code, device: device(n) })
+      .expect(200);
+    return { token: verified.body.data.accessToken as string };
+  }
+
+  const enrol = (as: ReturnType<typeof auth>, groupId: string, body: object) =>
+    http.post(`/api/v1/workspace/groups/${groupId}/students`).set(as).send(body);
+
+  it('registers students by phone, keeps to capacity, warns of clashes and refuses others', async () => {
+    const { center, a, b, large, branchId } = await setUp();
+    const g1 = await newGroup(
+      center.as,
+      group({ teacherUserId: a.id, branchId, roomId: large, capacity: 2 }),
+    );
+    const g2 = await newGroup(
+      center.as,
+      group({ teacherUserId: b.id, branchId, roomId: large, capacity: 5 }),
+    );
+    await http
+      .put(`/api/v1/workspace/groups/${g1.id}/slots`)
+      .set(center.as)
+      .send({ slots: [slot()] })
+      .expect(200);
+    const [p1, p2, p3] = [phoneNo(1), phoneNo(2), phoneNo(3)];
+    // Unknown phone: the desk must type a name.
+    const unknown = await http
+      .get('/api/v1/workspace/center-students/lookup')
+      .query({ phone: p1 })
+      .set(center.as)
+      .expect(200);
+    expect(unknown.body.data).toEqual({ found: null, fullName: null, hasAccount: false });
+    const noName = await enrol(center.as, g1.id, { phone: p1 }).expect(400);
+    expect(noName.body.errors).toEqual([{ field: 'fullName', code: 'REQUIRED' }]);
+    const first = await enrol(center.as, g1.id, { phone: p1, fullName: 'Mona Placeholder' }).expect(
+      201,
+    );
+    expect(first.body.data.students).toMatchObject([
+      { fullName: 'Mona Placeholder', phone: e164(p1), hasAccount: false },
+    ]);
+
+    // A phone with an account: its name is used and the record is linked.
+    const omar = await phoneStudent(p2, 'Omar Account');
+    const known = await http
+      .get('/api/v1/workspace/center-students/lookup')
+      .query({ phone: p2 })
+      .set(center.as)
+      .expect(200);
+    expect(known.body.data).toEqual({
+      found: 'ACCOUNT',
+      fullName: 'Omar Account',
+      hasAccount: true,
+    });
+    const second = await enrol(center.as, g1.id, { phone: p2, fullName: 'Ignored' }).expect(201);
+    expect(second.body.data.students.map((s: { fullName: string }) => s.fullName)).toEqual([
+      'Mona Placeholder',
+      'Omar Account',
+    ]);
+
+    // Twice, full, and a capacity below the students now.
+    expect((await enrol(center.as, g1.id, { phone: p1 }).expect(409)).body.code).toBe(
+      'ALREADY_ENROLLED',
+    );
+    const full = await enrol(center.as, g1.id, { phone: p3, fullName: 'Third One' }).expect(409);
+    expect(full.body).toMatchObject({ code: 'GROUP_FULL', capacity: 2 });
+    const list = await http.get('/api/v1/workspace/groups').set(center.as).expect(200);
+    expect(list.body.data.groups.find((g: { id: string }) => g.id === g1.id).enrolledCount).toBe(2);
+    const g1Detail = (
+      await http.get(`/api/v1/workspace/groups/${g1.id}`).set(center.as).expect(200)
+    ).body.data;
+    const lower = await http
+      .patch(`/api/v1/workspace/groups/${g1.id}`)
+      .set(center.as)
+      .send({
+        ...group({}),
+        name: g1Detail.name,
+        teacherUserId: a.id,
+        branchId,
+        roomId: large,
+        capacity: 1,
+      })
+      .expect(400);
+    expect(lower.body.errors).toEqual([{ field: 'capacity', code: 'BELOW_ENROLLED' }]);
+    await enrol(center.as, g1.id, { phone: '12345' }).expect(400);
+
+    // The same student in an overlapping group: a warning, not a refusal. Saturday 16:30 clashes
+    // in the room first, so g2 goes online.
+    await http
+      .put(`/api/v1/workspace/groups/${g2.id}/slots`)
+      .set(center.as)
+      .send({ slots: [slot({ startMinute: 990 })] })
+      .expect(409);
+    await http
+      .patch(`/api/v1/workspace/groups/${g2.id}`)
+      .set(center.as)
+      .send({
+        ...group({}),
+        name: g2.name,
+        teacherUserId: b.id,
+        branchId,
+        mode: 'ONLINE',
+        roomId: null,
+        capacity: 5,
+      })
+      .expect(200);
+    await http
+      .put(`/api/v1/workspace/groups/${g2.id}/slots`)
+      .set(center.as)
+      .send({ slots: [slot({ startMinute: 990 })] })
+      .expect(200);
+    const clash = await enrol(center.as, g2.id, { phone: p1 }).expect(201);
+    expect(clash.body.data.clashes).toEqual([{ groupId: g1.id, groupName: g1.name }]);
+
+    // The group's teacher sees its students; another teacher does not; teachers cannot register.
+    await http.get(`/api/v1/workspace/groups/${g1.id}/students`).set(a.as).expect(200);
+    await http.get(`/api/v1/workspace/groups/${g1.id}/students`).set(b.as).expect(404);
+    await enrol(a.as, g1.id, { phone: p3, fullName: 'Third One' }).expect(403);
+
+    // The student with an account sees their group, with its times.
+    const mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body
+      .data;
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      group: { id: g1.id, name: g1.name },
+      slots: [{ weekday: 6, startMinute: 960, durationMinutes: 90 }],
+    });
+    expect(mine[0].center.slug).toMatch(/^enrol-nour-/);
+
+    // Signing up later with the registered phone claims the record and both groups.
+    const mona = await phoneStudent(p1, 'Mona Herself');
+    const hers = (await http.get('/api/v1/learn/groups').set(auth(mona.token)).expect(200)).body
+      .data;
+    expect(hers.map((g: { group: { id: string } }) => g.group.id).sort()).toEqual(
+      [g1.id, g2.id].sort(),
+    );
+    const now = await http
+      .get(`/api/v1/workspace/groups/${g1.id}/students`)
+      .set(center.as)
+      .expect(200);
+    expect(now.body.data.students[0]).toMatchObject({
+      fullName: 'Mona Placeholder',
+      hasAccount: true,
+    });
+    // Nobody else's groups.
+    const stranger = await phoneStudent(p3, 'Stranger');
+    expect(
+      (await http.get('/api/v1/learn/groups').set(auth(stranger.token)).expect(200)).body.data,
+    ).toEqual([]);
+  });
+
+  it("keeps to the plan's student limit, counting each student once", async () => {
+    const { center, a, large, branchId } = await setUp();
+    const g1 = await newGroup(center.as, group({ teacherUserId: a.id, branchId, roomId: large }));
+    const g2 = await newGroup(center.as, group({ teacherUserId: a.id, branchId, roomId: large }));
+    await owner.pool.query(`
+      insert into platform_plans (code, name_ar, name_en, audience) values ('TEST_ENROL_ONE', 'واحد', 'One', 'CENTER')
+      on conflict (code) do nothing`);
+    await owner.pool.query(`
+      insert into platform_plan_versions (plan_id, version, max_students, max_storage_gb, max_assistants)
+      select id, 1, 1, 10, 5 from platform_plans where code = 'TEST_ENROL_ONE'
+      on conflict do nothing`);
+    await owner.pool.query(
+      `update workspace_subscriptions set plan_version_id = (
+         select v.id from platform_plan_versions v join platform_plans p on p.id = v.plan_id
+         where p.code = 'TEST_ENROL_ONE')
+       where workspace_id = $1`,
+      [center.workspaceId],
+    );
+    await app.get(RedisService).client.flushall();
+    const [p1, p2] = [phoneNo(11), phoneNo(12)];
+    await enrol(center.as, g1.id, { phone: p1, fullName: 'Only One' }).expect(201);
+    const over = await enrol(center.as, g1.id, { phone: p2, fullName: 'Two' }).expect(403);
+    expect(over.body).toMatchObject({ code: 'PLAN_LIMIT_REACHED', resource: 'students', limit: 1 });
+    // The same student in a second group is still one student.
+    await enrol(center.as, g2.id, { phone: p1 }).expect(201);
+  });
+});

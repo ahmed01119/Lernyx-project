@@ -165,6 +165,8 @@ export interface GroupSummary {
   branch: { id: string; name: string };
   room: GroupRoomRef | null;
   capacity: number;
+  /** Students with a place now (M5.5a). */
+  enrolledCount: number;
   mode: GroupMode;
   paymentType: GroupPayment;
   pricePiasters: number | null;

@@ -59,3 +59,10 @@ export const CAIRO_DATE_TIME: Intl.DateTimeFormatOptions = {
   hour: 'numeric',
   minute: '2-digit',
 };
+
+/** A day on Cairo's calendar, short: "29 Dec". */
+export const CAIRO_DATE: Intl.DateTimeFormatOptions = {
+  timeZone: CAIRO,
+  day: 'numeric',
+  month: 'short',
+};

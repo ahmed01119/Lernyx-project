@@ -910,7 +910,8 @@
         "centers_group_schedule": "Changed a group's times",
         "centers_group_archive": "Archived a group",
         "centers_group_restore": "Restored a group",
-        "centers_teacher_page": "Ordered teachers on the public page"
+        "centers_teacher_page": "Ordered teachers on the public page",
+        "centers_enrollment_add": "Registered a student in a group"
       }
     },
     "reviews": {
@@ -1260,7 +1261,9 @@
     "GROUP_NOT_FOUND": "We could not find this group.",
     "GROUP_ARCHIVED": "The group is archived. Restore it first.",
     "SCHEDULE_CONFLICT": "The time clashes with another session in the same room or for the same teacher.",
-    "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team."
+    "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team.",
+    "ALREADY_ENROLLED": "The student is already in this group.",
+    "GROUP_FULL": "The group is full."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1295,7 +1298,8 @@
     "TOO_FEW": "Not enough items.",
     "ONE_CORRECT": "Mark exactly one right answer.",
     "NO_CORRECT": "Mark at least one right answer.",
-    "OVERLAP": "Overlaps another time of this group"
+    "OVERLAP": "Overlaps another time of this group",
+    "BELOW_ENROLLED": "The capacity is below the students registered now."
   },
   "landing": {
     "nav": {
@@ -1536,6 +1540,10 @@
       "teacherDirectory": {
         "title": "A teacher directory for students",
         "body": "Students see the platform's teachers and centers on their home, their own teachers first, and search by subject, grade and name."
+      },
+      "groupEnrollment": {
+        "title": "Registering students in groups",
+        "body": "The desk registers a student by mobile in seconds, even without an account, within the group's capacity and with a note on clashing times; students see their groups and times on their home."
       }
     },
     "steps": {
@@ -3850,5 +3858,26 @@
     "noneTitle": "No teachers match",
     "noneBody": "Try another subject or grade, or clear the search.",
     "more": "Show more"
+  },
+  "enrollment": {
+    "title": "Students",
+    "seats": "{{taken}} of {{capacity}}",
+    "add": "Register a student",
+    "full": "The group is full. No new student can join until a place is free.",
+    "phone": "Student's mobile",
+    "phoneHint": "We look the number up first; a known student shows by name.",
+    "knownRecord": "Already registered at the center",
+    "knownAccount": "Has an account on the platform",
+    "name": "Student's name",
+    "nameHint": "A new number. Type the name as it should appear on lists.",
+    "save": "Register in the group",
+    "added": "{{name}} is registered in the group.",
+    "clash": "Note: the student has another group at the same time: {{groups}}.",
+    "noAccount": "No account",
+    "none": "No students in the group yet."
+  },
+  "myGroups": {
+    "title": "My groups",
+    "call": "Call the branch"
   }
 }

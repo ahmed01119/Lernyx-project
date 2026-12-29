@@ -9,13 +9,22 @@ import { GroupsService } from './application/groups.service.js';
 import { GroupRepository } from './infrastructure/group.repository.js';
 import { BranchesController } from './interface/branches.controller.js';
 import { GroupsController } from './interface/groups.controller.js';
+import { EnrollmentService } from './application/enrollment.service.js';
+import { EnrollmentRepository } from './infrastructure/enrollment.repository.js';
+import { EnrollmentController, MyGroupsController } from './interface/enrollment.controller.js';
 
-// Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3);
-// enrolment, desk payments and attendance follow. The branch repository comes from the global
+// Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3),
+// students in groups (M5.5); desk payments and attendance follow. The branch repository comes from the global
 // BranchLookupModule.
 @Module({
   imports: [AdminModule, WorkspacesModule, BillingModule, IdentityModule, TaxonomyModule],
-  controllers: [BranchesController, GroupsController],
-  providers: [BranchesService, GroupsService, GroupRepository],
+  controllers: [BranchesController, GroupsController, EnrollmentController, MyGroupsController],
+  providers: [
+    BranchesService,
+    GroupsService,
+    GroupRepository,
+    EnrollmentService,
+    EnrollmentRepository,
+  ],
 })
 export class CentersModule {}

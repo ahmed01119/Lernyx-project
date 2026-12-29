@@ -27,6 +27,7 @@ import { LearnApi } from '../learn/learn.api';
 import { LibraryCard } from '../library/library-card';
 import { ComingUp } from './coming-up';
 import { TeacherDirectorySection } from './teacher-directory';
+import { MyGroupsSection } from './my-groups';
 import { DashboardApi } from './dashboard.api';
 import {
   DashDeadlines,
@@ -250,8 +251,8 @@ export class WorkspaceHomePage implements OnInit {
 
 /**
  * Student home (M1.5b): what is coming up in the next days (M4.5b-2), "continue where you
- * stopped" from the lessons watched, the courses and books held (M2.4a), and the teachers on
- * the platform (D102).
+ * stopped" from the lessons watched, the center groups they are in (M5.5a), the courses and books
+ * held (M2.4a), and the teachers on the platform (D102).
  */
 @Component({
   selector: 'app-student-home',
@@ -267,6 +268,7 @@ export class WorkspaceHomePage implements OnInit {
     LibraryCard,
     ComingUp,
     TeacherDirectorySection,
+    MyGroupsSection,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -283,6 +285,7 @@ export class WorkspaceHomePage implements OnInit {
         @if (comingUp().length) {
           <app-coming-up [items]="comingUp()" />
         }
+        <app-my-groups />
         @if (items()!.length) {
           <section class="flex flex-col gap-4">
             <h2 class="m-0 text-heading font-semibold">{{ 'home.continue' | transloco }}</h2>

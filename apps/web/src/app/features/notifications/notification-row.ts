@@ -28,6 +28,9 @@ const ICONS: Record<NotificationKind, IconName> = {
   FAMILY_LINKED: 'users',
   FAMILY_ENDED: 'users',
   FAMILY_WEEK: 'calendar',
+  COMPLAINT_WAITING: 'flag',
+  COMPLAINT_REPLIED: 'chat',
+  COMPLAINT_CLOSED: 'check',
 };
 
 /** Kinds that fold while unread: their sentence has a plural form per count. */

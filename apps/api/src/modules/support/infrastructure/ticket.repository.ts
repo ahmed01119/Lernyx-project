@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { HelpQueueTab } from '@edu/shared';
+import type { HelpQueueTab, HelpStatus } from '@edu/shared';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
@@ -14,7 +14,13 @@ import {
   tickets,
 } from './support.schema.js';
 
-/** Help requests and their messages (M4.3). Every method runs in the caller's transaction. */
+type TicketType = TicketRow['type'];
+const isHelp = eq(tickets.type, 'HELP');
+
+/**
+ * Help requests (M4.3), complaints (M6.4) and their messages. Every method runs in the caller's
+ * transaction. Lists and counts are of help requests unless a type is given.
+ */
 @Injectable()
 export class TicketRepository {
   async insert(tx: Tx, data: NewTicketRow): Promise<TicketRow> {
@@ -65,12 +71,18 @@ export class TicketRepository {
     );
   }
 
-  async openOf(tx: Tx, workspaceId: string, studentUserId: string): Promise<number> {
+  async openOf(
+    tx: Tx,
+    workspaceId: string,
+    studentUserId: string,
+    type: TicketType = 'HELP',
+  ): Promise<number> {
     const [row] = await tx
       .select({ n: count() })
       .from(tickets)
       .where(
         and(
+          eq(tickets.type, type),
           eq(tickets.workspaceId, workspaceId),
           eq(tickets.studentUserId, studentUserId),
           ne(tickets.status, 'CLOSED'),
@@ -80,11 +92,16 @@ export class TicketRepository {
   }
 
   /** The student's requests across teachers, newest activity first. */
-  async ofStudent(tx: Tx, studentUserId: string, limit: number): Promise<TicketRow[]> {
+  async ofStudent(
+    tx: Tx,
+    studentUserId: string,
+    limit: number,
+    type: TicketType = 'HELP',
+  ): Promise<TicketRow[]> {
     return tx
       .select()
       .from(tickets)
-      .where(eq(tickets.studentUserId, studentUserId))
+      .where(and(eq(tickets.type, type), eq(tickets.studentUserId, studentUserId)))
       .orderBy(desc(tickets.lastAt))
       .limit(limit);
   }
@@ -97,6 +114,7 @@ export class TicketRepository {
   ): Promise<{ rows: TicketRow[]; total: number }> {
     // The workspace is named, not left to RLS: a member may also hold requests as a student.
     const where = and(
+      isHelp,
       eq(tickets.workspaceId, filter.workspaceId),
       filter.tab === 'MINE'
         ? and(eq(tickets.assigneeUserId, filter.memberId), ne(tickets.status, 'CLOSED'))
@@ -114,12 +132,35 @@ export class TicketRepository {
     return { rows, total: total?.n ?? 0 };
   }
 
+  /** A workspace's complaints (M6.4), those about the team only with `aboutTeam`. */
+  async complaints(
+    tx: Tx,
+    filter: { workspaceId: string; status: HelpStatus; aboutTeam: boolean },
+    page: { limit: number; offset: number },
+  ): Promise<{ rows: TicketRow[]; total: number }> {
+    const where = and(
+      eq(tickets.type, 'COMPLAINT'),
+      eq(tickets.workspaceId, filter.workspaceId),
+      eq(tickets.status, filter.status),
+      filter.aboutTeam ? undefined : ne(tickets.topic, 'STAFF'),
+    );
+    const rows = await tx
+      .select()
+      .from(tickets)
+      .where(where)
+      .orderBy(filter.status === 'CLOSED' ? desc(tickets.lastAt) : asc(tickets.lastAt))
+      .limit(page.limit)
+      .offset(page.offset);
+    const [total] = await tx.select({ n: count() }).from(tickets).where(where);
+    return { rows, total: total?.n ?? 0 };
+  }
+
   /** Requests waiting for the team of this workspace. */
   async waiting(tx: Tx, workspaceId: string): Promise<number> {
     const [row] = await tx
       .select({ n: count() })
       .from(tickets)
-      .where(and(eq(tickets.workspaceId, workspaceId), eq(tickets.status, 'NEW')));
+      .where(and(isHelp, eq(tickets.workspaceId, workspaceId), eq(tickets.status, 'NEW')));
     return row?.n ?? 0;
   }
 
@@ -130,6 +171,7 @@ export class TicketRepository {
       .from(tickets)
       .where(
         and(
+          isHelp,
           eq(tickets.workspaceId, workspaceId),
           eq(tickets.assigneeUserId, memberId),
           ne(tickets.status, 'CLOSED'),
@@ -162,7 +204,9 @@ export class TicketRepository {
     return tx
       .select()
       .from(tickets)
-      .where(and(eq(tickets.workspaceId, workspaceId), eq(tickets.studentUserId, studentUserId)))
+      .where(
+        and(isHelp, eq(tickets.workspaceId, workspaceId), eq(tickets.studentUserId, studentUserId)),
+      )
       .orderBy(desc(tickets.lastAt))
       .limit(limit);
   }
@@ -177,6 +221,7 @@ export class TicketRepository {
 
   private others(row: Pick<TicketRow, 'id' | 'workspaceId' | 'studentUserId'>) {
     return and(
+      isHelp,
       eq(tickets.workspaceId, row.workspaceId),
       eq(tickets.studentUserId, row.studentUserId),
       ne(tickets.id, row.id),
@@ -187,11 +232,11 @@ export class TicketRepository {
   async courses(tx: Tx, workspaceId: string): Promise<{ id: string; title: string }[]> {
     const rows = await tx
       .selectDistinctOn([tickets.courseId], {
-        id: tickets.courseId,
+        id: sql<string>`${tickets.courseId}`,
         title: sql<string>`${tickets.about}->>'courseTitle'`,
       })
       .from(tickets)
-      .where(eq(tickets.workspaceId, workspaceId))
+      .where(and(isHelp, eq(tickets.workspaceId, workspaceId)))
       .orderBy(tickets.courseId, desc(tickets.lastAt));
     return rows.sort((a, b) => a.title.localeCompare(b.title));
   }
@@ -266,7 +311,7 @@ export class TicketRepository {
 
   // ---- The worker ----
 
-  /** Answered requests the student left without a reply since `before`, across workspaces. */
+  /** Answered requests and complaints the sender left without a reply since `before`, across workspaces. */
   async answeredBefore(tx: Tx, before: Date, limit: number): Promise<TicketRow[]> {
     return tx
       .select()
@@ -286,6 +331,7 @@ export class TicketRepository {
       .from(tickets)
       .where(
         and(
+          isHelp,
           eq(tickets.status, 'NEW'),
           lt(tickets.lastAt, before),
           sql`(${tickets.lateToldAt} is null or ${tickets.lateToldAt} < ${tickets.lastAt})`,
@@ -303,7 +349,7 @@ export class TicketRepository {
       .where(inArray(tickets.id, ids));
   }
 
-  /** Closed requests whose pictures are due to go, across workspaces. */
+  /** Closed requests and complaints whose pictures are due to go, across workspaces. */
   async closedBefore(tx: Tx, before: Date, limit: number): Promise<TicketRow[]> {
     return tx
       .select()

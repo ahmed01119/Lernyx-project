@@ -147,7 +147,7 @@ export class HelpService {
     try {
       return await this.inScope(workspace, userId, async (tx) => {
         const row = await this.repo.lock(tx, id);
-        if (!row || row.studentUserId !== userId) {
+        if (row?.type !== 'HELP' || row.studentUserId !== userId) {
           throw new AppError('HELP_NOT_FOUND', HttpStatus.NOT_FOUND);
         }
         const status = statusAfter(row.status, false);
@@ -184,7 +184,7 @@ export class HelpService {
     const found = await this.database.transaction((tx) => this.own(tx, id, userId), { userId });
     return this.inScope({ id: found.workspaceId, name: '', slug: '' }, userId, async (tx) => {
       const row = await this.repo.lock(tx, id);
-      if (!row || row.studentUserId !== userId) {
+      if (row?.type !== 'HELP' || row.studentUserId !== userId) {
         throw new AppError('HELP_NOT_FOUND', HttpStatus.NOT_FOUND);
       }
       if (row.status === 'CLOSED') return this.view.detail(tx, row, false);
@@ -229,7 +229,7 @@ export class HelpService {
 
   private async own(tx: Tx, id: string, userId: string): Promise<TicketRow> {
     const row = await this.repo.find(tx, id);
-    if (!row || row.studentUserId !== userId) {
+    if (row?.type !== 'HELP' || row.studentUserId !== userId) {
       throw new AppError('HELP_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
     return row;

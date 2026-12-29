@@ -32,6 +32,10 @@ export const NOTIFICATION_KINDS = [
   'FAMILY_ENDED',
   // To parents, every week (M6.2)
   'FAMILY_WEEK',
+  // Complaints (M6.4): to the team, then to whoever sent one
+  'COMPLAINT_WAITING',
+  'COMPLAINT_REPLIED',
+  'COMPLAINT_CLOSED',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

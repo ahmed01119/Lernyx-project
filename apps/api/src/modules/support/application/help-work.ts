@@ -20,7 +20,8 @@ export class HelpWork {
   platformOpened(tx: Tx, p: Period, bucket: ReportBucket): Promise<ActivityPart> {
     return activityOf(
       tx,
-      sql`select workspace_id, student_user_id as student, created_at as at from tickets`,
+      sql`select workspace_id, student_user_id as student, created_at as at from tickets
+        where type = 'HELP'`,
       p,
       bucket,
       false,
@@ -43,7 +44,7 @@ export class HelpWork {
         min(last_at) filter (where assignee_user_id = ${memberId} and status = 'NEW') as mine_since,
         count(*) filter (where assignee_user_id is null and status = 'NEW') as free,
         min(last_at) filter (where assignee_user_id is null and status = 'NEW') as free_since
-      from tickets where status <> 'CLOSED'`);
+      from tickets where type = 'HELP' and status <> 'CLOSED'`);
     const r = result.rows[0];
     const at = (v: string | Date | null | undefined) => (v ? new Date(v) : null);
     return {

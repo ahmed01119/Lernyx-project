@@ -5,6 +5,12 @@ import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { LearningModule } from '../learning/learning.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
+import { FamilyLookupModule } from '../family/family-lookup.module.js';
+import { ComplaintsService } from './application/complaints.service.js';
+import {
+  ComplaintDeskController,
+  MyComplaintsController,
+} from './interface/complaints.controller.js';
 import { HelpDeskService } from './application/help-desk.service.js';
 import { HelpView } from './application/help-view.js';
 import { HelpWatch } from './application/help-watch.js';
@@ -21,8 +27,8 @@ import {
 import { SavedRepliesService } from './application/saved-replies.service.js';
 import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js';
 
-// Support module (section 7.1, M4.3): help requests now; complaints and platform support later
-// (M6, W10). Lessons, exams and accounts are read through their modules' exported services.
+// Support module (section 7.1, M4.3): help requests, and complaints (M6.4); platform
+// support later (W10). Lessons, exams and accounts are read through their modules' exported services.
 @Module({
   imports: [
     AdminModule,
@@ -31,8 +37,16 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     AssessmentModule,
     IdentityModule,
     LearningModule,
+    FamilyLookupModule,
   ],
-  controllers: [AskHelpController, MyHelpController, HelpDeskController, SavedRepliesController],
+  controllers: [
+    AskHelpController,
+    MyHelpController,
+    HelpDeskController,
+    SavedRepliesController,
+    MyComplaintsController,
+    ComplaintDeskController,
+  ],
   providers: [
     TicketRepository,
     HelpPictureStore,
@@ -43,6 +57,7 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     SavedReplyRepository,
     SavedRepliesService,
     HelpWork,
+    ComplaintsService,
   ],
   exports: [HelpWork],
 })

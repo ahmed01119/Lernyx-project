@@ -345,12 +345,14 @@ function sameRun(a: ChatMessage, b: ChatMessage): boolean {
   template: `<span
     class="rounded-full px-2.5 py-0.5 text-tag font-semibold whitespace-nowrap"
     [class]="tone()"
-    >{{ 'help.status.' + side() + '.' + status() | transloco }}</span
+    >{{ words() + '.' + side() + '.' + status() | transloco }}</span
   >`,
 })
 export class HelpStatusTag {
   readonly status = input.required<HelpStatus>();
   readonly side = input.required<'student' | 'team'>();
+  /** Where its words are; complaints (M6.4) have their own. */
+  readonly words = input('help.status');
 
   /** The side that has to act sees it in the accent colour. */
   protected tone(): string {

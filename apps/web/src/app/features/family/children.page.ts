@@ -37,9 +37,17 @@ const parentCode: ValidatorFn = (c) =>
   ],
   template: `
     <div class="flex flex-col gap-5">
-      <div class="flex flex-col gap-0.5">
-        <h1 class="m-0 text-title font-semibold">{{ 'family.children.title' | transloco }}</h1>
-        <p class="m-0 text-caption text-muted">{{ 'family.children.subtitle' | transloco }}</p>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <h1 class="m-0 text-title font-semibold">{{ 'family.children.title' | transloco }}</h1>
+          <p class="m-0 text-caption text-muted">{{ 'family.children.subtitle' | transloco }}</p>
+        </div>
+        <a
+          routerLink="/family/complaints"
+          class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
+        >
+          <app-icon name="flag" [size]="16" />{{ 'complaints.title' | transloco }}
+        </a>
       </div>
 
       <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">

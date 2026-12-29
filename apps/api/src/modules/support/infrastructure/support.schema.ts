@@ -1,4 +1,4 @@
-import type { HelpAbout } from '@edu/shared';
+import { COMPLAINT_TOPICS, type HelpAbout } from '@edu/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -15,11 +15,13 @@ import { primaryId, timestamps, timestamptz, workspaceId } from '../../../databa
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
-// Support (section 8.2, M4.3, D91, D92). Help requests and, from M6, complaints share one table
-// (C1). What a request is about is kept as it was when asked (`about`), so it still reads right
+// Support (section 8.2, M4.3, D91, D92). Help requests and complaints (M6.4) share one table (C1):
+// every read names the type, as far fewer people see complaints. `student_user_id` is whoever sent
+// it, a parent too; only they read it across teachers (RLS). What a request is about is kept as it was when asked (`about`), so it still reads right
 // after the lesson or the question changes; `course_id` is there to filter by.
 
-export const ticketType = pgEnum('ticket_type', ['HELP']);
+export const ticketType = pgEnum('ticket_type', ['HELP', 'COMPLAINT']);
+export const complaintTopic = pgEnum('complaint_topic', COMPLAINT_TOPICS);
 export const ticketStatus = pgEnum('ticket_status', ['NEW', 'ANSWERED', 'CLOSED']);
 export const ticketEventKind = pgEnum('ticket_event_kind', [
   'CLAIMED',
@@ -39,8 +41,12 @@ export const tickets = pgTable(
     studentUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
-    courseId: uuid().notNull(),
-    about: jsonb().$type<HelpAbout>().notNull(),
+    // HELP only.
+    courseId: uuid(),
+    about: jsonb().$type<HelpAbout>(),
+    // COMPLAINT only: what it is about, and the child a parent sent it for.
+    topic: complaintTopic(),
+    childUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     messageCount: integer().notNull().default(1),
     lastAt: timestamptz().notNull().defaultNow(),
     // The member holding it (M4.3b); null until someone takes it.
@@ -80,6 +86,15 @@ export const tickets = pgTable(
       .on(t.workspaceId, t.assigneeUserId)
       .where(sql`${t.status} <> 'CLOSED'`),
     index().on(t.assigneeUserId),
+    index('tickets_child')
+      .on(t.childUserId)
+      .where(sql`${t.childUserId} is not null`),
+    check(
+      'tickets_type_fields',
+      sql`case when ${t.type} = 'HELP'
+        then ${t.courseId} is not null and ${t.about} is not null and ${t.topic} is null and ${t.childUserId} is null
+        else ${t.courseId} is null and ${t.about} is null and ${t.topic} is not null end`,
+    ),
     check('tickets_closed', sql`(${t.status} = 'CLOSED') = (${t.closedAt} is not null)`),
   ],
 );

@@ -99,7 +99,7 @@ export class HelpWatch {
             for (const t of due) {
               const notice = {
                 kind: 'HELP_LATE' as const,
-                params: { hours: limit, title: t.about.title },
+                params: { hours: limit, title: t.about!.title },
                 link: `/w/{slug}/help/${t.id}`,
                 groupKey: 'help-late',
               };

@@ -395,6 +395,87 @@ describe('family: parents and children', () => {
     expect((await kindsOf(parent.token)).filter((k) => k === 'FAMILY_WEEK')).toHaveLength(1);
   });
 
+  it('takes a complaint from a parent, and keeps one about the team for the owner', async () => {
+    const c = await course();
+    const child = await holder(c, { daysAgo: 30 });
+    const parent = await signUp('PARENT');
+    await addChild(parent.token, await makeCode(child.token)).expect(201);
+    const mine = '/api/v1/me/complaints';
+    const desk = '/api/v1/workspace/complaints';
+    const send = (token: string, fields: Record<string, string>) =>
+      http
+        .post(mine)
+        .set(as(token))
+        .field({ slug: c.teacher.slug, body: 'It is late', ...fields });
+
+    // A member who handles complaints, and one who answers help requests only.
+    const member = async (permission: string) => {
+      const m = await signUp('STUDENT');
+      await owner.pool.query(
+        `insert into workspace_members (workspace_id, user_id, extra_permissions) values ($1, $2, $3)`,
+        [c.teacher.workspaceId, m.userId, [permission]],
+      );
+      return { ...m, headers: as(m.token, c.teacher.workspaceId) };
+    };
+    const handler = await member('support.complaint.manage');
+    const support = await member('support.ticket.view');
+
+    // Only for a child they follow, and only to that child's teachers.
+    const places = await http.get(`${mine}/places`).set(as(parent.token)).expect(200);
+    expect(places.body.data).toMatchObject([{ slug: c.teacher.slug, child: { id: child.userId } }]);
+    await send(parent.token, { topic: 'PAYMENT' }).expect(404);
+    const stranger = await signUp('PARENT');
+    await send(stranger.token, { topic: 'PAYMENT', childId: child.userId }).expect(404);
+
+    const made = await send(parent.token, { topic: 'PAYMENT', childId: child.userId }).expect(201);
+    const id = made.body.data.id as string;
+    const secret = (await send(child.token, { topic: 'STAFF' }).expect(201)).body.data.id as string;
+
+    // The child never sees the parent's, nor anyone else; help requests do not count it.
+    await http.get(`${mine}/${id}`).set(as(child.token)).expect(404);
+    await http.get(`${mine}/${id}`).set(as(stranger.token)).expect(404);
+    await http.get(`/api/v1/me/help/${id}`).set(as(parent.token)).expect(404);
+    await http.get(desk).set(support.headers).expect(403);
+    await http.get(`/api/v1/workspace/help/${id}`).set(support.headers).expect(404);
+    const help = await http.get('/api/v1/workspace/help').set(support.headers).expect(200);
+    expect(help.body).toMatchObject({ total: 0, waiting: 0 });
+
+    // The one about the team is the owner's alone.
+    const seen = await http.get(desk).set(handler.headers).expect(200);
+    expect(seen.body.data.map((x: { id: string }) => x.id)).toEqual([id]);
+    await http.get(`${desk}/${secret}`).set(handler.headers).expect(404);
+    await http.post(`${desk}/${secret}/close`).set(handler.headers).expect(404);
+    const all = await http.get(desk).set(c.teacher.headers).expect(200);
+    expect(all.body.total).toBe(2);
+    expect(await kindsOf(handler.token)).toEqual(['COMPLAINT_WAITING']);
+
+    // Answered, answered back, closed.
+    await http
+      .post(`${desk}/${id}/replies`)
+      .set(handler.headers)
+      .field({ body: 'Sorry' })
+      .expect(200);
+    const back = await http
+      .post(`${mine}/${id}/replies`)
+      .set(as(parent.token))
+      .field({ body: 'Still late' })
+      .expect(200);
+    expect(back.body.data).toMatchObject({ status: 'NEW', messages: 3 });
+    await http.post(`${desk}/${id}/close`).set(handler.headers).expect(200);
+    await http
+      .post(`${mine}/${id}/replies`)
+      .set(as(parent.token))
+      .field({ body: 'Wait' })
+      .expect(409);
+    expect(await kindsOf(parent.token)).toEqual(
+      expect.arrayContaining(['COMPLAINT_REPLIED', 'COMPLAINT_CLOSED']),
+    );
+
+    // Three open at a time.
+    for (let i = 0; i < 2; i++) await send(child.token, { topic: 'OTHER' }).expect(201);
+    await send(child.token, { topic: 'OTHER' }).expect(409);
+  });
+
   it('uses a code once, only the latest, and only until it ends', async () => {
     const child = await signUp('STUDENT');
     const [first, second] = [await signUp('PARENT'), await signUp('PARENT')];

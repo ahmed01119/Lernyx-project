@@ -209,6 +209,10 @@ export const ERROR_CODES = [
   'HELP_ASSIGNEE_INVALID',
   'SAVED_REPLY_LIMIT',
   'SAVED_REPLY_NOT_FOUND',
+  // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
+  'COMPLAINT_NOT_FOUND',
+  'COMPLAINT_CLOSED',
+  'COMPLAINT_OPEN_LIMIT',
   // Student follow-up (M4.4a): no open follow-up for the student, or another member holds it.
   'FOLLOWUP_NOT_FOUND',
   'REPORT_TOO_LARGE',

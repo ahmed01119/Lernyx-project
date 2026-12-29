@@ -12,7 +12,6 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   askHelpSchema,
   type FileLink,
@@ -38,6 +37,7 @@ import {
 import { HelpDeskService } from '../application/help-desk.service.js';
 import { HelpService } from '../application/help.service.js';
 import { SavedRepliesService } from '../application/saved-replies.service.js';
+import { picture, type Upload } from './picture-upload.js';
 
 const idSchema = z.uuid('INVALID');
 const slugSchema = z
@@ -45,16 +45,6 @@ const slugSchema = z
   .min(1)
   .max(64)
   .regex(/^[a-z0-9-]+$/i, 'INVALID');
-
-// Read to the end up to this size, so the browser gets a clear answer instead of a cut connection;
-// the service holds pictures to HELP_LIMITS.pictureBytes.
-const UPLOAD_CUT_BYTES = 8 * 1024 * 1024;
-const picture = () =>
-  FileInterceptor('picture', {
-    limits: { fileSize: UPLOAD_CUT_BYTES, files: 1, fields: 6, fieldSize: 16 * 1024 },
-  });
-
-type Upload = { buffer: Buffer } | undefined;
 
 /** Asking a teacher for help (M4.3); the teacher's address names the workspace. */
 @Controller('learn/t/:slug/help')

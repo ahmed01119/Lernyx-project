@@ -25,9 +25,17 @@ import { HelpStatusTag } from './help-thread';
   ],
   template: `
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <div class="flex flex-col gap-0.5">
-        <h1 class="m-0 text-title font-semibold">{{ 'help.my.title' | transloco }}</h1>
-        <p class="m-0 text-caption text-muted">{{ 'help.my.subtitle' | transloco }}</p>
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+          <h1 class="m-0 text-title font-semibold">{{ 'help.my.title' | transloco }}</h1>
+          <p class="m-0 text-caption text-muted">{{ 'help.my.subtitle' | transloco }}</p>
+        </div>
+        <a
+          routerLink="/learn/complaints"
+          class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
+        >
+          <app-icon name="flag" [size]="16" />{{ 'complaints.title' | transloco }}
+        </a>
       </div>
       <section class="rounded-card bg-card p-2 shadow-card">
         @if (loadError(); as e) {

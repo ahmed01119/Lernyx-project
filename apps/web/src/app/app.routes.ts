@@ -194,6 +194,19 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/help/help-request.page').then((m) => m.HelpRequestPage),
       },
+      // Complaints (M6.4): the student's own, to every teacher and center.
+      {
+        path: 'complaints',
+        data: { area: 'learn' },
+        loadComponent: () =>
+          import('./features/complaints/my-complaints.page').then((m) => m.MyComplaintsPage),
+      },
+      {
+        path: 'complaints/:id',
+        data: { side: 'sender' },
+        loadComponent: () =>
+          import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
+      },
       {
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
@@ -267,6 +280,18 @@ export const routes: Routes = [
       },
       accountRoute,
       notificationsRoute,
+      {
+        path: 'complaints',
+        data: { area: 'family' },
+        loadComponent: () =>
+          import('./features/complaints/my-complaints.page').then((m) => m.MyComplaintsPage),
+      },
+      {
+        path: 'complaints/:id',
+        data: { side: 'sender' },
+        loadComponent: () =>
+          import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
+      },
       {
         path: ':id',
         loadComponent: () =>
@@ -518,6 +543,20 @@ export const routes: Routes = [
         data: { side: 'team' },
         loadComponent: () =>
           import('./features/help/help-request.page').then((m) => m.HelpRequestPage),
+      },
+      // Complaints received (M6.4).
+      {
+        path: 'complaints',
+        canActivate: [permissionGuard('support.complaint.manage')],
+        loadComponent: () =>
+          import('./features/complaints/complaint-desk.page').then((m) => m.ComplaintDeskPage),
+      },
+      {
+        path: 'complaints/:id',
+        canActivate: [permissionGuard('support.complaint.manage')],
+        data: { side: 'team' },
+        loadComponent: () =>
+          import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
       },
       {
         path: 'followup',

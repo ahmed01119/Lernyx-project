@@ -50,7 +50,7 @@ export class HelpView {
     return rows.map((r) => ({
       id: r.id,
       status: r.status,
-      about: r.about,
+      about: r.about!,
       preview: previewOf(firsts.get(r.id)?.body ?? ''),
       workspace: workspaces.get(r.workspaceId)!,
       student: forTeam ? person(r.studentUserId, names) : null,
@@ -94,12 +94,8 @@ export class HelpView {
     };
   }
 
-  private async thread(
-    tx: Tx,
-    ticketId: string,
-    skip: number,
-    forTeam: boolean,
-  ): Promise<HelpMessage[]> {
+  /** The messages, also of a complaint (M6.4). */
+  async thread(tx: Tx, ticketId: string, skip: number, forTeam: boolean): Promise<HelpMessage[]> {
     const messages = await this.repo.messages(tx, ticketId, skip, forTeam);
     const names = await this.names(
       tx,

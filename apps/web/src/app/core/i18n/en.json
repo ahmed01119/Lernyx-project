@@ -54,7 +54,8 @@
     "branches": "Branches",
     "teachers": "Teachers",
     "groups": "Groups",
-    "timetable": "Timetable"
+    "timetable": "Timetable",
+    "complaints": "Complaints"
   },
   "auth": {
     "login": {
@@ -912,7 +913,9 @@
         "centers_group_schedule": "Changed a group's times",
         "centers_group_archive": "Archived a group",
         "centers_group_restore": "Restored a group",
-        "centers_teacher_page": "Ordered teachers on the public page"
+        "centers_teacher_page": "Ordered teachers on the public page",
+        "support_complaint_reply": "Replied to a complaint",
+        "support_complaint_close": "Closed a complaint"
       }
     },
     "reviews": {
@@ -1269,7 +1272,10 @@
     "PARENT_NOT_FOUND": "This parent no longer follows you.",
     "CHILD_ALREADY_ADDED": "You already follow this student.",
     "CHILD_LIMIT": "You follow the most children one account can.",
-    "CHILD_NOT_FOUND": "You do not follow this student now."
+    "CHILD_NOT_FOUND": "You do not follow this student now.",
+    "COMPLAINT_NOT_FOUND": "Complaint not found.",
+    "COMPLAINT_CLOSED": "This complaint is closed and takes no reply.",
+    "COMPLAINT_OPEN_LIMIT": "You have {{n}} open complaints here. Close a settled one to send a new one."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1554,6 +1560,10 @@
       "parentsWeek": {
         "title": "A weekly summary for parents",
         "body": "Every Saturday parents get a notification with their child’s week: what they watched, what they handed in with its marks, and what they missed."
+      },
+      "complaints": {
+        "title": "Complaints that reach the right person",
+        "body": "A student or parent sends a complaint to the teacher or center and follows the reply. One about a team member is read by the owner alone."
       }
     },
     "steps": {
@@ -3032,7 +3042,8 @@
       "centers_group_view_all": "See all groups",
       "centers_student_register": "Register students",
       "centers_payment_collect": "Collect payments",
-      "centers_payment_view": "See collections"
+      "centers_payment_view": "See collections",
+      "support_complaint_manage": "Read and answer complaints"
     },
     "group": {
       "workspace": "Platform",
@@ -3200,6 +3211,18 @@
       "FAMILY_WEEK": {
         "title": "The weekly summary is ready",
         "body": "See what {{name}} did last week."
+      },
+      "COMPLAINT_WAITING": {
+        "title": "A complaint is waiting for you",
+        "body": "A message arrived in a complaint to {{workspace}}."
+      },
+      "COMPLAINT_REPLIED": {
+        "title": "Your complaint has a reply",
+        "body": "{{workspace}} replied to your complaint."
+      },
+      "COMPLAINT_CLOSED": {
+        "title": "Your complaint was closed",
+        "body": "{{workspace}} closed your complaint. If it is not settled, send a new one."
       }
     }
   },
@@ -3946,6 +3969,49 @@
       "sent": "Handed in, with marks",
       "quiet": "Nothing this week",
       "quietBody": "No watching or hand-ins were recorded, and no exam or assignment was missed."
+    }
+  },
+  "complaints": {
+    "title": "Complaints",
+    "subtitle": "Send a complaint to a teacher or center and follow the reply.",
+    "none": "No complaints",
+    "noneHint": "Complaints you send and their replies show here.",
+    "noPlace": "You can complain to a teacher or center once you have a course or book from them.",
+    "new": "New complaint",
+    "to": "To",
+    "what": "What it is about",
+    "about": "About",
+    "topic": {
+      "CONTENT": "Teaching and content",
+      "PAYMENT": "Payment and access",
+      "STAFF": "Someone on the team",
+      "OTHER": "Something else"
+    },
+    "ownerOnly": "Only the owner reads this complaint; their team does not see it.",
+    "whoReads": "The owner reads it, and the team members they put in charge of complaints.",
+    "placeholder": "Say what happened and when, and what would settle it.",
+    "reply": "Write your reply",
+    "back": "All complaints",
+    "close": "Close complaint",
+    "confirmClose": "Confirm closing",
+    "closed": "This complaint is closed.",
+    "closedByTimer": "This complaint was closed after 7 days without a reply.",
+    "status": {
+      "student": {
+        "NEW": "Waiting for a reply",
+        "ANSWERED": "Answered",
+        "CLOSED": "Closed"
+      },
+      "team": {
+        "NEW": "Waiting for you",
+        "ANSWERED": "Answered",
+        "CLOSED": "Closed"
+      }
+    },
+    "desk": {
+      "title": "Complaints",
+      "subtitle": "From students and parents, the longest waiting first.",
+      "empty": "No complaints here"
     }
   }
 }

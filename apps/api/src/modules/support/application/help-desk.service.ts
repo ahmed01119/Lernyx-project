@@ -161,7 +161,7 @@ export class HelpDeskService {
       if (userId && userId !== member.userId) {
         await this.notifier.notify(tx, [userId], row.workspaceId, {
           kind: 'HELP_ASSIGNED',
-          params: { title: row.about.title },
+          params: { title: row.about!.title },
           link: `/w/{slug}/help/${row.id}`,
         });
       }
@@ -210,7 +210,7 @@ export class HelpDeskService {
       });
       await this.notifier.notify(tx, [owner.userId], row.workspaceId, {
         kind: 'HELP_ESCALATED',
-        params: { title: row.about.title },
+        params: { title: row.about!.title },
         link: `/w/{slug}/help/${row.id}`,
       });
       return this.view.detail(tx, updated, true);
@@ -270,7 +270,7 @@ export class HelpDeskService {
         });
         await this.notifier.notify(tx, [row.studentUserId], row.workspaceId, {
           kind: 'HELP_REPLIED',
-          params: { title: row.about.title },
+          params: { title: row.about!.title },
           link: `/learn/help/${row.id}`,
           groupKey: `help:${row.id}`,
         });
@@ -384,7 +384,7 @@ export class HelpDeskService {
 
   /** A member who is also a student elsewhere reads their own requests too: not here. */
   private ofThisTeam(row: TicketRow | undefined): TicketRow {
-    if (!row || row.workspaceId !== actingMember().workspaceId) {
+    if (row?.type !== 'HELP' || row.workspaceId !== actingMember().workspaceId) {
       throw new AppError('HELP_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
     return row;

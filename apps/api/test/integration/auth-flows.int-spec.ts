@@ -443,8 +443,8 @@ describe('authentication flows', () => {
       const res = await login(phone, device(1, 'WEB')).expect(200);
       expect(res.body.data.refreshToken).toBeUndefined();
       const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
-      const rt = cookies.find((c) => c.startsWith('lernyx_rt='))!;
-      const csrf = cookies.find((c) => c.startsWith('lernyx_csrf='))!;
+      const rt = cookies.find((c) => c.startsWith('lernova_rt='))!;
+      const csrf = cookies.find((c) => c.startsWith('lernova_csrf='))!;
       expect(rt).toMatch(/HttpOnly/);
       expect(rt).toMatch(/Path=\/api\/v1\/auth/);
       expect(rt).toMatch(/SameSite=Strict/);

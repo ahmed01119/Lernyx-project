@@ -19,7 +19,7 @@ Cloud API directly (no reseller), D21. Until this is set up, codes are printed i
      number can only message numbers on this list (up to 5).
 4. **Create the template.** In WhatsApp Manager → *Message templates* → *Create template*:
    - Category: **Authentication**. Type: **Copy code**.
-   - Name: `lernyx_otp`.
+   - Name: `lernova_otp`.
    - Languages: add **Arabic** (`ar`) and **English** (`en`). Choose plain "English", not
      "English (US)": the API sends the user's language code as `ar` or `en`.
    - Turn on *Add security recommendation*, and set the expiry to **5 minutes**.
@@ -30,7 +30,7 @@ Cloud API directly (no reseller), D21. Until this is set up, codes are printed i
    OTP_WHATSAPP_MODE=cloud_api
    WHATSAPP_ACCESS_TOKEN=<temporary token>
    WHATSAPP_PHONE_NUMBER_ID=<phone number ID>
-   WHATSAPP_OTP_TEMPLATE=lernyx_otp
+   WHATSAPP_OTP_TEMPLATE=lernova_otp
    ```
 
    Restart `pnpm dev:api` and register with the number you added to the *To* list. The code

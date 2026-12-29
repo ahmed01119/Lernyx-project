@@ -2,7 +2,7 @@ import type { OtpMessage, OtpSender } from '../../application/otp-sender.port.js
 
 export interface ResendConfig {
   apiKey: string;
-  /** e.g. "Lernova <no-reply@lernyx.app>" (domain verified in Resend). */
+  /** e.g. "Lernova <no-reply@lernova.app>" (domain verified in Resend). */
   from: string;
 }
 

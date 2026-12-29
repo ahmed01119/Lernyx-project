@@ -1,5 +1,5 @@
 # Web image (Angular SSR server). Build from the repository root:
-#   docker build -f infra/docker/web.Dockerfile -t lernyx-web .
+#   docker build -f infra/docker/web.Dockerfile -t lernova-web .
 # The server bundle includes its dependencies, so the runtime image needs no node_modules.
 
 FROM node:24-alpine AS build

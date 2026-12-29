@@ -683,8 +683,8 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
   - **later**: the session is revoked (`REUSE_DETECTED`) and the event is audited.
 
 **Web vs mobile**
-- **Web** (`device.platform = WEB`): the refresh token goes in the `lernyx_rt` cookie, which is httpOnly, SameSite=Strict and limited to path `/api/v1/auth`.
-- Web refresh and logout must also send header `X-CSRF-Token` equal to the readable `lernyx_csrf` cookie (double submit).
+- **Web** (`device.platform = WEB`): the refresh token goes in the `lernova_rt` cookie, which is httpOnly, SameSite=Strict and limited to path `/api/v1/auth`.
+- Web refresh and logout must also send header `X-CSRF-Token` equal to the readable `lernova_csrf` cookie (double submit).
 - **Mobile**: the refresh token is returned in the body and sent back in the body.
 
 **One-time codes**
@@ -1896,7 +1896,7 @@ Nothing here blocks development: every external service sits behind an adapter w
 
 | # | Item | Needed by | Local stand-in until then | Guide / notes | Status |
 |---|---|---|---|---|---|
-| 1 | Domain name (e.g. `lernyx.app`) | Email sending, production | `localhost`; staging uses the server IP via sslip.io (D76) | Check availability before buying (D61); postponed | Pending |
+| 1 | Domain name (e.g. `lernova.app`) | Email sending, production | `localhost`; staging uses the server IP via sslip.io (D76) | Check availability before buying (D61); postponed | Pending |
 | 2 | WhatsApp Cloud API (Meta Business, Egypt) | Real OTP messages; pilot | Codes printed in the API terminal | `docs/guides/whatsapp-setup.md` | Pending |
 | 3 | Email sending (Resend) + domain verification | Email OTP; pilot | Codes printed in the API terminal | Needs item 1 | Pending |
 | 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |

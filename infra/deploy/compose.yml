@@ -2,7 +2,7 @@
 #   docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env up -d
 # Variables: infra/deploy/.env.example. Images: built by CI (deploy-staging workflow) or locally
 # with infra/docker/*.Dockerfile.
-name: lernyx-staging
+name: lernova-staging
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -46,7 +46,7 @@ services:
         condition: service_healthy
 
   web:
-    image: ${WEB_IMAGE:-lernyx-web:local}
+    image: ${WEB_IMAGE:-lernova-web:local}
     restart: unless-stopped
     environment:
       PORT: 4000
@@ -65,7 +65,7 @@ services:
 
   # Applies database migrations, then exits; the API starts only after it succeeds.
   migrate:
-    image: ${API_IMAGE:-lernyx-api:local}
+    image: ${API_IMAGE:-lernova-api:local}
     command: ['node', 'dist/database/migrate.js']
     environment: *api-env
     depends_on:
@@ -73,7 +73,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ${API_IMAGE:-lernyx-api:local}
+    image: ${API_IMAGE:-lernova-api:local}
     restart: unless-stopped
     environment:
       <<: *api-env

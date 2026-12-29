@@ -15,12 +15,12 @@ browser → Caddy (HTTPS, security headers)
 Built from the repository root:
 
 ```sh
-docker build -f infra/docker/api.Dockerfile -t lernyx-api:local .
-docker build -f infra/docker/web.Dockerfile -t lernyx-web:local .
+docker build -f infra/docker/api.Dockerfile -t lernova-api:local .
+docker build -f infra/docker/web.Dockerfile -t lernova-web:local .
 ```
 
 CI builds them on every green run on `develop` and pushes them to GHCR as
-`ghcr.io/<owner>/lernyx-api:staging` and `…/lernyx-web:staging`, plus a tag per commit
+`ghcr.io/<owner>/lernova-api:staging` and `…/lernova-web:staging`, plus a tag per commit
 (the `images` job in `.github/workflows/ci.yml`).
 
 The API image also runs migrations: `node dist/database/migrate.js` (the `migrate` service).
@@ -56,8 +56,8 @@ the first platform goes live on a real domain:
    challenge, which needs a Caddy build with the Cloudflare DNS module and a Cloudflare API token
    limited to that zone (a secret, set on the server only). With Cloudflare's proxy in front, its
    edge certificate covers `*.<domain>` for visitors.
-3. `SITE_ADDRESS` lists both names, e.g. `lernyx.com, *.lernyx.com`, and `SITE_HOSTS` too
-   (`lernyx.com,*.lernyx.com`), so the web server's host check accepts the subdomains.
+3. `SITE_ADDRESS` lists both names, e.g. `lernova.com, *.lernova.com`, and `SITE_HOSTS` too
+   (`lernova.com,*.lernova.com`), so the web server's host check accepts the subdomains.
 4. Caddy and Cloudflare must pass the original `Host` header to the API and the web server (both
    do by default): it is how they know which teacher's platform was opened.
 

@@ -17,7 +17,7 @@ export interface PendingChallenge {
 }
 
 /** Readable cookie the API sets next to the refresh cookie; its presence means a session may exist. */
-const CSRF_COOKIE = 'lernyx_csrf';
+const CSRF_COOKIE = 'lernova_csrf';
 const CHALLENGE_KEY = 'lx.challenge';
 
 /**

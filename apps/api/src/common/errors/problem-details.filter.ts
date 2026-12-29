@@ -12,7 +12,7 @@ import { requestContext } from '../request-context/request-context.js';
 import { reportError } from '../../observability/sentry.js';
 import { AppError } from './app-error.js';
 
-const ERROR_TYPE_BASE = 'https://docs.lernyx.app/errors/';
+const ERROR_TYPE_BASE = 'https://docs.lernova.app/errors/';
 
 const STATUS_CODES: Partial<Record<number, ErrorCode>> = {
   [HttpStatus.BAD_REQUEST]: 'VALIDATION_FAILED',

@@ -14,6 +14,7 @@ export class CodeVault {
 
   constructor(secret: string) {
     this.box = new SecretBox(secret);
+    // The old brand name stays in this label: changing it would break the lookup of every stored code.
     this.lookupKey = createHmac('sha256', secret).update('lernyx:access-code-lookup:v1').digest();
   }
 

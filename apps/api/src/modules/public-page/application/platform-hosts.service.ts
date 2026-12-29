@@ -13,7 +13,7 @@ import { SubscriptionsService } from '../../billing/application/subscriptions.se
 import { OwnPlatformRepository } from '../infrastructure/own-platform.repository.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
 
-/** The platform's own domain, from the web app's address: `lernyx.com`, `localhost:4200`. */
+/** The platform's own domain, from the web app's address: `lernova.com`, `localhost:4200`. */
 export const platformDomain = (env: Env) => new URL(env.APP_URL).host;
 
 /**

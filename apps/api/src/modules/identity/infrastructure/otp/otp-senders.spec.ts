@@ -9,7 +9,7 @@ describe('WhatsAppCloudApiSender', () => {
   const config = {
     accessToken: 'token-123',
     phoneNumberId: '1098765',
-    templateName: 'lernyx_otp',
+    templateName: 'lernova_otp',
     graphVersion: 'v23.0',
   };
 
@@ -29,7 +29,7 @@ describe('WhatsAppCloudApiSender', () => {
       messaging_product: 'whatsapp',
       to: '201012345678',
       type: 'template',
-      template: { name: 'lernyx_otp', language: { code: 'ar' } },
+      template: { name: 'lernova_otp', language: { code: 'ar' } },
     });
     expect(body.template.components[0].parameters[0].text).toBe('042137');
     expect(body.template.components[1]).toMatchObject({
@@ -51,7 +51,7 @@ describe('ResendEmailSender', () => {
   it('sends a localized plain-text email', async () => {
     const fetchFn = fakeFetch();
     await new ResendEmailSender(
-      { apiKey: 're_x', from: 'Lernova <no-reply@lernyx.app>' },
+      { apiKey: 're_x', from: 'Lernova <no-reply@lernova.app>' },
       fetchFn,
     ).send({
       channel: 'EMAIL',
@@ -69,7 +69,7 @@ describe('ResendEmailSender', () => {
   it("names the teacher's platform the code was asked on", async () => {
     const fetchFn = fakeFetch();
     await new ResendEmailSender(
-      { apiKey: 're_x', from: 'Lernova <no-reply@lernyx.app>' },
+      { apiKey: 're_x', from: 'Lernova <no-reply@lernova.app>' },
       fetchFn,
     ).send({
       channel: 'EMAIL',

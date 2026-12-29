@@ -47,7 +47,7 @@ const envSchema = z
     OTP_WHATSAPP_MODE: z.enum(['console', 'cloud_api']).default('console'),
     WHATSAPP_ACCESS_TOKEN: z.string().optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
-    WHATSAPP_OTP_TEMPLATE: z.string().default('lernyx_otp'),
+    WHATSAPP_OTP_TEMPLATE: z.string().default('lernova_otp'),
     WHATSAPP_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

@@ -46,7 +46,7 @@ export const RESERVED_PLATFORM_ADDRESSES: ReadonlySet<string> = new Set([
   'payments',
 ]);
 
-/** `<address>.lernyx.com`: lower-case Latin letters, digits and single hyphens, 3–30. */
+/** `<address>.lernova.com`: lower-case Latin letters, digits and single hyphens, 3–30. */
 export const platformAddressSchema = z
   .string()
   .trim()

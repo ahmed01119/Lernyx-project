@@ -21,10 +21,10 @@ describe('redactEvent', () => {
       message: 'login failed for a@b.co',
       exception: { values: [{ value: 'phone 01012345678 taken' }] },
       request: {
-        cookies: { lernyx_rt: 'x' },
+        cookies: { lernova_rt: 'x' },
         data: { password: 'secret' },
         query_string: 'identifier=a@b.co',
-        url: 'https://lernyx.app/api/v1/auth/login?identifier=a@b.co',
+        url: 'https://lernova.app/api/v1/auth/login?identifier=a@b.co',
         headers: { Authorization: 'Bearer t', 'x-csrf-token': 'c', 'user-agent': 'Edge' },
       },
       user: { id: 'u1', email: 'a@b.co', ip_address: '1.2.3.4' },
@@ -33,7 +33,7 @@ describe('redactEvent', () => {
     expect(event.message).toBe('login failed for [email]');
     expect(event.exception?.values?.[0]?.value).toBe('phone [phone] taken');
     expect(event.request).toEqual({
-      url: 'https://lernyx.app/api/v1/auth/login',
+      url: 'https://lernova.app/api/v1/auth/login',
       headers: { 'user-agent': 'Edge' },
     });
     expect(event.user).toEqual({ id: 'u1' });

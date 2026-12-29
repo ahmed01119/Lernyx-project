@@ -1,5 +1,5 @@
 # API image (NestJS). Build from the repository root:
-#   docker build -f infra/docker/api.Dockerfile -t lernyx-api .
+#   docker build -f infra/docker/api.Dockerfile -t lernova-api .
 # Runs the API by default; the same image runs migrations: `node dist/database/migrate.js`.
 
 FROM node:24-alpine AS base

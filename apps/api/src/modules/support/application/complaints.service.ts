@@ -9,6 +9,7 @@ import {
   type FileLink,
   HELP_PAGE_SIZE,
   type MakeComplaint,
+  type NotificationKind,
 } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
@@ -23,6 +24,7 @@ import { Notifier } from '../../notifications/application/notifier.js';
 import { actingMember, currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import { WorkspaceTeam } from '../../workspaces/application/workspace-team.js';
+import { mayEscalate } from '../domain/complaint.js';
 import { previewOf, readHelpPicture, statusAfter } from '../domain/help.js';
 import { HelpPictureStore } from '../infrastructure/help-picture.store.js';
 import type { TicketRow } from '../infrastructure/support.schema.js';
@@ -40,11 +42,15 @@ interface Place extends ComplaintPlace {
   workspaceId: string;
 }
 
+/** Who reads or writes: the sender, the workspace's team, or Lernova. */
+type Side = 'sender' | 'team' | 'platform';
+
 /**
- * Complaints (M6.4, D103), both sides. A student complains to a teacher or center that gave them
+ * Complaints (M6.4, D103), all sides. A student complains to a teacher or center that gave them
  * something, a parent to one that gave their child something. The team's side needs
  * `support.complaint.manage`; one about the team itself reaches the owner alone. The child is
  * never shown what a parent sent about them: the row belongs to its sender (`student_user_id`).
+ * One left unsettled the sender may take to Lernova (M6.4b), which sees no other.
  */
 @Injectable()
 export class ComplaintsService {
@@ -97,9 +103,9 @@ export class ComplaintsService {
             childUserId: childId,
             topic: input.topic,
           });
-          await this.addMessage(tx, row, userId, false, input.body, await keep(workspaceId));
+          await this.addMessage(tx, row, userId, 'sender', input.body, await keep(workspaceId));
           await this.tellTeam(tx, row);
-          return this.detailOf(tx, row, false);
+          return this.detailOf(tx, row, 'sender');
         },
         { workspaceId, userId },
       ),
@@ -111,7 +117,11 @@ export class ComplaintsService {
     const userId = currentUserId();
     return this.database.transaction(
       async (tx) =>
-        this.summaries(tx, await this.repo.ofStudent(tx, userId, MINE_LIMIT, 'COMPLAINT'), false),
+        this.summaries(
+          tx,
+          await this.repo.ofStudent(tx, userId, MINE_LIMIT, 'COMPLAINT'),
+          'sender',
+        ),
       { userId },
     );
   }
@@ -119,7 +129,7 @@ export class ComplaintsService {
   async detail(id: string): Promise<ComplaintDetail> {
     const userId = currentUserId();
     return this.database.transaction(
-      async (tx) => this.detailOf(tx, this.own(await this.repo.find(tx, id), userId), false),
+      async (tx) => this.detailOf(tx, this.own(await this.repo.find(tx, id), userId), 'sender'),
       { userId },
     );
   }
@@ -132,9 +142,9 @@ export class ComplaintsService {
       this.database.transaction(
         async (tx) => {
           const row = this.own(await this.repo.lock(tx, id), userId);
-          const updated = await this.answer(tx, row, userId, false, body, keep);
+          const updated = await this.answer(tx, row, userId, 'sender', body, keep);
           await this.tellTeam(tx, row);
-          return this.detailOf(tx, updated, false);
+          return this.detailOf(tx, updated, 'sender');
         },
         { workspaceId, userId },
       ),
@@ -148,9 +158,42 @@ export class ComplaintsService {
     return this.database.transaction(
       async (tx) => {
         const row = this.own(await this.repo.lock(tx, id), userId);
-        return this.detailOf(tx, await this.shut(tx, row, userId), false);
+        return this.detailOf(tx, await this.shut(tx, row, userId), 'sender');
       },
       { workspaceId, userId },
+    );
+  }
+
+  /** Takes it to Lernova, saying why (M6.4b); a closed one opens again. */
+  async escalate(id: string, body: string, upload?: Uint8Array): Promise<ComplaintDetail> {
+    const userId = currentUserId();
+    await this.limiter.hit(MESSAGES, userId);
+    const workspaceId = await this.workspaceOf(id, userId);
+    return this.withPicture(upload, (keep) =>
+      this.database.transaction(
+        async (tx) => {
+          const row = this.own(await this.repo.lock(tx, id), userId);
+          const now = new Date();
+          if (!mayEscalate(row, await this.repo.messages(tx, id, 0, false), now)) {
+            throw new AppError('COMPLAINT_NOT_ESCALATABLE', HttpStatus.CONFLICT);
+          }
+          await this.addMessage(tx, row, userId, 'sender', body, await keep(workspaceId));
+          const updated = await this.repo.update(tx, id, {
+            status: 'NEW',
+            escalatedAt: now,
+            messageCount: row.messageCount + 1,
+            lastAt: now,
+            closedAt: null,
+            closedByUserId: null,
+            closedByTimer: false,
+            version: row.version + 1,
+          });
+          await this.record(tx, 'support.complaint.escalate', row);
+          await this.tellTeam(tx, row, 'COMPLAINT_ESCALATED');
+          return this.detailOf(tx, updated, 'sender');
+        },
+        { workspaceId, userId },
+      ),
     );
   }
 
@@ -176,7 +219,7 @@ export class ComplaintsService {
         { limit: HELP_PAGE_SIZE, offset: (query.page - 1) * HELP_PAGE_SIZE },
       );
       return {
-        data: await this.summaries(tx, rows, true),
+        data: await this.summaries(tx, rows, 'team'),
         total,
         page: query.page,
         pageSize: HELP_PAGE_SIZE,
@@ -186,7 +229,7 @@ export class ComplaintsService {
 
   async teamDetail(id: string): Promise<ComplaintDetail> {
     return this.database.transaction(async (tx) =>
-      this.detailOf(tx, this.ofTeam(await this.repo.find(tx, id)), true),
+      this.detailOf(tx, this.ofTeam(await this.repo.find(tx, id)), 'team'),
     );
   }
 
@@ -196,10 +239,10 @@ export class ComplaintsService {
     return this.withPicture(upload, (keep) =>
       this.database.transaction(async (tx) => {
         const row = this.ofTeam(await this.repo.lock(tx, id));
-        const updated = await this.answer(tx, row, userId, true, body, keep);
+        const updated = await this.answer(tx, row, userId, 'team', body, keep);
         await this.record(tx, 'support.complaint.reply', row);
         await this.tellSender(tx, row, 'COMPLAINT_REPLIED');
-        return this.detailOf(tx, updated, true);
+        return this.detailOf(tx, updated, 'team');
       }),
     );
   }
@@ -209,11 +252,14 @@ export class ComplaintsService {
     const { userId } = actingMember();
     return this.database.transaction(async (tx) => {
       const row = this.ofTeam(await this.repo.lock(tx, id));
+      if (row.escalatedAt && row.status !== 'CLOSED') {
+        throw new AppError('COMPLAINT_WITH_PLATFORM', HttpStatus.CONFLICT);
+      }
       if (row.status !== 'CLOSED') {
         await this.record(tx, 'support.complaint.close', row);
         await this.tellSender(tx, row, 'COMPLAINT_CLOSED');
       }
-      return this.detailOf(tx, await this.shut(tx, row, userId), true);
+      return this.detailOf(tx, await this.shut(tx, row, userId), 'team');
     });
   }
 
@@ -224,7 +270,106 @@ export class ComplaintsService {
     });
   }
 
+  // ---- Lernova's side (M6.4b): the Super Admin, for complaints taken to it only
+
+  async platformQueue(query: z.output<typeof complaintQueueSchema>): Promise<ComplaintQueuePage> {
+    return this.database.transaction(async (tx) => {
+      const { rows, total } = await this.repo.complaints(
+        tx,
+        { status: query.status, escalated: true },
+        { limit: HELP_PAGE_SIZE, offset: (query.page - 1) * HELP_PAGE_SIZE },
+      );
+      return {
+        data: await this.summaries(tx, rows, 'platform'),
+        total,
+        page: query.page,
+        pageSize: HELP_PAGE_SIZE,
+      };
+    });
+  }
+
+  /** Complaints waiting for Lernova, for the menu. */
+  async platformWaiting(): Promise<number> {
+    return this.database.transaction(
+      async (tx) =>
+        (
+          await this.repo.complaints(
+            tx,
+            { status: 'NEW', escalated: true },
+            { limit: 1, offset: 0 },
+          )
+        ).total,
+    );
+  }
+
+  async platformDetail(id: string): Promise<ComplaintDetail> {
+    return this.database.transaction(async (tx) =>
+      this.detailOf(tx, this.ofPlatform(await this.repo.find(tx, id)), 'platform'),
+    );
+  }
+
+  async platformReply(id: string, body: string, upload?: Uint8Array): Promise<ComplaintDetail> {
+    const userId = currentUserId();
+    await this.limiter.hit(MESSAGES, userId);
+    const scope = await this.platformScope(id);
+    return this.withPicture(upload, (keep) =>
+      this.database.transaction(async (tx) => {
+        const row = this.ofPlatform(await this.repo.lock(tx, id));
+        const updated = await this.answer(tx, row, userId, 'platform', body, keep);
+        await this.record(tx, 'support.complaint.platform_reply', row);
+        await this.tellBoth(tx, row, 'COMPLAINT_PLATFORM_REPLIED');
+        return this.detailOf(tx, updated, 'platform');
+      }, scope),
+    );
+  }
+
+  /** Final: it cannot come back to Lernova. */
+  async platformClose(id: string): Promise<ComplaintDetail> {
+    const userId = currentUserId();
+    const scope = await this.platformScope(id);
+    return this.database.transaction(async (tx) => {
+      const row = this.ofPlatform(await this.repo.lock(tx, id));
+      if (row.status !== 'CLOSED') {
+        await this.record(tx, 'support.complaint.platform_close', row);
+        await this.tellBoth(tx, row, 'COMPLAINT_PLATFORM_CLOSED');
+      }
+      return this.detailOf(tx, await this.shut(tx, row, userId), 'platform');
+    }, scope);
+  }
+
+  async platformPicture(id: string, messageId: string): Promise<FileLink> {
+    return this.database.transaction(async (tx) => {
+      this.ofPlatform(await this.repo.find(tx, id));
+      return this.pictureOf(tx, id, messageId);
+    });
+  }
+
   // ---- Helpers
+
+  /**
+   * The complaint's workspace, for changing it there: in the platform scope the team would be
+   * everyone's, and all of them would be told.
+   */
+  private async platformScope(id: string): Promise<{ workspaceId: string; userId: string }> {
+    const row = await this.database.transaction(async (tx) =>
+      this.ofPlatform(await this.repo.find(tx, id)),
+    );
+    return { workspaceId: row.workspaceId, userId: currentUserId() };
+  }
+
+  private ofPlatform(row: TicketRow | undefined): TicketRow {
+    if (row?.type !== 'COMPLAINT' || !row.escalatedAt) throw notFound();
+    return row;
+  }
+
+  private async tellBoth(
+    tx: Tx,
+    row: TicketRow,
+    kind: 'COMPLAINT_PLATFORM_REPLIED' | 'COMPLAINT_PLATFORM_CLOSED',
+  ): Promise<void> {
+    await this.tellSender(tx, row, kind);
+    await this.tellTeam(tx, row, kind);
+  }
 
   /** Active teachers and centers that gave this person, or a child they follow, a course or book. */
   private async findPlaces(userId: string): Promise<Place[]> {
@@ -274,24 +419,27 @@ export class ComplaintsService {
     return row;
   }
 
-  /** Adds a message and turns the complaint to the other side. */
+  /**
+   * Adds a message and turns the complaint to the other side; once with Lernova, to it after
+   * either side's message and from it after its own.
+   */
   private async answer(
     tx: Tx,
     row: TicketRow,
     authorId: string,
-    fromTeam: boolean,
+    from: Side,
     body: string,
     keep: Keep,
   ): Promise<TicketRow> {
-    const status = statusAfter(row.status, fromTeam);
+    const status = statusAfter(row.status, from === (row.escalatedAt ? 'platform' : 'team'));
     if (!status) throw new AppError('COMPLAINT_CLOSED', HttpStatus.CONFLICT);
-    await this.addMessage(tx, row, authorId, fromTeam, body, await keep(row.workspaceId));
+    await this.addMessage(tx, row, authorId, from, body, await keep(row.workspaceId));
     const now = new Date();
     return this.repo.update(tx, row.id, {
       status,
       messageCount: row.messageCount + 1,
       lastAt: now,
-      ...(fromTeam ? { answeredAt: now } : {}),
+      ...(from === 'team' ? { answeredAt: now } : {}),
       version: row.version + 1,
     });
   }
@@ -300,7 +448,7 @@ export class ComplaintsService {
     tx: Tx,
     row: TicketRow,
     authorUserId: string,
-    fromTeam: boolean,
+    from: Side,
     body: string,
     picture: { ref: string; bytes: number } | null,
   ): Promise<void> {
@@ -309,7 +457,8 @@ export class ComplaintsService {
       ticketId: row.id,
       studentUserId: row.studentUserId,
       authorUserId,
-      fromTeam,
+      fromTeam: from === 'team',
+      fromPlatform: from === 'platform',
       body,
       pictureRef: picture?.ref ?? null,
       pictureBytes: picture?.bytes ?? null,
@@ -354,25 +503,25 @@ export class ComplaintsService {
     return { url: await this.pictures.url(message.pictureRef, message.pictureBytes ?? 0) };
   }
 
-  private async tellTeam(tx: Tx, row: TicketRow): Promise<void> {
+  private async tellTeam(
+    tx: Tx,
+    row: TicketRow,
+    kind: ComplaintNotice = 'COMPLAINT_WAITING',
+  ): Promise<void> {
     const holders = await this.team.holders(tx, 'support.complaint.manage');
     await this.notifier.notify(
       tx,
       holders.filter((m) => m.isOwner || row.topic !== 'STAFF').map((m) => m.userId),
       row.workspaceId,
       {
-        kind: 'COMPLAINT_WAITING',
+        kind,
         link: `/w/{slug}/complaints/${row.id}`,
-        groupKey: `complaint:${row.id}`,
+        groupKey: `${kind}:${row.id}`,
       },
     );
   }
 
-  private tellSender(
-    tx: Tx,
-    row: TicketRow,
-    kind: 'COMPLAINT_REPLIED' | 'COMPLAINT_CLOSED',
-  ): Promise<void> {
+  private tellSender(tx: Tx, row: TicketRow, kind: ComplaintNotice): Promise<void> {
     // A parent's area is /family; a student's is /learn.
     const area = row.childUserId ? 'family' : 'learn';
     return this.notifier.notify(tx, [row.studentUserId], row.workspaceId, {
@@ -386,21 +535,26 @@ export class ComplaintsService {
     return this.audit.record(tx, { action, entityType: 'ticket', entityId: row.id });
   }
 
-  private async detailOf(tx: Tx, row: TicketRow, forTeam: boolean): Promise<ComplaintDetail> {
-    const [summary] = await this.summaries(tx, [row], forTeam);
+  private async detailOf(tx: Tx, row: TicketRow, side: Side): Promise<ComplaintDetail> {
+    const [summary] = await this.summaries(tx, [row], side);
+    const thread = await this.view.thread(tx, row.id, 0, side !== 'sender');
     return {
       ...summary,
-      thread: await this.view.thread(tx, row.id, 0, forTeam),
+      // Lernova answers in its own name.
+      thread: thread.map((m) => (m.fromPlatform && side !== 'platform' ? { ...m, author: '' } : m)),
       closedAt: row.closedAt?.toISOString() ?? null,
       closedByTimer: row.closedByTimer,
+      canEscalate:
+        side === 'sender' &&
+        mayEscalate(
+          row,
+          thread.map((m) => ({ fromTeam: m.fromTeam, createdAt: new Date(m.at) })),
+          new Date(),
+        ),
     };
   }
 
-  private async summaries(
-    tx: Tx,
-    rows: TicketRow[],
-    forTeam: boolean,
-  ): Promise<ComplaintSummary[]> {
+  private async summaries(tx: Tx, rows: TicketRow[], side: Side): Promise<ComplaintSummary[]> {
     const firsts = await this.repo.firstMessages(
       tx,
       rows.map((r) => r.id),
@@ -420,14 +574,17 @@ export class ComplaintsService {
       topic: r.topic!,
       preview: previewOf(firsts.get(r.id)?.body ?? ''),
       workspace: workspaces.get(r.workspaceId)!,
-      sender: forTeam ? (names.get(r.studentUserId)?.fullName ?? '') : null,
+      sender: side === 'sender' ? null : (names.get(r.studentUserId)?.fullName ?? ''),
       child: r.childUserId ? (names.get(r.childUserId)?.fullName ?? '') : null,
+      escalated: !!r.escalatedAt,
       messages: r.messageCount,
       lastAt: r.lastAt.toISOString(),
       createdAt: r.createdAt.toISOString(),
     }));
   }
 }
+
+type ComplaintNotice = Extract<NotificationKind, `COMPLAINT_${string}`>;
 
 type Keep = (workspaceId: string) => Promise<{ ref: string; bytes: number } | null>;
 

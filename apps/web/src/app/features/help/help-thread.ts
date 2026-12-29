@@ -159,7 +159,12 @@ type Row = MessageRow | EventRow;
               <bdi class="font-semibold">{{ row.m.author }}</bdi>
               @if (row.m.internal) {
                 · {{ 'help.note.label' | transloco }}
-              } @else if (row.m.fromTeam && side() === 'student') {
+              } @else if (row.m.fromPlatform) {
+                @if (row.m.author) {
+                  ·
+                }
+                {{ 'complaints.platform' | transloco }}
+              } @else if (row.m.fromTeam && side() !== 'team') {
                 · {{ 'help.team' | transloco }}
               }
             </span>
@@ -208,8 +213,8 @@ export class HelpThread {
   readonly messages = input.required<ChatMessage[]>();
   /** The history lines (M4.3b). */
   readonly events = input<HelpEvent[]>([]);
-  /** Whose messages sit on the reading side. */
-  readonly side = input.required<'student' | 'team'>();
+  /** Whose messages sit on the reading side; `platform` in a complaint taken to Lernova. */
+  readonly side = input.required<'student' | 'team' | 'platform'>();
   readonly pictureUrl = input.required<(id: string, messageId: string) => Promise<string>>();
   /** A picture finished loading: the conversation grew taller. */
   readonly grew = output<void>();
@@ -241,7 +246,9 @@ export class HelpThread {
         type: 'message',
         id: x.id,
         m: x,
-        mine: x.fromTeam === team,
+        mine: x.fromPlatform
+          ? this.side() === 'platform'
+          : this.side() !== 'platform' && x.fromTeam === team,
         day: dayLine,
         first: !joinsBefore,
         last: !joinsAfter,
@@ -330,6 +337,7 @@ function dayKey(iso: string): string {
 function sameRun(a: ChatMessage, b: ChatMessage): boolean {
   return (
     a.fromTeam === b.fromTeam &&
+    a.fromPlatform === b.fromPlatform &&
     a.author === b.author &&
     a.internal === b.internal &&
     Math.abs(new Date(b.at).getTime() - new Date(a.at).getTime()) <= RUN_MINUTES * 60_000

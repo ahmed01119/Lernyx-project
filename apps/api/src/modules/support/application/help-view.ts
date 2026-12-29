@@ -134,6 +134,7 @@ function message(m: TicketMessageRow, author: string): HelpMessage {
   return {
     id: m.id,
     fromTeam: m.fromTeam,
+    ...(m.fromPlatform ? { fromPlatform: true } : {}),
     author,
     body: m.body,
     hasPicture: !!m.pictureRef,

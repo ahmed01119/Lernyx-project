@@ -213,6 +213,9 @@ export const ERROR_CODES = [
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',
   'COMPLAINT_OPEN_LIMIT',
+  // Not to be taken to Lernova (yet), or closed by the team once it is there (M6.4b).
+  'COMPLAINT_NOT_ESCALATABLE',
+  'COMPLAINT_WITH_PLATFORM',
   // Student follow-up (M4.4a): no open follow-up for the student, or another member holds it.
   'FOLLOWUP_NOT_FOUND',
   'REPORT_TOO_LARGE',

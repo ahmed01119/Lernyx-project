@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import type {
   ComplaintDetail,
   ComplaintPlace,
@@ -12,11 +12,12 @@ import type {
 import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
-export type ComplaintSide = 'sender' | 'team';
+export type ComplaintSide = 'sender' | 'team' | 'platform';
 
 const BASE: Record<ComplaintSide, string> = {
   sender: `${API}/me/complaints`,
   team: `${API}/workspace/complaints`,
+  platform: `${API}/admin/complaints`,
 };
 
 const data = async <T>(call: Observable<{ data: T }>): Promise<T> =>
@@ -29,10 +30,22 @@ function form(fields: Record<string, string | undefined>, picture: File | null):
   return body;
 }
 
-/** Complaints (M6.4), for whoever sent them and for the team that received them. */
+/** Complaints (M6.4): for whoever sent them, the team that received them, and Lernova. */
 @Injectable({ providedIn: 'root' })
 export class ComplaintsApi {
   private readonly http = inject(HttpClient);
+
+  /** Complaints waiting for Lernova, for the admin menu (M6.4b). */
+  readonly waiting = signal(0);
+
+  async refreshWaiting(): Promise<void> {
+    try {
+      const url = `${BASE.platform}/summary`;
+      this.waiting.set((await data(this.http.get<{ data: { waiting: number } }>(url))).waiting);
+    } catch {
+      // The page itself reports what does not work.
+    }
+  }
 
   places(): Promise<ComplaintPlace[]> {
     return data(this.http.get<{ data: ComplaintPlace[] }>(`${BASE.sender}/places`));
@@ -48,9 +61,9 @@ export class ComplaintsApi {
     );
   }
 
-  queue(status: HelpStatus, page: number): Promise<ComplaintQueuePage> {
+  queue(side: 'team' | 'platform', status: HelpStatus, page: number): Promise<ComplaintQueuePage> {
     return firstValueFrom(
-      this.http.get<ComplaintQueuePage>(BASE.team, { params: { status, page } }),
+      this.http.get<ComplaintQueuePage>(BASE[side], { params: { status, page } }),
     );
   }
 
@@ -65,6 +78,11 @@ export class ComplaintsApi {
     picture: File | null,
   ): Promise<ComplaintDetail> {
     const url = `${this.one(side, id)}/replies`;
+    return data(this.http.post<{ data: ComplaintDetail }>(url, form({ body }, picture)));
+  }
+
+  escalate(id: string, body: string, picture: File | null): Promise<ComplaintDetail> {
+    const url = `${this.one('sender', id)}/escalate`;
     return data(this.http.post<{ data: ComplaintDetail }>(url, form({ body }, picture)));
   }
 

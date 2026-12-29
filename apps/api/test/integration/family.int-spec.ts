@@ -19,12 +19,15 @@ import {
   OTP_SENDER,
   type OtpMessage,
 } from '../../src/modules/identity/application/otp-sender.port.js';
+import { createPlatformAdmin } from '../../src/cli/admin-create.js';
+import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { DatabaseService } from '../../src/database/database.service.js';
 import { AccessLookup } from '../../src/modules/commerce/application/access-lookup.js';
 import { WeeklyWatch } from '../../src/modules/family/application/weekly-watch.js';
 import { FamilyRepository } from '../../src/modules/family/infrastructure/family.repository.js';
 import { AccountDirectory } from '../../src/modules/identity/application/account-directory.js';
 import { Notifier } from '../../src/modules/notifications/application/notifier.js';
+import { HelpWatch } from '../../src/modules/support/application/help-watch.js';
 import { RedisService } from '../../src/redis/redis.service.js';
 import { connect, type TestDatabase } from './database-helpers.js';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -474,6 +477,102 @@ describe('family: parents and children', () => {
     // Three open at a time.
     for (let i = 0; i < 2; i++) await send(child.token, { topic: 'OTHER' }).expect(201);
     await send(child.token, { topic: 'OTHER' }).expect(409);
+  });
+
+  it('takes an unsettled complaint to Lernova, once', async () => {
+    const c = await course();
+    const child = await holder(c, { daysAgo: 30 });
+    const other = await teacherWorkspace();
+    const mine = '/api/v1/me/complaints';
+    const desk = '/api/v1/workspace/complaints';
+    const lernova = '/api/v1/admin/complaints';
+    const body = { body: 'Nobody answered' };
+    const make = async () =>
+      (
+        await http
+          .post(mine)
+          .set(as(child.token))
+          .field({ slug: c.teacher.slug, topic: 'PAYMENT', body: 'I paid twice' })
+          .expect(201)
+      ).body.data.id as string;
+    const id = await make();
+    const kept = await make();
+
+    const admin = await signUp('STUDENT');
+    const { secret } = await createPlatformAdmin(
+      app.get(DatabaseService).db,
+      admin.email,
+      'integration-test-data-key-0123456789',
+    );
+    await http
+      .post('/api/v1/admin/session/verify')
+      .set(as(admin.token))
+      .send({ code: totpCode(secret, totpStep(Date.now())) })
+      .expect(200);
+    await http.get(lernova).set(as(c.teacher.token)).expect(404);
+
+    // Too early; and Lernova sees nothing before it is taken there.
+    await http.post(`${mine}/${id}/escalate`).set(as(child.token)).field(body).expect(409);
+    await http.get(`${lernova}/${id}`).set(as(admin.token)).expect(404);
+    await owner.pool.query(
+      `update ticket_messages set created_at = now() - interval '4 days' where ticket_id = $1`,
+      [id],
+    );
+    const ready = await http.get(`${mine}/${id}`).set(as(child.token)).expect(200);
+    expect(ready.body.data).toMatchObject({ canEscalate: true, escalated: false });
+    await http.post(`${mine}/${id}/escalate`).set(as(child.token)).field(body).expect(200);
+    await http.post(`${mine}/${id}/escalate`).set(as(child.token)).field(body).expect(409);
+
+    const queue = await http.get(lernova).set(as(admin.token)).expect(200);
+    expect(queue.body.data.map((x: { id: string }) => x.id)).toEqual([id]);
+    await http.get(`${lernova}/${kept}`).set(as(admin.token)).expect(404);
+
+    // The team may answer, not close; it stays Lernova's turn until Lernova answers.
+    await http.post(`${desk}/${id}/close`).set(c.teacher.headers).expect(409);
+    const team = await http
+      .post(`${desk}/${id}/replies`)
+      .set(c.teacher.headers)
+      .field({ body: 'We will check' })
+      .expect(200);
+    expect(team.body.data.status).toBe('NEW');
+    await http
+      .post(`${lernova}/${id}/replies`)
+      .set(as(admin.token))
+      .field({ body: 'Refund it' })
+      .expect(200);
+    const seen = await http.get(`${mine}/${id}`).set(as(child.token)).expect(200);
+    expect(seen.body.data.status).toBe('ANSWERED');
+    expect(seen.body.data.thread.at(-1)).toMatchObject({ fromPlatform: true, author: '' });
+
+    // The timer closes quiet complaints, but not one with Lernova.
+    await owner.pool.query(
+      `update tickets set answered_at = now() - interval '8 days' where id = $1`,
+      [id],
+    );
+    await app.get(HelpWatch, { strict: false }).run();
+    const still = await http.get(`${lernova}/${id}`).set(as(admin.token)).expect(200);
+    expect(still.body.data.status).toBe('ANSWERED');
+
+    const closed = await http.post(`${lernova}/${id}/close`).set(as(admin.token)).expect(200);
+    expect(closed.body.data.status).toBe('CLOSED');
+    await http.post(`${mine}/${id}/escalate`).set(as(child.token)).field(body).expect(409);
+
+    const told = ['COMPLAINT_PLATFORM_REPLIED', 'COMPLAINT_PLATFORM_CLOSED'];
+    expect(await kindsOf(child.token)).toEqual(expect.arrayContaining(told));
+    expect(await kindsOf(c.teacher.token)).toEqual(
+      expect.arrayContaining(['COMPLAINT_ESCALATED', ...told]),
+    );
+    // Nobody of another workspace hears of it.
+    expect(await kindsOf(other.token)).toEqual([]);
+
+    // One the team closed may go to Lernova at once.
+    await http.post(`${desk}/${kept}/close`).set(c.teacher.headers).expect(200);
+    const back = await http
+      .post(`${mine}/${kept}/escalate`)
+      .set(as(child.token))
+      .field(body)
+      .expect(200);
+    expect(back.body.data).toMatchObject({ status: 'NEW', closedAt: null, escalated: true });
   });
 
   it('uses a code once, only the latest, and only until it ends', async () => {

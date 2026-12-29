@@ -17,6 +17,7 @@ import { LanguageService } from '../core/i18n/language.service';
 import { ThemeService } from '../core/theme/theme.service';
 import { WorkspaceContext } from '../core/workspace/workspace-context';
 import type { Permission } from '@edu/shared';
+import { ComplaintsApi } from '../features/complaints/complaints.api';
 import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
@@ -105,6 +106,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
   { key: 'nav.adminReviews', icon: 'star', path: 'reviews' },
+  { key: 'nav.complaints', icon: 'flag', path: 'complaints' },
   { key: 'nav.adminReports', icon: 'chart', path: 'reports' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -280,6 +282,7 @@ export class AppShell {
   private readonly helpDesk = inject(HelpDeskApi);
   private readonly reviews = inject(ReviewsApi);
   private readonly platforms = inject(OwnPlatformApi);
+  private readonly complaints = inject(ComplaintsApi);
   private readonly notifications = inject(NotificationsApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
@@ -321,6 +324,7 @@ export class AppShell {
         untracked(() => {
           void this.reviews.refreshReports();
           void this.platforms.refreshWaiting();
+          void this.complaints.refreshWaiting();
         });
       }
     });
@@ -397,12 +401,14 @@ export class AppShell {
   protected countKey(item: NavItem): string {
     if (item.path === 'platforms') return 'admin.platforms.waitingCount';
     if (item.path === 'help') return 'help.waitingCount';
+    if (item.path === 'complaints') return 'complaints.waitingCount';
     return item.path === 'reviews' ? 'admin.reviews.waitingCount' : 'receipts.waitingCount';
   }
 
   protected count(item: NavItem): number {
     if (this.inAdmin()) {
       if (item.path === 'platforms') return this.platforms.waiting();
+      if (item.path === 'complaints') return this.complaints.waiting();
       return item.path === 'reviews' ? this.reviews.openReports() : 0;
     }
     if (item.path === 'help' && item.permission) return this.helpDesk.waiting() ?? 0;

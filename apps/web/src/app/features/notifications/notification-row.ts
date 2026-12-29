@@ -31,6 +31,9 @@ const ICONS: Record<NotificationKind, IconName> = {
   COMPLAINT_WAITING: 'flag',
   COMPLAINT_REPLIED: 'chat',
   COMPLAINT_CLOSED: 'check',
+  COMPLAINT_ESCALATED: 'flag',
+  COMPLAINT_PLATFORM_REPLIED: 'chat',
+  COMPLAINT_PLATFORM_CLOSED: 'check',
 };
 
 /** Kinds that fold while unread: their sentence has a plural form per count. */

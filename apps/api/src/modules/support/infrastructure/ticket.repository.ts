@@ -1,6 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { HelpQueueTab, HelpStatus } from '@edu/shared';
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
   type NewTicketEventRow,
@@ -132,17 +145,27 @@ export class TicketRepository {
     return { rows, total: total?.n ?? 0 };
   }
 
-  /** A workspace's complaints (M6.4), those about the team only with `aboutTeam`. */
+  /**
+   * Complaints of a workspace, those about the team only with `aboutTeam` (M6.4), or, in the
+   * platform scope, every one taken to Lernova (M6.4b).
+   */
   async complaints(
     tx: Tx,
-    filter: { workspaceId: string; status: HelpStatus; aboutTeam: boolean },
+    filter: { status: HelpStatus } & (
+      { workspaceId: string; aboutTeam: boolean } | { escalated: true }
+    ),
     page: { limit: number; offset: number },
   ): Promise<{ rows: TicketRow[]; total: number }> {
     const where = and(
-      eq(tickets.type, 'COMPLAINT'),
-      eq(tickets.workspaceId, filter.workspaceId),
+      // As the index `tickets_escalated` has it.
+      ne(tickets.type, 'HELP'),
       eq(tickets.status, filter.status),
-      filter.aboutTeam ? undefined : ne(tickets.topic, 'STAFF'),
+      'escalated' in filter
+        ? isNotNull(tickets.escalatedAt)
+        : and(
+            eq(tickets.workspaceId, filter.workspaceId),
+            filter.aboutTeam ? undefined : ne(tickets.topic, 'STAFF'),
+          ),
     );
     const rows = await tx
       .select()
@@ -316,7 +339,14 @@ export class TicketRepository {
     return tx
       .select()
       .from(tickets)
-      .where(and(eq(tickets.status, 'ANSWERED'), lt(tickets.answeredAt, before)))
+      .where(
+        and(
+          eq(tickets.status, 'ANSWERED'),
+          lt(tickets.answeredAt, before),
+          // Lernova closes what was taken to it (M6.4b).
+          or(isHelp, isNull(tickets.escalatedAt)),
+        ),
+      )
       .orderBy(asc(tickets.answeredAt))
       .limit(limit);
   }

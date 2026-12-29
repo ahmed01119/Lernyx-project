@@ -915,7 +915,10 @@
         "centers_group_restore": "Restored a group",
         "centers_teacher_page": "Ordered teachers on the public page",
         "support_complaint_reply": "Replied to a complaint",
-        "support_complaint_close": "Closed a complaint"
+        "support_complaint_close": "Closed a complaint",
+        "support_complaint_escalate": "Took a complaint to Lernova",
+        "support_complaint_platform_reply": "Lernova replied to a complaint",
+        "support_complaint_platform_close": "Lernova closed a complaint"
       }
     },
     "reviews": {
@@ -1275,7 +1278,9 @@
     "CHILD_NOT_FOUND": "You do not follow this student now.",
     "COMPLAINT_NOT_FOUND": "Complaint not found.",
     "COMPLAINT_CLOSED": "This complaint is closed and takes no reply.",
-    "COMPLAINT_OPEN_LIMIT": "You have {{n}} open complaints here. Close a settled one to send a new one."
+    "COMPLAINT_OPEN_LIMIT": "You have {{n}} open complaints here. Close a settled one to send a new one.",
+    "COMPLAINT_NOT_ESCALATABLE": "A complaint can go to Lernova after 3 days without an answer, or within 30 days of being closed unsettled, and only once.",
+    "COMPLAINT_WITH_PLATFORM": "This complaint is with Lernova, which closes it."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1563,7 +1568,7 @@
       },
       "complaints": {
         "title": "Complaints that reach the right person",
-        "body": "A student or parent sends a complaint to the teacher or center and follows the reply. One about a team member is read by the owner alone."
+        "body": "A student or parent sends a complaint to the teacher or center and follows the reply. One about a team member is read by the owner alone. If it is not settled, it goes to Lernova."
       }
     },
     "steps": {
@@ -3222,7 +3227,19 @@
       },
       "COMPLAINT_CLOSED": {
         "title": "Your complaint was closed",
-        "body": "{{workspace}} closed your complaint. If it is not settled, send a new one."
+        "body": "{{workspace}} closed your complaint. If it is not settled, you can take the complaint to Lernova."
+      },
+      "COMPLAINT_ESCALATED": {
+        "title": "A complaint was taken to Lernova",
+        "body": "The sender of a complaint to {{workspace}} took it to Lernova."
+      },
+      "COMPLAINT_PLATFORM_REPLIED": {
+        "title": "Lernova replied to a complaint",
+        "body": "Lernova replied to a complaint about {{workspace}}."
+      },
+      "COMPLAINT_PLATFORM_CLOSED": {
+        "title": "Lernova closed a complaint",
+        "body": "A complaint about {{workspace}} was closed after Lernova looked into it."
       }
     }
   },
@@ -4011,7 +4028,25 @@
     "desk": {
       "title": "Complaints",
       "subtitle": "From students and parents, the longest waiting first.",
-      "empty": "No complaints here"
+      "empty": "No complaints here",
+      "platform": "Not settled with the teacher or center, the longest waiting first."
+    },
+    "platform": "Lernova support",
+    "withPlatform": "With Lernova",
+    "escalated": {
+      "sender": "You took this complaint to Lernova. Lernova reads the whole conversation and answers here.",
+      "team": "The sender took this complaint to Lernova. You can still answer here; Lernova closes it.",
+      "platform": "This complaint was taken to Lernova. Your answer reaches the sender and the teacher or center."
+    },
+    "escalate": {
+      "hint": "If it is not settled, you can take the complaint to Lernova, which will read the whole conversation.",
+      "open": "Take it to Lernova",
+      "why": "Say what is not settled.",
+      "send": "Take it to Lernova"
+    },
+    "waitingCount": {
+      "one": "{{n}} complaint waiting",
+      "other": "{{n}} complaints waiting"
     }
   }
 }

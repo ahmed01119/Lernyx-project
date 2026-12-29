@@ -8,6 +8,7 @@ import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { FamilyLookupModule } from '../family/family-lookup.module.js';
 import { ComplaintsService } from './application/complaints.service.js';
 import {
+  AdminComplaintsController,
   ComplaintDeskController,
   MyComplaintsController,
 } from './interface/complaints.controller.js';
@@ -46,6 +47,7 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     SavedRepliesController,
     MyComplaintsController,
     ComplaintDeskController,
+    AdminComplaintsController,
   ],
   providers: [
     TicketRepository,

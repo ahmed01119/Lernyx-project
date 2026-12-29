@@ -320,7 +320,7 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     icon: 'flag',
     audience: 'all',
     shippedOn: '2026-12-30',
-    milestone: 'M6.4a',
+    milestone: 'M6.4',
   },
 ];
 

@@ -19,8 +19,9 @@ import { type ComposedMessage, MessageComposer } from '../help/message-composer'
 import { type ComplaintSide, ComplaintsApi } from './complaints.api';
 
 /**
- * One complaint as a conversation (M6.4): for whoever sent it, and for the team at
- * /w/:slug/complaints/:id (route data `side`).
+ * One complaint as a conversation (M6.4): for whoever sent it, for the team at
+ * /w/:slug/complaints/:id, and for Lernova at /admin/complaints/:id once the sender took it there
+ * (M6.4b). Route data `side` says whose page it is.
  */
 @Component({
   selector: 'app-complaint-page',
@@ -53,18 +54,21 @@ import { type ComplaintSide, ComplaintsApi } from './complaints.api';
                 <bdi>{{ c.sender ?? c.workspace.name }}</bdi>
                 <app-help-status
                   [status]="c.status"
-                  [side]="side() === 'team' ? 'team' : 'student'"
+                  [side]="side() === 'sender' ? 'student' : 'team'"
                   words="complaints.status"
                 />
               </h1>
               <span class="text-caption text-muted">
+                @if (side() === 'platform') {
+                  <bdi>{{ c.workspace.name }}</bdi> ·
+                }
                 {{ 'complaints.topic.' + c.topic | transloco }}
                 @if (c.child; as child) {
                   · {{ 'complaints.about' | transloco }} <bdi>{{ child }}</bdi>
                 }
               </span>
             </div>
-            @if (c.status !== 'CLOSED') {
+            @if (c.status !== 'CLOSED' && !(c.escalated && side() === 'team')) {
               @if (closing()) {
                 <span class="flex items-center gap-2">
                   <button appButton type="button" size="sm" [loading]="busy()" (click)="close()">
@@ -94,10 +98,16 @@ import { type ComplaintSide, ComplaintsApi } from './complaints.api';
             }
           </div>
 
+          @if (c.escalated) {
+            <p class="m-0 rounded-row bg-row px-3.5 py-3 text-caption">
+              {{ 'complaints.escalated.' + side() | transloco }}
+            </p>
+          }
+
           <app-help-thread
             [requestId]="c.id"
             [messages]="c.thread"
-            [side]="side() === 'team' ? 'team' : 'student'"
+            [side]="side() === 'sender' ? 'student' : side() === 'team' ? 'team' : 'platform'"
             [pictureUrl]="pictureUrl"
           />
 
@@ -105,10 +115,10 @@ import { type ComplaintSide, ComplaintsApi } from './complaints.api';
             <p class="m-0 border-t border-line pt-4 text-caption text-muted">
               {{ (c.closedByTimer ? 'complaints.closedByTimer' : 'complaints.closed') | transloco }}
             </p>
-            @if (error(); as e) {
+            @if (!escalating() && error(); as e) {
               <app-alert>{{ e | transloco }}</app-alert>
             }
-          } @else {
+          } @else if (!escalating()) {
             <app-message-composer
               class="border-t border-line pt-4"
               placeholder="complaints.reply"
@@ -116,6 +126,44 @@ import { type ComplaintSide, ComplaintsApi } from './complaints.api';
               [error]="error()"
               (send)="reply($event)"
             />
+          }
+
+          @if (c.canEscalate) {
+            <div class="flex flex-col gap-3 border-t border-line pt-4">
+              <p class="m-0 text-caption text-muted">
+                {{ 'complaints.escalate.hint' | transloco }}
+              </p>
+              @if (escalating()) {
+                <app-message-composer
+                  placeholder="complaints.escalate.why"
+                  sendLabel="complaints.escalate.send"
+                  [busy]="busy()"
+                  [error]="error()"
+                  (send)="escalate($event)"
+                >
+                  <button
+                    appButton
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    (click)="escalating.set(false)"
+                  >
+                    {{ 'common.cancel' | transloco }}
+                  </button>
+                </app-message-composer>
+              } @else {
+                <button
+                  appButton
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  class="self-start"
+                  (click)="escalating.set(true)"
+                >
+                  {{ 'complaints.escalate.open' | transloco }}
+                </button>
+              }
+            </div>
           }
         </section>
       } @else {
@@ -136,6 +184,7 @@ export class ComplaintPage {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly closing = signal(false);
+  protected readonly escalating = signal(false);
   private readonly composer = viewChild(MessageComposer);
 
   protected readonly pictureUrl = (id: string, messageId: string) =>
@@ -149,6 +198,7 @@ export class ComplaintPage {
     this.loadError.set(null);
     this.error.set(null);
     this.closing.set(false);
+    this.escalating.set(false);
     this.complaint.set(null);
     try {
       const complaint = await this.api.detail(this.side(), id);
@@ -165,6 +215,11 @@ export class ComplaintPage {
     if (sent) this.composer()?.reset();
   }
 
+  protected async escalate(message: ComposedMessage): Promise<void> {
+    const sent = await this.act(() => this.api.escalate(this.id(), message.body, message.picture));
+    if (sent) this.escalating.set(false);
+  }
+
   protected async close(): Promise<void> {
     await this.act(() => this.api.close(this.side(), this.id()));
     this.closing.set(false);
@@ -175,6 +230,7 @@ export class ComplaintPage {
     this.error.set(null);
     try {
       this.complaint.set(await call());
+      if (this.side() === 'platform') void this.api.refreshWaiting();
       return true;
     } catch (e) {
       this.error.set(toApiError(e).messageKey);

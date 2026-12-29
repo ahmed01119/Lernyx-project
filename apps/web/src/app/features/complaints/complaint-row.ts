@@ -22,14 +22,22 @@ import type { ComplaintSide } from './complaints.api';
         <bdi class="text-caption font-semibold">{{ c.sender ?? c.workspace.name }}</bdi>
         <app-help-status
           [status]="c.status"
-          [side]="side() === 'team' ? 'team' : 'student'"
+          [side]="side() === 'sender' ? 'student' : 'team'"
           words="complaints.status"
         />
+        @if (c.escalated) {
+          <span class="rounded-full bg-row px-2.5 py-0.5 text-tag font-semibold text-muted">{{
+            'complaints.withPlatform' | transloco
+          }}</span>
+        }
       </span>
       <span class="truncate text-caption"
         ><bdi>{{ c.preview }}</bdi></span
       >
       <span class="text-tag text-muted">
+        @if (side() === 'platform') {
+          <bdi>{{ c.workspace.name }}</bdi> ·
+        }
         {{ 'complaints.topic.' + c.topic | transloco }} ·
         @if (c.child; as child) {
           {{ 'complaints.about' | transloco }} <bdi>{{ child }}</bdi> ·

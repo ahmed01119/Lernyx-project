@@ -52,7 +52,7 @@ export const tickets = pgTable(
     // The member holding it (M4.3b); null until someone takes it.
     assigneeUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     assignedAt: timestamptz(),
-    // Handed over to the teacher (M4.3b).
+    // Handed over to the teacher (M4.3b); a complaint taken to Lernova (M6.4b).
     escalatedAt: timestamptz(),
     // The team's last answer: an answered request closes on its own after a while.
     answeredAt: timestamptz(),
@@ -86,6 +86,9 @@ export const tickets = pgTable(
       .on(t.workspaceId, t.assigneeUserId)
       .where(sql`${t.status} <> 'CLOSED'`),
     index().on(t.assigneeUserId),
+    index('tickets_escalated')
+      .on(t.status, t.lastAt)
+      .where(sql`${t.type} <> 'HELP' and ${t.escalatedAt} is not null`),
     index('tickets_child')
       .on(t.childUserId)
       .where(sql`${t.childUserId} is not null`),
@@ -119,6 +122,8 @@ export const ticketMessages = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     fromTeam: boolean().notNull(),
+    // Written by Lernova in a complaint taken to it (M6.4b).
+    fromPlatform: boolean().notNull().default(false),
     body: text().notNull(),
     pictureRef: text(),
     pictureBytes: integer(),
@@ -132,6 +137,7 @@ export const ticketMessages = pgTable(
     index().on(t.studentUserId),
     index().on(t.authorUserId),
     check('ticket_messages_picture', sql`(${t.pictureRef} is null) = (${t.pictureBytes} is null)`),
+    check('ticket_messages_one_side', sql`not (${t.fromTeam} and ${t.fromPlatform})`),
     check('ticket_messages_internal', sql`not ${t.internal} or ${t.fromTeam}`),
   ],
 );

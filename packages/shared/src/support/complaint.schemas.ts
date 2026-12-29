@@ -7,6 +7,10 @@ import { HELP_LIMITS, type HelpMessage, type HelpStatus, HELP_STATUSES } from '.
 export const COMPLAINT_LIMITS = {
   /** Open complaints one person may have with one teacher or center at a time. */
   open: 3,
+  /** Days without an answer before the sender may take it to Lernova (M6.4b). */
+  escalateDays: 3,
+  /** Days after it was closed that the sender may still do so. */
+  escalateClosedDays: 30,
 } as const;
 
 /** STAFF is about someone on the team: only the owner reads it. */
@@ -32,6 +36,8 @@ export interface ComplaintSummary {
   sender: string | null;
   /** The child it is about; null when a student sent it for themselves. */
   child: string | null;
+  /** With Lernova (M6.4b): NEW then waits for Lernova, and only it or the sender closes it. */
+  escalated: boolean;
   messages: number;
   lastAt: string;
   createdAt: string;
@@ -42,6 +48,8 @@ export interface ComplaintDetail extends ComplaintSummary {
   closedAt: string | null;
   /** Closed by the timer, not by a person. */
   closedByTimer: boolean;
+  /** For the sender: it may go to Lernova now. */
+  canEscalate: boolean;
 }
 
 export interface ComplaintQueuePage {

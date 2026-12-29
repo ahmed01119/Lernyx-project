@@ -548,6 +548,7 @@ export const routes: Routes = [
       {
         path: 'complaints',
         canActivate: [permissionGuard('support.complaint.manage')],
+        data: { side: 'team' },
         loadComponent: () =>
           import('./features/complaints/complaint-desk.page').then((m) => m.ComplaintDeskPage),
       },
@@ -643,6 +644,19 @@ export const routes: Routes = [
         path: 'reviews',
         loadComponent: () =>
           import('./features/admin/admin-reviews.page').then((m) => m.AdminReviewsPage),
+      },
+      // Complaints taken to Lernova (M6.4b).
+      {
+        path: 'complaints',
+        data: { side: 'platform' },
+        loadComponent: () =>
+          import('./features/complaints/complaint-desk.page').then((m) => m.ComplaintDeskPage),
+      },
+      {
+        path: 'complaints/:id',
+        data: { side: 'platform' },
+        loadComponent: () =>
+          import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
       },
       {
         path: 'platforms',

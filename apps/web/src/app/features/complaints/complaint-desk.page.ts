@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import { type ComplaintQueuePage, HELP_STATUSES, type HelpStatus } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -10,7 +18,10 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ComplaintRow } from './complaint-row';
 import { ComplaintsApi } from './complaints.api';
 
-/** The complaints a teacher or center received (M6.4), /w/:slug/complaints; oldest waiting first. */
+/**
+ * The complaints a teacher or center received (M6.4), /w/:slug/complaints, or those taken to
+ * Lernova (M6.4b), /admin/complaints (route data `side`); oldest waiting first.
+ */
 @Component({
   selector: 'app-complaint-desk-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,7 +39,12 @@ import { ComplaintsApi } from './complaints.api';
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-0.5">
         <h1 class="m-0 text-title font-semibold">{{ 'complaints.desk.title' | transloco }}</h1>
-        <p class="m-0 text-caption text-muted">{{ 'complaints.desk.subtitle' | transloco }}</p>
+        <p class="m-0 text-caption text-muted">
+          {{
+            (side() === 'team' ? 'complaints.desk.subtitle' : 'complaints.desk.platform')
+              | transloco
+          }}
+        </p>
       </div>
       <app-segmented
         [options]="tabs()"
@@ -41,7 +57,7 @@ import { ComplaintsApi } from './complaints.api';
           <app-error-state [messageKey]="e" (retry)="open(status(), pageNo())" />
         } @else if (page(); as p) {
           @for (c of p.data; track c.id) {
-            <app-complaint-row [complaint]="c" side="team" [link]="['./', c.id]" />
+            <app-complaint-row [complaint]="c" [side]="side()" [link]="['./', c.id]" />
           } @empty {
             <app-empty-state icon="flag" [title]="'complaints.desk.empty' | transloco" />
           }
@@ -79,11 +95,12 @@ import { ComplaintsApi } from './complaints.api';
     </div>
   `,
 })
-export class ComplaintDeskPage {
+export class ComplaintDeskPage implements OnInit {
   private readonly api = inject(ComplaintsApi);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
+  readonly side = input.required<'team' | 'platform'>();
   protected readonly status = signal<HelpStatus>('NEW');
   protected readonly pageNo = signal(1);
   protected readonly page = signal<ComplaintQueuePage | null>(null);
@@ -100,8 +117,9 @@ export class ComplaintDeskPage {
     }));
   });
 
-  constructor() {
+  ngOnInit(): void {
     void this.open('NEW', 1);
+    if (this.side() === 'platform') void this.api.refreshWaiting();
   }
 
   protected async open(status: HelpStatus, page: number): Promise<void> {
@@ -111,7 +129,7 @@ export class ComplaintDeskPage {
     this.page.set(null);
     const current = () => status === this.status() && page === this.pageNo();
     try {
-      const found = await this.api.queue(status, page);
+      const found = await this.api.queue(this.side(), status, page);
       if (current()) this.page.set(found);
     } catch (e) {
       if (current()) this.loadError.set(toApiError(e).messageKey);

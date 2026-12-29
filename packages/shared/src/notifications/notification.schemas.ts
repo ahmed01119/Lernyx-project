@@ -36,6 +36,10 @@ export const NOTIFICATION_KINDS = [
   'COMPLAINT_WAITING',
   'COMPLAINT_REPLIED',
   'COMPLAINT_CLOSED',
+  // One taken to Lernova (M6.4b): to the team, then Lernova's answers to both sides
+  'COMPLAINT_ESCALATED',
+  'COMPLAINT_PLATFORM_REPLIED',
+  'COMPLAINT_PLATFORM_CLOSED',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

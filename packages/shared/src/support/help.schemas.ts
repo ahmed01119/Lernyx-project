@@ -59,6 +59,8 @@ export interface HelpQuestion {
 export interface HelpMessage {
   id: string;
   fromTeam: boolean;
+  /** Written by Lernova in a complaint (M6.4b); only Lernova sees who wrote it. */
+  fromPlatform?: boolean;
   /** The writer's name; for the team as the student sees it, the member's name. */
   author: string;
   body: string;

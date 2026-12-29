@@ -5,6 +5,7 @@ import type { Tx } from '../../../database/database.service.js';
 import { bucketOf, type Period, periodBounds } from '../../../database/period.js';
 import {
   otpCodes,
+  parentProfiles,
   platformAdmins,
   studentProfiles,
   userConsents,
@@ -19,6 +20,8 @@ import {
 } from './identity.schema.js';
 
 const now = () => new Date();
+
+type AccountType = 'STUDENT' | 'TEACHER' | 'PARENT';
 
 /** Database access for the identity module. Every method runs inside the caller's transaction. */
 @Injectable()
@@ -44,7 +47,9 @@ export class IdentityRepository {
     return user;
   }
 
-  /** Students get a student profile; teachers apply for a workspace instead (D65). */
+  /**
+   * Students and parents get a profile; teachers apply for a workspace instead (D65).
+   */
   async insertUser(
     tx: Tx,
     data: {
@@ -52,7 +57,7 @@ export class IdentityRepository {
       identifier: Identifier;
       passwordHash: string;
       locale: 'ar' | 'en';
-      asStudent: boolean;
+      accountType: AccountType;
     },
   ): Promise<UserRow> {
     const [user] = await tx
@@ -64,7 +69,7 @@ export class IdentityRepository {
         preferredLocale: data.locale,
       })
       .returning();
-    if (data.asStudent) await tx.insert(studentProfiles).values({ userId: user.id });
+    await this.addProfile(tx, user.id, data.accountType);
     return user;
   }
 
@@ -72,7 +77,12 @@ export class IdentityRepository {
   async resetPendingUser(
     tx: Tx,
     id: string,
-    data: { fullName: string; passwordHash: string; locale: 'ar' | 'en' },
+    data: {
+      fullName: string;
+      passwordHash: string;
+      locale: 'ar' | 'en';
+      accountType: AccountType;
+    },
   ): Promise<UserRow> {
     const [user] = await tx
       .update(users)
@@ -83,7 +93,28 @@ export class IdentityRepository {
       })
       .where(eq(users.id, id))
       .returning();
+    // They may have picked another kind of account this time.
+    await tx.delete(studentProfiles).where(eq(studentProfiles.userId, id));
+    await tx.delete(parentProfiles).where(eq(parentProfiles.userId, id));
+    await this.addProfile(tx, id, data.accountType);
     return user;
+  }
+
+  private async addProfile(tx: Tx, userId: string, type: AccountType): Promise<void> {
+    if (type === 'STUDENT') await tx.insert(studentProfiles).values({ userId });
+    if (type === 'PARENT') await this.addParentProfile(tx, userId);
+  }
+
+  async addParentProfile(tx: Tx, userId: string): Promise<void> {
+    await tx.insert(parentProfiles).values({ userId }).onConflictDoNothing();
+  }
+
+  async hasParentProfile(tx: Tx, userId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ userId: parentProfiles.userId })
+      .from(parentProfiles)
+      .where(eq(parentProfiles.userId, userId));
+    return row !== undefined;
   }
 
   async recordConsents(tx: Tx, userId: string, version: string, ip: string | undefined) {

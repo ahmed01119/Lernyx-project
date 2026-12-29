@@ -223,6 +223,15 @@ export const ERROR_CODES = [
   'EXTRA_ATTEMPT_ANSWERS_SEEN',
   'EXTRA_ATTEMPT_LIMIT',
   'EXTRA_ATTEMPT_NEEDS_CLOSE',
+  // Parents (M6.1): a code that is wrong, used or too old, or the account's own; the most parents
+  // or children; someone not linked.
+  'PARENT_CODE_NOT_FOUND',
+  'PARENT_CODE_OWN',
+  'PARENT_LIMIT',
+  'PARENT_NOT_FOUND',
+  'CHILD_ALREADY_ADDED',
+  'CHILD_LIMIT',
+  'CHILD_NOT_FOUND',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -249,6 +258,8 @@ export const FIELD_ERROR_CODES = [
   'INVALID_LINK',
   // Not 12 letters and digits of an access code (M2.2b).
   'INVALID_CODE',
+  // Not 8 letters and digits of a parent code (M6.1).
+  'INVALID_PARENT_CODE',
   // Not a mobile number or InstaPay address; not an operation number (M2.3).
   'INVALID_ACCOUNT',
   'INVALID_REFERENCE',

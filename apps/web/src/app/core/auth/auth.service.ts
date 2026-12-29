@@ -82,7 +82,7 @@ export class AuthService {
     fullName: string;
     identifier: string;
     password: string;
-    accountType: 'STUDENT' | 'TEACHER';
+    accountType: 'STUDENT' | 'TEACHER' | 'PARENT';
   }): Promise<AuthResult['status']> {
     return this.call('/auth/register', {
       ...input,

@@ -27,6 +27,7 @@ import { SupportModule } from './modules/support/support.module.js';
 import { LearningModule } from './modules/learning/learning.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { BranchLookupModule } from './modules/centers/branch-lookup.module.js';
+import { FamilyModule } from './modules/family/family.module.js';
 import { CentersModule } from './modules/centers/centers.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
@@ -60,6 +61,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     LearningModule,
     ReportsModule,
     CentersModule,
+    FamilyModule,
     HealthModule,
   ],
 })

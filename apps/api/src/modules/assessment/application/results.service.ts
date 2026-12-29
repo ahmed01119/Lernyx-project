@@ -126,8 +126,12 @@ export class ResultsService {
   }
 
   /** The signed-in student's marks with every teacher (on a teacher's own platform, theirs). */
-  async mine(): Promise<MyResult[]> {
-    const userId = currentUserId();
+  mine(): Promise<MyResult[]> {
+    return this.ofStudentEverywhere(currentUserId());
+  }
+
+  /** A student's marks with every teacher, as the student sees them; the caller checks who asks. */
+  async ofStudentEverywhere(userId: string): Promise<MyResult[]> {
     return this.database.transaction(
       async (tx) => {
         const rows = (await this.repo.finishedOfStudent(tx, userId))

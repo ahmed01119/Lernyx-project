@@ -124,6 +124,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D100 | The center's public page (M5.4a) | (1) A center's page is at `/c/<address>`; its address under `/t/` forwards there (302), while its course and book pages keep the `/t/<address>/…` form. (2) It shows the center's page details, open branches (with WhatsApp, call and map), the teachers it shows, its listed groups of the current academic year with their weekly times and prices, and its live courses and books. (3) A teacher's page inside the center is `/c/<address>/teachers/<id>`: their groups and linked courses; no link to the teacher's own page, so the visitor stays with the center. (4) Every group has a "show on the public page" switch, on by default; the center orders its teachers and may hide some, and a hidden or suspended teacher's groups do not show. A group shows only with an open branch and at least one slot. (5) Free places and booking wait for enrolment (M5.5); until then each group has an "ask" button to the branch's WhatsApp (the center's number when the branch has none). (6) Teachers show with their initial, not a photo, as the center holds none. | 2026-12-28 |
 | D101 | A center's own platform (M5.4b) | The same feature as a teacher's (D84, D86), with no separate rules: requested by the center's owner from "My public page", approved by the Super Admin, on center plans whose version has "own platform" switched on (the center trial does not). Its home is the center's page; students there see the center's courses, books, payments and codes only; other teachers' pages, including the personal pages of the center's own teachers, are "not found" there. The Super Admin's list marks each platform as a teacher's or a center's. | 2026-12-28 |
 | D102 | Teacher directory for students (pulled forward from M9's marketplace discovery, R1) | The student home lists "Teachers on the platform": every active teacher and center that is listed and has a live course, a published book or a listed group, with photo, name, subjects, grades, counts and the rating over its courses. The student's own teachers (anything held, now or before) come first, then the larger pages, then by name. Filters: subject, grade (the student's own grade to begin with) and name search that ignores the ways Arabic letters are typed; 12 cards a page. Centers show in the same list with a "Center" tag. "Show in the teacher directory" in "My public page" is on by default and the owner can turn it off. On a center's own platform the list is the center's shown teachers, each opening their page inside the center; on a teacher's own platform it is not shown. | 2026-12-29 |
+| D103 | Parents (M6), **proposed by the implementation, to be confirmed** | (1) M6 has four steps: M6.1 parent accounts, linking and the child's page; M6.2 the weekly summary, in the app; M6.3 the summary on WhatsApp; M6.4 complaints. (2) M6 starts before M5 is finished: attendance joins the child's page and the summary once M5.6 is built. (3) A student links a parent by a code from their account page: 8 characters, works once, for 48 hours, and a new code replaces it. The teacher does not link parents. (4) A parent sees the child's courses and books with progress, coming dates and marks, with every teacher, read only; not help requests, payments, team notes or alerts. (5) Either side may end the link at any time, and the other is told. (6) At most 4 parents per student and 10 children per parent. (7) A parent signs up with a phone or an email, as a student does; any existing account may follow a child too. (8) The parent's area is on Lernova only, not on a teacher's or center's own platform. | 2026-12-30 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1490,6 +1491,16 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The directory is built from the cached public pages of each listed active workspace (so row-level security stays per workspace), then kept 5 minutes in one Redis key (`pub:dir`). Saving the public page or changing its photo drops it at once; new courses and ratings show within 5 minutes. Fine for the pilot's size; M9's marketplace search replaces the full rebuild with a search index.
 - Web: `TeacherDirectorySection` at the end of the student home, also when the student holds nothing yet. The landing page announces it (D75).
 
+### 10.53 Implementation Notes (M6.1: parents and the child's page)
+
+- A new `family` module owns `parent_codes` (one unused code per student, HMAC only, deleted once used) and `student_guardians` (ended, never deleted; row-level security shows a link to its two people only). `parent_profiles` belongs to identity and gives the `PARENT` role.
+- The student's side: `GET family/parents`, `POST family/parents/code`, `DELETE family/parents/:id`. The parent's side: `GET|POST family/children`, `GET|DELETE family/children/:id`. Someone who does not follow the student gets 404 (`CHILD_NOT_FOUND`).
+- Five wrong codes in 15 minutes stop the account (`CODE_TRIES_EXCEEDED`). A code refused for another reason (own code, a limit, already linked) stays usable.
+- The child's page checks the link, then reads in the child's own scope, so it shows what the child sees and no more: courses and books held now (`AccessLookup`, `StudySignals`), coming dates (`ComingUpService.of`) and marks (`ResultsService.ofStudentEverywhere`). A questions assignment's mark waits for its due time, as for the student.
+- Linking and ending are in the audit log (`family.link`, `family.unlink`) and told to the other side (`FAMILY_LINKED`, `FAMILY_ENDED`).
+- Signing up again before verifying now keeps the kind of account picked last; before, someone who first picked "student" stayed a student.
+- Web: "Parent" on the sign-up page, the parents section on the student's account page, and `/family` with a page per child. The landing page announces it (D75).
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -1897,6 +1908,10 @@ work it reuses.
 | M5.4a | The center's public page `/c/<address>`: branches, teachers, listed groups with their times, courses and books; WhatsApp questions until enrolment (D100, see 10.50) | Done 2026-12-28 |
 | M5.4b | A center's own platform at its own address: request, approval, the center page as its home, the center's content only (D101, see 10.51) | Done 2026-12-28 |
 | M5.4c | Teacher directory on the student home, own teachers first, with filters and the listing switch (D102, see 10.52) | Done 2026-12-29 |
+| M6.1 | Parent accounts, linking by the student's code, the child's page (D103, see 10.53) | Built 2026-12-30; browser check pending |
+| M6.2 | The weekly summary for parents, in the app (D103) | Next |
+| M6.3 | The weekly summary on WhatsApp (D103) | Needs the Meta account (16.3) |
+| M6.4 | Complaints (D103) | |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

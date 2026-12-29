@@ -1,10 +1,12 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CurrentUser, DeviceSummary, WorkspaceSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { API, toApiError } from '../../core/api/api-error';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { PlatformContext } from '../../core/platform/platform-context';
+import { MyParentsSection } from '../family/my-parents';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 
@@ -16,7 +18,16 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 @Component({
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, LxDatePipe, Icon, EmptyState, ErrorState, SkeletonRows],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxDatePipe,
+    Icon,
+    EmptyState,
+    ErrorState,
+    SkeletonRows,
+    MyParentsSection,
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'account.title' | transloco }}</h1>
@@ -117,6 +128,18 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
         </section>
       </div>
 
+      <!-- Parents (M6.1) follow on Lernova itself, across teachers. -->
+      @if (!platform.brand()) {
+        @if (isStudent()) {
+          <app-my-parents />
+        }
+        <a
+          routerLink="/family"
+          class="flex items-center gap-1.5 self-start text-caption font-medium text-fg"
+          ><app-icon name="users" [size]="15" />{{ 'family.accountLink' | transloco }}</a
+        >
+      }
+
       @if (workspaces.value()?.data; as list) {
         @if (list.length) {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
@@ -169,6 +192,10 @@ export class AccountPage {
   protected readonly devices = httpResource<{ data: DeviceSummary[] }>(() => `${API}/me/devices`);
   protected readonly workspaces = httpResource<{ data: WorkspaceSummary[] }>(
     () => `${API}/me/workspaces`,
+  );
+  protected readonly platform = inject(PlatformContext);
+  protected readonly isStudent = computed(
+    () => this.me.value()?.data.roles.includes('STUDENT') ?? false,
   );
   protected readonly hasCenter = computed(
     () => this.workspaces.value()?.data.some((w) => w.isOwner && w.type === 'CENTER') ?? false,

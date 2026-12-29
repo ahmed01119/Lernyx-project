@@ -31,7 +31,7 @@ export type DeviceInfo = z.infer<typeof deviceSchema>;
 
 const otpCodeSchema = z.string().regex(/^\d{6}$/, 'INVALID');
 
-export const accountTypeSchema = z.enum(['STUDENT', 'TEACHER']);
+export const accountTypeSchema = z.enum(['STUDENT', 'TEACHER', 'PARENT']);
 
 export const registerRequestSchema = z
   .object({
@@ -112,7 +112,7 @@ export interface CurrentUser {
   phoneVerified: boolean;
   emailVerified: boolean;
   locale: 'ar' | 'en';
-  roles: ('STUDENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN')[];
+  roles: ('STUDENT' | 'PARENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN')[];
 }
 
 export type AuthResult =

@@ -83,3 +83,11 @@ export class DatabaseService implements OnApplicationShutdown {
 export async function setWorkspaceScope(tx: Tx, workspaceId: string): Promise<void> {
   await tx.execute(sql`select set_config('app.workspace_id', ${workspaceId}, true)`);
 }
+
+/**
+ * Moves an open transaction into another person's scope, to write what belongs to them (e.g. a
+ * notification about what the signed-in user just did to a link they share).
+ */
+export async function setUserScope(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
+}

@@ -18,3 +18,4 @@ export * from '../modules/notifications/infrastructure/notification.schema.js';
 export * from '../modules/support/infrastructure/support.schema.js';
 export * from '../modules/learning/infrastructure/followup.schema.js';
 export * from '../modules/centers/infrastructure/centers.schema.js';
+export * from '../modules/family/infrastructure/family.schema.js';

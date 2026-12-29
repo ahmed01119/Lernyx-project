@@ -29,8 +29,12 @@ export class ComingUpService {
     private readonly marks: MarkSignals,
   ) {}
 
-  async mine(): Promise<ComingUpItem[]> {
-    const userId = currentUserId();
+  mine(): Promise<ComingUpItem[]> {
+    return this.of(currentUserId());
+  }
+
+  /** Any student's card, for their parent (M6.1); the caller checks who asks. */
+  async of(userId: string): Promise<ComingUpItem[]> {
     const now = new Date();
     const today = cairoToday(now);
     const lastDay = cairoToday(new Date(now.getTime() + COMING_UP_LIMITS.days * DAY_MS));

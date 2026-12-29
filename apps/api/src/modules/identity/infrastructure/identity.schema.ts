@@ -66,6 +66,17 @@ export const studentProfiles = pgTable(
   ],
 );
 
+/**
+ * 1:1 with users: accounts that sign up as a parent, or follow a child (M6.1, D103). The links
+ * themselves belong to the family module.
+ */
+export const parentProfiles = pgTable('parent_profiles', {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  ...timestamps,
+});
+
 export const consentDocument = pgEnum('consent_document', ['TERMS', 'PRIVACY']);
 
 /** Which version of the terms / privacy policy a user accepted, and when (section 14.3). */

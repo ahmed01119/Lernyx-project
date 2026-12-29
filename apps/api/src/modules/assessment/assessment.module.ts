@@ -57,6 +57,7 @@ import {
     HandInsService,
   ],
   // Help requests (M4.3) read a finished attempt as its student sees it.
-  exports: [AttemptsService, MarkSignals],
+  // Parents (M6.1) read their child's marks.
+  exports: [AttemptsService, MarkSignals, ResultsService],
 })
 export class AssessmentModule {}

@@ -282,7 +282,7 @@ export class AppShell {
   protected readonly consoleUrl = computed(() => {
     const brand = this.platform.brand();
     const roles = this.auth.user()?.roles ?? [];
-    return brand && roles.some((r) => r !== 'STUDENT') ? brand.mainUrl : null;
+    return brand && roles.some((r) => r !== 'STUDENT' && r !== 'PARENT') ? brand.mainUrl : null;
   });
 
   /** Items for this area: workspace items need the console and their permission. */

@@ -22,12 +22,12 @@ export const CODE_BATCH_LIST_MAX = 200;
  * (O read as 0 is not in the alphabet, so it is refused rather than guessed). Null when it cannot
  * be a code.
  */
-export function normalizeCode(input: string): string | null {
+export function normalizeCode(input: string, length = CODE_LENGTH): string | null {
   const plain = input
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)) // an Arabic keyboard's digits
     .toUpperCase()
     .replace(/[\s-]/g, '');
-  if (plain.length !== CODE_LENGTH) return null;
+  if (plain.length !== length) return null;
   for (const ch of plain) if (!CODE_ALPHABET.includes(ch)) return null;
   return plain;
 }

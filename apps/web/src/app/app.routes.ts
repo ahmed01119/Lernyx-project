@@ -253,6 +253,27 @@ export const routes: Routes = [
       notificationsRoute,
     ],
   },
+  // Parents (M6.1): the children they follow. On Lernova only, as children learn with many teachers.
+  {
+    path: 'family',
+    canMatch: [offPlatform],
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./layout/app-shell').then((m) => m.AppShell),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/family/children.page').then((m) => m.ChildrenPage),
+      },
+      accountRoute,
+      notificationsRoute,
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./features/family/child.page').then((m) => m.ChildOverviewPage),
+      },
+    ],
+  },
   // Invitations to join a team (M4.1): the address the invitation email links to.
   {
     path: 'invitations',

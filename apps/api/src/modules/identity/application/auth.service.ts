@@ -137,7 +137,7 @@ export class AuthService {
     password: string;
     locale: 'ar' | 'en';
     device: DeviceInfo;
-    accountType: 'STUDENT' | 'TEACHER';
+    accountType: 'STUDENT' | 'TEACHER' | 'PARENT';
   }): Promise<AuthOutcome> {
     const problem = checkPassword(input.password, [input.identifier.value]);
     if (problem) throw passwordError(problem, 'password');
@@ -153,13 +153,17 @@ export class AuthService {
       .transaction(async (tx) => {
         const existing = await this.repo.findUserByIdentifier(tx, input.identifier);
         if (existing && existing.status !== 'PENDING_VERIFICATION') throw identifierTaken();
-        const data = { fullName: input.fullName, passwordHash, locale: input.locale };
+        const data = {
+          fullName: input.fullName,
+          passwordHash,
+          locale: input.locale,
+          accountType: input.accountType,
+        };
         const user = existing
           ? await this.repo.resetPendingUser(tx, existing.id, data)
           : await this.repo.insertUser(tx, {
               ...data,
               identifier: input.identifier,
-              asStudent: input.accountType === 'STUDENT',
             });
         if (!existing) {
           await this.repo.recordConsents(tx, user.id, CURRENT_POLICY_VERSION, this.ip());
@@ -686,9 +690,10 @@ export class AuthService {
   private async accountKind(tx: Tx, userId: string): Promise<AccountKind> {
     // One connection per transaction: queries run one after another.
     const isStudent = await this.repo.hasStudentProfile(tx, userId);
+    const isParent = await this.repo.hasParentProfile(tx, userId);
     const staff = await this.staffRoles.rolesOf(tx, userId);
     const isPlatformAdmin = await this.repo.isPlatformAdmin(tx, userId);
-    return accountKindFrom({ isStudent, ...staff, isPlatformAdmin });
+    return accountKindFrom({ isStudent, isParent, ...staff, isPlatformAdmin });
   }
 
   private async issue(

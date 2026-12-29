@@ -41,3 +41,4 @@ export * from './assessment/assignment.schemas.js';
 export * from './assessment/extra-attempt.schemas.js';
 export * from './notifications/notification.schemas.js';
 export * from './support/help.schemas.js';
+export * from './family/family.schemas.js';

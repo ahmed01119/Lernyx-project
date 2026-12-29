@@ -31,7 +31,7 @@ import {
 } from './form-helpers';
 import { DONE_PAUSE_MS } from './login.page';
 
-type AccountType = 'STUDENT' | 'TEACHER';
+type AccountType = 'STUDENT' | 'PARENT' | 'TEACHER';
 
 @Component({
   selector: 'app-register-page',
@@ -57,6 +57,10 @@ type AccountType = 'STUDENT' | 'TEACHER';
         @if (accountType() === 'TEACHER') {
           <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
             'auth.register.teacherNote' | transloco
+          }}</span>
+        } @else if (accountType() === 'PARENT') {
+          <span class="block animate-[lx-rise_300ms_var(--ease-lx)]">{{
+            'auth.register.parentNote' | transloco
           }}</span>
         } @else if (platform.brand(); as b) {
           <span class="block">{{
@@ -217,18 +221,20 @@ export class RegisterPage implements OnInit {
     this.language.lang();
     return [
       { value: 'STUDENT', label: this.transloco.translate('auth.register.student') },
+      { value: 'PARENT', label: this.transloco.translate('auth.register.parent') },
       { value: 'TEACHER', label: this.transloco.translate('auth.register.teacher') },
     ];
   });
 
-  /** `?type=teacher` (from the landing page) opens the form on the teacher tab. */
+  /** `?type=teacher` (from the landing page) opens the form on the teacher tab, `parent` on the parent's. */
   readonly type = input<string>();
   /** Where to go after signing up, e.g. the redeem page with a card's code (M2.2b). */
   readonly next = input<string>();
 
   ngOnInit(): void {
-    if (this.type() === 'teacher' && !this.platform.brand())
-      this.form.controls.accountType.setValue('TEACHER');
+    if (this.platform.brand()) return;
+    if (this.type() === 'teacher') this.form.controls.accountType.setValue('TEACHER');
+    if (this.type() === 'parent') this.form.controls.accountType.setValue('PARENT');
   }
 
   constructor() {

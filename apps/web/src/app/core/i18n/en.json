@@ -86,7 +86,9 @@
       "haveAccount": "Already have an account?",
       "login": "Sign in",
       "step": "Takes less than a minute",
-      "platformSubtitle": "A student account on {{name}}. It also signs you in on Lernova."
+      "platformSubtitle": "A student account on {{name}}. It also signs you in on Lernova.",
+      "parent": "Parent",
+      "parentNote": "Follow your children’s studying with a code each of them gives you from their account page."
     },
     "verify": {
       "title": "Enter the verification code",
@@ -1260,7 +1262,14 @@
     "GROUP_NOT_FOUND": "We could not find this group.",
     "GROUP_ARCHIVED": "The group is archived. Restore it first.",
     "SCHEDULE_CONFLICT": "The time clashes with another session in the same room or for the same teacher.",
-    "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team."
+    "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team.",
+    "PARENT_CODE_NOT_FOUND": "This code is wrong, used or too old. Ask the student for a new one.",
+    "PARENT_CODE_OWN": "This is your own code. Give it to your parent to use from their account.",
+    "PARENT_LIMIT": "This student has the most parents allowed.",
+    "PARENT_NOT_FOUND": "This parent no longer follows you.",
+    "CHILD_ALREADY_ADDED": "You already follow this student.",
+    "CHILD_LIMIT": "You follow the most children one account can.",
+    "CHILD_NOT_FOUND": "You do not follow this student now."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1295,7 +1304,8 @@
     "TOO_FEW": "Not enough items.",
     "ONE_CORRECT": "Mark exactly one right answer.",
     "NO_CORRECT": "Mark at least one right answer.",
-    "OVERLAP": "Overlaps another time of this group"
+    "OVERLAP": "Overlaps another time of this group",
+    "INVALID_PARENT_CODE": "Enter the whole code: 8 letters and digits."
   },
   "landing": {
     "nav": {
@@ -1536,6 +1546,10 @@
       "teacherDirectory": {
         "title": "A teacher directory for students",
         "body": "Students see the platform's teachers and centers on their home, their own teachers first, and search by subject, grade and name."
+      },
+      "parents": {
+        "title": "Parents follow along",
+        "body": "A student gives a parent a code from their account. The parent sees progress in lessons, coming dates and marks with every teacher."
       }
     },
     "steps": {
@@ -3170,6 +3184,14 @@
       "EXTRA_ATTEMPT": {
         "title": "Extra attempt",
         "body": "Your teacher gave you extra attempts at “{{title}}”: {{attempts}}."
+      },
+      "FAMILY_LINKED": {
+        "title": "A parent now follows you",
+        "body": "{{name}} can see your lessons, dates and marks. You can stop this from your account."
+      },
+      "FAMILY_ENDED": {
+        "title": "Following ended",
+        "body": "{{name}} ended the link between you."
       }
     }
   },
@@ -3850,5 +3872,52 @@
     "noneTitle": "No teachers match",
     "noneBody": "Try another subject or grade, or clear the search.",
     "more": "Show more"
+  },
+  "family": {
+    "accountLink": "Follow my children",
+    "since": "Since {{date}}",
+    "parents": {
+      "title": "Parents",
+      "subtitle": "A parent sees your lessons, dates and marks. They do not see your questions to teachers or your payments.",
+      "makeCode": "Make a code for a parent",
+      "newCode": "Make a new code",
+      "codeUntil": "Works once, until {{date}}. It will not be shown again.",
+      "codeWaiting": "You have an unused code that works until {{date}}. A new code replaces it.",
+      "copy": "Copy code",
+      "copied": "Copied",
+      "remove": "Stop following",
+      "confirm": "Yes, stop it"
+    },
+    "children": {
+      "title": "My children",
+      "subtitle": "Your children’s lessons, dates and marks with all their teachers.",
+      "open": "View",
+      "none": "Nobody added yet",
+      "noneBody": "Ask your child for the parent code on their Account page, then enter it here.",
+      "add": "Add a child",
+      "code": "Parent code",
+      "codeHint": "8 letters and digits, from the student’s Account page.",
+      "submit": "Add"
+    },
+    "child": {
+      "back": "All children",
+      "end": "Stop following",
+      "confirm": "Yes, stop it",
+      "coming": "Coming dates",
+      "kind": {
+        "EXAM_CLOSES": "Exam closes:",
+        "EXAM_OPENS": "Exam opens:",
+        "ASSIGNMENT_DUE": "Assignment due:",
+        "EXTRA_ATTEMPT": "An extra attempt at the exam",
+        "ACCESS_ENDS": "Last day of access:"
+      },
+      "lessons": "{{done}} of {{all}} lessons finished",
+      "lastWatched": "Last watched {{date}}",
+      "neverWatched": "Not started watching",
+      "nothing": "No open courses or books now",
+      "nothingBody": "What the student joins shows here with their progress.",
+      "marks": "Marks",
+      "notMarked": "Not fully marked"
+    }
   }
 }

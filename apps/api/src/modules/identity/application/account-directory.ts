@@ -62,6 +62,11 @@ export class AccountDirectory {
     return { total: counts.total, students: counts.students, newLast7Days: counts.newSince };
   }
 
+  /** Marks the account as a parent's, once it follows a child (M6.1). */
+  becomeParent(tx: Tx, userId: string): Promise<void> {
+    return this.repo.addParentProfile(tx, userId);
+  }
+
   /** Undefined when the account is not a student. */
   studentGrade(tx: Tx, userId: string): Promise<string | null | undefined> {
     return this.repo.studentGrade(tx, userId);

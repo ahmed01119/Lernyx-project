@@ -27,7 +27,7 @@ export const signedOutGuard: CanActivateFn = () => {
 
 /**
  * Where a signed-in user lands: their active workspace console, the teacher application while the
- * workspace is not active yet, or the student area.
+ * workspace is not active yet, the parent's area, or the student area.
  */
 @Injectable({ providedIn: 'root' })
 export class Landing {
@@ -58,6 +58,10 @@ export class Landing {
       return this.router.createUrlTree(['/center']);
     }
     const roles = this.auth.user()?.roles ?? [];
+    // A parent's account (M6.1), unless it also studies or applied to teach.
+    if (roles.includes('PARENT') && !roles.includes('STUDENT') && !mine.some((w) => w.isOwner)) {
+      return this.router.createUrlTree(['/family']);
+    }
     const teacher =
       roles.includes('TEACHER') || mine.some((w) => w.isOwner) || !roles.includes('STUDENT');
     return this.router.createUrlTree([teacher ? '/teacher' : '/learn']);

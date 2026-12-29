@@ -25,6 +25,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   EXTRA_ATTEMPT: 'exam',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
+  FAMILY_LINKED: 'users',
+  FAMILY_ENDED: 'users',
 };
 
 /** Kinds that fold while unread: their sentence has a plural form per count. */

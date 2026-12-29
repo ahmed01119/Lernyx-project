@@ -37,5 +37,7 @@ import { ReportsController } from './interface/reports.controller.js';
     PlatformReportsController,
   ],
   providers: [ReportsService, DashboardService, ComingUpService, PlatformReportsService],
+  // Parents (M6.1) see their child's card.
+  exports: [ComingUpService],
 })
 export class ReportsModule {}

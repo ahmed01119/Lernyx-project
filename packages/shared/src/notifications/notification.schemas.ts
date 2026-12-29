@@ -27,6 +27,9 @@ export const NOTIFICATION_KINDS = [
   // To the person
   'INVITATION',
   'NEW_DEVICE',
+  // Between parents and students (M6.1)
+  'FAMILY_LINKED',
+  'FAMILY_ENDED',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

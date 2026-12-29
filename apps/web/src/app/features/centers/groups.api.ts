@@ -4,6 +4,7 @@ import type {
   EnrollInput,
   EnrollResult,
   GroupStudents,
+  GroupWaitlist,
   StudentLookup,
   GroupDetail,
   GroupList,
@@ -108,5 +109,27 @@ export class GroupsApi {
   async enroll(id: string, body: EnrollInput): Promise<EnrollResult> {
     const url = `${API}/workspace/groups/${id}/students`;
     return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, body))).data;
+  }
+
+  /** Who waits for a place, offers first (M5.5b). */
+  async waitlist(id: string): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/groups/${id}/waitlist`;
+    return (await firstValueFrom(this.http.get<{ data: GroupWaitlist }>(url))).data;
+  }
+
+  async wait(id: string, body: EnrollInput): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/groups/${id}/waitlist`;
+    return (await firstValueFrom(this.http.post<{ data: GroupWaitlist }>(url, body))).data;
+  }
+
+  /** The desk gives an offered place itself, e.g. after calling a student with no account. */
+  async give(entryId: string): Promise<EnrollResult> {
+    const url = `${API}/workspace/waitlist/${entryId}/enroll`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, {}))).data;
+  }
+
+  async unwait(entryId: string): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/waitlist/${entryId}/remove`;
+    return (await firstValueFrom(this.http.post<{ data: GroupWaitlist }>(url, {}))).data;
   }
 }

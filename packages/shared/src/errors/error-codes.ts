@@ -55,6 +55,11 @@ export const ERROR_CODES = [
   // M5.5a: students in groups.
   'ALREADY_ENROLLED',
   'GROUP_FULL',
+  // M5.5b: waitlists.
+  'ALREADY_WAITING',
+  'GROUP_HAS_PLACES',
+  'OFFER_ENDED',
+  'WAITLIST_ENTRY_NOT_FOUND',
   'SCHEDULE_CONFLICT',
   'NO_ACADEMIC_YEAR',
   'APPLICATION_NOT_EDITABLE',

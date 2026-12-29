@@ -14,6 +14,7 @@ import {
 } from '../../src/modules/identity/application/otp-sender.port.js';
 import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { connect, type TestDatabase } from './database-helpers.js';
+import { WaitlistEngine } from '../../src/modules/centers/application/waitlist-engine.js';
 
 // A center's students in groups (M5.5a, D103): registering by phone (a new record, an account's
 // name, a record claimed when the student signs up later), capacity, clashes as warnings, who
@@ -441,5 +442,145 @@ describe('students in groups', () => {
     expect(over.body).toMatchObject({ code: 'PLAN_LIMIT_REACHED', resource: 'students', limit: 1 });
     // The same student in a second group is still one student.
     await enrol(center.as, g2.id, { phone: p1 }).expect(201);
+  });
+
+  it('offers freed places in order for 24 hours, then to the next', async () => {
+    const { center, a, large, branchId } = await setUp();
+    const g = await newGroup(
+      center.as,
+      group({ teacherUserId: a.id, branchId, roomId: large, capacity: 1 }),
+    );
+    const detail = (await http.get(`/api/v1/workspace/groups/${g.id}`).set(center.as).expect(200))
+      .body.data;
+    const resize = (capacity: number) =>
+      http
+        .patch(`/api/v1/workspace/groups/${g.id}`)
+        .set(center.as)
+        .send({
+          ...group({}),
+          name: detail.name,
+          teacherUserId: a.id,
+          branchId,
+          roomId: large,
+          capacity,
+        })
+        .expect(200);
+    const wait = (body: object) =>
+      http.post(`/api/v1/workspace/groups/${g.id}/waitlist`).set(center.as).send(body);
+    const list = async () =>
+      (await http.get(`/api/v1/workspace/groups/${g.id}/waitlist`).set(center.as).expect(200)).body
+        .data.entries as {
+        id: string;
+        fullName: string;
+        status: string;
+        position: number | null;
+        offerExpiresAt: string | null;
+      }[];
+    const [p1, p2, p3, p4] = [phoneNo(21), phoneNo(22), phoneNo(23), phoneNo(24)];
+
+    // A group with a free place takes students directly.
+    expect((await wait({ phone: p1, fullName: 'First' }).expect(409)).body.code).toBe(
+      'GROUP_HAS_PLACES',
+    );
+    await enrol(center.as, g.id, { phone: p1, fullName: 'First' }).expect(201);
+    const omar = await phoneStudent(p2, 'Omar Waiting');
+    await wait({ phone: p2 }).expect(201);
+    await wait({ phone: p3, fullName: 'No Account Waiting' }).expect(201);
+    expect((await wait({ phone: p2 }).expect(409)).body.code).toBe('ALREADY_WAITING');
+    expect((await wait({ phone: p1 }).expect(409)).body.code).toBe('ALREADY_ENROLLED');
+    expect((await list()).map((e) => [e.fullName, e.status, e.position])).toEqual([
+      ['Omar Waiting', 'WAITING', 1],
+      ['No Account Waiting', 'WAITING', 2],
+    ]);
+
+    // A second place: offered to the first one waiting and held for them for 24 hours.
+    await resize(2);
+    let entries = await list();
+    expect(entries.map((e) => [e.fullName, e.status, e.position])).toEqual([
+      ['Omar Waiting', 'OFFERED', null],
+      ['No Account Waiting', 'WAITING', 1],
+    ]);
+    const hours = (new Date(entries[0].offerExpiresAt!).getTime() - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThanOrEqual(24);
+    expect(
+      (await enrol(center.as, g.id, { phone: p4, fullName: 'Fourth' }).expect(409)).body.code,
+    ).toBe('GROUP_FULL');
+    const told = (await http.get('/api/v1/me/notifications').set(auth(omar.token)).expect(200)).body
+      .data;
+    expect(told.map((n: { kind: string }) => n.kind)).toContain('GROUP_PLACE_OFFERED');
+    const offers = (await http.get('/api/v1/learn/group-offers').set(auth(omar.token)).expect(200))
+      .body.data;
+    expect(offers).toMatchObject([{ group: { id: g.id }, slots: [] }]);
+
+    // Declined: the place passes on; the desk hears about a student with no account.
+    await http
+      .post(`/api/v1/learn/group-offers/${offers[0].id}/decline`)
+      .set(auth(omar.token))
+      .expect(204);
+    await http
+      .post(`/api/v1/learn/group-offers/${offers[0].id}/accept`)
+      .set(auth(omar.token))
+      .expect(409);
+    entries = await list();
+    expect(entries.map((e) => [e.fullName, e.status])).toEqual([['No Account Waiting', 'OFFERED']]);
+    const desk = (
+      await http.get('/api/v1/me/notifications').set(auth(center.user.token)).expect(200)
+    ).body.data;
+    expect(desk.map((n: { kind: string }) => n.kind)).toContain('WAITLIST_CALL');
+
+    // Run out: the worker passes it on; nobody is left, so the place is free again.
+    await owner.pool.query(
+      `update group_waitlist set offer_expires_at = now() - interval '1 minute' where id = $1`,
+      [entries[0].id],
+    );
+    expect(await app.get(WaitlistEngine).sweep()).toBe(0);
+    expect(await list()).toEqual([]);
+    await enrol(center.as, g.id, { phone: p4, fullName: 'Fourth' }).expect(201);
+
+    // Accepting: Omar waits again, a third place comes, and he takes it from his home.
+    await wait({ phone: p2 }).expect(201);
+    await resize(3);
+    const again = (await http.get('/api/v1/learn/group-offers').set(auth(omar.token)).expect(200))
+      .body.data;
+    await http
+      .post(`/api/v1/learn/group-offers/${again[0].id}/accept`)
+      .set(auth(omar.token))
+      .expect(204);
+    const mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body
+      .data;
+    expect(mine.map((x: { group: { id: string } }) => x.group.id)).toEqual([g.id]);
+
+    // The desk gives an offered place itself, or takes someone off the list.
+    const [p5, p6] = [phoneNo(25), phoneNo(26)];
+    await wait({ phone: p5, fullName: 'Fifth' }).expect(201);
+    await wait({ phone: p6, fullName: 'Sixth' }).expect(201);
+    await resize(4);
+    entries = await list();
+    expect(entries.map((e) => [e.fullName, e.status])).toEqual([
+      ['Fifth', 'OFFERED'],
+      ['Sixth', 'WAITING'],
+    ]);
+    const given = await http
+      .post(`/api/v1/workspace/waitlist/${entries[0].id}/enroll`)
+      .set(center.as)
+      .expect(200);
+    expect(given.body.data.students).toHaveLength(4);
+    await http
+      .post(`/api/v1/workspace/waitlist/${entries[1].id}/remove`)
+      .set(center.as)
+      .expect(200);
+    expect(await list()).toEqual([]);
+    await http
+      .post(`/api/v1/workspace/waitlist/${entries[1].id}/remove`)
+      .set(center.as)
+      .expect(404);
+    // Teachers see the list but cannot change it.
+    await http.get(`/api/v1/workspace/groups/${g.id}/waitlist`).set(a.as).expect(200);
+    await http
+      .post(`/api/v1/workspace/groups/${g.id}/waitlist`)
+      .set(a.as)
+      .send({ phone: p6 })
+      .expect(403);
   });
 });

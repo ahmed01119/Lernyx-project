@@ -22,6 +22,7 @@ import { AccountDirectory } from '../../identity/application/account-directory.j
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import type { ActingMember } from '../../workspaces/application/acting-member.js';
 import { center, seesAll } from './center-member.js';
+import { WaitlistEngine } from './waitlist-engine.js';
 import {
   TEACHING_USAGE,
   type TeachingUsage,
@@ -63,6 +64,7 @@ export class GroupsService {
     private readonly taxonomy: TaxonomyRepository,
     private readonly audit: AuditLogWriter,
     private readonly enrollments: EnrollmentRepository,
+    private readonly waitlist: WaitlistEngine,
     @Inject(TEACHING_USAGE) private readonly teaching: TeachingUsage,
   ) {}
 
@@ -140,6 +142,9 @@ export class GroupsService {
         await this.repo.moveSlots(tx, id, before.roomId, input.roomId);
       }
       await this.remake(tx, id);
+      // A larger capacity offers its new places to those waiting.
+      const updated = await this.repo.find(tx, member.workspaceId, id);
+      if (updated) await this.waitlist.fill(tx, updated);
       await this.audit.record(tx, {
         action: 'centers.group.update',
         entityType: 'group',
@@ -195,7 +200,10 @@ export class GroupsService {
           archivedAt: archived ? new Date() : null,
         });
         if (archived) await this.repo.dropFutureSessions(tx, id);
-        else await this.remake(tx, id);
+        else {
+          await this.remake(tx, id);
+          await this.waitlist.fill(tx, { ...group, archivedAt: null });
+        }
         await this.record(tx, archived ? 'centers.group.archive' : 'centers.group.restore', id, {
           name: group.name,
         });

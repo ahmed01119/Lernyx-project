@@ -4,6 +4,7 @@ import {
   type enrollSchema,
   type GroupStudents,
   type MyGroup,
+  type StudentClash,
   type StudentLookup,
   WEEK_ORDER,
 } from '@edu/shared';
@@ -22,6 +23,8 @@ import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
 import { GroupRepository } from '../infrastructure/group.repository.js';
+import { WaitlistRepository } from '../infrastructure/waitlist.repository.js';
+import type { CenterStudentRow, StudyGroupRow } from '../infrastructure/centers.schema.js';
 import { center, seesAll } from './center-member.js';
 
 type EnrollInput = z.output<typeof enrollSchema>;
@@ -45,6 +48,7 @@ export class EnrollmentService {
     private readonly accounts: AccountDirectory,
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
+    private readonly waitlist: WaitlistRepository,
   ) {}
 
   /** What is known about a phone, so the desk sees the name before registering. */
@@ -77,65 +81,114 @@ export class EnrollmentService {
     return this.database.transaction(async (tx) => {
       // The timetable lock also guards capacity changes, so no place slips past a smaller one.
       await this.groups.lockTimetable(tx, member.workspaceId);
-      const group = await this.groups.find(tx, member.workspaceId, groupId);
-      if (!group) throw groupMissing();
-      if (group.archivedAt) throw new AppError('GROUP_ARCHIVED', HttpStatus.CONFLICT);
+      const group = await this.openGroup(tx, member.workspaceId, groupId);
+      const student = await this.resolveStudent(
+        tx,
+        member.workspaceId,
+        member.userId,
+        input.phone,
+        input.fullName,
+      );
+      const clashes = await this.place(tx, member.userId, group, student.id);
+      return { ...(await this.studentsOf(tx, groupId, group.capacity)), clashes };
+    });
+  }
 
-      let student = await this.repo.studentByPhone(tx, member.workspaceId, input.phone);
-      if (!student) {
-        const account = await this.accountFor(tx, input.phone);
-        const fullName = account?.fullName ?? input.fullName;
-        if (!fullName) throw invalid('fullName', 'REQUIRED');
-        if (fullName.length < 2) throw invalid('fullName', 'TOO_SHORT');
-        student = await this.repo.insertStudent(tx, {
-          workspaceId: member.workspaceId,
-          fullName,
-          phone: input.phone,
-          userId: account?.id ?? null,
-          createdByUserId: member.userId,
-        });
-      } else if (!student.userId) {
-        const account = await this.accountFor(tx, input.phone);
+  /** An open group of the scoped center. */
+  async openGroup(tx: Tx, workspaceId: string, groupId: string): Promise<StudyGroupRow> {
+    const group = await this.groups.find(tx, workspaceId, groupId);
+    if (!group) throw groupMissing();
+    if (group.archivedAt) throw new AppError('GROUP_ARCHIVED', HttpStatus.CONFLICT);
+    return group;
+  }
+
+  /**
+   * The center's record for a phone: the one it has (linked to the account with that confirmed
+   * phone when there is one now), else a new one under the account's name or the typed name.
+   */
+  async resolveStudent(
+    tx: Tx,
+    workspaceId: string,
+    actorUserId: string,
+    phone: string,
+    typedName: string | undefined,
+  ): Promise<CenterStudentRow> {
+    const student = await this.repo.studentByPhone(tx, workspaceId, phone);
+    if (student) {
+      if (!student.userId) {
+        const account = await this.accountFor(tx, phone);
         if (account) await this.repo.linkStudent(tx, student.id, account.id);
       }
+      return student;
+    }
+    const account = await this.accountFor(tx, phone);
+    const fullName = account?.fullName ?? typedName;
+    if (!fullName) throw invalid('fullName', 'REQUIRED');
+    if (fullName.length < 2) throw invalid('fullName', 'TOO_SHORT');
+    return this.repo.insertStudent(tx, {
+      workspaceId,
+      fullName,
+      phone,
+      userId: account?.id ?? null,
+      createdByUserId: actorUserId,
+    });
+  }
 
-      if (await this.repo.activeFor(tx, groupId, student.id)) {
-        throw new AppError('ALREADY_ENROLLED', HttpStatus.CONFLICT);
-      }
-      const taken = (await this.repo.activeCounts(tx, [groupId])).get(groupId) ?? 0;
-      if (taken >= group.capacity) {
-        throw new AppError('GROUP_FULL', HttpStatus.CONFLICT, {
-          extensions: { capacity: group.capacity },
+  /**
+   * Gives the student a place in the group, under the center's timetable lock: never twice, never
+   * past the capacity (places held by offers count, except the student's own offer), never past
+   * the plan's student limit. An open waitlist entry of the student for this group ends with it.
+   * Returns the student's other groups at an overlapping time.
+   */
+  async place(
+    tx: Tx,
+    actorUserId: string,
+    group: StudyGroupRow,
+    studentId: string,
+  ): Promise<StudentClash[]> {
+    if (await this.repo.activeFor(tx, group.id, studentId)) {
+      throw new AppError('ALREADY_ENROLLED', HttpStatus.CONFLICT);
+    }
+    const now = new Date();
+    const waiting = await this.waitlist.openFor(tx, group.id, studentId);
+    const ownOffer =
+      waiting?.status === 'OFFERED' && waiting.offerExpiresAt && waiting.offerExpiresAt > now;
+    const enrolled = (await this.repo.activeCounts(tx, [group.id])).get(group.id) ?? 0;
+    const held = (await this.waitlist.heldCounts(tx, [group.id], now)).get(group.id) ?? 0;
+    if (enrolled + held - (ownOffer ? 1 : 0) >= group.capacity) {
+      throw new AppError('GROUP_FULL', HttpStatus.CONFLICT, {
+        extensions: { capacity: group.capacity },
+      });
+    }
+    if (!(await this.repo.hasActivePlace(tx, studentId))) {
+      const plan = await this.subscriptions.planInForce(tx, group.workspaceId);
+      const used = await this.repo.activeStudentCount(tx, group.workspaceId);
+      if (used >= plan.limits.maxStudents) {
+        throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
+          extensions: { resource: 'students', used, limit: plan.limits.maxStudents },
         });
       }
-      if (!(await this.repo.hasActivePlace(tx, student.id))) {
-        const plan = await this.subscriptions.planInForce(tx, member.workspaceId);
-        const used = await this.repo.activeStudentCount(tx, member.workspaceId);
-        if (used >= plan.limits.maxStudents) {
-          throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
-            extensions: { resource: 'students', used, limit: plan.limits.maxStudents },
-          });
-        }
-      }
-
-      const place = await this.repo.insertEnrollment(tx, {
-        workspaceId: member.workspaceId,
-        groupId,
-        studentId: student.id,
-        createdByUserId: member.userId,
-      });
-      await this.audit.record(tx, {
-        action: 'centers.enrollment.add',
-        entityType: 'group',
-        entityId: groupId,
-        after: { enrollmentId: place.id, studentId: student.id, group: group.name },
-      });
-      const clashes = await this.repo.clashes(tx, student.id, groupId);
-      return {
-        ...(await this.studentsOf(tx, groupId, group.capacity)),
-        clashes: clashes.map((c) => ({ groupId: c.id, groupName: c.name })),
-      };
+    }
+    const placed = await this.repo.insertEnrollment(tx, {
+      workspaceId: group.workspaceId,
+      groupId: group.id,
+      studentId,
+      createdByUserId: actorUserId,
     });
+    if (waiting) await this.waitlist.close(tx, waiting.id, 'ENROLLED');
+    await this.audit.record(tx, {
+      action: 'centers.enrollment.add',
+      entityType: 'group',
+      entityId: group.id,
+      after: {
+        enrollmentId: placed.id,
+        studentId,
+        group: group.name,
+        ...(waiting ? { fromWaitlist: waiting.id } : {}),
+      },
+    });
+    const clashes = await this.repo.clashes(tx, studentId, group.id);
+    return clashes.map((c) => ({ groupId: c.id, groupName: c.name }));
   }
 
   /**
@@ -144,6 +197,71 @@ export class EnrollmentService {
    * groups only.
    */
   async mine(): Promise<MyGroup[]> {
+    return this.asStudent(async (tx, records) => {
+      if (!records.length) return [];
+      const centers = await tx
+        .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+        .from(workspaces)
+        .where(
+          inArray(
+            workspaces.id,
+            records.map((r) => r.workspaceId),
+          ),
+        );
+      const found: MyGroup[] = [];
+      for (const record of records) {
+        const owner = centers.find((c) => c.id === record.workspaceId);
+        if (!owner) continue;
+        // Groups and their times belong to the center: read in its scope.
+        await setWorkspaceScope(tx, record.workspaceId);
+        const places = await this.repo.placesOf(tx, record.id);
+        const ids = places.map((p) => p.groupId);
+        const slots = await this.repo.slots(tx, ids);
+        const next = await this.groups.nextSessions(tx, ids);
+        const teachers = await this.accounts.findMany(
+          tx,
+          places.map((p) => p.teacherUserId),
+        );
+        for (const p of places) {
+          found.push({
+            enrollmentId: p.enrollmentId,
+            center: { name: owner.name, slug: owner.slug },
+            group: { id: p.groupId, name: p.groupName, mode: p.mode },
+            subject: { ar: p.subjectAr, en: p.subjectEn },
+            grade: { ar: p.gradeAr, en: p.gradeEn },
+            teacherName: teachers.get(p.teacherUserId)?.fullName ?? '',
+            branch: {
+              name: p.branchName,
+              area: p.area,
+              address: p.address,
+              phone: p.branchPhone,
+              mapUrl: p.mapUrl,
+            },
+            slots: slots
+              .filter((s) => s.groupId === p.groupId)
+              .map(({ weekday, startMinute, durationMinutes }) => ({
+                weekday,
+                startMinute,
+                durationMinutes,
+              }))
+              .sort((a, b) => order(a.weekday) - order(b.weekday) || a.startMinute - b.startMinute),
+            nextSessionAt: next.get(p.groupId)?.toISOString() ?? null,
+            startedAt: p.startedAt.toISOString(),
+          });
+        }
+      }
+      return found.sort((a, b) => (a.nextSessionAt ?? '9').localeCompare(b.nextSessionAt ?? '9'));
+    });
+  }
+
+  /**
+   * Runs `fn` for the signed-in student, outside any workspace, with their records in every
+   * center (on an own platform, that center's only). Records the desk made for their confirmed
+   * phone before they had an account become theirs first.
+   */
+  async asStudent<T>(
+    fn: (tx: Tx, records: { id: string; workspaceId: string }[], userId: string) => Promise<T>,
+  ): Promise<T> {
     const userId = currentUserId();
     const account = await this.database.transaction((tx) => this.accounts.find(tx, userId), {
       userId,
@@ -155,70 +273,18 @@ export class EnrollmentService {
         const records = (await this.repo.ownRecords(tx, userId)).filter((r) =>
           shownOnPlatform(r.workspaceId),
         );
-        if (!records.length) return [];
-        const centers = await tx
-          .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
-          .from(workspaces)
-          .where(
-            inArray(
-              workspaces.id,
-              records.map((r) => r.workspaceId),
-            ),
-          );
-        const found: MyGroup[] = [];
-        for (const record of records) {
-          const owner = centers.find((c) => c.id === record.workspaceId);
-          if (!owner) continue;
-          // Groups and their times belong to the center: read in its scope.
-          await setWorkspaceScope(tx, record.workspaceId);
-          const places = await this.repo.placesOf(tx, record.id);
-          const ids = places.map((p) => p.groupId);
-          const slots = await this.repo.slots(tx, ids);
-          const next = await this.groups.nextSessions(tx, ids);
-          const teachers = await this.accounts.findMany(
-            tx,
-            places.map((p) => p.teacherUserId),
-          );
-          for (const p of places) {
-            found.push({
-              enrollmentId: p.enrollmentId,
-              center: { name: owner.name, slug: owner.slug },
-              group: { id: p.groupId, name: p.groupName, mode: p.mode },
-              subject: { ar: p.subjectAr, en: p.subjectEn },
-              grade: { ar: p.gradeAr, en: p.gradeEn },
-              teacherName: teachers.get(p.teacherUserId)?.fullName ?? '',
-              branch: {
-                name: p.branchName,
-                area: p.area,
-                address: p.address,
-                phone: p.branchPhone,
-                mapUrl: p.mapUrl,
-              },
-              slots: slots
-                .filter((s) => s.groupId === p.groupId)
-                .map(({ weekday, startMinute, durationMinutes }) => ({
-                  weekday,
-                  startMinute,
-                  durationMinutes,
-                }))
-                .sort(
-                  (a, b) => order(a.weekday) - order(b.weekday) || a.startMinute - b.startMinute,
-                ),
-              nextSessionAt: next.get(p.groupId)?.toISOString() ?? null,
-              startedAt: p.startedAt.toISOString(),
-            });
-          }
-        }
-        return found.sort((a, b) => (a.nextSessionAt ?? '9').localeCompare(b.nextSessionAt ?? '9'));
+        return fn(tx, records, userId);
       },
       { userId, userPhone: phone },
     );
   }
 
-  private async studentsOf(tx: Tx, groupId: string, capacity: number): Promise<GroupStudents> {
+  async studentsOf(tx: Tx, groupId: string, capacity: number): Promise<GroupStudents> {
     const rows = await this.repo.groupStudents(tx, groupId);
+    const held = await this.waitlist.heldCounts(tx, [groupId], new Date());
     return {
       capacity,
+      held: held.get(groupId) ?? 0,
       students: rows.map((r) => ({
         enrollmentId: r.enrollmentId,
         studentId: r.studentId,

@@ -911,7 +911,10 @@
         "centers_group_archive": "Archived a group",
         "centers_group_restore": "Restored a group",
         "centers_teacher_page": "Ordered teachers on the public page",
-        "centers_enrollment_add": "Registered a student in a group"
+        "centers_enrollment_add": "Registered a student in a group",
+        "centers_waitlist_add": "Added a student to a waitlist",
+        "centers_waitlist_remove": "Removed a student from a waitlist",
+        "centers_waitlist_decline": "A student declined an offered place"
       }
     },
     "reviews": {
@@ -1263,7 +1266,11 @@
     "SCHEDULE_CONFLICT": "The time clashes with another session in the same room or for the same teacher.",
     "NO_ACADEMIC_YEAR": "The current academic year is not set yet. Contact the platform team.",
     "ALREADY_ENROLLED": "The student is already in this group.",
-    "GROUP_FULL": "The group is full."
+    "GROUP_FULL": "The group is full.",
+    "ALREADY_WAITING": "The student is already on this group's waitlist.",
+    "GROUP_HAS_PLACES": "The group has free places. Enroll the student directly.",
+    "OFFER_ENDED": "This offer has ended.",
+    "WAITLIST_ENTRY_NOT_FOUND": "We could not find the student on the waitlist."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1544,6 +1551,10 @@
       "groupEnrollment": {
         "title": "Registering students in groups",
         "body": "The desk registers a student by mobile in seconds, even without an account, within the group's capacity and with a note on clashing times; students see their groups and times on their home."
+      },
+      "groupWaitlist": {
+        "title": "Group waitlists",
+        "body": "When a group is full, students join a waitlist. A freed place is offered automatically to the first for 24 hours; they confirm it from their home or it moves on."
       }
     },
     "steps": {
@@ -3178,6 +3189,14 @@
       "EXTRA_ATTEMPT": {
         "title": "Extra attempt",
         "body": "Your teacher gave you extra attempts at “{{title}}”: {{attempts}}."
+      },
+      "GROUP_PLACE_OFFERED": {
+        "title": "A place opened for you",
+        "body": "A place in “{{group}}” is held for you for {{hours}} hours. Confirm it from your home page."
+      },
+      "WAITLIST_CALL": {
+        "title": "Place offered to a student with no account",
+        "body": "A place in “{{group}}” opened for {{student}}. Call them to confirm."
       }
     }
   },
@@ -3863,7 +3882,7 @@
     "title": "Students",
     "seats": "{{taken}} of {{capacity}}",
     "add": "Register a student",
-    "full": "The group is full. No new student can join until a place is free.",
+    "full": "The group is full. Add the student to the waitlist; the place is offered automatically when one frees up.",
     "phone": "Student's mobile",
     "phoneHint": "We look the number up first; a known student shows by name.",
     "knownRecord": "Already registered at the center",
@@ -3874,10 +3893,32 @@
     "added": "{{name}} is registered in the group.",
     "clash": "Note: the student has another group at the same time: {{groups}}.",
     "noAccount": "No account",
-    "none": "No students in the group yet."
+    "none": "No students in the group yet.",
+    "held": "{{n}} held for an offer",
+    "wait": "Add to waitlist",
+    "waitSave": "Add to the list",
+    "waited": "{{name}} was added to the waitlist.",
+    "waitlist": "Waitlist",
+    "waitlistHint": "A free place is offered to the first on the list for 24 hours, then to the next.",
+    "position": "No. {{n}}",
+    "offered": "Place offered until {{until}}",
+    "offeredCall": "No account: call them to confirm",
+    "give": "Enroll in the group",
+    "remove": "Remove from the list",
+    "given": "{{name}} was enrolled from the waitlist.",
+    "removed": "{{name}} was removed from the waitlist."
   },
   "myGroups": {
     "title": "My groups",
     "call": "Call the branch"
+  },
+  "groupOffers": {
+    "title": "Places offered to you",
+    "body": "A place opened in a group you were waiting for. Confirm before the time runs out, or it goes to the next student.",
+    "until": "Held for you until {{until}}",
+    "accept": "Confirm my place",
+    "decline": "No thanks",
+    "accepted": "You are now in {{group}}.",
+    "declined": "You declined the place."
   }
 }

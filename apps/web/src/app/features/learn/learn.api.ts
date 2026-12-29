@@ -11,6 +11,7 @@ import type {
   LearnLesson,
   LibraryItem,
   MyGroup,
+  MyOffer,
   PlayTicket,
   TeacherDirectory,
 } from '@edu/shared';
@@ -38,6 +39,17 @@ export class LearnApi {
   async groups(): Promise<MyGroup[]> {
     const url = `${API}/learn/groups`;
     return (await firstValueFrom(this.http.get<{ data: MyGroup[] }>(url))).data;
+  }
+
+  /** Places offered to the student from waitlists, soonest ending first (M5.5b). */
+  async groupOffers(): Promise<MyOffer[]> {
+    const url = `${API}/learn/group-offers`;
+    return (await firstValueFrom(this.http.get<{ data: MyOffer[] }>(url))).data;
+  }
+
+  async decideOffer(id: string, accept: boolean): Promise<void> {
+    const url = `${API}/learn/group-offers/${id}/${accept ? 'accept' : 'decline'}`;
+    await firstValueFrom(this.http.post(url, {}));
   }
 
   /** Teachers and centers on the platform, the student's own first (D102). */

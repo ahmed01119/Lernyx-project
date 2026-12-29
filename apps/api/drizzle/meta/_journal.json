@@ -288,6 +288,13 @@
       "when": 1798572080764,
       "tag": "0040_group_enrollments",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798573991727,
+      "tag": "0041_group_waitlist",
+      "breakpoints": true
     }
   ]
 }

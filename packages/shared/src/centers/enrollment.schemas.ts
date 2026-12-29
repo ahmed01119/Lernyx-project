@@ -55,6 +55,8 @@ export interface EnrolledStudent {
 export interface GroupStudents {
   capacity: number;
   students: EnrolledStudent[];
+  /** Places held for students offered one from the waitlist (M5.5b). */
+  held: number;
 }
 
 /** Another group of the student that meets at an overlapping weekly time: a warning. */
@@ -85,4 +87,40 @@ export interface MyGroup {
   slots: { weekday: number; startMinute: number; durationMinutes: number }[];
   nextSessionAt: string | null;
   startedAt: string;
+}
+
+// ---- Waitlist (M5.5b, D104) ----
+
+/** How long a freed place is held for the first one waiting. */
+export const WAITLIST_OFFER_HOURS = 24;
+
+export interface WaitlistEntry {
+  id: string;
+  studentId: string;
+  fullName: string;
+  /** E.164. */
+  phone: string;
+  hasAccount: boolean;
+  status: 'WAITING' | 'OFFERED';
+  /** Among those still waiting, from 1; null while a place is offered. */
+  position: number | null;
+  /** Until when an offered place is held. */
+  offerExpiresAt: string | null;
+  createdAt: string;
+}
+
+export interface GroupWaitlist {
+  entries: WaitlistEntry[];
+}
+
+/** A place offered to the signed-in student, to accept or decline before it ends. */
+export interface MyOffer {
+  id: string;
+  center: { name: string; slug: string };
+  group: { id: string; name: string; mode: GroupMode };
+  subject: LocalizedName;
+  grade: LocalizedName;
+  teacherName: string;
+  slots: { weekday: number; startMinute: number; durationMinutes: number }[];
+  expiresAt: string;
 }

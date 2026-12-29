@@ -2,21 +2,23 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
-  type OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import {
   type EnrolledStudent,
   normalizeEgyptianMobile,
   type StudentClash,
   type StudentLookup,
+  type WaitlistEntry,
 } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
-import { CAIRO_DATE } from '../../core/i18n/cairo-time';
+import { CAIRO_DATE, CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
@@ -29,6 +31,7 @@ import { GroupsApi } from './groups.api';
 /**
  * A group's students (M5.5a, D103): who has a place, and for the desk a phone-first form. The
  * phone is looked up first, so the desk sees a known name and types one only for a new student.
+ * When the group is full the same form adds to the waitlist (M5.5b), shown under the students.
  */
 @Component({
   selector: 'app-group-students',
@@ -42,18 +45,25 @@ import { GroupsApi } from './groups.api';
           <span class="num text-caption text-muted" data-seats>{{
             'enrollment.seats' | transloco: { taken: students().length, capacity: capacity() }
           }}</span>
+          @if (held()) {
+            <span class="num text-caption text-accent" data-held>{{
+              'enrollment.held' | transloco: { n: held() }
+            }}</span>
+          }
         </div>
         @if (canRegister() && !archived() && !adding()) {
           <button
             appButton
             type="button"
-            variant="accent"
+            [variant]="full() ? 'outline' : 'accent'"
             size="sm"
-            [disabled]="full()"
             (click)="open()"
-            data-add-student
+            [attr.data-add-student]="full() ? null : ''"
+            [attr.data-add-waiting]="full() ? '' : null"
           >
-            <app-icon name="plus" [size]="15" />{{ 'enrollment.add' | transloco }}
+            <app-icon [name]="full() ? 'clock' : 'plus'" [size]="15" />{{
+              (full() ? 'enrollment.wait' : 'enrollment.add') | transloco
+            }}
           </button>
         }
       </div>
@@ -136,7 +146,7 @@ import { GroupsApi } from './groups.api';
               [disabled]="!lookup()"
               data-enroll-save
             >
-              {{ 'enrollment.save' | transloco }}
+              {{ (waiting() ? 'enrollment.waitSave' : 'enrollment.save') | transloco }}
             </button>
             <button appButton type="button" variant="outline" (click)="adding.set(false)">
               {{ 'common.cancel' | transloco }}
@@ -145,8 +155,10 @@ import { GroupsApi } from './groups.api';
         </form>
       }
 
-      @if (added(); as name) {
-        <app-alert tone="success">{{ 'enrollment.added' | transloco: { name } }}</app-alert>
+      @if (notice(); as n) {
+        <app-alert tone="success" data-students-notice>{{
+          n.key | transloco: { name: n.name }
+        }}</app-alert>
       }
       @if (clashes().length) {
         <app-alert tone="info" data-clash-warning>{{
@@ -189,10 +201,98 @@ import { GroupsApi } from './groups.api';
           {{ 'enrollment.none' | transloco }}
         </p>
       }
+
+      @if (waitlist().length) {
+        <div class="flex flex-col gap-2 border-t border-line pt-4" data-waitlist>
+          <div class="flex flex-col gap-0.5">
+            <h3 class="m-0 text-body font-semibold">
+              {{ 'enrollment.waitlist' | transloco }}
+              <span class="num text-caption font-normal text-muted">({{ waitlist().length }})</span>
+            </h3>
+            <p class="m-0 text-caption text-muted">{{ 'enrollment.waitlistHint' | transloco }}</p>
+          </div>
+          @if (actionError(); as key) {
+            <app-alert>{{ key | transloco }}</app-alert>
+          }
+          <ul class="m-0 flex list-none flex-col gap-2 p-0">
+            @for (w of waitlist(); track w.id) {
+              <li
+                class="flex flex-col gap-2 rounded-row px-3.5 py-2.5"
+                [class]="w.status === 'OFFERED' ? 'border border-accent bg-card' : 'bg-row'"
+                data-waiting
+                [attr.data-status]="w.status"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <span class="flex min-w-0 items-center gap-2">
+                    @if (w.position) {
+                      <span
+                        class="num rounded-full bg-card px-2 py-0.5 text-tag text-muted"
+                        data-position
+                        >{{ 'enrollment.position' | transloco: { n: w.position } }}</span
+                      >
+                    }
+                    <strong class="truncate font-medium"
+                      ><bdi>{{ w.fullName }}</bdi></strong
+                    >
+                    @if (!w.hasAccount) {
+                      <span class="rounded-full bg-card px-2 py-0.5 text-tag text-muted">{{
+                        'enrollment.noAccount' | transloco
+                      }}</span>
+                    }
+                  </span>
+                  <bdi dir="ltr" class="num text-caption text-muted">{{ local(w.phone) }}</bdi>
+                </div>
+                @if (w.status === 'OFFERED') {
+                  <span class="num flex items-center gap-1.5 text-caption text-accent" data-offered>
+                    <app-icon name="clock" [size]="14" />
+                    {{
+                      'enrollment.offered'
+                        | transloco: { until: (w.offerExpiresAt | lxDate: dateTime) }
+                    }}
+                    @if (!w.hasAccount) {
+                      <span class="text-muted">· {{ 'enrollment.offeredCall' | transloco }}</span>
+                    }
+                  </span>
+                }
+                @if (canRegister() && !archived()) {
+                  <div class="flex flex-wrap gap-2">
+                    @if (w.status === 'OFFERED') {
+                      <button
+                        appButton
+                        type="button"
+                        variant="accent"
+                        size="sm"
+                        [loading]="acting() === w.id + ':give'"
+                        [disabled]="!!acting()"
+                        (click)="give(w)"
+                        data-give
+                      >
+                        {{ 'enrollment.give' | transloco }}
+                      </button>
+                    }
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [loading]="acting() === w.id + ':remove'"
+                      [disabled]="!!acting()"
+                      (click)="remove(w)"
+                      data-unwait
+                    >
+                      <app-icon name="trash" [size]="14" />{{ 'enrollment.remove' | transloco }}
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
     </section>
   `,
 })
-export class GroupStudentsSection implements OnInit {
+export class GroupStudentsSection {
   private readonly api = inject(GroupsApi);
 
   readonly groupId = input.required<string>();
@@ -203,7 +303,16 @@ export class GroupStudentsSection implements OnInit {
   readonly changed = output<number>();
 
   protected readonly date = CAIRO_DATE;
+  protected readonly dateTime = CAIRO_DATE_TIME;
   protected readonly students = signal<EnrolledStudent[]>([]);
+  /** Places held for students offered one from the waitlist. */
+  protected readonly held = signal(0);
+  protected readonly waitlist = signal<WaitlistEntry[]>([]);
+  /** The open form adds to the waitlist, because the group was full when it opened. */
+  protected readonly waiting = signal(false);
+  /** `<entry id>:give|remove` while it is being sent. */
+  protected readonly acting = signal<string | null>(null);
+  protected readonly actionError = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
   protected readonly adding = signal(false);
@@ -213,12 +322,12 @@ export class GroupStudentsSection implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly fieldErrors = signal<{ field: string; code: string }[]>([]);
-  protected readonly added = signal<string | null>(null);
+  protected readonly notice = signal<{ key: string; name: string } | null>(null);
   protected readonly clashes = signal<StudentClash[]>([]);
   /** Lookups for a phone typed before are dropped. */
   private asked = 0;
 
-  protected readonly full = computed(() => this.students().length >= this.capacity());
+  protected readonly full = computed(() => this.students().length + this.held() >= this.capacity());
   protected readonly percent = computed(() =>
     Math.min(100, Math.round((this.students().length / Math.max(1, this.capacity())) * 100)),
   );
@@ -228,15 +337,23 @@ export class GroupStudentsSection implements OnInit {
       .join('، '),
   );
 
-  ngOnInit(): void {
-    void this.load();
+  constructor() {
+    // A new capacity can offer places from the waitlist, so both lists load again with it.
+    effect(() => {
+      this.capacity();
+      untracked(() => void this.load());
+    });
   }
 
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      this.students.set((await this.api.students(this.groupId())).students);
+      // The waitlist first: reading it offers free places, which the students then count as held.
+      const waiting = await this.api.waitlist(this.groupId());
+      const now = await this.api.students(this.groupId());
+      this.show(now);
+      this.waitlist.set(waiting.entries);
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
     } finally {
@@ -246,13 +363,19 @@ export class GroupStudentsSection implements OnInit {
 
   protected open(): void {
     this.adding.set(true);
+    this.waiting.set(this.full());
     this.phone.set('');
     this.fullName.set('');
     this.lookup.set(null);
     this.error.set(null);
     this.fieldErrors.set([]);
-    this.added.set(null);
+    this.notice.set(null);
     this.clashes.set([]);
+  }
+
+  private show(now: { students: EnrolledStudent[]; held: number }): void {
+    this.students.set(now.students);
+    this.held.set(now.held);
   }
 
   /** Looks the phone up as soon as it is a whole Egyptian mobile. */
@@ -286,22 +409,67 @@ export class GroupStudentsSection implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     this.fieldErrors.set([]);
+    const body = { phone: this.phone(), fullName: known.found ? undefined : name };
     try {
-      const result = await this.api.enroll(this.groupId(), {
-        phone: this.phone(),
-        fullName: known.found ? undefined : name,
-      });
-      this.students.set(result.students);
-      this.clashes.set(result.clashes);
-      this.added.set(name);
+      if (this.waiting()) {
+        this.waitlist.set((await this.api.wait(this.groupId(), body)).entries);
+        this.notice.set({ key: 'enrollment.waited', name });
+      } else {
+        const result = await this.api.enroll(this.groupId(), body);
+        this.show(result);
+        this.clashes.set(result.clashes);
+        this.notice.set({ key: 'enrollment.added', name });
+        this.changed.emit(result.students.length);
+      }
       this.adding.set(false);
-      this.changed.emit(result.students.length);
     } catch (e) {
       const error = toApiError(e);
       if (error.fieldErrors.length) this.fieldErrors.set(error.fieldErrors);
       else this.error.set(error.messageKey);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** The desk gives an offered place, e.g. after calling a student with no account. */
+  protected async give(entry: WaitlistEntry): Promise<void> {
+    await this.act(entry, 'give', async () => {
+      const result = await this.api.give(entry.id);
+      this.show(result);
+      this.clashes.set(result.clashes);
+      this.changed.emit(result.students.length);
+      this.notice.set({ key: 'enrollment.given', name: entry.fullName });
+    });
+  }
+
+  protected async remove(entry: WaitlistEntry): Promise<void> {
+    await this.act(entry, 'remove', async () => {
+      this.waitlist.set((await this.api.unwait(entry.id)).entries);
+      this.notice.set({ key: 'enrollment.removed', name: entry.fullName });
+    });
+  }
+
+  /** Runs a waitlist action, then reloads both lists: one change can pass a place on. */
+  private async act(entry: WaitlistEntry, kind: string, run: () => Promise<void>): Promise<void> {
+    this.acting.set(`${entry.id}:${kind}`);
+    this.actionError.set(null);
+    this.notice.set(null);
+    this.clashes.set([]);
+    try {
+      await run();
+    } catch (e) {
+      this.actionError.set(toApiError(e).messageKey);
+    } finally {
+      this.acting.set(null);
+    }
+    try {
+      // The waitlist first: reading it offers free places, which the students then count as held.
+      const waiting = await this.api.waitlist(this.groupId());
+      const now = await this.api.students(this.groupId());
+      this.show(now);
+      this.waitlist.set(waiting.entries);
+    } catch {
+      // The lists stay as they were; the next visit shows the truth.
     }
   }
 

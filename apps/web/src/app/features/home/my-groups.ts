@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
-import type { LocalizedName, MyGroup } from '@edu/shared';
+import type { LocalizedName, MyGroup, MyOffer } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
+import { Alert } from '../../shared/ui/alert';
+import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { SlotPipe } from '../centers/schedule-format';
 import { LearnApi } from '../learn/learn.api';
@@ -11,14 +14,90 @@ import { nameIn } from '../public/public-text';
 
 /**
  * "My groups" on the student home (M5.5a): the center groups the student has a place in, with
- * their weekly times, the next meeting and how to reach the branch. Hidden when there are none or
+ * their weekly times, the next meeting and how to reach the branch. Above them, places offered
+ * from a waitlist to accept or decline before they end (M5.5b). Hidden when there are none or
  * when they cannot load (the rest of the home still works).
  */
 @Component({
   selector: 'app-my-groups',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Icon, SlotPipe],
+  imports: [TranslocoPipe, LxDatePipe, Alert, Button, Icon, SlotPipe],
   template: `
+    @if (offers().length) {
+      <section class="flex flex-col gap-4" data-group-offers>
+        <div class="flex flex-col gap-1">
+          <h2 class="m-0 text-heading font-semibold">{{ 'groupOffers.title' | transloco }}</h2>
+          <p class="m-0 text-caption text-muted">{{ 'groupOffers.body' | transloco }}</p>
+        </div>
+        <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+          @for (o of offers(); track o.id) {
+            <li
+              class="flex flex-col gap-3 rounded-card border border-accent bg-card p-5 shadow-card"
+              data-group-offer
+            >
+              <div class="flex flex-col gap-1">
+                <span class="text-caption text-muted"
+                  ><bdi>{{ o.center.name }}</bdi></span
+                >
+                <strong class="text-body font-semibold"
+                  ><bdi>{{ o.group.name }}</bdi></strong
+                >
+                <span class="text-caption"
+                  >{{ name(o.subject) }} <span class="text-muted">·</span>
+                  <span class="text-muted">{{ name(o.grade) }}</span></span
+                >
+              </div>
+              <span class="flex items-center gap-1.5 text-caption">
+                <app-icon name="user" [size]="14" class="text-muted" />
+                <bdi>{{ o.teacherName }}</bdi>
+              </span>
+              @if (o.slots.length) {
+                <ul class="m-0 flex list-none flex-col gap-1 p-0">
+                  @for (s of o.slots; track $index) {
+                    <li class="num rounded-row bg-row px-3 py-1.5 text-caption">
+                      {{ s | lxSlot }}
+                    </li>
+                  }
+                </ul>
+              }
+              <span class="num flex items-center gap-1.5 text-caption font-medium" data-offer-until>
+                <app-icon name="clock" [size]="14" class="text-accent" />
+                {{ 'groupOffers.until' | transloco: { until: (o.expiresAt | lxDate: dateTime) } }}
+              </span>
+              <div class="mt-auto flex flex-wrap gap-2 border-t border-line pt-3">
+                <button
+                  appButton
+                  type="button"
+                  variant="accent"
+                  size="sm"
+                  [loading]="deciding() === o.id + ':yes'"
+                  [disabled]="!!deciding()"
+                  (click)="decide(o, true)"
+                  data-offer-accept
+                >
+                  <app-icon name="check" [size]="15" />{{ 'groupOffers.accept' | transloco }}
+                </button>
+                <button
+                  appButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  [loading]="deciding() === o.id + ':no'"
+                  [disabled]="!!deciding()"
+                  (click)="decide(o, false)"
+                  data-offer-decline
+                >
+                  {{ 'groupOffers.decline' | transloco }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @if (notice(); as n) {
+      <app-alert [tone]="n.tone" data-offer-notice>{{ n.key | transloco: n.params }}</app-alert>
+    }
     @if (groups().length) {
       <section class="flex flex-col gap-4" data-my-groups>
         <h2 class="m-0 text-heading font-semibold">{{ 'myGroups.title' | transloco }}</h2>
@@ -110,12 +189,51 @@ export class MyGroupsSection implements OnInit {
 
   protected readonly dateTime = CAIRO_DATE_TIME;
   protected readonly groups = signal<MyGroup[]>([]);
+  protected readonly offers = signal<MyOffer[]>([]);
+  /** `<offer id>:yes|no` while a choice is being sent. */
+  protected readonly deciding = signal<string | null>(null);
+  protected readonly notice = signal<{
+    tone: 'success' | 'error';
+    key: string;
+    params?: Record<string, string>;
+  } | null>(null);
 
   ngOnInit(): void {
+    this.loadGroups();
+    this.loadOffers();
+  }
+
+  private loadGroups(): void {
     this.learn.groups().then(
       (groups) => this.groups.set(groups),
       () => this.groups.set([]),
     );
+  }
+
+  private loadOffers(): void {
+    this.learn.groupOffers().then(
+      (offers) => this.offers.set(offers),
+      () => this.offers.set([]),
+    );
+  }
+
+  protected async decide(offer: MyOffer, accept: boolean): Promise<void> {
+    this.deciding.set(`${offer.id}:${accept ? 'yes' : 'no'}`);
+    this.notice.set(null);
+    try {
+      await this.learn.decideOffer(offer.id, accept);
+      this.notice.set(
+        accept
+          ? { tone: 'success', key: 'groupOffers.accepted', params: { group: offer.group.name } }
+          : { tone: 'success', key: 'groupOffers.declined' },
+      );
+      if (accept) this.loadGroups();
+    } catch (e) {
+      this.notice.set({ tone: 'error', key: toApiError(e).messageKey });
+    } finally {
+      this.deciding.set(null);
+      this.loadOffers();
+    }
   }
 
   protected name(n: LocalizedName): string {

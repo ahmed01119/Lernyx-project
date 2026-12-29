@@ -15,6 +15,8 @@ export const NOTIFICATION_KINDS = [
   'ATTEMPT_GRADED',
   'HELP_REPLIED',
   'EXTRA_ATTEMPT',
+  // A place in a center group offered from its waitlist (M5.5b).
+  'GROUP_PLACE_OFFERED',
   // To the team
   'RECEIPTS_WAITING',
   'GRADING_WAITING',
@@ -24,6 +26,8 @@ export const NOTIFICATION_KINDS = [
   'HELP_LATE',
   'FOLLOWUP_ALERTS',
   'FOLLOWUP_DUE',
+  // A place offered to a waiting student with no account: the desk calls them (M5.5b).
+  'WAITLIST_CALL',
   // To the person
   'INVITATION',
   'NEW_DEVICE',

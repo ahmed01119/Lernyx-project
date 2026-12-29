@@ -299,6 +299,64 @@ export const groupEnrollments = pgTable(
   ],
 );
 
+export const waitlistStatus = pgEnum('waitlist_status', [
+  'WAITING',
+  'OFFERED',
+  'ENROLLED',
+  'DECLINED',
+  'EXPIRED',
+  'REMOVED',
+]);
+
+/**
+ * A student waiting for a place in a full group (M5.5b, D104), first come first served. When a
+ * place frees, the first one waiting is offered it for 24 hours and the place is held meanwhile.
+ * Ended entries stay as history.
+ */
+export const groupWaitlist = pgTable(
+  'group_waitlist',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: waitlistStatus().notNull().default('WAITING'),
+    offeredAt: timestamptz(),
+    offerExpiresAt: timestamptz(),
+    decidedAt: timestamptz(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_waitlist_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_waitlist_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_waitlist_one_open')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} in ('WAITING', 'OFFERED')`),
+    index().on(t.groupId, t.workspaceId, t.status, t.createdAt),
+    index().on(t.studentId, t.workspaceId),
+    index('group_waitlist_offers_due')
+      .on(t.offerExpiresAt)
+      .where(sql`${t.status} = 'OFFERED'`),
+    index().on(t.createdByUserId),
+    check(
+      'group_waitlist_offer',
+      sql`(${t.status} <> 'OFFERED' or ${t.offerExpiresAt} is not null)
+        and (${t.offeredAt} is null) = (${t.offerExpiresAt} is null)`,
+    ),
+  ],
+);
+
 export type BranchRow = typeof branches.$inferSelect;
 export type NewBranchRow = typeof branches.$inferInsert;
 export type RoomRow = typeof rooms.$inferSelect;
@@ -309,3 +367,4 @@ export type GroupSlotRow = typeof groupSlots.$inferSelect;
 export type GroupSessionRow = typeof groupSessions.$inferSelect;
 export type CenterStudentRow = typeof centerStudents.$inferSelect;
 export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;
+export type WaitlistRow = typeof groupWaitlist.$inferSelect;

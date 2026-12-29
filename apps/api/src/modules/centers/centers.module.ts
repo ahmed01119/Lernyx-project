@@ -11,6 +11,9 @@ import { BranchesController } from './interface/branches.controller.js';
 import { GroupsController } from './interface/groups.controller.js';
 import { EnrollmentService } from './application/enrollment.service.js';
 import { EnrollmentRepository } from './infrastructure/enrollment.repository.js';
+import { WaitlistEngine } from './application/waitlist-engine.js';
+import { WaitlistService } from './application/waitlist.service.js';
+import { WaitlistRepository } from './infrastructure/waitlist.repository.js';
 import { EnrollmentController, MyGroupsController } from './interface/enrollment.controller.js';
 
 // Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3),
@@ -25,6 +28,9 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     GroupRepository,
     EnrollmentService,
     EnrollmentRepository,
+    WaitlistService,
+    WaitlistEngine,
+    WaitlistRepository,
   ],
 })
 export class CentersModule {}

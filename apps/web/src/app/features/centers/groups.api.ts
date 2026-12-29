@@ -5,6 +5,8 @@ import type {
   EnrollResult,
   GroupStudents,
   GroupWaitlist,
+  TransferTarget,
+  WithdrawInput,
   StudentLookup,
   GroupDetail,
   GroupList,
@@ -126,6 +128,23 @@ export class GroupsApi {
   async give(entryId: string): Promise<EnrollResult> {
     const url = `${API}/workspace/waitlist/${entryId}/enroll`;
     return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, {}))).data;
+  }
+
+  /** Open groups a student of this group can move to (M5.5c). */
+  async transferTargets(id: string): Promise<TransferTarget[]> {
+    const url = `${API}/workspace/groups/${id}/transfer-targets`;
+    return (await firstValueFrom(this.http.get<{ data: TransferTarget[] }>(url))).data;
+  }
+
+  /** Moves a student; answers with the group they left. */
+  async transfer(enrollmentId: string, toGroupId: string): Promise<EnrollResult> {
+    const url = `${API}/workspace/enrollments/${enrollmentId}/transfer`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, { toGroupId }))).data;
+  }
+
+  async withdraw(enrollmentId: string, body: WithdrawInput): Promise<GroupStudents> {
+    const url = `${API}/workspace/enrollments/${enrollmentId}/withdraw`;
+    return (await firstValueFrom(this.http.post<{ data: GroupStudents }>(url, body))).data;
   }
 
   async unwait(entryId: string): Promise<GroupWaitlist> {

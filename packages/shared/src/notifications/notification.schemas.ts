@@ -17,6 +17,9 @@ export const NOTIFICATION_KINDS = [
   'EXTRA_ATTEMPT',
   // A place in a center group offered from its waitlist (M5.5b).
   'GROUP_PLACE_OFFERED',
+  // The desk moved the student to another group, or ended their place (M5.5c).
+  'GROUP_TRANSFERRED',
+  'GROUP_PLACE_ENDED',
   // To the team
   'RECEIPTS_WAITING',
   'GRADING_WAITING',

@@ -24,6 +24,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   FOLLOWUP_DUE: 'calendar',
   EXTRA_ATTEMPT: 'exam',
   GROUP_PLACE_OFFERED: 'calendar',
+  GROUP_TRANSFERRED: 'calendar',
+  GROUP_PLACE_ENDED: 'close',
   WAITLIST_CALL: 'phone',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',

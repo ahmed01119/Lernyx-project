@@ -12,6 +12,7 @@ import { GroupsController } from './interface/groups.controller.js';
 import { EnrollmentService } from './application/enrollment.service.js';
 import { EnrollmentRepository } from './infrastructure/enrollment.repository.js';
 import { WaitlistEngine } from './application/waitlist-engine.js';
+import { TransfersService } from './application/transfers.service.js';
 import { WaitlistService } from './application/waitlist.service.js';
 import { WaitlistRepository } from './infrastructure/waitlist.repository.js';
 import { EnrollmentController, MyGroupsController } from './interface/enrollment.controller.js';
@@ -29,6 +30,7 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     EnrollmentService,
     EnrollmentRepository,
     WaitlistService,
+    TransfersService,
     WaitlistEngine,
     WaitlistRepository,
   ],

@@ -583,4 +583,122 @@ describe('students in groups', () => {
       .send({ phone: p6 })
       .expect(403);
   });
+
+  it('moves students between groups and ends places, keeping history and passing places on', async () => {
+    const { center, a, b, large, branchId } = await setUp();
+    const g1 = await newGroup(
+      center.as,
+      group({ teacherUserId: a.id, branchId, roomId: large, capacity: 5 }),
+    );
+    const g2 = await newGroup(
+      center.as,
+      group({ teacherUserId: b.id, branchId, roomId: large, capacity: 1 }),
+    );
+    const [p1, p2, p3, p4] = [phoneNo(31), phoneNo(32), phoneNo(33), phoneNo(34)];
+    const omar = await phoneStudent(p1, 'Omar Moving');
+    const placed = await enrol(center.as, g1.id, { phone: p1 }).expect(201);
+    await enrol(center.as, g1.id, { phone: p2, fullName: 'Staying Student' }).expect(201);
+    await enrol(center.as, g2.id, { phone: p3, fullName: 'Leaving Student' }).expect(201);
+    await http
+      .post(`/api/v1/workspace/groups/${g2.id}/waitlist`)
+      .set(center.as)
+      .send({ phone: p4, fullName: 'Next In Line' })
+      .expect(201);
+    const omarPlace = placed.body.data.students.find(
+      (s: { fullName: string }) => s.fullName === 'Omar Moving',
+    ).enrollmentId as string;
+    const transfer = (id: string, toGroupId: string) =>
+      http.post(`/api/v1/workspace/enrollments/${id}/transfer`).set(center.as).send({ toGroupId });
+    const withdraw = (as: ReturnType<typeof auth>, id: string, body: object) =>
+      http.post(`/api/v1/workspace/enrollments/${id}/withdraw`).set(as).send(body);
+
+    // The choice: the other open groups, with their places left.
+    const targets = (
+      await http
+        .get(`/api/v1/workspace/groups/${g1.id}/transfer-targets`)
+        .set(center.as)
+        .expect(200)
+    ).body.data;
+    expect(targets).toEqual([expect.objectContaining({ id: g2.id, free: 0, sameTrack: true })]);
+
+    // Refused: a full group, the same group. Nothing changes.
+    expect((await transfer(omarPlace, g2.id).expect(409)).body.code).toBe('GROUP_FULL');
+    expect((await transfer(omarPlace, g1.id).expect(400)).body.errors).toEqual([
+      { field: 'toGroupId', code: 'SAME_GROUP' },
+    ]);
+    let mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body.data;
+    expect(mine.map((m: { group: { id: string } }) => m.group.id)).toEqual([g1.id]);
+
+    // Moved: out of the old group into the new one at once, with the history kept.
+    const g3 = await newGroup(
+      center.as,
+      group({ teacherUserId: b.id, branchId, roomId: large, capacity: 3 }),
+    );
+    const moved = (await transfer(omarPlace, g3.id).expect(200)).body.data;
+    expect(moved.students.map((s: { fullName: string }) => s.fullName)).toEqual([
+      'Staying Student',
+    ]);
+    expect(moved.former).toMatchObject([
+      {
+        fullName: 'Omar Moving',
+        reason: 'TRANSFER',
+        note: null,
+        movedTo: { id: g3.id, name: g3.name },
+      },
+    ]);
+    mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body.data;
+    expect(mine.map((m: { group: { id: string } }) => m.group.id)).toEqual([g3.id]);
+    let told = (await http.get('/api/v1/me/notifications').set(auth(omar.token)).expect(200)).body
+      .data;
+    expect(told[0]).toMatchObject({
+      kind: 'GROUP_TRANSFERRED',
+      params: { from: g1.name, to: g3.name },
+    });
+    expect((await transfer(omarPlace, g2.id).expect(404)).body.code).toBe('ENROLLMENT_NOT_FOUND');
+
+    // Ended with a reason: the freed place is offered to the one waiting.
+    const g2now = (
+      await http.get(`/api/v1/workspace/groups/${g2.id}/students`).set(center.as).expect(200)
+    ).body.data;
+    const leaving = g2now.students[0].enrollmentId as string;
+    expect((await withdraw(center.as, leaving, {}).expect(400)).body.errors).toEqual([
+      { field: 'reason', code: 'REQUIRED' },
+    ]);
+    await withdraw(a.as, leaving, { reason: 'MONEY' }).expect(403);
+    const ended = (
+      await withdraw(center.as, leaving, {
+        reason: 'MONEY',
+        note: 'Will come back next term',
+      }).expect(200)
+    ).body.data;
+    expect(ended.students).toEqual([]);
+    expect(ended.held).toBe(1);
+    expect(ended.former).toMatchObject([
+      {
+        fullName: 'Leaving Student',
+        reason: 'MONEY',
+        note: 'Will come back next term',
+        movedTo: null,
+      },
+    ]);
+    const waiting = (
+      await http.get(`/api/v1/workspace/groups/${g2.id}/waitlist`).set(center.as).expect(200)
+    ).body.data.entries;
+    expect(waiting).toMatchObject([{ fullName: 'Next In Line', status: 'OFFERED' }]);
+
+    // Teachers see who left; a student who left can come back.
+    const seen = (
+      await http.get(`/api/v1/workspace/groups/${g1.id}/students`).set(a.as).expect(200)
+    ).body.data;
+    expect(seen.former).toHaveLength(1);
+    await enrol(center.as, g1.id, { phone: p1 }).expect(201);
+    const inG3 = (
+      await http.get(`/api/v1/workspace/groups/${g3.id}/students`).set(center.as).expect(200)
+    ).body.data.students[0].enrollmentId;
+    await withdraw(center.as, inG3, { reason: 'SCHEDULE' }).expect(200);
+    told = (await http.get('/api/v1/me/notifications').set(auth(omar.token)).expect(200)).body.data;
+    expect(told[0]).toMatchObject({ kind: 'GROUP_PLACE_ENDED', params: { group: g3.name } });
+    mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body.data;
+    expect(mine.map((m: { group: { id: string } }) => m.group.id)).toEqual([g1.id]);
+  });
 });

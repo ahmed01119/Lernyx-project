@@ -18,6 +18,9 @@ import {
   type MyOffer,
   type StudentLookup,
   studentLookupSchema,
+  type TransferTarget,
+  transferSchema,
+  withdrawSchema,
 } from '@edu/shared';
 import { z } from 'zod';
 import {
@@ -26,6 +29,7 @@ import {
   WorkspaceRoute,
 } from '../../workspaces/interface/workspace-route.decorator.js';
 import { EnrollmentService } from '../application/enrollment.service.js';
+import { TransfersService } from '../application/transfers.service.js';
 import { WaitlistService } from '../application/waitlist.service.js';
 
 const idSchema = z.uuid('INVALID');
@@ -40,6 +44,7 @@ export class EnrollmentController {
   constructor(
     private readonly enrollment: EnrollmentService,
     private readonly waitlist: WaitlistService,
+    private readonly transfers: TransfersService,
   ) {}
 
   @Get('center-students/lookup')
@@ -99,6 +104,37 @@ export class EnrollmentController {
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<{ data: GroupWaitlist }> {
     return { data: await this.waitlist.remove(id) };
+  }
+
+  // Transfers and withdrawals (M5.5c).
+
+  @Get('groups/:id/transfer-targets')
+  @RequirePermission('centers.student.register')
+  async transferTargets(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: TransferTarget[] }> {
+    return { data: await this.transfers.targets(id) };
+  }
+
+  @Post('enrollments/:id/transfer')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('centers.student.register')
+  @RequireActivePlan()
+  async transfer(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: transferSchema }) body: z.output<typeof transferSchema>,
+  ): Promise<{ data: EnrollResult }> {
+    return { data: await this.transfers.transfer(id, body.toGroupId) };
+  }
+
+  @Post('enrollments/:id/withdraw')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('centers.student.register')
+  async withdraw(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: withdrawSchema }) body: z.output<typeof withdrawSchema>,
+  ): Promise<{ data: GroupStudents }> {
+    return { data: await this.transfers.withdraw(id, body) };
   }
 }
 

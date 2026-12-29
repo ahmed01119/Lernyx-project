@@ -57,6 +57,58 @@ export interface GroupStudents {
   students: EnrolledStudent[];
   /** Places held for students offered one from the waitlist (M5.5b). */
   held: number;
+  /** Students whose place ended, newest first (M5.5c). */
+  former: FormerStudent[];
+}
+
+// Transfers and withdrawals (M5.5c, D105).
+
+/** Why the desk ends a place; a transfer records `TRANSFER` itself. */
+export const WITHDRAW_REASONS = ['SCHEDULE', 'MONEY', 'MOVED_AWAY', 'OTHER'] as const;
+export type WithdrawReason = (typeof WITHDRAW_REASONS)[number];
+export type EnrollmentEndReason = WithdrawReason | 'TRANSFER';
+/** Former students listed on a group's page. */
+export const FORMER_STUDENTS_SHOWN = 50;
+
+export const withdrawSchema = z.object({
+  reason: z.enum(WITHDRAW_REASONS, 'REQUIRED'),
+  note: z
+    .string('INVALID')
+    .trim()
+    .max(200, 'TOO_LONG')
+    .optional()
+    .transform((v) => v || undefined),
+});
+export type WithdrawInput = z.input<typeof withdrawSchema>;
+
+export const transferSchema = z.object({ toGroupId: z.uuid('REQUIRED') });
+export type TransferInput = z.input<typeof transferSchema>;
+
+export interface FormerStudent {
+  enrollmentId: string;
+  studentId: string;
+  fullName: string;
+  phone: string;
+  startedAt: string;
+  endedAt: string;
+  reason: EnrollmentEndReason;
+  note: string | null;
+  /** The group a transferred student went to. */
+  movedTo: { id: string; name: string } | null;
+}
+
+/** A group a student can be moved to, for the desk's choice. */
+export interface TransferTarget {
+  id: string;
+  name: string;
+  subject: LocalizedName;
+  grade: LocalizedName;
+  teacherName: string;
+  /** Same subject and grade as the group the student leaves; others come with a warning. */
+  sameTrack: boolean;
+  /** Places left (capacity minus students and held offers); 0 means full. */
+  free: number;
+  slots: { weekday: number; startMinute: number; durationMinutes: number }[];
 }
 
 /** Another group of the student that meets at an overlapping weekly time: a warning. */

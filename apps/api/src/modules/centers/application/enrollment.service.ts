@@ -2,6 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type EnrollResult,
   type enrollSchema,
+  FORMER_STUDENTS_SHOWN,
   type GroupStudents,
   type MyGroup,
   type StudentClash,
@@ -282,9 +283,21 @@ export class EnrollmentService {
   async studentsOf(tx: Tx, groupId: string, capacity: number): Promise<GroupStudents> {
     const rows = await this.repo.groupStudents(tx, groupId);
     const held = await this.waitlist.heldCounts(tx, [groupId], new Date());
+    const former = await this.repo.formerStudents(tx, groupId, FORMER_STUDENTS_SHOWN);
     return {
       capacity,
       held: held.get(groupId) ?? 0,
+      former: former.map((f) => ({
+        enrollmentId: f.enrollmentId,
+        studentId: f.studentId,
+        fullName: f.fullName,
+        phone: f.phone,
+        startedAt: f.startedAt.toISOString(),
+        endedAt: (f.endedAt ?? f.startedAt).toISOString(),
+        reason: f.reason ?? 'OTHER',
+        note: f.note,
+        movedTo: f.movedToId ? { id: f.movedToId, name: f.movedToName ?? '' } : null,
+      })),
       students: rows.map((r) => ({
         enrollmentId: r.enrollmentId,
         studentId: r.studentId,

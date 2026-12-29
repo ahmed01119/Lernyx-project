@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, countDistinct, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Tx } from '../../../database/database.service.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import {
@@ -119,6 +120,96 @@ export class EnrollmentRepository {
       .innerJoin(centerStudents, eq(centerStudents.id, groupEnrollments.studentId))
       .where(and(eq(groupEnrollments.groupId, groupId), eq(groupEnrollments.status, 'ACTIVE')))
       .orderBy(asc(groupEnrollments.startedAt), asc(groupEnrollments.id));
+  }
+
+  // ---- Transfers and withdrawals (M5.5c) ----
+
+  /** An active place of the scoped center, with its student. */
+  async activePlace(tx: Tx, workspaceId: string, enrollmentId: string) {
+    const [row] = await tx
+      .select({
+        id: groupEnrollments.id,
+        groupId: groupEnrollments.groupId,
+        studentId: groupEnrollments.studentId,
+        fullName: centerStudents.fullName,
+        userId: centerStudents.userId,
+      })
+      .from(groupEnrollments)
+      .innerJoin(centerStudents, eq(centerStudents.id, groupEnrollments.studentId))
+      .where(
+        and(
+          eq(groupEnrollments.id, enrollmentId),
+          eq(groupEnrollments.workspaceId, workspaceId),
+          eq(groupEnrollments.status, 'ACTIVE'),
+        ),
+      );
+    return row;
+  }
+
+  async end(
+    tx: Tx,
+    id: string,
+    ending: Pick<
+      GroupEnrollmentRow,
+      'endReason' | 'endNote' | 'endedByUserId' | 'transferredToGroupId'
+    >,
+  ): Promise<void> {
+    await tx
+      .update(groupEnrollments)
+      .set({ ...ending, status: 'ENDED', endedAt: new Date() })
+      .where(and(eq(groupEnrollments.id, id), eq(groupEnrollments.status, 'ACTIVE')));
+  }
+
+  /** Students whose place in the group ended, newest first. */
+  async formerStudents(tx: Tx, groupId: string, limit: number) {
+    const moved = alias(studyGroups, 'moved_to');
+    return tx
+      .select({
+        enrollmentId: groupEnrollments.id,
+        studentId: centerStudents.id,
+        fullName: centerStudents.fullName,
+        phone: centerStudents.phone,
+        startedAt: groupEnrollments.startedAt,
+        endedAt: groupEnrollments.endedAt,
+        reason: groupEnrollments.endReason,
+        note: groupEnrollments.endNote,
+        movedToId: moved.id,
+        movedToName: moved.name,
+      })
+      .from(groupEnrollments)
+      .innerJoin(centerStudents, eq(centerStudents.id, groupEnrollments.studentId))
+      .leftJoin(moved, eq(moved.id, groupEnrollments.transferredToGroupId))
+      .where(and(eq(groupEnrollments.groupId, groupId), eq(groupEnrollments.status, 'ENDED')))
+      .orderBy(desc(groupEnrollments.endedAt), desc(groupEnrollments.id))
+      .limit(limit);
+  }
+
+  /** The center's other open groups, with what the desk needs to choose one. */
+  async otherOpenGroups(tx: Tx, workspaceId: string, groupId: string) {
+    return tx
+      .select({
+        id: studyGroups.id,
+        name: studyGroups.name,
+        capacity: studyGroups.capacity,
+        subjectId: studyGroups.subjectId,
+        gradeLevelId: studyGroups.gradeLevelId,
+        teacherUserId: studyGroups.teacherUserId,
+        subjectAr: subjects.nameAr,
+        subjectEn: subjects.nameEn,
+        gradeAr: gradeLevels.nameAr,
+        gradeEn: gradeLevels.nameEn,
+      })
+      .from(studyGroups)
+      .innerJoin(subjects, eq(subjects.id, studyGroups.subjectId))
+      .innerJoin(gradeLevels, eq(gradeLevels.id, studyGroups.gradeLevelId))
+      .where(
+        and(
+          eq(studyGroups.workspaceId, workspaceId),
+          isNull(studyGroups.archivedAt),
+          ne(studyGroups.id, groupId),
+        ),
+      )
+      .orderBy(asc(studyGroups.name));
   }
 
   /**

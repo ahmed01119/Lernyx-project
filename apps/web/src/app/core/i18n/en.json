@@ -914,7 +914,9 @@
         "centers_enrollment_add": "Registered a student in a group",
         "centers_waitlist_add": "Added a student to a waitlist",
         "centers_waitlist_remove": "Removed a student from a waitlist",
-        "centers_waitlist_decline": "A student declined an offered place"
+        "centers_waitlist_decline": "A student declined an offered place",
+        "centers_enrollment_withdraw": "Ended a student's place in a group",
+        "centers_enrollment_transfer": "Moved a student to another group"
       }
     },
     "reviews": {
@@ -1270,7 +1272,8 @@
     "ALREADY_WAITING": "The student is already on this group's waitlist.",
     "GROUP_HAS_PLACES": "The group has free places. Enroll the student directly.",
     "OFFER_ENDED": "This offer has ended.",
-    "WAITLIST_ENTRY_NOT_FOUND": "We could not find the student on the waitlist."
+    "WAITLIST_ENTRY_NOT_FOUND": "We could not find the student on the waitlist.",
+    "ENROLLMENT_NOT_FOUND": "We could not find this student in the group. They may have been moved or their place ended."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1306,7 +1309,8 @@
     "ONE_CORRECT": "Mark exactly one right answer.",
     "NO_CORRECT": "Mark at least one right answer.",
     "OVERLAP": "Overlaps another time of this group",
-    "BELOW_ENROLLED": "The capacity is below the students registered now."
+    "BELOW_ENROLLED": "The capacity is below the students registered now.",
+    "SAME_GROUP": "Choose a group other than the current one."
   },
   "landing": {
     "nav": {
@@ -1555,6 +1559,10 @@
       "groupWaitlist": {
         "title": "Group waitlists",
         "body": "When a group is full, students join a waitlist. A freed place is offered automatically to the first for 24 hours; they confirm it from their home or it moves on."
+      },
+      "groupTransfers": {
+        "title": "Moving students and ending places",
+        "body": "The desk moves a student to another group in one step or ends their place with a reason. History is kept, the freed place goes to the waitlist automatically, and the student is notified either way."
       }
     },
     "steps": {
@@ -3197,6 +3205,14 @@
       "WAITLIST_CALL": {
         "title": "Place offered to a student with no account",
         "body": "A place in “{{group}}” opened for {{student}}. Call them to confirm."
+      },
+      "GROUP_TRANSFERRED": {
+        "title": "You were moved to another group",
+        "body": "The center moved you from “{{from}}” to “{{to}}”. See the new times in My groups."
+      },
+      "GROUP_PLACE_ENDED": {
+        "title": "Your place in a group ended",
+        "body": "The center ended your place in “{{group}}”. Contact the branch with any questions."
       }
     }
   },
@@ -3920,5 +3936,34 @@
     "decline": "No thanks",
     "accepted": "You are now in {{group}}.",
     "declined": "You declined the place."
+  },
+  "transfer": {
+    "open": "Move",
+    "choose": "Move to a group:",
+    "none": "The center has no other open groups.",
+    "free": "{{n}} places free",
+    "full": "Full",
+    "otherTrack": "Different subject or grade from this group",
+    "save": "Move to {{group}}",
+    "wait": "Add to its waitlist",
+    "moved": "{{name}} was moved to {{group}}.",
+    "waiting": "{{name}} was added to the waitlist of {{group}} and stays in this group until offered the place."
+  },
+  "withdraw": {
+    "open": "End place",
+    "title": "End the place in this group",
+    "reason": "Reason",
+    "reasons": {
+      "SCHEDULE": "Schedule problem",
+      "MONEY": "Money",
+      "MOVED_AWAY": "Moved away",
+      "OTHER": "Other reason",
+      "TRANSFER": "Moved to another group"
+    },
+    "note": "Note (optional)",
+    "save": "End place",
+    "ended": "{{name}}'s place was ended.",
+    "former": "Former students",
+    "movedTo": "Moved to {{group}}"
   }
 }

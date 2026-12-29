@@ -257,6 +257,14 @@ export const centerStudents = pgTable(
 );
 
 export const enrollmentStatus = pgEnum('enrollment_status', ['ACTIVE', 'ENDED']);
+/** Why a place ended (M5.5c): the desk's choice, or a transfer to another group. */
+export const enrollmentEndReason = pgEnum('enrollment_end_reason', [
+  'SCHEDULE',
+  'MONEY',
+  'MOVED_AWAY',
+  'OTHER',
+  'TRANSFER',
+]);
 
 /**
  * A student's place in a group (M5.5a). One active place per student and group; a place that
@@ -272,12 +280,31 @@ export const groupEnrollments = pgTable(
     status: enrollmentStatus().notNull().default('ACTIVE'),
     startedAt: timestamptz().notNull().defaultNow(),
     endedAt: timestamptz(),
+    endReason: enrollmentEndReason(),
+    endNote: text(),
+    endedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    /** Where a transferred student went. */
+    transferredToGroupId: uuid(),
     createdByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     ...timestamps,
   },
   (t) => [
+    check(
+      'group_enrollments_end',
+      sql`(${t.status} = 'ENDED') = (${t.endedAt} is not null)
+        and (${t.status} = 'ENDED') = (${t.endReason} is not null)
+        and (${t.endReason} = 'TRANSFER') = (${t.transferredToGroupId} is not null)
+        and char_length(${t.endNote}) <= 200`,
+    ),
+    foreignKey({
+      name: 'group_enrollments_moved_fk',
+      columns: [t.transferredToGroupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.transferredToGroupId),
+    index().on(t.endedByUserId),
     foreignKey({
       name: 'group_enrollments_group_fk',
       columns: [t.groupId, t.workspaceId],
@@ -295,7 +322,6 @@ export const groupEnrollments = pgTable(
     index().on(t.studentId, t.workspaceId),
     index().on(t.workspaceId, t.status),
     index().on(t.createdByUserId),
-    check('group_enrollments_end', sql`(${t.status} = 'ENDED') = (${t.endedAt} is not null)`),
   ],
 );
 

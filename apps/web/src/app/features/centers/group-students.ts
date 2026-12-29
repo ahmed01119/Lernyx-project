@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import {
   type EnrolledStudent,
+  type FormerStudent,
   normalizeEgyptianMobile,
   type StudentClash,
   type StudentLookup,
@@ -19,7 +20,6 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE, CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
-import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
@@ -27,6 +27,7 @@ import { FormField } from '../../shared/ui/form-field';
 import { Icon } from '../../shared/ui/icon';
 import { SkeletonRows } from '../../shared/ui/states';
 import { GroupsApi } from './groups.api';
+import { type MoveDone, StudentMovePanel } from './student-move-panel';
 
 /**
  * A group's students (M5.5a, D103): who has a place, and for the desk a phone-first form. The
@@ -36,7 +37,16 @@ import { GroupsApi } from './groups.api';
 @Component({
   selector: 'app-group-students',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxCountPipe, LxDatePipe, Alert, Button, FormField, Icon, SkeletonRows],
+  imports: [
+    TranslocoPipe,
+    LxDatePipe,
+    Alert,
+    Button,
+    FormField,
+    Icon,
+    SkeletonRows,
+    StudentMovePanel,
+  ],
   template: `
     <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card" data-group-students>
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -157,7 +167,7 @@ import { GroupsApi } from './groups.api';
 
       @if (notice(); as n) {
         <app-alert tone="success" data-students-notice>{{
-          n.key | transloco: { name: n.name }
+          n.key | transloco: { name: n.name, group: n.group }
         }}</app-alert>
       }
       @if (clashes().length) {
@@ -173,26 +183,68 @@ import { GroupsApi } from './groups.api';
       } @else if (students().length) {
         <ul class="m-0 flex list-none flex-col gap-2 p-0">
           @for (s of students(); track s.enrollmentId) {
-            <li
-              class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-row bg-row px-3.5 py-2.5"
-              data-student
-            >
-              <span class="flex min-w-0 items-center gap-2">
-                <strong class="truncate font-medium"
-                  ><bdi>{{ s.fullName }}</bdi></strong
-                >
-                @if (!s.hasAccount) {
-                  <span
-                    class="rounded-full bg-card px-2 py-0.5 text-tag text-muted"
-                    data-no-account
-                    >{{ 'enrollment.noAccount' | transloco }}</span
+            <li class="flex flex-col gap-1.5 rounded-row bg-row px-3.5 py-2.5" data-student>
+              <div class="flex flex-col gap-1">
+                <span class="flex min-w-0 items-center gap-2">
+                  <strong class="truncate font-medium"
+                    ><bdi>{{ s.fullName }}</bdi></strong
                   >
+                  @if (!s.hasAccount) {
+                    <span
+                      class="rounded-full bg-card px-2 py-0.5 text-tag text-muted"
+                      data-no-account
+                      >{{ 'enrollment.noAccount' | transloco }}</span
+                    >
+                  }
+                </span>
+                <span
+                  class="flex flex-wrap items-center justify-between gap-x-3 text-caption text-muted"
+                >
+                  <span class="flex items-center gap-3">
+                    <bdi dir="ltr" class="num">{{ local(s.phone) }}</bdi>
+                    <span class="num">{{ s.startedAt | lxDate: date }}</span>
+                  </span>
+                  @if (canRegister() && panel()?.id !== s.enrollmentId) {
+                    <span class="-me-2 flex gap-0.5 text-fg">
+                      @if (!archived()) {
+                        <button
+                          appButton
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          (click)="openPanel(s, 'move')"
+                          data-move
+                        >
+                          <app-icon name="arrow-back" [size]="14" />{{
+                            'transfer.open' | transloco
+                          }}
+                        </button>
+                      }
+                      <button
+                        appButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        (click)="openPanel(s, 'end')"
+                        data-end
+                      >
+                        <app-icon name="close" [size]="14" />{{ 'withdraw.open' | transloco }}
+                      </button>
+                    </span>
+                  }
+                </span>
+              </div>
+              @if (panel(); as open) {
+                @if (open.id === s.enrollmentId) {
+                  <app-student-move-panel
+                    [groupId]="groupId()"
+                    [student]="s"
+                    [mode]="open.mode"
+                    (done)="moved(s, $event)"
+                    (cancelled)="panel.set(null)"
+                  />
                 }
-              </span>
-              <span class="flex items-center gap-3 text-caption text-muted">
-                <bdi dir="ltr" class="num">{{ local(s.phone) }}</bdi>
-                <span class="num">{{ s.startedAt | lxDate: date }}</span>
-              </span>
+              }
             </li>
           }
         </ul>
@@ -200,6 +252,45 @@ import { GroupsApi } from './groups.api';
         <p class="m-0 rounded-row bg-row px-3.5 py-3 text-caption text-muted">
           {{ 'enrollment.none' | transloco }}
         </p>
+      }
+
+      @if (former().length) {
+        <details class="group border-t border-line pt-4" data-former>
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-2">
+            <h3 class="m-0 text-body font-semibold">
+              {{ 'withdraw.former' | transloco }}
+              <span class="num text-caption font-normal text-muted">({{ former().length }})</span>
+            </h3>
+            <app-icon name="chevron-down" [size]="16" class="text-muted group-open:rotate-180" />
+          </summary>
+          <ul class="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+            @for (f of former(); track f.enrollmentId) {
+              <li
+                class="flex flex-col gap-1 rounded-row bg-row px-3.5 py-2.5 text-caption"
+                data-former-student
+              >
+                <span class="flex flex-wrap items-center justify-between gap-2">
+                  <strong class="text-body font-medium"
+                    ><bdi>{{ f.fullName }}</bdi></strong
+                  >
+                  <span class="num text-muted"
+                    >{{ f.startedAt | lxDate: date }} – {{ f.endedAt | lxDate: date }}</span
+                  >
+                </span>
+                <span class="text-muted" data-former-reason>
+                  @if (f.movedTo; as to) {
+                    {{ 'withdraw.movedTo' | transloco: { group: to.name } }}
+                  } @else {
+                    {{ 'withdraw.reasons.' + f.reason | transloco }}
+                  }
+                  @if (f.note) {
+                    · <bdi>{{ f.note }}</bdi>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </details>
       }
 
       @if (waitlist().length) {
@@ -308,6 +399,9 @@ export class GroupStudentsSection {
   /** Places held for students offered one from the waitlist. */
   protected readonly held = signal(0);
   protected readonly waitlist = signal<WaitlistEntry[]>([]);
+  protected readonly former = signal<FormerStudent[]>([]);
+  /** The student whose move or ending form is open. */
+  protected readonly panel = signal<{ id: string; mode: 'move' | 'end' } | null>(null);
   /** The open form adds to the waitlist, because the group was full when it opened. */
   protected readonly waiting = signal(false);
   /** `<entry id>:give|remove` while it is being sent. */
@@ -322,7 +416,7 @@ export class GroupStudentsSection {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly fieldErrors = signal<{ field: string; code: string }[]>([]);
-  protected readonly notice = signal<{ key: string; name: string } | null>(null);
+  protected readonly notice = signal<{ key: string; name: string; group?: string } | null>(null);
   protected readonly clashes = signal<StudentClash[]>([]);
   /** Lookups for a phone typed before are dropped. */
   private asked = 0;
@@ -373,9 +467,48 @@ export class GroupStudentsSection {
     this.clashes.set([]);
   }
 
-  private show(now: { students: EnrolledStudent[]; held: number }): void {
+  private show(now: { students: EnrolledStudent[]; held: number; former: FormerStudent[] }): void {
     this.students.set(now.students);
     this.held.set(now.held);
+    this.former.set(now.former);
+  }
+
+  protected openPanel(student: EnrolledStudent, mode: 'move' | 'end'): void {
+    this.panel.set({ id: student.enrollmentId, mode });
+    this.adding.set(false);
+    this.notice.set(null);
+    this.clashes.set([]);
+  }
+
+  /** A move or an ending finished: the freed place may have gone to the waitlist. */
+  protected async moved(student: EnrolledStudent, done: MoveDone): Promise<void> {
+    this.panel.set(null);
+    const name = student.fullName;
+    if (done.kind === 'waiting') {
+      this.notice.set({ key: 'transfer.waiting', name, group: done.to });
+      return;
+    }
+    this.show(done.result);
+    if (done.kind === 'moved') {
+      this.clashes.set(done.result.clashes);
+      this.notice.set({ key: 'transfer.moved', name, group: done.to });
+    } else {
+      this.notice.set({ key: 'withdraw.ended', name });
+    }
+    this.changed.emit(done.result.students.length);
+    await this.refresh();
+  }
+
+  /** Both lists again; reading the waitlist first offers free places, then counted as held. */
+  private async refresh(): Promise<void> {
+    try {
+      const waiting = await this.api.waitlist(this.groupId());
+      const now = await this.api.students(this.groupId());
+      this.show(now);
+      this.waitlist.set(waiting.entries);
+    } catch {
+      // The lists stay as they were; the next visit shows the truth.
+    }
   }
 
   /** Looks the phone up as soon as it is a whole Egyptian mobile. */
@@ -462,15 +595,7 @@ export class GroupStudentsSection {
     } finally {
       this.acting.set(null);
     }
-    try {
-      // The waitlist first: reading it offers free places, which the students then count as held.
-      const waiting = await this.api.waitlist(this.groupId());
-      const now = await this.api.students(this.groupId());
-      this.show(now);
-      this.waitlist.set(waiting.entries);
-    } catch {
-      // The lists stay as they were; the next visit shows the truth.
-    }
+    await this.refresh();
   }
 
   /** +2010… shown the way Egyptians write it: 010… */

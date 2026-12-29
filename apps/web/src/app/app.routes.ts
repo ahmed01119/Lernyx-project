@@ -272,6 +272,11 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/family/child.page').then((m) => m.ChildOverviewPage),
       },
+      {
+        path: ':id/week/:from',
+        loadComponent: () =>
+          import('./features/family/child-week.page').then((m) => m.ChildWeekPage),
+      },
     ],
   },
   // Invitations to join a team (M4.1): the address the invitation email links to.

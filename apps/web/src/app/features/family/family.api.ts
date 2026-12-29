@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { ChildPage, FamilyPerson, MyParents, ParentCode } from '@edu/shared';
+import type { ChildPage, ChildWeek, FamilyPerson, MyParents, ParentCode } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -35,6 +35,11 @@ export class FamilyApi {
   async child(id: string): Promise<ChildPage> {
     const url = `${API}/family/children/${encodeURIComponent(id)}`;
     return (await firstValueFrom(this.http.get<{ data: ChildPage }>(url))).data;
+  }
+
+  async week(id: string, from: string): Promise<ChildWeek> {
+    const url = `${API}/family/children/${encodeURIComponent(id)}/weeks/${encodeURIComponent(from)}`;
+    return (await firstValueFrom(this.http.get<{ data: ChildWeek }>(url))).data;
   }
 
   async removeChild(id: string): Promise<void> {

@@ -97,6 +97,18 @@ export class FamilyRepository {
     return rows.length > 0;
   }
 
+  /** Live links in id order, a page at a time, for the worker (platform scope). */
+  liveAfter(tx: Tx, after: string | undefined, limit: number): Promise<StudentGuardianRow[]> {
+    return tx
+      .select()
+      .from(studentGuardians)
+      .where(
+        and(isNull(studentGuardians.endedAt), after ? gt(studentGuardians.id, after) : undefined),
+      )
+      .orderBy(asc(studentGuardians.id))
+      .limit(limit);
+  }
+
   private live(tx: Tx, where: ReturnType<typeof and>): Promise<StudentGuardianRow[]> {
     return tx
       .select()

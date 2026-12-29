@@ -1501,6 +1501,13 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Signing up again before verifying now keeps the kind of account picked last; before, someone who first picked "student" stayed a student.
 - Web: "Parent" on the sign-up page, the parents section on the student's account page, and `/family` with a page per child. The landing page announces it (D75).
 
+### 10.54 Implementation Notes (M6.2: the weekly summary)
+
+- A week runs Saturday to Friday on Cairo's clock. `GET family/children/:id/weeks/:from` (`from`: its Saturday) works it out when opened, for the last 8 full weeks; other days answer 404. No table is added.
+- It shows video minutes and lessons finished per teacher (`StudySignals.watchedIn`), exams and assignments sent in the week with their marks, and what was missed: an exam that closed or an assignment that was due with nothing sent, in a course the child holds and already held then. An exam begun, or given extra attempts, is not missed.
+- The worker's `family-week` job tells each parent of each child who holds something now (`FAMILY_WEEK`), Saturday at 9:00, and again on Sunday in case the worker was down; one notification per child and week.
+- **M5 is not finished:** the summary says nothing about attendance or groups, and shows no empty place for them. Once attendance (M5.6) is recorded, it joins `ChildWeek` and the child's page as a part of its own.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -1909,7 +1916,7 @@ work it reuses.
 | M5.4b | A center's own platform at its own address: request, approval, the center page as its home, the center's content only (D101, see 10.51) | Done 2026-12-28 |
 | M5.4c | Teacher directory on the student home, own teachers first, with filters and the listing switch (D102, see 10.52) | Done 2026-12-29 |
 | M6.1 | Parent accounts, linking by the student's code, the child's page (D103, see 10.53) | Built 2026-12-30; browser check pending |
-| M6.2 | The weekly summary for parents, in the app (D103) | Next |
+| M6.2 | The weekly summary for parents, in the app (D103, see 10.54); attendance joins it after M5.6 | Built 2026-12-30; browser check pending |
 | M6.3 | The weekly summary on WhatsApp (D103) | Needs the Meta account (16.3) |
 | M6.4 | Complaints (D103) | |
 

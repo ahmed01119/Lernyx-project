@@ -30,6 +30,8 @@ export const NOTIFICATION_KINDS = [
   // Between parents and students (M6.1)
   'FAMILY_LINKED',
   'FAMILY_ENDED',
+  // To parents, every week (M6.2)
+  'FAMILY_WEEK',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

@@ -1,6 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { ChildPage, CourseDetail, FamilyPerson, MyParents, ParentCode } from '@edu/shared';
+import type {
+  ChildPage,
+  ChildWeek,
+  CourseDetail,
+  FamilyPerson,
+  MyParents,
+  ParentCode,
+} from '@edu/shared';
+import { addDays, lastFullWeek } from '@edu/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
@@ -11,6 +19,12 @@ import {
   OTP_SENDER,
   type OtpMessage,
 } from '../../src/modules/identity/application/otp-sender.port.js';
+import { DatabaseService } from '../../src/database/database.service.js';
+import { AccessLookup } from '../../src/modules/commerce/application/access-lookup.js';
+import { WeeklyWatch } from '../../src/modules/family/application/weekly-watch.js';
+import { FamilyRepository } from '../../src/modules/family/infrastructure/family.repository.js';
+import { AccountDirectory } from '../../src/modules/identity/application/account-directory.js';
+import { Notifier } from '../../src/modules/notifications/application/notifier.js';
 import { RedisService } from '../../src/redis/redis.service.js';
 import { connect, type TestDatabase } from './database-helpers.js';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -305,6 +319,80 @@ describe('family: parents and children', () => {
     await http.delete(`${family}/children/${child.userId}`).set(as(parent.token)).expect(204);
     expect((await http.get(`${family}/children`).set(as(parent.token))).body.data).toEqual([]);
     expect(await kindsOf(child.token)).toContain('FAMILY_ENDED');
+  });
+
+  it('sums up a week for the parent, and tells them once', async () => {
+    const c = await course();
+    const child = await holder(c, { daysAgo: 30 });
+    const parent = await signUp('PARENT');
+    await addChild(parent.token, await makeCode(child.token)).expect(201);
+    const from = lastFullWeek(cairoDay());
+    const url = `${family}/children/${child.userId}/weeks`;
+    const week = async () =>
+      (await http.get(`${url}/${from}`).set(as(parent.token)).expect(200)).body.data as ChildWeek;
+
+    // The exam closed on the week's Tuesday with nothing sent; one lesson watched and finished.
+    const tuesday = `${addDays(from, 3)}T10:00:00Z`;
+    await owner.pool.query(`update courses set publish_at = $2 where id = $1`, [
+      c.course.id,
+      `${addDays(from, -7)}T10:00:00Z`,
+    ]);
+    await owner.pool.query(`update exams set closes_at = $2 where lesson_id = $1`, [
+      c.examId,
+      tuesday,
+    ]);
+    await owner.pool.query(
+      `insert into lesson_progress (workspace_id, course_id, lesson_id, user_id, completed_at)
+       values ($1, $2, $3, $4, $5)`,
+      [c.teacher.workspaceId, c.course.id, c.lessonId, child.userId, tuesday],
+    );
+    await owner.pool.query(
+      `insert into watch_sessions (workspace_id, user_id, media_asset_id, lesson_id, watched_seconds, started_at)
+       select $1, $2, m.media_asset_id, m.lesson_id, s.seconds, s.at::timestamptz
+       from lesson_media m, (values (600, $4), (300, $5)) s(seconds, at) where m.lesson_id = $3`,
+      // The second one is the Friday before.
+      [c.teacher.workspaceId, child.userId, c.lessonId, tuesday, `${addDays(from, -1)}T10:00:00Z`],
+    );
+    const missed = await week();
+    expect(missed).toMatchObject({
+      from,
+      to: addDays(from, 6),
+      next: null,
+      teachers: [{ slug: c.teacher.slug, watchedMinutes: 10, lessonsFinished: 1 }],
+      marks: [],
+      missed: [{ id: c.examId, kind: 'EXAM', title: 'Motion quiz' }],
+    });
+
+    // Sent in time after all: a mark, not missed.
+    await owner.pool.query(
+      `insert into exam_attempts (workspace_id, exam_id, student_user_id, number, question_order, option_order, submitted_at, score, max_score)
+       values ($1, $2, $3, 1, '{}', '{}', $4, 2, 2)`,
+      [c.teacher.workspaceId, c.examId, child.userId, tuesday],
+    );
+    expect(await week()).toMatchObject({ missed: [], marks: [{ best: 2, maxScore: 2 }] });
+
+    // Only full weeks, and only for the child's own parent.
+    await http
+      .get(`${url}/${addDays(from, 7)}`)
+      .set(as(parent.token))
+      .expect(404);
+    await http
+      .get(`${url}/${addDays(from, 1)}`)
+      .set(as(parent.token))
+      .expect(404);
+    const stranger = await signUp('PARENT');
+    await http.get(`${url}/${from}`).set(as(stranger.token)).expect(404);
+
+    const watch = new WeeklyWatch(
+      app.get(DatabaseService),
+      app.get(FamilyRepository, { strict: false }),
+      app.get(AccessLookup, { strict: false }),
+      app.get(AccountDirectory, { strict: false }),
+      app.get(Notifier, { strict: false }),
+    );
+    expect(await watch.run()).toBeGreaterThanOrEqual(1);
+    await watch.run();
+    expect((await kindsOf(parent.token)).filter((k) => k === 'FAMILY_WEEK')).toHaveLength(1);
   });
 
   it('uses a code once, only the latest, and only until it ends', async () => {

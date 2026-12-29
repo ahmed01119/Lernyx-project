@@ -25,6 +25,8 @@ import { MarkSignals } from '../modules/assessment/application/mark-signals.js';
 import { StudySignals } from '../modules/content/application/study-signals.js';
 import { AccountDirectory } from '../modules/identity/application/account-directory.js';
 import { IdentityRepository } from '../modules/identity/infrastructure/identity.repository.js';
+import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
+import { FamilyRepository } from '../modules/family/infrastructure/family.repository.js';
 import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
@@ -90,6 +92,9 @@ export function redisConnection(url: string) {
     AlertRules,
     AlertWatch,
     FollowupWatch,
+    // Parents' weekly summaries (M6.2).
+    FamilyRepository,
+    WeeklyWatch,
     ScheduleRegistrar,
     ScheduleProcessor,
   ],

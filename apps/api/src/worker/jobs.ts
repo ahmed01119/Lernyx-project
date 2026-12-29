@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Job, Queue } from 'bullmq';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
+import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
@@ -26,6 +27,8 @@ export const SCHEDULES = {
   'alert-watch': { pattern: '0 7 * * *', tz: 'Africa/Cairo' },
   /** Follow-up calls now due (M4.4a). */
   'followup-watch': HOURLY,
+  /** Parents' weekly summaries, Saturday at 9; Sunday again in case the worker was down (M6.2). */
+  'family-week': { pattern: '0 9 * * 6,0', tz: 'Africa/Cairo' },
 } as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
 type ScheduleName = keyof typeof SCHEDULES;
 
@@ -54,6 +57,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly help: HelpWatch,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
+    private readonly weeks: WeeklyWatch,
   ) {
     super();
   }
@@ -66,6 +70,7 @@ export class ScheduleProcessor extends WorkerHost {
       'help-watch': () => this.help.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
+      'family-week': () => this.weeks.run(),
     }[name];
     const done = await run();
     if (done > 0) this.logger.log(`${name}: ${done}`);

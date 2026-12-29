@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { FOLLOWUP_LIMITS, type ReportBucket } from '@edu/shared';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
-import { type ActivityPart, activityOf, type Period } from '../../../database/period.js';
+import {
+  type ActivityPart,
+  activityOf,
+  type Period,
+  periodBounds,
+} from '../../../database/period.js';
 
 /** A student holding a course since a time (from commerce). */
 export interface HeldCourse {
@@ -223,5 +228,27 @@ export class StudySignals {
       where user_id = any(${`{${studentIds.join(',')}}`}::uuid[])
       group by user_id`);
     return new Map(result.rows.map((r) => [r.student, new Date(r.at)]));
+  }
+
+  /**
+   * What one student did in the scoped workspace over a period (M6.2): seconds of video played,
+   * by when it was started, and lessons finished.
+   */
+  async watchedIn(
+    tx: Tx,
+    studentId: string,
+    p: Period,
+  ): Promise<{ seconds: number; finished: number }> {
+    const { start, end } = periodBounds(p);
+    const result = await tx.execute<{ seconds: number | string; finished: number | string }>(sql`
+      select
+        (select coalesce(sum(w.watched_seconds), 0) from watch_sessions w
+          where w.user_id = ${studentId} and w.workspace_id = app_current_workspace_id()
+            and not w.is_staff and w.started_at >= ${start} and w.started_at < ${end}) as seconds,
+        (select count(*) from lesson_progress p
+          where p.user_id = ${studentId} and p.workspace_id = app_current_workspace_id()
+            and p.completed_at >= ${start} and p.completed_at < ${end}) as finished`);
+    const [row] = result.rows;
+    return { seconds: Number(row.seconds), finished: Number(row.finished) };
   }
 }

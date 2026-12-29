@@ -1550,6 +1550,10 @@
       "parents": {
         "title": "Parents follow along",
         "body": "A student gives a parent a code from their account. The parent sees progress in lessons, coming dates and marks with every teacher."
+      },
+      "parentsWeek": {
+        "title": "A weekly summary for parents",
+        "body": "Every Saturday parents get a notification with their child’s week: what they watched, what they handed in with its marks, and what they missed."
       }
     },
     "steps": {
@@ -3192,6 +3196,10 @@
       "FAMILY_ENDED": {
         "title": "Following ended",
         "body": "{{name}} ended the link between you."
+      },
+      "FAMILY_WEEK": {
+        "title": "The weekly summary is ready",
+        "body": "See what {{name}} did last week."
       }
     }
   },
@@ -3918,6 +3926,26 @@
       "nothingBody": "What the student joins shows here with their progress.",
       "marks": "Marks",
       "notMarked": "Not fully marked"
+    },
+    "week": {
+      "open": "Last week’s summary",
+      "back": "Student page",
+      "title": "The week of",
+      "range": "{{from}} to {{to}}",
+      "weeks": "Weeks",
+      "previous": "Week before",
+      "next": "Week after",
+      "missed": "Not handed in",
+      "ended": {
+        "EXAM": "The exam closed on",
+        "ASSIGNMENT": "It was due on"
+      },
+      "watching": "Watching",
+      "minutes": "Minutes watched: {{n}}",
+      "finished": "Lessons finished: {{n}}",
+      "sent": "Handed in, with marks",
+      "quiet": "Nothing this week",
+      "quietBody": "No watching or hand-ins were recorded, and no exam or assignment was missed."
     }
   }
 }

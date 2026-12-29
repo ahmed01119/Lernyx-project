@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { ChildHolding, ChildMark, ChildPage, ComingUpItem } from '@edu/shared';
+import {
+  cairoToday,
+  type ChildHolding,
+  type ChildPage,
+  type ComingUpItem,
+  lastFullWeek,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
@@ -8,6 +14,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { ChildMarks } from './child-marks';
 import { FamilyApi } from './family.api';
 
 /**
@@ -28,6 +35,7 @@ import { FamilyApi } from './family.api';
     EmptyState,
     ErrorState,
     SkeletonRows,
+    ChildMarks,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -66,6 +74,14 @@ import { FamilyApi } from './family.api';
         @if (error(); as e) {
           <app-alert>{{ e | transloco }}</app-alert>
         }
+
+        <a
+          [routerLink]="['/family', p.child.id, 'week', lastWeek]"
+          class="flex items-center gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card"
+        >
+          <app-icon name="calendar" [size]="18" />
+          <span class="font-medium">{{ 'family.week.open' | transloco }}</span>
+        </a>
 
         @if (p.comingUp.length) {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
@@ -150,45 +166,7 @@ import { FamilyApi } from './family.api';
         @if (p.marks.length) {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
             <h2 class="m-0 text-heading font-semibold">{{ 'family.child.marks' | transloco }}</h2>
-            <ul class="m-0 flex list-none flex-col gap-2 p-0">
-              @for (m of p.marks; track m.examId) {
-                <li class="flex flex-wrap items-center gap-3 rounded-row bg-row px-3.5 py-3">
-                  <span class="flex min-w-0 flex-[1_1_200px] flex-col leading-snug">
-                    <bdi class="truncate font-medium">{{ m.title }}</bdi>
-                    <span class="truncate text-caption text-muted"
-                      ><bdi>{{ m.course.title }}</bdi> · <bdi>{{ m.teacher.name }}</bdi></span
-                    >
-                  </span>
-                  @if (m.late) {
-                    <span
-                      class="rounded-full bg-accent-soft px-2.5 py-0.5 text-tag text-accent-text"
-                      >{{ 'assignments.late' | transloco }}</span
-                    >
-                  }
-                  @if (m.passed !== null) {
-                    <span
-                      class="rounded-full px-2.5 py-0.5 text-tag font-medium"
-                      [class]="
-                        m.passed
-                          ? 'bg-positive-soft text-positive'
-                          : 'bg-accent-soft text-accent-text'
-                      "
-                      >{{ (m.passed ? 'exams.take.passed' : 'results.failed') | transloco }}</span
-                    >
-                  }
-                  <span class="num text-caption text-muted">{{ m.lastSubmittedAt | lxDate }}</span>
-                  <span class="num font-semibold">
-                    @if (m.hiddenUntil) {
-                      {{ 'results.hiddenUntil' | transloco: { when: (m.hiddenUntil | lxDate) } }}
-                    } @else if (waiting(m)) {
-                      {{ 'family.child.notMarked' | transloco }}
-                    } @else {
-                      <bdi dir="ltr">{{ m.best | lxNumber }} / {{ m.maxScore | lxNumber }}</bdi>
-                    }
-                  </span>
-                </li>
-              }
-            </ul>
+            <app-child-marks [marks]="p.marks" />
           </section>
         }
       } @else {
@@ -207,6 +185,7 @@ export class ChildOverviewPage {
   protected readonly page = signal<ChildPage | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly lastWeek = lastFullWeek(cairoToday());
   protected readonly ending = signal(false);
   protected readonly busy = signal(false);
   protected readonly exact = { dateStyle: 'medium', timeStyle: 'short' } as const;
@@ -234,11 +213,6 @@ export class ChildOverviewPage {
 
   protected whenOf(c: ComingUpItem): string | null {
     return c.at ?? c.endsOn;
-  }
-
-  /** Sent, with no mark yet or written answers still to be marked. */
-  protected waiting(m: ChildMark): boolean {
-    return m.best === null || m.pendingEssays > 0;
   }
 
   protected async end(): Promise<void> {

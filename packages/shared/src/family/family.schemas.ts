@@ -78,3 +78,32 @@ export interface ChildPage {
   comingUp: ComingUpItem[];
   marks: ChildMark[];
 }
+
+/** An exam that closed, or an assignment that was due, with nothing sent. */
+export interface MissedItem {
+  id: string;
+  kind: 'EXAM' | 'ASSIGNMENT';
+  title: string;
+  course: { id: string; title: string };
+  teacher: { slug: string; name: string };
+  at: string;
+}
+
+/**
+ * A child's week, Saturday to Friday (M6.2). Attendance at a center's groups is not part of it
+ * until it is recorded (M5.6).
+ */
+export interface ChildWeek {
+  child: FamilyPerson;
+  /** First and last day (YYYY-MM-DD). */
+  from: string;
+  to: string;
+  /** Starts of the weeks beside it; null past either end. */
+  previous: string | null;
+  next: string | null;
+  /** Teachers whose lessons the child watched or finished in the week. */
+  teachers: { slug: string; name: string; watchedMinutes: number; lessonsFinished: number }[];
+  /** Exams and assignments sent in the week. */
+  marks: ChildMark[];
+  missed: MissedItem[];
+}

@@ -1532,6 +1532,10 @@
       "centerPlatform": {
         "title": "An own platform for your center",
         "body": "A full platform in the center's name, logo and colour at its own address. Its home is the center page with branches and groups, and students see only the center's courses and books there."
+      },
+      "teacherDirectory": {
+        "title": "A teacher directory for students",
+        "body": "Students see the platform's teachers and centers on their home, their own teachers first, and search by subject, grade and name."
       }
     },
     "steps": {
@@ -1607,7 +1611,9 @@
       "shown": "Shown",
       "up": "Move up",
       "down": "Move down"
-    }
+    },
+    "inDirectory": "Show in the teacher directory",
+    "inDirectoryHint": "Students see your page in the list of teachers on the platform, with your subjects and grades."
   },
   "publicPages": {
     "home": "Home",
@@ -3830,5 +3836,19 @@
       "other": "{{n}} groups",
       "zero": "No groups"
     }
+  },
+  "directory": {
+    "title": "Teachers on the platform",
+    "centerTitle": "The center's teachers",
+    "count": {
+      "one": "1 result",
+      "other": "{{n}} results"
+    },
+    "search": "Search by name",
+    "center": "Center",
+    "mine": "Subscribed",
+    "noneTitle": "No teachers match",
+    "noneBody": "Try another subject or grade, or clear the search.",
+    "more": "Show more"
   }
 }

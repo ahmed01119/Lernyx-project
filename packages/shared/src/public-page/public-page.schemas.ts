@@ -93,6 +93,8 @@ export const publicPageSchema = z.object({
     tiktok: socialLink('tiktok'),
     telegram: socialLink('telegram'),
   }),
+  /** Listed in the platform's teacher directory for students (D102). */
+  inDirectory: z.boolean('INVALID').default(true),
 });
 export type PublicPageInput = z.input<typeof publicPageSchema>;
 
@@ -106,6 +108,8 @@ export interface PublicPageSettings {
   whatsapp: string | null;
   links: SocialLinks;
   photoUrl: string | null;
+  /** Listed in the platform's teacher directory for students (D102). */
+  inDirectory: boolean;
   version: number;
   updatedAt: string | null;
 }
@@ -299,4 +303,58 @@ export interface PublicTeacherSetting {
   id: string;
   fullName: string;
   hidden: boolean;
+}
+
+/**
+ * Filters of the students' teacher directory (D102). Subjects and grades go by their Arabic name.
+ * Without `grade`, the student's own grade applies; an empty `grade` means every grade.
+ */
+export const directoryQuerySchema = z.object({
+  subject: z.string().trim().max(80).optional(),
+  grade: z.string().trim().max(80).optional(),
+  q: z.string().trim().max(60).optional(),
+  /** How many were shown already. */
+  cursor: z
+    .string()
+    .regex(/^\d{1,5}$/, 'INVALID')
+    .optional(),
+});
+export type DirectoryQuery = z.output<typeof directoryQuerySchema>;
+
+/** Cards on one page of the directory. */
+export const DIRECTORY_PAGE_SIZE = 12;
+
+/** A teacher or a center in the students' directory (D102). */
+export interface DirectoryEntry {
+  kind: 'TEACHER' | 'CENTER';
+  /** The workspace's address. */
+  slug: string;
+  /** On a center's own platform, a teacher of the center: their page inside it (member id). */
+  teacherId: string | null;
+  name: string;
+  headline: string | null;
+  photoUrl: string | null;
+  subjects: LocalizedName[];
+  grades: LocalizedName[];
+  courseCount: number;
+  bookCount: number;
+  /** Centers only: the teachers and the groups they show. */
+  teacherCount: number;
+  groupCount: number;
+  /** Over all its rated courses. */
+  rating: { average: number; count: number } | null;
+  /** The student holds or held something there. */
+  mine: boolean;
+}
+
+export interface TeacherDirectory {
+  items: DirectoryEntry[];
+  nextCursor: string | null;
+  /** All matching the filters. */
+  total: number;
+  /** What the filters can pick, over the whole directory. */
+  subjects: LocalizedName[];
+  grades: LocalizedName[];
+  /** The grade filter applied (Arabic name), the student's own when none was asked; null: all. */
+  grade: string | null;
 }

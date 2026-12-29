@@ -11,6 +11,7 @@ import type {
   LearnLesson,
   LibraryItem,
   PlayTicket,
+  TeacherDirectory,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API, toApiError } from '../../core/api/api-error';
@@ -30,6 +31,20 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** Teachers and centers on the platform, the student's own first (D102). */
+  async teachers(query: {
+    subject?: string;
+    grade?: string;
+    q?: string;
+    cursor?: string;
+  }): Promise<TeacherDirectory> {
+    const params = Object.fromEntries(
+      Object.entries(query).filter((e): e is [string, string] => e[1] !== undefined),
+    );
+    const url = `${API}/learn/teachers`;
+    return (await firstValueFrom(this.http.get<{ data: TeacherDirectory }>(url, { params }))).data;
   }
 
   /** What needs the student in the next days, across teachers, soonest first (M4.5b-2). */

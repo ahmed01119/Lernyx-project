@@ -13,6 +13,7 @@ import { actingMember } from '../../workspaces/application/acting-member.js';
 import type { WorkspaceProfileRow } from '../infrastructure/public-page.schema.js';
 import { PublicPageRepository } from '../infrastructure/public-page.repository.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { DirectoryCache } from './directory.cache.js';
 
 type PageInput = z.output<typeof publicPageSchema>;
 
@@ -25,6 +26,7 @@ const EMPTY = {
   youtubeUrl: null,
   tiktokUrl: null,
   telegramUrl: null,
+  inDirectory: true,
   version: 0,
 } satisfies Omit<WorkspaceProfileRow, 'workspaceId' | 'createdAt' | 'updatedAt'>;
 
@@ -41,6 +43,7 @@ export class PublicPageService {
     private readonly repo: PublicPageRepository,
     private readonly audit: AuditLogWriter,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
+    private readonly directory: DirectoryCache,
   ) {}
 
   async get(): Promise<PublicPageSettings> {
@@ -53,7 +56,7 @@ export class PublicPageService {
 
   async save(input: PageInput): Promise<PublicPageSettings> {
     const { workspaceId } = actingMember();
-    return this.database.transaction(async (tx) => {
+    const settings = await this.database.transaction(async (tx) => {
       const current = (await this.repo.profile(tx, workspaceId, true)) ?? EMPTY;
       // A page never saved has version 0 here; the web app sends 1 for it (versions start at 1).
       if (Math.max(current.version, 1) !== input.version) {
@@ -69,6 +72,7 @@ export class PublicPageService {
         youtubeUrl: input.links.youtube,
         tiktokUrl: input.links.tiktok,
         telegramUrl: input.links.telegram,
+        inDirectory: input.inDirectory,
       };
       const saved = await this.repo.save(tx, workspaceId, {
         ...next,
@@ -84,6 +88,9 @@ export class PublicPageService {
       });
       return this.toSettings(tx, workspaceId, saved);
     });
+    // The directory is cached apart from the page; a change of listing shows at once.
+    await this.directory.forget();
+    return settings;
   }
 
   /** Replaces the photo. The bytes were read by the controller, up to the limit. */
@@ -128,6 +135,7 @@ export class PublicPageService {
       });
       return this.toSettings(tx, workspaceId, saved);
     });
+    await this.directory.forget();
     // The old picture goes only after the new state is saved; a failure here leaves a stray file.
     if (old && old !== ref) {
       await this.photos.remove(old).catch((error: unknown) => {
@@ -157,6 +165,7 @@ export class PublicPageService {
         telegram: p.telegramUrl,
       },
       photoUrl: p.photoRef ? this.photos.url(p.photoRef) : null,
+      inDirectory: p.inDirectory,
       version: Math.max(p.version, 1),
       updatedAt: profile ? profile.updatedAt.toISOString() : null,
     };
@@ -172,5 +181,6 @@ function textOf(p: typeof EMPTY | WorkspaceProfileRow) {
     youtubeUrl: p.youtubeUrl,
     tiktokUrl: p.tiktokUrl,
     telegramUrl: p.telegramUrl,
+    inDirectory: p.inDirectory,
   };
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_profiles" ADD COLUMN "in_directory" boolean DEFAULT true NOT NULL;

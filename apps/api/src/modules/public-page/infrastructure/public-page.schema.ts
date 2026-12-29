@@ -1,4 +1,4 @@
-import { integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { timestamps } from '../../../database/columns.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
@@ -19,6 +19,8 @@ export const workspaceProfiles = pgTable('workspace_profiles', {
   youtubeUrl: text(),
   tiktokUrl: text(),
   telegramUrl: text(),
+  // Listed in the platform's teacher directory for students (D102); on unless the owner turns it off.
+  inDirectory: boolean().notNull().default(true),
   version: integer().notNull().default(1),
   ...timestamps,
 });

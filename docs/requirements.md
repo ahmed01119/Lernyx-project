@@ -123,6 +123,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D99 | Platform name | The platform is renamed Lernova («ليرنُفا» in Arabic) with a new logo (D74). Only what people see changes: cookies, token issuer, the access-code lookup key, the WhatsApp template and image names keep their old internal names. The domain is not chosen yet. | 2026-12-28 |
 | D100 | The center's public page (M5.4a) | (1) A center's page is at `/c/<address>`; its address under `/t/` forwards there (302), while its course and book pages keep the `/t/<address>/…` form. (2) It shows the center's page details, open branches (with WhatsApp, call and map), the teachers it shows, its listed groups of the current academic year with their weekly times and prices, and its live courses and books. (3) A teacher's page inside the center is `/c/<address>/teachers/<id>`: their groups and linked courses; no link to the teacher's own page, so the visitor stays with the center. (4) Every group has a "show on the public page" switch, on by default; the center orders its teachers and may hide some, and a hidden or suspended teacher's groups do not show. A group shows only with an open branch and at least one slot. (5) Free places and booking wait for enrolment (M5.5); until then each group has an "ask" button to the branch's WhatsApp (the center's number when the branch has none). (6) Teachers show with their initial, not a photo, as the center holds none. | 2026-12-28 |
 | D101 | A center's own platform (M5.4b) | The same feature as a teacher's (D84, D86), with no separate rules: requested by the center's owner from "My public page", approved by the Super Admin, on center plans whose version has "own platform" switched on (the center trial does not). Its home is the center's page; students there see the center's courses, books, payments and codes only; other teachers' pages, including the personal pages of the center's own teachers, are "not found" there. The Super Admin's list marks each platform as a teacher's or a center's. | 2026-12-28 |
+| D102 | Teacher directory for students (pulled forward from M9's marketplace discovery, R1) | The student home lists "Teachers on the platform": every active teacher and center that is listed and has a live course, a published book or a listed group, with photo, name, subjects, grades, counts and the rating over its courses. The student's own teachers (anything held, now or before) come first, then the larger pages, then by name. Filters: subject, grade (the student's own grade to begin with) and name search that ignores the ways Arabic letters are typed; 12 cards a page. Centers show in the same list with a "Center" tag. "Show in the teacher directory" in "My public page" is on by default and the owner can turn it off. On a center's own platform the list is the center's shown teachers, each opening their page inside the center; on a teacher's own platform it is not shown. | 2026-12-29 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1482,6 +1483,13 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Web: on a center's platform the home route (`onCenterPlatform`) renders the center page with the platform's address as its slug; `/c/<address>` and its teacher pages work there too, and "back to the center" goes to the home page. Everything else (sign-in per address, narrowing of the student's lists, the platform name in codes, ended and moved addresses) is the teacher platform's code, unchanged.
 - Wording that named only teachers (plan switch, Super Admin list, address taken, platform not found) now fits both. The landing page announces "An own platform for your center" (D75).
 
+### 10.52 Implementation Notes (D102: the students' teacher directory)
+
+- `workspace_profiles.in_directory` (boolean, default true) is the listing switch, saved with the rest of the public page.
+- `GET /learn/teachers?subject&grade&q&cursor` (signed in). Subjects and grades go by their Arabic name; without `grade` the student's grade applies, an empty `grade` means all; the answer says which grade it applied and the options over the whole directory.
+- The directory is built from the cached public pages of each listed active workspace (so row-level security stays per workspace), then kept 5 minutes in one Redis key (`pub:dir`). Saving the public page or changing its photo drops it at once; new courses and ratings show within 5 minutes. Fine for the pilot's size; M9's marketplace search replaces the full rebuild with a search index.
+- Web: `TeacherDirectorySection` at the end of the student home, also when the student holds nothing yet. The landing page announces it (D75).
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -1888,6 +1896,7 @@ work it reuses.
 | M5.3 | Groups, weekly slots and sessions without clashes, timetable, teacher scope for exams, files and books (D98, see 10.49) | Done 2026-12-28 |
 | M5.4a | The center's public page `/c/<address>`: branches, teachers, listed groups with their times, courses and books; WhatsApp questions until enrolment (D100, see 10.50) | Done 2026-12-28 |
 | M5.4b | A center's own platform at its own address: request, approval, the center page as its home, the center's content only (D101, see 10.51) | Done 2026-12-28 |
+| M5.4c | Teacher directory on the student home, own teachers first, with filters and the listing switch (D102, see 10.52) | Done 2026-12-29 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

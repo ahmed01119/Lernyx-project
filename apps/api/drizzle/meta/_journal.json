@@ -274,6 +274,13 @@
       "when": 1798476872173,
       "tag": "0038_center_public_page",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798547143002,
+      "tag": "0039_teacher_directory",
+      "breakpoints": true
     }
   ]
 }

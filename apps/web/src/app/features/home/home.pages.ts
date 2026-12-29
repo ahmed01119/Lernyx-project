@@ -26,6 +26,7 @@ import { CoursesApi } from '../courses/courses.api';
 import { LearnApi } from '../learn/learn.api';
 import { LibraryCard } from '../library/library-card';
 import { ComingUp } from './coming-up';
+import { TeacherDirectorySection } from './teacher-directory';
 import { DashboardApi } from './dashboard.api';
 import {
   DashDeadlines,
@@ -249,7 +250,8 @@ export class WorkspaceHomePage implements OnInit {
 
 /**
  * Student home (M1.5b): what is coming up in the next days (M4.5b-2), "continue where you
- * stopped" from the lessons watched, and the courses and books held (M2.4a).
+ * stopped" from the lessons watched, the courses and books held (M2.4a), and the teachers on
+ * the platform (D102).
  */
 @Component({
   selector: 'app-student-home',
@@ -264,6 +266,7 @@ export class WorkspaceHomePage implements OnInit {
     Icon,
     LibraryCard,
     ComingUp,
+    TeacherDirectorySection,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -359,6 +362,7 @@ export class WorkspaceHomePage implements OnInit {
             </app-empty-state>
           </section>
         }
+        <app-teacher-directory />
       }
     </div>
   `,

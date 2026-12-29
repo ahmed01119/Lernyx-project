@@ -25,6 +25,9 @@ import {
 import { PublicCenterRepository } from './infrastructure/public-center.repository.js';
 import { PlatformHostsService } from './application/platform-hosts.service.js';
 import { PlatformHostController, PlatformHostMiddleware } from './interface/platform-host.js';
+import { DirectoryCache } from './application/directory.cache.js';
+import { DirectoryService } from './application/directory.service.js';
+import { DirectoryController } from './interface/directory.controller.js';
 
 // Public page module (M1.4): the teacher's page settings and the public /t/:slug data, and the
 // teacher's own platform under their name (M2.5).
@@ -38,6 +41,7 @@ import { PlatformHostController, PlatformHostMiddleware } from './interface/plat
     OwnPlatformController,
     AdminPlatformsController,
     PlatformHostController,
+    DirectoryController,
   ],
   providers: [
     PublicPageService,
@@ -49,6 +53,8 @@ import { PlatformHostController, PlatformHostMiddleware } from './interface/plat
     AdminPlatformsService,
     OwnPlatformRepository,
     PlatformHostsService,
+    DirectoryService,
+    DirectoryCache,
     LocalPhotoStorage,
     // Local disk until a public bucket behind the CDN is set up.
     { provide: PHOTO_STORAGE, useExisting: LocalPhotoStorage },

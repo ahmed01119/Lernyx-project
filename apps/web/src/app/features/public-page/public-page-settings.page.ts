@@ -283,6 +283,19 @@ const EXAMPLES: Record<SocialNetwork, string> = {
                   </app-field>
                 }
               </div>
+              <div class="flex items-start gap-2.5 text-caption">
+                <input
+                  id="page-in-directory"
+                  type="checkbox"
+                  class="lx-checkbox mt-px"
+                  formControlName="inDirectory"
+                  data-page-in-directory
+                />
+                <label for="page-in-directory" class="flex cursor-pointer flex-col gap-0.5">
+                  <span class="font-medium">{{ 'publicPage.inDirectory' | transloco }}</span>
+                  <span class="text-muted">{{ 'publicPage.inDirectoryHint' | transloco }}</span>
+                </label>
+              </div>
               <div class="flex flex-wrap items-center gap-3">
                 <button
                   appButton
@@ -424,6 +437,7 @@ export class PublicPageSettingsPage implements OnInit {
     youtube: ['', link('youtube')],
     tiktok: ['', link('tiktok')],
     telegram: ['', link('telegram')],
+    inDirectory: true,
   });
   protected readonly state = new FormState(this.form);
   protected readonly values = toSignal(this.form.valueChanges, {
@@ -500,6 +514,7 @@ export class PublicPageSettingsPage implements OnInit {
               tiktok: v.tiktok,
               telegram: v.telegram,
             },
+            inDirectory: v.inDirectory,
           }),
         );
       } catch (e) {
@@ -574,6 +589,7 @@ export class PublicPageSettingsPage implements OnInit {
       youtube: page.links.youtube ?? '',
       tiktok: page.links.tiktok ?? '',
       telegram: page.links.telegram ?? '',
+      inDirectory: page.inDirectory,
     });
   }
 }

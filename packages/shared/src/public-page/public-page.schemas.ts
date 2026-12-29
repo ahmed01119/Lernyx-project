@@ -95,6 +95,8 @@ export const publicPageSchema = z.object({
   }),
   /** Listed in the platform's teacher directory for students (D102). */
   inDirectory: z.boolean('INVALID').default(true),
+  /** A center takes booking requests from its page (M5.5d, D106); a teacher's page ignores it. */
+  acceptsBookings: z.boolean('INVALID').default(true),
 });
 export type PublicPageInput = z.input<typeof publicPageSchema>;
 
@@ -110,6 +112,8 @@ export interface PublicPageSettings {
   photoUrl: string | null;
   /** Listed in the platform's teacher directory for students (D102). */
   inDirectory: boolean;
+  /** A center takes booking requests from its page (D106). */
+  acceptsBookings: boolean;
   version: number;
   updatedAt: string | null;
 }
@@ -289,6 +293,8 @@ export interface PublicCenter extends PublicTeacher {
   teachers: PublicCenterTeacher[];
   groups: PublicGroup[];
   courses: PublicCenterCourseCard[];
+  /** Students may ask for a place in a listed group from the page (M5.5d, D106). */
+  acceptsBookings: boolean;
 }
 
 /** The center's order of its teachers on its page, and which are hidden (M5.4a). */

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
-import type { LocalizedName, MyGroup, MyOffer } from '@edu/shared';
+import type { LocalizedName, MyBooking, MyGroup, MyOffer } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
@@ -90,6 +90,43 @@ import { nameIn } from '../public/public-text';
                   {{ 'groupOffers.decline' | transloco }}
                 </button>
               </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    @if (bookings().length) {
+      <section class="flex flex-col gap-3" data-my-bookings>
+        <h2 class="m-0 text-heading font-semibold">{{ 'booking.mine' | transloco }}</h2>
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          @for (b of bookings(); track b.id) {
+            <li
+              class="flex flex-wrap items-center justify-between gap-3 rounded-card bg-card px-4 py-3 shadow-card"
+              data-my-booking
+            >
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <strong class="truncate text-body font-semibold"
+                  ><bdi>{{ b.group.name }}</bdi></strong
+                >
+                <span class="text-caption text-muted"
+                  ><bdi>{{ b.center.name }}</bdi> · {{ 'booking.kind.' + b.kind | transloco }} ·
+                  <span class="num">{{
+                    'booking.sent' | transloco: { when: (b.createdAt | lxDate: dateTime) }
+                  }}</span></span
+                >
+              </span>
+              <button
+                appButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                [loading]="cancelling() === b.id"
+                [disabled]="!!cancelling()"
+                (click)="cancel(b)"
+                data-cancel-booking
+              >
+                {{ 'booking.cancel' | transloco }}
+              </button>
             </li>
           }
         </ul>
@@ -190,6 +227,8 @@ export class MyGroupsSection implements OnInit {
   protected readonly dateTime = CAIRO_DATE_TIME;
   protected readonly groups = signal<MyGroup[]>([]);
   protected readonly offers = signal<MyOffer[]>([]);
+  protected readonly bookings = signal<MyBooking[]>([]);
+  protected readonly cancelling = signal<string | null>(null);
   /** `<offer id>:yes|no` while a choice is being sent. */
   protected readonly deciding = signal<string | null>(null);
   protected readonly notice = signal<{
@@ -201,6 +240,27 @@ export class MyGroupsSection implements OnInit {
   ngOnInit(): void {
     this.loadGroups();
     this.loadOffers();
+    this.learn.bookings().then(
+      (r) => this.bookings.set(r.items),
+      () => this.bookings.set([]),
+    );
+  }
+
+  protected async cancel(b: MyBooking): Promise<void> {
+    this.cancelling.set(b.id);
+    this.notice.set(null);
+    try {
+      this.bookings.set((await this.learn.cancelBooking(b.id)).items);
+      this.notice.set({
+        tone: 'success',
+        key: 'booking.cancelled',
+        params: { group: b.group.name },
+      });
+    } catch (e) {
+      this.notice.set({ tone: 'error', key: toApiError(e).messageKey });
+    } finally {
+      this.cancelling.set(null);
+    }
   }
 
   private loadGroups(): void {

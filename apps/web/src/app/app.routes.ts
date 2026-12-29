@@ -375,6 +375,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/centers/timetable.page').then((m) => m.TimetablePage),
       },
+      // Booking requests from the center's page, for the desk (M5.5d).
+      {
+        path: 'bookings',
+        canActivate: [permissionGuard('centers.student.register')],
+        loadComponent: () => import('./features/centers/bookings.page').then((m) => m.BookingsPage),
+      },
       // A center's teachers (M5.2).
       {
         path: 'teachers',

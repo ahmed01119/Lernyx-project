@@ -19,6 +19,7 @@ import { WorkspaceContext } from '../core/workspace/workspace-context';
 import type { Permission } from '@edu/shared';
 import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
+import { BookingsApi } from '../features/centers/bookings.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { HelpDeskApi } from '../features/help/help.api';
 import { NotificationBell } from '../features/notifications/notification-bell';
@@ -52,6 +53,13 @@ const NAV: NavItem[] = [
   { key: 'nav.home', icon: 'home', path: '' },
   { key: 'nav.branches', icon: 'building', path: 'branches', centerOnly: true },
   { key: 'nav.groups', icon: 'users', path: 'groups', centerOnly: true },
+  {
+    key: 'nav.bookings',
+    icon: 'inbox',
+    path: 'bookings',
+    permission: 'centers.student.register',
+    centerOnly: true,
+  },
   { key: 'nav.timetable', icon: 'calendar', path: 'timetable', centerOnly: true },
   {
     key: 'nav.teachers',
@@ -272,6 +280,7 @@ export class AppShell {
   private readonly admin = inject(AdminAccess);
   private readonly receipts = inject(ReceiptsApi);
   private readonly helpDesk = inject(HelpDeskApi);
+  private readonly bookings = inject(BookingsApi);
   private readonly reviews = inject(ReviewsApi);
   private readonly platforms = inject(OwnPlatformApi);
   private readonly notifications = inject(NotificationsApi);
@@ -348,6 +357,21 @@ export class AppShell {
       void this.helpDesk.refreshWaiting();
     });
   });
+  /** Booking requests waiting (M5.5d): asked like the receipts, at most twice a minute. */
+  private bookingsCountedFor = { id: '', at: 0 };
+  private readonly bookingsOnMove = effect(() => {
+    this.url();
+    const id = this.workspace.id();
+    const center = this.workspace.access()?.workspace.type === 'CENTER';
+    if (!id || !center || !this.base().startsWith('/w/')) return;
+    if (!this.workspace.can('centers.student.register')) return;
+    untracked(() => {
+      if (id !== this.bookingsCountedFor.id) this.bookings.waiting.set(null);
+      else if (Date.now() - this.bookingsCountedFor.at < 30_000) return;
+      this.bookingsCountedFor = { id, at: Date.now() };
+      void this.bookings.refreshWaiting();
+    });
+  });
   /** The bell's count is asked again on moving between pages, at most twice a minute. */
   private readonly bellOnMove = effect(() => {
     this.url();
@@ -391,6 +415,7 @@ export class AppShell {
   protected countKey(item: NavItem): string {
     if (item.path === 'platforms') return 'admin.platforms.waitingCount';
     if (item.path === 'help') return 'help.waitingCount';
+    if (item.path === 'bookings') return 'bookings.waitingCount';
     return item.path === 'reviews' ? 'admin.reviews.waitingCount' : 'receipts.waitingCount';
   }
 
@@ -400,6 +425,7 @@ export class AppShell {
       return item.path === 'reviews' ? this.reviews.openReports() : 0;
     }
     if (item.path === 'help' && item.permission) return this.helpDesk.waiting() ?? 0;
+    if (item.path === 'bookings') return this.bookings.waiting() ?? 0;
     return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
   }
 

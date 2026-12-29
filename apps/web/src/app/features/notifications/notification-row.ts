@@ -26,7 +26,12 @@ const ICONS: Record<NotificationKind, IconName> = {
   GROUP_PLACE_OFFERED: 'calendar',
   GROUP_TRANSFERRED: 'calendar',
   GROUP_PLACE_ENDED: 'close',
+  BOOKING_CONFIRMED: 'check',
+  BOOKING_WAITLISTED: 'clock',
+  BOOKING_DECLINED: 'close',
+  BOOKING_EXPIRED: 'clock',
   WAITLIST_CALL: 'phone',
+  BOOKING_REQUESTED: 'inbox',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
 };

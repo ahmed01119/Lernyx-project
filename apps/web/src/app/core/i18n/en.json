@@ -54,7 +54,8 @@
     "branches": "Branches",
     "teachers": "Teachers",
     "groups": "Groups",
-    "timetable": "Timetable"
+    "timetable": "Timetable",
+    "bookings": "Bookings"
   },
   "auth": {
     "login": {
@@ -916,7 +917,11 @@
         "centers_waitlist_remove": "Removed a student from a waitlist",
         "centers_waitlist_decline": "A student declined an offered place",
         "centers_enrollment_withdraw": "Ended a student's place in a group",
-        "centers_enrollment_transfer": "Moved a student to another group"
+        "centers_enrollment_transfer": "Moved a student to another group",
+        "centers_booking_request": "Booking request from the center page",
+        "centers_booking_cancel": "A student cancelled a booking request",
+        "centers_booking_confirm": "Confirmed a booking request",
+        "centers_booking_decline": "Declined a booking request"
       }
     },
     "reviews": {
@@ -1273,7 +1278,12 @@
     "GROUP_HAS_PLACES": "The group has free places. Enroll the student directly.",
     "OFFER_ENDED": "This offer has ended.",
     "WAITLIST_ENTRY_NOT_FOUND": "We could not find the student on the waitlist.",
-    "ENROLLMENT_NOT_FOUND": "We could not find this student in the group. They may have been moved or their place ended."
+    "ENROLLMENT_NOT_FOUND": "We could not find this student in the group. They may have been moved or their place ended.",
+    "BOOKINGS_CLOSED": "The center is not taking requests for this group now.",
+    "ALREADY_REQUESTED": "You already asked for this group.",
+    "TOO_MANY_BOOKINGS": "You have 3 open requests at this center. Wait for an answer or cancel one.",
+    "BOOKING_NOT_FOUND": "We could not find this request.",
+    "BOOKING_ENDED": "This request has ended or was answered already."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1563,6 +1573,10 @@
       "groupTransfers": {
         "title": "Moving students and ending places",
         "body": "The desk moves a student to another group in one step or ends their place with a reason. History is kept, the freed place goes to the waitlist automatically, and the student is notified either way."
+      },
+      "groupBooking": {
+        "title": "Booking from the center page",
+        "body": "Students see how full each group is and ask for a place or its waitlist; the desk confirms or declines, and the student is told the answer."
       }
     },
     "steps": {
@@ -1640,7 +1654,9 @@
       "down": "Move down"
     },
     "inDirectory": "Show in the teacher directory",
-    "inDirectoryHint": "Students see your page in the list of teachers on the platform, with your subjects and grades."
+    "inDirectoryHint": "Students see your page in the list of teachers on the platform, with your subjects and grades.",
+    "acceptsBookings": "Take booking requests from the page",
+    "acceptsBookingsHint": "Students ask for a place in a group from the center page, and the desk confirms it."
   },
   "publicPages": {
     "home": "Home",
@@ -3213,6 +3229,26 @@
       "GROUP_PLACE_ENDED": {
         "title": "Your place in a group ended",
         "body": "The center ended your place in “{{group}}”. Contact the branch with any questions."
+      },
+      "BOOKING_REQUESTED": {
+        "title": "New booking request",
+        "body": "{{student}} asked for a place in “{{group}}”."
+      },
+      "BOOKING_CONFIRMED": {
+        "title": "Your booking is confirmed",
+        "body": "You are now in “{{group}}”. See the times in My groups."
+      },
+      "BOOKING_WAITLISTED": {
+        "title": "You are on the waitlist",
+        "body": "“{{group}}” is full now, so the center put you on its waitlist. You will be told when a place opens."
+      },
+      "BOOKING_DECLINED": {
+        "title": "The center declined your request",
+        "body": "Your request for “{{group}}” was not accepted. {{reason}}"
+      },
+      "BOOKING_EXPIRED": {
+        "title": "Booking request ended",
+        "body": "The center did not answer your request for “{{group}}” within 7 days. You can ask again or contact the branch."
       }
     }
   },
@@ -3965,5 +4001,57 @@
     "ended": "{{name}}'s place was ended.",
     "former": "Former students",
     "movedTo": "Moved to {{group}}"
+  },
+  "booking": {
+    "book": "Book a place",
+    "wait": "Ask to join the waitlist",
+    "how": "Your request goes to the center, which contacts you to confirm. No place is held before then.",
+    "phone": "Your mobile number",
+    "send": "Send request",
+    "pending": "Request sent; the center will contact you",
+    "places": {
+      "OPEN": "Places available",
+      "FEW": "Few places",
+      "FULL": "Full"
+    },
+    "mine": "Booking requests",
+    "kind": {
+      "PLACE": "Place request",
+      "WAITLIST": "Waitlist request"
+    },
+    "sent": "Sent {{when}}",
+    "cancel": "Cancel request",
+    "cancelled": "Your request for “{{group}}” was cancelled."
+  },
+  "bookings": {
+    "title": "Booking requests",
+    "subtitle": "Students' requests from the center page, oldest first. Contact the student, then confirm or decline. A request ends after 7 days without an answer.",
+    "empty": "No booking requests",
+    "emptyHint": "Students' requests from the center's public page show here.",
+    "kind": {
+      "PLACE": "Place request",
+      "WAITLIST": "Waitlist request"
+    },
+    "already": {
+      "ENROLLED": "The student is already in the group",
+      "WAITING": "The student is already on its waitlist"
+    },
+    "asked": "Asked {{when}}",
+    "until": "Ends {{when}}",
+    "confirm": "Confirm booking",
+    "toWaitlist": "Add to waitlist",
+    "decline": "Decline",
+    "reason": "Reason (optional, sent to the student)",
+    "confirmed": "{{name}} was enrolled in {{group}}.",
+    "waitlisted": "{{name}} was added to the waitlist of {{group}}.",
+    "declined": "{{name}}'s request was declined.",
+    "waitingCount": {
+      "zero": "No booking requests waiting",
+      "one": "One booking request waiting",
+      "two": "Two booking requests waiting",
+      "few": "{{n}} booking requests waiting",
+      "many": "{{n}} booking requests waiting",
+      "other": "{{n}} booking requests waiting"
+    }
   }
 }

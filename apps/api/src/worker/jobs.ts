@@ -6,6 +6,7 @@ import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
@@ -29,6 +30,8 @@ export const SCHEDULES = {
   'followup-watch': HOURLY,
   /** Places offered from a waitlist whose 24 hours ran out pass to the next (M5.5b). */
   'waitlist-watch': { every: 600_000 },
+  /** Booking requests nobody answered in 7 days end (M5.5d). */
+  'booking-watch': HOURLY,
 } as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
 type ScheduleName = keyof typeof SCHEDULES;
 
@@ -58,6 +61,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
+    private readonly bookings: BookingSweeper,
   ) {
     super();
   }
@@ -71,6 +75,7 @@ export class ScheduleProcessor extends WorkerHost {
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),
+      'booking-watch': () => this.bookings.sweep(),
     }[name];
     const done = await run();
     if (done > 0) this.logger.log(`${name}: ${done}`);

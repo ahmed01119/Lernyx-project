@@ -75,25 +75,39 @@ export class WaitlistService {
         input.phone,
         input.fullName,
       );
-      if (await this.students.activeFor(tx, groupId, student.id)) {
-        throw new AppError('ALREADY_ENROLLED', HttpStatus.CONFLICT);
-      }
-      if (await this.repo.openFor(tx, groupId, student.id)) {
-        throw new AppError('ALREADY_WAITING', HttpStatus.CONFLICT);
-      }
-      await this.engine.fill(tx, group);
-      if ((await this.engine.free(tx, group)) > 0) {
-        throw new AppError('GROUP_HAS_PLACES', HttpStatus.CONFLICT);
-      }
-      const entry = await this.repo.insert(tx, {
-        workspaceId: member.workspaceId,
-        groupId,
-        studentId: student.id,
-        createdByUserId: member.userId,
-      });
-      await this.record(tx, 'centers.waitlist.add', group, entry);
+      await this.addStudent(tx, member.userId, group, student.id);
       return this.entries(tx, groupId);
     });
+  }
+
+  /**
+   * Puts a center student on an open group's list, under the timetable lock the caller holds:
+   * never someone with a place or already waiting, and never while the group has a free place.
+   */
+  async addStudent(
+    tx: Tx,
+    actorUserId: string,
+    group: StudyGroupRow,
+    studentId: string,
+  ): Promise<WaitlistRow> {
+    if (await this.students.activeFor(tx, group.id, studentId)) {
+      throw new AppError('ALREADY_ENROLLED', HttpStatus.CONFLICT);
+    }
+    if (await this.repo.openFor(tx, group.id, studentId)) {
+      throw new AppError('ALREADY_WAITING', HttpStatus.CONFLICT);
+    }
+    await this.engine.fill(tx, group);
+    if ((await this.engine.free(tx, group)) > 0) {
+      throw new AppError('GROUP_HAS_PLACES', HttpStatus.CONFLICT);
+    }
+    const entry = await this.repo.insert(tx, {
+      workspaceId: group.workspaceId,
+      groupId: group.id,
+      studentId,
+      createdByUserId: actorUserId,
+    });
+    await this.record(tx, 'centers.waitlist.add', group, entry);
+    return entry;
   }
 
   /** The desk gives the place: the offered student's held one, or a free place. */

@@ -14,6 +14,7 @@ import {
 } from '../../src/modules/identity/application/otp-sender.port.js';
 import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { connect, type TestDatabase } from './database-helpers.js';
+import { BookingSweeper } from '../../src/modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../../src/modules/centers/application/waitlist-engine.js';
 
 // A center's students in groups (M5.5a, D103): registering by phone (a new record, an account's
@@ -700,5 +701,177 @@ describe('students in groups', () => {
     expect(told[0]).toMatchObject({ kind: 'GROUP_PLACE_ENDED', params: { group: g3.name } });
     mine = (await http.get('/api/v1/learn/groups').set(auth(omar.token)).expect(200)).body.data;
     expect(mine.map((m: { group: { id: string } }) => m.group.id)).toEqual([g1.id]);
+  });
+
+  it('takes booking requests from the center page for the desk to confirm or decline', async () => {
+    const { center, a, b, large, branchId } = await setUp();
+    const slug = (
+      await owner.pool.query<{ slug: string }>(`select slug from workspaces where id = $1`, [
+        center.workspaceId,
+      ])
+    ).rows[0].slug;
+    const g1 = await newGroup(
+      center.as,
+      group({ teacherUserId: a.id, branchId, roomId: large, capacity: 10 }),
+    );
+    const g2 = await newGroup(
+      center.as,
+      group({ teacherUserId: b.id, branchId, roomId: large, capacity: 1 }),
+    );
+    const g3 = await newGroup(
+      center.as,
+      group({ teacherUserId: a.id, branchId, roomId: large, capacity: 10 }),
+    );
+    const g4 = await newGroup(
+      center.as,
+      group({ teacherUserId: b.id, branchId, roomId: large, capacity: 10 }),
+    );
+    // Only groups with weekly times show on the page: each meets on its own day.
+    for (const [day, g] of [g1, g2, g3, g4].entries()) {
+      await http
+        .put(`/api/v1/workspace/groups/${g.id}/slots`)
+        .set(center.as)
+        .send({ slots: [slot({ weekday: day })] })
+        .expect(200);
+    }
+    const places = async () =>
+      (await http.get(`/api/v1/public/centers/${slug}/places`).expect(200)).body.data
+        .groups as Record<string, string>;
+    expect(await places()).toMatchObject({ [g1.id]: 'OPEN', [g2.id]: 'FEW' });
+    await enrol(center.as, g2.id, { phone: phoneNo(41), fullName: 'Already There' }).expect(201);
+    expect((await places())[g2.id]).toBe('FULL');
+
+    const book = (token: string, body: object) =>
+      http
+        .post('/api/v1/learn/bookings')
+        .set(auth(token))
+        .send({ center: slug, ...body });
+    const kinds = (n: { kind: string }[]) => n.map((x) => x.kind);
+
+    // An account with no confirmed phone gives one; a full group means its waitlist.
+    const sara = await signUp();
+    expect((await book(sara.token, { groupId: g1.id }).expect(400)).body.errors).toEqual([
+      { field: 'phone', code: 'REQUIRED' },
+    ]);
+    const p42 = phoneNo(42);
+    const first = (await book(sara.token, { groupId: g1.id, phone: p42 }).expect(201)).body.data;
+    expect(first).toMatchObject({
+      phoneKnown: false,
+      items: [{ kind: 'PLACE', group: { id: g1.id } }],
+    });
+    expect((await book(sara.token, { groupId: g1.id, phone: p42 }).expect(409)).body.code).toBe(
+      'ALREADY_REQUESTED',
+    );
+    await book(sara.token, { groupId: g2.id, phone: p42 }).expect(201);
+    const told = (
+      await http.get('/api/v1/me/notifications').set(auth(center.user.token)).expect(200)
+    ).body.data;
+    expect(kinds(told)).toContain('BOOKING_REQUESTED');
+
+    // The desk sees them; teachers do not.
+    let desk = (await http.get('/api/v1/workspace/bookings').set(center.as).expect(200)).body.data
+      .items;
+    expect(
+      desk.map((d: { kind: string; group: { id: string }; free: number }) => [
+        d.group.id,
+        d.kind,
+        d.free,
+      ]),
+    ).toEqual([
+      [g1.id, 'PLACE', 10],
+      [g2.id, 'WAITLIST', 0],
+    ]);
+    expect(
+      (await http.get('/api/v1/workspace/bookings/waiting').set(center.as).expect(200)).body.data,
+    ).toEqual({ count: 2 });
+    await http.get('/api/v1/workspace/bookings').set(a.as).expect(403);
+
+    // Confirmed: a place, and the record joins her account; the full group takes her on its list.
+    const confirm = (id: string, as?: string) =>
+      http
+        .post(`/api/v1/workspace/bookings/${id}/confirm`)
+        .set(center.as)
+        .send(as ? { as } : {});
+    await confirm(desk[0].id).expect(200);
+    const mine = (await http.get('/api/v1/learn/groups').set(auth(sara.token)).expect(200)).body
+      .data;
+    expect(mine.map((m: { group: { id: string } }) => m.group.id)).toEqual([g1.id]);
+    expect((await confirm(desk[1].id).expect(409)).body.code).toBe('GROUP_FULL');
+    const listed = (await confirm(desk[1].id, 'WAITLIST').expect(200)).body.data;
+    expect(listed.items).toEqual([]);
+    const waiting = (
+      await http.get(`/api/v1/workspace/groups/${g2.id}/waitlist`).set(center.as).expect(200)
+    ).body.data.entries;
+    expect(waiting).toMatchObject([{ phone: e164(p42), status: 'WAITING', hasAccount: true }]);
+    expect((await confirm(desk[0].id).expect(409)).body.code).toBe('BOOKING_ENDED');
+    const heard = (await http.get('/api/v1/me/notifications').set(auth(sara.token)).expect(200))
+      .body.data;
+    expect(kinds(heard).slice(0, 2)).toEqual(['BOOKING_WAITLISTED', 'BOOKING_CONFIRMED']);
+
+    // A confirmed phone is used as it is; at most 3 open requests; cancel; decline; run out.
+    const p43 = phoneNo(43);
+    const omar = await phoneStudent(p43, 'Omar Booking');
+    expect(
+      (await http.get('/api/v1/learn/bookings').set(auth(omar.token)).expect(200)).body.data,
+    ).toEqual({
+      items: [],
+      phoneKnown: true,
+    });
+    await book(omar.token, { groupId: g1.id }).expect(201);
+    await book(omar.token, { groupId: g3.id }).expect(201);
+    const three = (await book(omar.token, { groupId: g4.id }).expect(201)).body.data.items;
+    expect((await book(omar.token, { groupId: g2.id }).expect(409)).body.code).toBe(
+      'TOO_MANY_BOOKINGS',
+    );
+    const left = (
+      await http
+        .post(`/api/v1/learn/bookings/${three[0].id}/cancel`)
+        .set(auth(omar.token))
+        .expect(200)
+    ).body.data;
+    expect(left.items).toHaveLength(2);
+    desk = (await http.get('/api/v1/workspace/bookings').set(center.as).expect(200)).body.data
+      .items;
+    expect(desk.map((d: { phone: string }) => d.phone)).toEqual([e164(p43), e164(p43)]);
+    await http
+      .post(`/api/v1/workspace/bookings/${desk[0].id}/decline`)
+      .set(center.as)
+      .send({ reason: 'Group is for girls only' })
+      .expect(200);
+    await owner.pool.query(
+      `update group_bookings set expires_at = now() - interval '1 minute' where id = $1`,
+      [desk[1].id],
+    );
+    expect(await app.get(BookingSweeper).sweep()).toBeGreaterThanOrEqual(1);
+    expect(
+      (await http.get('/api/v1/learn/bookings').set(auth(omar.token)).expect(200)).body.data.items,
+    ).toEqual([]);
+    const omarHeard = (await http.get('/api/v1/me/notifications').set(auth(omar.token)).expect(200))
+      .body.data;
+    expect(omarHeard[0]).toMatchObject({ kind: 'BOOKING_EXPIRED' });
+    expect(omarHeard[1]).toMatchObject({
+      kind: 'BOOKING_DECLINED',
+      params: { reason: 'Group is for girls only' },
+    });
+
+    // A center that stops taking requests.
+    const page = (await http.get('/api/v1/workspace/public-page').set(center.as).expect(200)).body
+      .data;
+    await http
+      .put('/api/v1/workspace/public-page')
+      .set(center.as)
+      .send({
+        headline: '',
+        bio: '',
+        whatsapp: '',
+        links: { facebook: '', youtube: '', tiktok: '', telegram: '' },
+        inDirectory: true,
+        acceptsBookings: false,
+        version: page.version,
+      })
+      .expect(200);
+    expect((await book(omar.token, { groupId: g3.id }).expect(409)).body.code).toBe(
+      'BOOKINGS_CLOSED',
+    );
   });
 });

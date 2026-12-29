@@ -296,6 +296,23 @@ const EXAMPLES: Record<SocialNetwork, string> = {
                   <span class="text-muted">{{ 'publicPage.inDirectoryHint' | transloco }}</span>
                 </label>
               </div>
+              @if (isCenter()) {
+                <div class="flex items-start gap-2.5 text-caption">
+                  <input
+                    id="page-accepts-bookings"
+                    type="checkbox"
+                    class="lx-checkbox mt-px"
+                    formControlName="acceptsBookings"
+                    data-page-accepts-bookings
+                  />
+                  <label for="page-accepts-bookings" class="flex cursor-pointer flex-col gap-0.5">
+                    <span class="font-medium">{{ 'publicPage.acceptsBookings' | transloco }}</span>
+                    <span class="text-muted">{{
+                      'publicPage.acceptsBookingsHint' | transloco
+                    }}</span>
+                  </label>
+                </div>
+              }
               <div class="flex flex-wrap items-center gap-3">
                 <button
                   appButton
@@ -438,6 +455,7 @@ export class PublicPageSettingsPage implements OnInit {
     tiktok: ['', link('tiktok')],
     telegram: ['', link('telegram')],
     inDirectory: true,
+    acceptsBookings: true,
   });
   protected readonly state = new FormState(this.form);
   protected readonly values = toSignal(this.form.valueChanges, {
@@ -515,6 +533,7 @@ export class PublicPageSettingsPage implements OnInit {
               telegram: v.telegram,
             },
             inDirectory: v.inDirectory,
+            acceptsBookings: v.acceptsBookings,
           }),
         );
       } catch (e) {
@@ -590,6 +609,7 @@ export class PublicPageSettingsPage implements OnInit {
       tiktok: page.links.tiktok ?? '',
       telegram: page.links.telegram ?? '',
       inDirectory: page.inDirectory,
+      acceptsBookings: page.acceptsBookings,
     });
   }
 }

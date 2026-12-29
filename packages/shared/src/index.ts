@@ -13,6 +13,7 @@ export * from './centers/center.schemas.js';
 export * from './centers/teacher.schemas.js';
 export * from './centers/group.schemas.js';
 export * from './centers/enrollment.schemas.js';
+export * from './centers/booking.schemas.js';
 export * from './admin/admin.schemas.js';
 export * from './admin/admin-workspaces.schemas.js';
 export * from './billing/billing.schemas.js';

@@ -20,6 +20,11 @@ export const NOTIFICATION_KINDS = [
   // The desk moved the student to another group, or ended their place (M5.5c).
   'GROUP_TRANSFERRED',
   'GROUP_PLACE_ENDED',
+  // The desk answered a booking request, or nobody did in 7 days (M5.5d).
+  'BOOKING_CONFIRMED',
+  'BOOKING_WAITLISTED',
+  'BOOKING_DECLINED',
+  'BOOKING_EXPIRED',
   // To the team
   'RECEIPTS_WAITING',
   'GRADING_WAITING',
@@ -31,6 +36,8 @@ export const NOTIFICATION_KINDS = [
   'FOLLOWUP_DUE',
   // A place offered to a waiting student with no account: the desk calls them (M5.5b).
   'WAITLIST_CALL',
+  // A student asked for a place from the center's page (M5.5d).
+  'BOOKING_REQUESTED',
   // To the person
   'INVITATION',
   'NEW_DEVICE',

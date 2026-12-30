@@ -15,6 +15,8 @@ import {
   type LiveDetail,
   liveHandSchema,
   liveMicSchema,
+  liveRecordingEndSchema,
+  type LiveRecordingTicket,
   liveSettingsSchema,
   type LiveTicket,
   type StudentLive,
@@ -23,20 +25,29 @@ import type { z } from 'zod';
 import { idSchema, slugSchema } from '../../content/interface/learn.controller.js';
 import { ForgetPublicPage } from '../../public-page/application/public-page.cache.js';
 import {
+  RequireActivePlan,
+  RequireAnyPermission,
   RequirePermission,
   WorkspaceRoute,
 } from '../../workspaces/interface/workspace-route.decorator.js';
+import { LiveRecordingsService } from '../application/live-recordings.service.js';
 import { LiveService } from '../application/live.service.js';
+
+/** Giving a class: whoever may edit the course, or was given the classes alone (D109). */
+const Host = () => RequireAnyPermission('live.session.manage', 'content.course.edit');
 
 /**
  * Live classes of the active workspace's courses (M7.1). A class is a course outline item: it is
- * added, moved, released and deleted with the outline (courses controller). Whoever may edit the
- * course may give the class.
+ * added, moved, released and deleted with the outline (courses controller). Its settings
+ * need the right to edit the course; giving it, `Host`.
  */
 @Controller('workspace/live')
 @WorkspaceRoute()
 export class LiveController {
-  constructor(private readonly live: LiveService) {}
+  constructor(
+    private readonly live: LiveService,
+    private readonly recordings: LiveRecordingsService,
+  ) {}
 
   @Get(':id')
   @RequirePermission('content.course.view')
@@ -56,23 +67,45 @@ export class LiveController {
 
   @Post(':id/start')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('content.course.edit')
+  @Host()
   async start(@Param('id', { schema: idSchema }) id: string): Promise<{ data: LiveDetail }> {
     return { data: await this.live.start(id) };
   }
 
   @Post(':id/end')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('content.course.edit')
+  @Host()
   async end(@Param('id', { schema: idSchema }) id: string): Promise<{ data: LiveDetail }> {
     return { data: await this.live.end(id) };
   }
 
   @Post(':id/join')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('content.course.edit')
+  @Host()
   async join(@Param('id', { schema: idSchema }) id: string): Promise<{ data: LiveTicket }> {
     return { data: await this.live.hostTicket(id) };
+  }
+
+  /** Begins a recording from this host's browser (M7.3); it sends the video as it goes. */
+  @Post(':id/recordings')
+  @Host()
+  @RequireActivePlan()
+  async record(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: LiveRecordingTicket }> {
+    return { data: await this.recordings.start(id) };
+  }
+
+  @Post(':id/recordings/:recordingId/finish')
+  @HttpCode(HttpStatus.OK)
+  @Host()
+  async finishRecording(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('recordingId', { schema: idSchema }) recordingId: string,
+    @Body({ schema: liveRecordingEndSchema }) body: z.output<typeof liveRecordingEndSchema>,
+  ): Promise<{ data: LiveDetail }> {
+    await this.recordings.finish(id, recordingId, body.sizeBytes);
+    return { data: await this.live.get(id) };
   }
 
   /** Who came (M7.2): names and time spent, for those who follow the students' progress. */
@@ -86,7 +119,7 @@ export class LiveController {
 
   @Put(':id/students/:userId/mic')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @RequirePermission('content.course.edit')
+  @Host()
   async mic(
     @Param('id', { schema: idSchema }) id: string,
     @Param('userId', { schema: idSchema }) userId: string,

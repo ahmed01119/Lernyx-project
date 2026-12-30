@@ -40,6 +40,8 @@ export interface LiveRooms {
   setSpeaker(room: string, identity: string, allowed: boolean): Promise<boolean>;
   /** Raises or lowers a listener's hand. False when they are not in the room. */
   setHand(room: string, identity: string, up: boolean): Promise<boolean>;
+  /** Shows everyone that this host's browser records the class, or no longer does (M7.3). */
+  setRecording(room: string, identity: string, on: boolean): Promise<boolean>;
 }
 
 /** The room of a class. */

@@ -31,6 +31,9 @@ the same network cannot join a local class.
    needs them too), never to chat or to a commit.
 3. Restart the API and give a short class with two devices.
 
+Recording needs nothing here: it is made in the teacher's browser (Chrome or Edge on a computer) and
+kept with the lesson videos.
+
 Use a separate project for staging, so a test does not use up the real one's minutes. Every person in
 a class uses minutes for as long as they stay, the teacher included; check the current prices on
 LiveKit's pricing page before launch.

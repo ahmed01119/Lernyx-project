@@ -76,6 +76,14 @@ import { MediaController } from './interface/media.controller.js';
   // Receipts are kept in the same private storage (M2.3), outside the teacher's plan storage.
   // Exams and assignments (assessment module, M3) are outline items: their title, place and release
   // live here. Files handed in for assignments are files of the workspace (M3.5a).
-  exports: [MEDIA_STORAGE, OutlineItems, HandInStorage, StudySignals],
+  // A live class's recording becomes a lesson of the course (M7.3).
+  exports: [
+    MEDIA_STORAGE,
+    OutlineItems,
+    HandInStorage,
+    StudySignals,
+    MediaService,
+    ContentRepository,
+  ],
 })
 export class ContentModule {}

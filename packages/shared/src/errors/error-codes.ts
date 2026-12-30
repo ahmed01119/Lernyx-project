@@ -220,6 +220,8 @@ export const ERROR_CODES = [
   'LIVE_NOT_OPEN',
   'LIVE_LOCKED',
   'LIVE_NOT_IN_ROOM',
+  'LIVE_RECORDING_ON',
+  'LIVE_RECORDING_NOT_FOUND',
   'EXAM_ANSWERS_SEEN',
   'ATTEMPT_IN_PROGRESS',
   // Help requests (M4.3): not found, too many open ones with one teacher, a closed one, a

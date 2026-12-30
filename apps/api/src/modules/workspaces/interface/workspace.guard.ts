@@ -10,6 +10,8 @@ import { WorkspaceAccessService } from '../application/workspace-access.service.
 export const WORKSPACE_HEADER = 'x-workspace-id';
 /** Metadata key set by @RequirePermission(). */
 export const REQUIRED_PERMISSIONS = 'workspace:required-permissions';
+/** Metadata key set by @RequireAnyPermission(). */
+export const ANY_PERMISSION = 'workspace:any-permission';
 /** Metadata key set by @RequireActivePlan(). */
 export const REQUIRES_ACTIVE_PLAN = 'workspace:requires-active-plan';
 
@@ -55,6 +57,16 @@ export class WorkspaceGuard implements CanActivate {
     const missing = required.filter((p) => !held.has(p));
     if (missing.length > 0) {
       throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN, { extensions: { missing } });
+    }
+
+    const oneOf = this.reflector.getAllAndOverride<Permission[] | undefined>(ANY_PERMISSION, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (oneOf && !oneOf.some((p) => held.has(p))) {
+      throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN, {
+        extensions: { missing: oneOf },
+      });
     }
 
     // Plan layer (D26): after the grace period, nothing new can be added or sold.

@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   GiB,
   MEDIA_PER_LESSON,
+  MEDIA_RULES,
   UPLOAD_CHUNK_BYTES,
   type createUploadSchema,
   type MediaSummary,
@@ -186,6 +187,35 @@ export class MediaService {
       sizeBytes: input.sizeBytes,
       createdByUserId: actor.userId,
     });
+  }
+
+  /**
+   * Opens a video that is sent while it is being made (a live class's recording, M7.3), so its size
+   * is not known yet: it may grow to `maxBytes`, what is left of the plan's storage or of one file.
+   */
+  async newGrowingVideo(
+    tx: Tx,
+    input: { fileName: string; minBytes: number },
+  ): Promise<{ asset: MediaAssetRow; maxBytes: number }> {
+    const actor = actingMember();
+    await this.checkRoom(tx, actor.workspaceId, input.minBytes);
+    const usage = await this.usageIn(tx, actor.workspaceId);
+    const asset = await this.media.insertAsset(tx, {
+      workspaceId: actor.workspaceId,
+      kind: 'VIDEO',
+      provider: this.storage.provider,
+      providerRef: this.storage.newRef(actor.workspaceId),
+      fileName: input.fileName,
+      contentType: 'video/mp4',
+      sizeBytes: 0,
+      createdByUserId: actor.userId,
+    });
+    const maxBytes = Math.min(MEDIA_RULES.VIDEO.maxBytes, usage.limitBytes - usage.usedBytes);
+    return { asset, maxBytes };
+  }
+
+  growingUploadUrl(asset: MediaAssetRow, maxBytes: number): Promise<string> {
+    return this.storage.uploadUrl({ ...stored(asset), sizeBytes: maxBytes });
   }
 
   /** Stores bytes made on the server (a book's sample) as a ready file of the workspace. */

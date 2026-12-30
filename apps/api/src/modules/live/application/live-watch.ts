@@ -8,6 +8,7 @@ import { closesAt } from '../domain/live-close.js';
 import { LiveRepository } from '../infrastructure/live.repository.js';
 import type { LiveRow } from '../infrastructure/live.schema.js';
 import { LiveRegister } from './live-register.js';
+import { RecordingKeeper } from './recording-keeper.js';
 import { LIVE_ROOMS, type LiveRooms, roomOf, type RoomPerson } from './live-rooms.port.js';
 
 /** Classes looked at per run; far more than run at once. */
@@ -17,7 +18,7 @@ const AT_ONCE = 10;
 
 /**
  * Run by the worker every minute (M7.2): reminds students of a class about to start, notes who is
- * in each open room, and ends classes their teacher left open. Looking at the rooms instead of
+ * in each open room, ends classes their teacher left open, and looks after recordings (M7.3). Looking at the rooms instead of
  * waiting for the meeting server's messages needs no address open to it, and a missed look costs
  * a minute, not a visit.
  */
@@ -32,12 +33,13 @@ export class LiveWatch {
     private readonly access: AccessLookup,
     private readonly notifier: Notifier,
     private readonly audit: AuditLogWriter,
+    private readonly recordings: RecordingKeeper,
     @Inject(LIVE_ROOMS) private readonly rooms: LiveRooms,
   ) {}
 
-  /** Classes reminded of and classes ended. */
+  /** Classes reminded of, classes ended and recordings finished. */
   async run(now = new Date()): Promise<number> {
-    return (await this.remind(now)) + (await this.look(now));
+    return (await this.remind(now)) + (await this.look(now)) + (await this.recordings.sweep(now));
   }
 
   private remind(now: Date): Promise<number> {

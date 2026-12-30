@@ -58,7 +58,7 @@ export class MediaRepository {
   async updateAsset(
     tx: Tx,
     id: string,
-    data: Partial<Pick<MediaAssetRow, 'status' | 'durationSeconds' | 'readyAt'>>,
+    data: Partial<Pick<MediaAssetRow, 'status' | 'durationSeconds' | 'readyAt' | 'sizeBytes'>>,
   ): Promise<MediaAssetRow> {
     const [row] = await tx.update(mediaAssets).set(data).where(eq(mediaAssets.id, id)).returning();
     return row;

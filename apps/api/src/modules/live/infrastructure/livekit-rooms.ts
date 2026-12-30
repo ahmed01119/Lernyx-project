@@ -107,6 +107,13 @@ export class LiveKitRooms implements LiveRooms {
     return updated !== null;
   }
 
+  async setRecording(room: string, identity: string, on: boolean): Promise<boolean> {
+    const updated = await this.call((c) =>
+      c.updateParticipant(room, identity, { attributes: { recording: on ? '1' : '' } }),
+    );
+    return updated !== null;
+  }
+
   /** Null when the room or the person is not there. */
   private async call<T>(run: (client: RoomServiceClient) => Promise<T>): Promise<T | null> {
     if (!this.client) throw notReady();

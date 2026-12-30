@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, isNull, lte, max, min, ne, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { courses, lessons } from '../../content/infrastructure/content.schema.js';
-import { liveClasses, type LiveRow, liveVisits } from './live.schema.js';
+import {
+  liveClasses,
+  type LiveRow,
+  liveRecordings,
+  liveVisits,
+  type RecordingRow,
+} from './live.schema.js';
 
 /** A class with its place in a course, for lists across courses. */
 const placed = {
@@ -118,6 +124,48 @@ export class LiveRepository {
       .from(liveVisits)
       .where(eq(liveVisits.lessonId, lessonId))
       .groupBy(liveVisits.userId);
+  }
+
+  // ---- Recordings (M7.3) ----
+
+  async insertRecording(
+    tx: Tx,
+    data: Pick<RecordingRow, 'workspaceId' | 'lessonId' | 'mediaAssetId' | 'userId'>,
+  ): Promise<RecordingRow> {
+    const [row] = await tx.insert(liveRecordings).values(data).returning();
+    return row;
+  }
+
+  async lockRecording(tx: Tx, id: string): Promise<RecordingRow | undefined> {
+    const [row] = await tx
+      .select()
+      .from(liveRecordings)
+      .where(eq(liveRecordings.id, id))
+      .for('update');
+    return row;
+  }
+
+  /** Recordings not finished: a class's, or everyone's for the worker. */
+  async openRecordings(tx: Tx, lessonId: string | null, limit: number): Promise<RecordingRow[]> {
+    return tx
+      .select()
+      .from(liveRecordings)
+      .where(
+        and(
+          isNull(liveRecordings.finishedAt),
+          lessonId ? eq(liveRecordings.lessonId, lessonId) : undefined,
+        ),
+      )
+      .orderBy(asc(liveRecordings.grewAt))
+      .limit(limit);
+  }
+
+  async updateRecording(
+    tx: Tx,
+    id: string,
+    data: Partial<Pick<RecordingRow, 'grewAt' | 'finishedAt'>>,
+  ): Promise<void> {
+    await tx.update(liveRecordings).set(data).where(eq(liveRecordings.id, id));
   }
 
   // ---- A student's coming classes (M7.2) ----

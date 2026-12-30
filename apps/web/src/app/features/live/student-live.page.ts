@@ -133,6 +133,9 @@ const DAY_SECONDS = 86_400;
                   }}
                 </span>
               </div>
+              @if (x.record && x.state !== 'ENDED') {
+                <p class="m-0 text-caption text-muted">{{ 'live.take.willRecord' | transloco }}</p>
+              }
               @if (x.description) {
                 <p class="m-0 text-body whitespace-pre-line">
                   <bdi>{{ x.description }}</bdi>

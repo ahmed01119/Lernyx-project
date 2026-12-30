@@ -1319,7 +1319,9 @@
     "ALREADY_REQUESTED": "You already asked for this group.",
     "TOO_MANY_BOOKINGS": "You have 3 open requests at this center. Wait for an answer or cancel one.",
     "BOOKING_NOT_FOUND": "We could not find this request.",
-    "BOOKING_ENDED": "This request has ended or was answered already."
+    "BOOKING_ENDED": "This request has ended or was answered already.",
+    "LIVE_RECORDING_ON": "A colleague is recording this class now.",
+    "LIVE_RECORDING_NOT_FOUND": "This recording no longer exists."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -2994,7 +2996,8 @@
         "LIVE": "The teacher has started the class.",
         "ENDED": "The class has ended.",
         "MISSED": "The class's time passed and the teacher did not start it."
-      }
+      },
+      "willRecord": "The teacher will record this class. If you speak, your voice is in the recording."
     },
     "room": {
       "stage": "The live class",
@@ -3048,6 +3051,26 @@
       "none": {
         "present": "No students have come yet.",
         "absent": "No one in the course was absent."
+      }
+    },
+    "recording": {
+      "on": "Recording",
+      "start": "Start recording",
+      "stop": "Stop recording",
+      "setting": "Record the class",
+      "settingHint": "Recording starts when you enter, and students can see it is on. Works in Chrome or Edge on a computer. An hour takes about 700 MB of your plan's storage.",
+      "unsupported": "This browser can't record. Enter the class from Chrome or Edge on a computer.",
+      "saving": "Saving the recording. Keep this page open until it finishes.",
+      "failed": "Recording stopped because of a browser problem. What was recorded before it is saved.",
+      "cut": "Sending the recording stopped. The part that arrived is saved.",
+      "full": "Recording stopped because your plan's storage is almost full. What was recorded is saved.",
+      "ready": "The class recording",
+      "hidden": "Saved as a hidden lesson after the class in the course. Check it, then show it to students.",
+      "shown": "Students see it as a lesson in the course.",
+      "open": "Open the course",
+      "parts": {
+        "one": "{{n}} video",
+        "other": "{{n}} videos"
       }
     }
   },

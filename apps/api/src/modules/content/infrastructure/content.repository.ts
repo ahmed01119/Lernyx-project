@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CourseStatus, LessonKind } from '@edu/shared';
-import { and, asc, count, desc, eq, inArray, isNull, lt, max, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, max, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
   type CourseRow,
@@ -335,6 +335,14 @@ export class ContentRepository {
   ): Promise<LessonRow> {
     const [row] = await tx.insert(lessons).values(data).returning();
     return row;
+  }
+
+  /** Makes room for an item right after `position` in a unit. */
+  async makeRoomAfter(tx: Tx, unitId: string, position: number): Promise<void> {
+    await tx
+      .update(lessons)
+      .set({ position: sql`${lessons.position} + 1` })
+      .where(and(eq(lessons.unitId, unitId), gt(lessons.position, position)));
   }
 
   async updateLesson(

@@ -18,6 +18,10 @@ export const LIVE_LIMITS = {
   hostAwayMinutes: 30,
   /** Students are reminded this long before (M7.2). */
   remindMinutes: 30,
+  /** A recording needs this much of the plan's storage to begin (M7.3), a few minutes' worth. */
+  recordMinBytes: 100 * 1024 * 1024,
+  /** A recording that stops growing is taken as finished after this long: its page was closed. */
+  recordIdleMinutes: 10,
   /** How far ahead a class may be set. */
   maxDaysAhead: 365,
 } as const;
@@ -41,6 +45,8 @@ export const liveSettingsSchema = z.object({
     .int('INVALID')
     .min(LIVE_LIMITS.minMinutes, 'INVALID')
     .max(LIVE_LIMITS.maxMinutes, 'INVALID'),
+  /** Recording starts by itself when a host enters (M7.3); left as it is without it. */
+  record: z.boolean().optional(),
 });
 
 /** The teacher lets a student speak, or stops them. Either way their raised hand goes down. */
@@ -48,7 +54,13 @@ export const liveMicSchema = z.object({ allowed: z.boolean() });
 
 export const liveHandSchema = z.object({ up: z.boolean() });
 
-/** What people in the room carry, set by the server only: `role`, and `hand` ("1" when raised). */
+/** The recording's last byte has been sent (M7.3): what the storage must hold. */
+export const liveRecordingEndSchema = z.object({ sizeBytes: z.number().int().min(0) });
+
+/**
+ * What people in the room carry, set by the server only: `role`, `hand` ("1" when raised), and
+ * `recording` ("1" on the host whose browser records the class).
+ */
 export const LIVE_HOST_ROLE = 'host';
 
 // ---- Responses ----
@@ -82,6 +94,30 @@ export interface LiveDetail {
   version: number;
   /** The platform's meeting room is set up. */
   ready: boolean;
+  /** Recording starts by itself when a host enters. */
+  record: boolean;
+  /** The lesson made of the class's recording; null while there is none. */
+  recording: LiveRecording | null;
+  /** A recording is being made, or its last part is on its way. */
+  recordingNow: boolean;
+}
+
+/** A class's recording: a lesson beside the class, hidden until the teacher shows it (M7.3). */
+export interface LiveRecording {
+  lessonId: string;
+  title: string;
+  /** Recordings started more than once make more than one video. */
+  parts: number;
+  durationSeconds: number;
+  hidden: boolean;
+}
+
+/** Where a host's browser sends the recording as it goes. */
+export interface LiveRecordingTicket {
+  id: string;
+  uploadUrl: string;
+  /** The most the recording may take: what is left of the plan's storage, or of one file. */
+  maxBytes: number;
 }
 
 /** A class as its student sees it. */
@@ -101,6 +137,8 @@ export interface StudentLive {
   /** The teacher's team, seeing it as students do. */
   preview: boolean;
   canJoin: boolean;
+  /** The teacher means to record it (M7.3), so students know before they speak. */
+  record: boolean;
   /** The server's clock, for the countdown. */
   now: string;
 }

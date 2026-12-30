@@ -6,6 +6,7 @@ import type {
   LearnLesson,
   LiveAttendance,
   LiveDetail,
+  LiveRecordingTicket,
   NotificationPage,
   PublicCourse,
   StudentLive,
@@ -29,6 +30,7 @@ import {
   type Seat,
 } from '../../src/modules/live/application/live-rooms.port.js';
 import { LiveRegister } from '../../src/modules/live/application/live-register.js';
+import { RecordingKeeper } from '../../src/modules/live/application/recording-keeper.js';
 import { LiveWatch } from '../../src/modules/live/application/live-watch.js';
 import { LiveRepository } from '../../src/modules/live/infrastructure/live.repository.js';
 import { DatabaseService } from '../../src/database/database.service.js';
@@ -42,10 +44,16 @@ import { join } from 'node:path';
 
 const mediaDir = mkdtempSync(join(tmpdir(), 'lx-live-'));
 
-// Live classes over HTTP (M7.1, M7.2, D108): settings, opening and ending, who may join and speak, and
+// Live classes over HTTP (M7.1–M7.3, D108, D109): settings, opening and ending, who may join and speak, and
 // the class in the outline. The meeting server is a stand-in that remembers who is in each room.
 
-type Entered = Seat & { hand: boolean; speaker: boolean; session: string; joinedAt: Date };
+type Entered = Seat & {
+  hand: boolean;
+  speaker: boolean;
+  session: string;
+  joinedAt: Date;
+  recording?: boolean;
+};
 
 /** People "enter" a room as soon as they get a ticket. */
 class FakeRooms implements LiveRooms {
@@ -83,6 +91,11 @@ class FakeRooms implements LiveRooms {
     if (!person || person.host) return false;
     Object.assign(person, { speaker: allowed, hand: false });
     return true;
+  }
+  async setRecording(name: string, identity: string, on: boolean) {
+    const person = (await this.room(name))?.get(identity);
+    if (person) person.recording = on;
+    return !!person;
   }
   async setHand(name: string, identity: string, up: boolean) {
     const person = (await this.room(name))?.get(identity);
@@ -450,6 +463,7 @@ describe('live classes', () => {
       app.get(AccessLookup, { strict: false }),
       app.get(Notifier, { strict: false }),
       app.get(AuditLogWriter, { strict: false }),
+      app.get(RecordingKeeper, { strict: false }),
       rooms,
     );
   };
@@ -599,6 +613,206 @@ describe('live classes', () => {
     expect(await card()).toEqual([['LIVE_NOW', c.id]]);
     await host(c, 'end').expect(200);
     expect(await card()).toEqual([]);
+  });
+
+  // ---- M7.3: recordings ----
+
+  /** A minimal MP4: `ftyp`, media data, then `moov` with a movie header of `seconds`. */
+  const mp4 = (seconds: number) => {
+    const box = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(8 + body.length, 0);
+      head.write(type, 4, 'latin1');
+      return Buffer.concat([head, body]);
+    };
+    const mvhd = Buffer.alloc(20);
+    mvhd.writeUInt32BE(600, 12);
+    mvhd.writeUInt32BE(600 * seconds, 16);
+    return Buffer.concat([
+      box('ftyp', Buffer.from('isom0000')),
+      box('mdat', Buffer.alloc(4096)),
+      box('moov', box('mvhd', mvhd)),
+    ]);
+  };
+  const record = (c: Class, headers = c.teacher.headers) =>
+    http.post(`${c.url}/recordings`).set(headers);
+  const recordNow = async (c: Class) =>
+    (await record(c).expect(201)).body.data as LiveRecordingTicket;
+  const sendTo = (ticket: LiveRecordingTicket, offset: number, bytes: Buffer) =>
+    http
+      .put(ticket.uploadUrl)
+      .set('Upload-Offset', String(offset))
+      .set('Content-Type', 'application/octet-stream')
+      .send(bytes)
+      .expect(200);
+  const finish = (c: Class, ticket: LiveRecordingTicket, sizeBytes: number) =>
+    http.post(`${c.url}/recordings/${ticket.id}/finish`).set(c.teacher.headers).send({ sizeBytes });
+  const detail = async (c: Class) =>
+    (await http.get(c.url).set(c.teacher.headers).expect(200)).body.data as LiveDetail;
+  const unitOf = async (c: Class) =>
+    (
+      (await http.get(`${api}/courses/${c.course.id}`).set(c.teacher.headers).expect(200)).body
+        .data as CourseDetail
+    ).units[0].lessons;
+
+  it('keeps recordings sent as the class goes in one hidden lesson after it', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    // The class comes first, so the recording goes between it and the lesson.
+    const unitId = (
+      (await http.get(`${api}/courses/${c.course.id}`).set(c.teacher.headers)).body
+        .data as CourseDetail
+    ).units[0].id;
+    await http
+      .put(`${api}/courses/${c.course.id}/outline`)
+      .set(c.teacher.headers)
+      .send({ units: [{ id: unitId, lessonIds: [c.id, c.lesson.id] }] })
+      .expect(200);
+    expect((await record(c).expect(409)).body.code).toBe('LIVE_NOT_OPEN');
+    await host(c, 'start').expect(200);
+    await host(c, 'join').expect(200);
+    const teacher = () =>
+      [...rooms.rooms.get(`live-${c.id}`)!.values()].find((p) => p.host)!.recording;
+
+    const first = await recordNow(c);
+    expect(first.maxBytes).toBe(4 * 1024 ** 3);
+    expect(teacher()).toBe(true);
+    const video = mp4(90);
+    await sendTo(first, 0, video.subarray(0, 1000));
+    expect(await detail(c)).toMatchObject({ recordingNow: true, recording: null });
+    const early = await finish(c, first, video.length).expect(409);
+    expect(early.body).toMatchObject({ code: 'UPLOAD_INCOMPLETE', receivedBytes: 1000 });
+    await sendTo(first, 1000, video.subarray(1000));
+    const kept = (await finish(c, first, video.length).expect(200)).body.data as LiveDetail;
+    expect(kept).toMatchObject({
+      recordingNow: false,
+      recording: { title: 'تسجيل: Revision', parts: 1, durationSeconds: 90, hidden: true },
+    });
+    expect(teacher()).toBe(false);
+    const items = await unitOf(c);
+    expect(items.map((l) => l.id)).toEqual([c.id, kept.recording!.lessonId, c.lesson.id]);
+    expect(items[1]).toMatchObject({ kind: 'LESSON', visibility: 'HIDDEN' });
+    expect(items[1].media).toEqual([
+      expect.objectContaining({ kind: 'VIDEO', status: 'READY', sizeBytes: video.length }),
+    ]);
+
+    // Started again: another part of the same lesson, even when its end arrives after the class.
+    const second = await recordNow(c);
+    await sendTo(second, 0, mp4(30));
+    await host(c, 'end').expect(200);
+    await finish(c, second, mp4(30).length).expect(200);
+    // Asked twice, it is kept once.
+    await finish(c, second, mp4(30).length).expect(200);
+    expect((await detail(c)).recording).toMatchObject({ parts: 2, durationSeconds: 120 });
+
+    const seen = (
+      (await http.get(`${learn(c.teacher.slug)}/lessons/${c.lesson.id}`).set(pupil.headers)).body
+        .data as LearnLesson
+    ).outline[0].lessons;
+    expect(seen.map((l) => l.id)).not.toContain(kept.recording!.lessonId);
+  });
+
+  it('keeps what arrived of a recording whose page was closed', async () => {
+    const c = await liveClass();
+    await host(c, 'start').expect(200);
+    await host(c, 'join').expect(200);
+    const ticket = await recordNow(c);
+    await sendTo(ticket, 0, mp4(50));
+    await watch().run(later(1));
+    await watch().run(later(9));
+    expect(await detail(c)).toMatchObject({ recordingNow: true, recording: null });
+    await watch().run(later(12));
+    expect(await detail(c)).toMatchObject({
+      recordingNow: false,
+      recording: { parts: 1, durationSeconds: 50 },
+    });
+
+    // Nothing arrived: nothing is kept, and the teacher's next one takes its place.
+    const empty = await recordNow(c);
+    const next = await recordNow(c);
+    await finish(c, empty, 0).expect(200);
+    await sendTo(next, 0, mp4(20));
+    await finish(c, next, mp4(20).length).expect(200);
+    expect((await detail(c)).recording).toMatchObject({ parts: 2, durationSeconds: 70 });
+    const { rows } = await owner.pool.query(
+      `select count(*)::int as n from media_assets
+       where workspace_id = $1 and deleted_at is null and status <> 'READY'`,
+      [c.teacher.workspaceId],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('drops a recording whose class was deleted, and starts a new lesson for a deleted one', async () => {
+    const c = await liveClass();
+    await host(c, 'start').expect(200);
+    const one = await recordNow(c);
+    await sendTo(one, 0, mp4(40));
+    const made = (await finish(c, one, mp4(40).length).expect(200)).body.data as LiveDetail;
+    await http
+      .delete(`${api}/lessons/${made.recording!.lessonId}`)
+      .set(c.teacher.headers)
+      .expect(200);
+    expect((await detail(c)).recording).toBeNull();
+    const two = await recordNow(c);
+    await sendTo(two, 0, mp4(40));
+    await finish(c, two, mp4(40).length).expect(200);
+    expect((await detail(c)).recording).toMatchObject({ parts: 1 });
+
+    const three = await recordNow(c);
+    await sendTo(three, 0, mp4(40));
+    await http.delete(`${api}/lessons/${c.id}`).set(c.teacher.headers).expect(200);
+    await watch().run(later(1));
+    await watch().run(later(20));
+    const { rows } = await owner.pool.query(
+      `select a.deleted_at is not null as gone from live_recordings r
+       join media_assets a on a.id = r.media_asset_id where r.id = $1 and r.finished_at is not null`,
+      [three.id],
+    );
+    expect(rows).toEqual([{ gone: true }]);
+  });
+
+  it('lets a helper with the live permission give and record the class, not edit it', async () => {
+    const c = await liveClass();
+    const helper = async (permissions: string[]) => {
+      const user = await signUp('STUDENT');
+      await owner.pool.query(
+        `insert into workspace_members (workspace_id, user_id, extra_permissions) values ($1, $2, $3)`,
+        [c.teacher.workspaceId, user.userId, permissions],
+      );
+      return as(user.token, c.teacher.workspaceId);
+    };
+    const [viewer, giver] = [
+      await helper(['content.course.view']),
+      await helper(['content.course.view', 'live.session.manage']),
+    ];
+    await http.post(`${c.url}/start`).set(viewer).expect(403);
+    await http.post(`${c.url}/start`).set(giver).expect(200);
+    await http.post(`${c.url}/join`).set(giver).expect(200);
+    await http
+      .patch(c.url)
+      .set(giver)
+      .send({ version: 2, title: 'Other', description: '', startsAt: null, durationMinutes: 60 })
+      .expect(403);
+    await record(c, viewer).expect(403);
+    await record(c, giver).expect(201);
+    // One recording at a time.
+    expect((await record(c).expect(409)).body.code).toBe('LIVE_RECORDING_ON');
+  });
+
+  it('refuses to record with no storage left, and tells students a class is recorded', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    const saved = (await set(c, { version: 2, startsAt: await startOf(c), record: true })).body
+      .data as LiveDetail;
+    expect(saved.record).toBe(true);
+    expect((await http.get(seat(c)).set(pupil.headers).expect(200)).body.data.record).toBe(true);
+    await host(c, 'start').expect(200);
+    await owner.pool.query(
+      `insert into media_assets (workspace_id, kind, status, provider, provider_ref, file_name, content_type, size_bytes, created_by_user_id)
+       values ($1, 'VIDEO', 'READY', 'LOCAL', 'x', 'big.mp4', 'video/mp4', $2, $3)`,
+      [c.teacher.workspaceId, 100 * 1024 ** 3 - 1024, pupil.userId],
+    );
+    expect((await record(c).expect(409)).body.code).toBe('STORAGE_LIMIT_REACHED');
   });
 
   it('goes with its course item when deleted', async () => {

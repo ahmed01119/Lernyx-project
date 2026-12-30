@@ -19,6 +19,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { LiveRecorder } from './live-recorder';
 import { isStudent, type LivePerson, orderPeople } from './live-people';
 import { LiveVideo } from './live-video';
 
@@ -92,6 +93,17 @@ const LISTED = 100;
                 people().length | lxCount: 'live.room.count'
               }}
             </span>
+            @if (recorded()) {
+              <span
+                class="num flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 font-medium"
+              >
+                <span class="size-2 rounded-full bg-accent" aria-hidden="true"></span>
+                {{ 'live.recording.on' | transloco }}
+                @if (host() && recorder.state() === 'on') {
+                  <bdi>{{ clock() }}</bdi>
+                }
+              </span>
+            }
             @if (talking().length) {
               <span class="flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1">
                 <app-icon name="mic" [size]="13" /><bdi>{{ talking().join('، ') }}</bdi>
@@ -158,6 +170,23 @@ const LISTED = 100;
                 }}
               </button>
             }
+            @if (recordAs() && canRecord) {
+              <button
+                appButton
+                type="button"
+                size="sm"
+                [variant]="recorder.state() === 'on' ? 'ink' : 'outline'"
+                [attr.aria-pressed]="recorder.state() === 'on'"
+                [loading]="recorder.state() === 'starting' || recorder.state() === 'saving'"
+                [disabled]="state() !== 'open'"
+                (click)="toggleRecording()"
+              >
+                <app-icon name="live" [size]="16" />{{
+                  (recorder.state() === 'on' ? 'live.recording.stop' : 'live.recording.start')
+                    | transloco
+                }}
+              </button>
+            }
           } @else if (canSpeak()) {
             <button
               appButton
@@ -219,7 +248,7 @@ const LISTED = 100;
               variant="accent"
               size="sm"
               [loading]="ending()"
-              (click)="end.emit()"
+              (click)="endClass()"
             >
               {{ 'live.room.endYes' | transloco }}
             </button>
@@ -235,6 +264,15 @@ const LISTED = 100;
         } @else if (hand()) {
           <p class="m-0 bg-row px-4 py-2.5 text-caption text-muted" role="status">
             {{ 'live.room.handUp' | transloco }}
+          </p>
+        }
+        @if (host() && recordAs()?.auto && !canRecord) {
+          <p class="m-0 bg-accent-soft px-4 py-2.5 text-caption text-accent-text" role="status">
+            {{ 'live.recording.unsupported' | transloco }}
+          </p>
+        } @else if (host() && recorder.problem()) {
+          <p class="m-0 bg-accent-soft px-4 py-2.5 text-caption text-accent-text" role="alert">
+            {{ recorder.problem()! | transloco }}
           </p>
         }
         @if (problem(); as p) {
@@ -323,6 +361,8 @@ export class LiveRoom implements OnInit {
   readonly setSpeaker = input<((studentId: string, allowed: boolean) => Promise<void>) | null>(
     null,
   );
+  /** The class this host may record (M7.3); `auto`: from the moment they enter. */
+  readonly recordAs = input<{ liveId: string; auto: boolean } | null>(null);
   readonly left = output<LiveLeft>();
   /** The teacher ends the class for everyone. */
   readonly end = output();
@@ -361,12 +401,23 @@ export class LiveRoom implements OnInit {
   protected readonly canShareScreen = 'getDisplayMedia' in (navigator.mediaDevices ?? {});
   protected readonly canFullscreen = document.fullscreenEnabled;
 
+  protected readonly recorder = inject(LiveRecorder);
+  protected readonly canRecord = this.recorder.supported();
+  /** Some host's browser records the class; everyone in it is told. */
+  protected readonly recorded = signal(false);
+  protected readonly clock = computed(() => {
+    const s = this.recorder.seconds();
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
+  });
+
   private room: Room | null = null;
   private closed = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.closed = true;
+      this.recorder.stop();
       void this.room?.disconnect();
     });
   }
@@ -439,6 +490,7 @@ export class LiveRoom implements OnInit {
       if (this.host()) {
         await this.toggle('mic', true);
         await this.toggle('camera', true);
+        if (this.recordAs()?.auto && this.canRecord) this.startRecording();
       }
     } catch {
       this.close('lost');
@@ -449,6 +501,7 @@ export class LiveRoom implements OnInit {
   private close(why: LiveLeft): void {
     if (this.closed) return;
     this.closed = true;
+    this.recorder.stop();
     void this.room?.disconnect();
     this.left.emit(why);
   }
@@ -477,6 +530,7 @@ export class LiveRoom implements OnInit {
         })),
       ),
     );
+    this.recorded.set(all.some((p) => isHost(p) && p.attributes['recording'] === '1'));
     const picture = (of: Track.Source) =>
       all
         .filter(isHost)
@@ -504,6 +558,34 @@ export class LiveRoom implements OnInit {
       if (what === 'screen' && (error as Error).name === 'NotAllowedError') return;
       this.problem.set(`live.room.problem.${what}`);
     }
+  }
+
+  protected toggleRecording(): void {
+    if (this.recorder.state() === 'on') this.recorder.stop();
+    else this.startRecording();
+  }
+
+  /** The last seconds are stored while the class closes. */
+  protected endClass(): void {
+    this.recorder.stop();
+    this.end.emit();
+  }
+
+  private startRecording(): void {
+    const as = this.recordAs();
+    if (!as || this.closed) return;
+    void this.recorder.start(as.liveId, () => {
+      const people = this.room
+        ? [this.room.localParticipant, ...this.room.remoteParticipants.values()]
+        : [];
+      return {
+        screen: this.screen()?.mediaStreamTrack ?? null,
+        camera: this.camera()?.mediaStreamTrack ?? null,
+        sounds: people
+          .flatMap((p) => [...p.audioTrackPublications.values()])
+          .flatMap((t) => (t.track && !t.isMuted ? [t.track.mediaStreamTrack] : [])),
+      };
+    });
   }
 
   protected async toggleHand(): Promise<void> {

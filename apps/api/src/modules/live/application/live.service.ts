@@ -26,6 +26,7 @@ import { LiveRepository } from '../infrastructure/live.repository.js';
 import type { LiveRow } from '../infrastructure/live.schema.js';
 import { LiveRegister } from './live-register.js';
 import { LIVE_ROOMS, type LiveRooms, previewIdentity, roomOf } from './live-rooms.port.js';
+import { RecordingKeeper } from './recording-keeper.js';
 
 type LiveSettings = z.output<typeof liveSettingsSchema>;
 
@@ -69,13 +70,14 @@ export class LiveService {
     private readonly limiter: RateLimiter,
     private readonly notifier: Notifier,
     private readonly register: LiveRegister,
+    private readonly recordings: RecordingKeeper,
     @Inject(LIVE_ROOMS) private readonly rooms: LiveRooms,
   ) {}
 
   // ---- The teacher's team ----
 
   async get(id: string): Promise<LiveDetail> {
-    return this.database.transaction(async (tx) => this.detail(await this.load(tx, id)));
+    return this.database.transaction(async (tx) => this.detail(tx, await this.load(tx, id)));
   }
 
   async updateSettings(id: string, input: LiveSettings): Promise<LiveDetail> {
@@ -98,6 +100,7 @@ export class LiveService {
       const updated = await this.repo.update(tx, id, {
         startsAt,
         durationMinutes: input.durationMinutes,
+        ...(input.record === undefined ? {} : { record: input.record }),
         // A new time is reminded of again (M7.2).
         ...(startsAt?.getTime() !== live.startsAt?.getTime() ? { remindedAt: null } : {}),
         version: live.version + 1,
@@ -110,22 +113,25 @@ export class LiveService {
         before: settingsOf(live),
         after: settingsOf(updated),
       });
-      return this.detail({ found: { ...found, item }, live: updated });
+      return this.detail(tx, { found: { ...found, item }, live: updated });
     });
   }
 
   /** Opens the class, or opens it again after it was ended. */
   async start(id: string): Promise<LiveDetail> {
-    const before = await this.database.transaction((tx) => this.load(tx, id));
-    checkMayOpen(before.live);
-    if (liveState(before.live) === 'LIVE') return this.detail(before);
+    const open = await this.database.transaction(async (tx) => {
+      const before = await this.load(tx, id);
+      checkMayOpen(before.live);
+      return liveState(before.live) === 'LIVE' ? this.detail(tx, before) : null;
+    });
+    if (open) return open;
     // The room first, outside a transaction: a class never shows as open without its room.
     await this.rooms.open(roomOf(id));
     return this.database.transaction(async (tx) => {
       const { found, live } = await this.load(tx, id, true);
       checkMayOpen(live);
       // A colleague opened it meanwhile.
-      if (liveState(live) === 'LIVE') return this.detail({ found, live });
+      if (liveState(live) === 'LIVE') return this.detail(tx, { found, live });
       const now = new Date();
       const updated = await this.repo.update(tx, id, {
         startedAt: live.startedAt ?? now,
@@ -149,7 +155,7 @@ export class LiveService {
           link: `/t/{slug}/c/${courseId}/live/${id}`,
         });
       }
-      return this.detail({ found, live: updated });
+      return this.detail(tx, { found, live: updated });
     });
   }
 
@@ -159,7 +165,7 @@ export class LiveService {
     await this.lastLook(id);
     const ended = await this.database.transaction(async (tx) => {
       const { found, live } = await this.load(tx, id, true);
-      if (!live.openedAt || live.endedAt) return this.detail({ found, live });
+      if (!live.openedAt || live.endedAt) return this.detail(tx, { found, live });
       const updated = await this.repo.update(tx, id, {
         endedAt: new Date(),
         version: live.version + 1,
@@ -169,7 +175,7 @@ export class LiveService {
         entityType: 'live_class',
         entityId: id,
       });
-      return this.detail({ found, live: updated });
+      return this.detail(tx, { found, live: updated });
     });
     // The class is over either way: open pages see that and leave the room by themselves.
     await this.rooms.close(roomOf(id)).catch((error: unknown) => {
@@ -259,6 +265,7 @@ export class LiveService {
         locked,
         preview: scope.staff,
         canJoin: state === 'LIVE' && !locked,
+        record: live.record,
         now: new Date().toISOString(),
       };
     });
@@ -344,7 +351,7 @@ export class LiveService {
     return (await this.accounts.findMany(tx, [userId])).get(userId)?.fullName ?? '';
   }
 
-  private detail({ found, live }: Loaded): LiveDetail {
+  private async detail(tx: Tx, { found, live }: Loaded): Promise<LiveDetail> {
     const startsAt = live.startsAt?.toISOString() ?? null;
     const state = liveState(live);
     return {
@@ -367,6 +374,9 @@ export class LiveService {
       timeLocked: live.openedAt !== null,
       version: live.version,
       ready: this.rooms.ready,
+      record: live.record,
+      recording: await this.recordings.info(tx, live),
+      recordingNow: (await this.repo.openRecordings(tx, live.lessonId, 1)).length > 0,
     };
   }
 }
@@ -407,5 +417,6 @@ function settingsOf(live: LiveRow) {
   return {
     startsAt: live.startsAt?.toISOString() ?? null,
     durationMinutes: live.durationMinutes,
+    record: live.record,
   };
 }

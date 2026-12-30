@@ -351,6 +351,13 @@
       "when": 1798605366616,
       "tag": "0049_live_visits",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798607587343,
+      "tag": "0050_live_recordings",
+      "breakpoints": true
     }
   ]
 }

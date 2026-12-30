@@ -23,6 +23,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LessonRelease } from '../courses/lesson-release';
 import { type LiveLeft, LiveRoom } from './live-room';
 import { LiveAttendanceList } from './live-attendance';
+import { LiveRecorder } from './live-recorder';
 import { LiveApi } from './live.api';
 
 /**
@@ -108,11 +109,12 @@ import { LiveApi } from './live.api';
             [host]="true"
             [ending]="busy() === 'end'"
             [setSpeaker]="setSpeaker"
+            [recordAs]="{ liveId: x.id, auto: x.record }"
             (left)="onLeft($event)"
             (end)="end()"
           />
         } @else {
-          @if (canEdit) {
+          @if (canHost) {
             <section class="flex flex-wrap items-center gap-4 rounded-card bg-card p-5 shadow-card">
               <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
                 <h2 class="m-0 text-body font-semibold">
@@ -154,6 +156,36 @@ import { LiveApi } from './live.api';
                   }}
                 </button>
               }
+            </section>
+          }
+
+          @if (recorder.busy()) {
+            <app-alert tone="info">{{ 'live.recording.saving' | transloco }}</app-alert>
+          } @else if (recorder.problem(); as p) {
+            <app-alert>{{ p | transloco }}</app-alert>
+          }
+          @if (x.recording; as r) {
+            <section class="flex flex-wrap items-center gap-4 rounded-card bg-card p-5 shadow-card">
+              <span
+                class="flex size-10 flex-none items-center justify-center rounded-full bg-row text-fg"
+              >
+                <app-icon name="play" [size]="18" />
+              </span>
+              <div class="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+                <h2 class="m-0 text-body font-semibold">
+                  {{ 'live.recording.ready' | transloco }}
+                </h2>
+                <p class="num m-0 text-caption text-muted">
+                  <bdi>{{ r.title }}</bdi> · {{ r.parts | lxCount: 'live.recording.parts' }} ·
+                  {{ minutesOf(r.durationSeconds) | lxCount: 'live.minutes' }}
+                </p>
+                <p class="m-0 text-caption text-muted">
+                  {{ (r.hidden ? 'live.recording.hidden' : 'live.recording.shown') | transloco }}
+                </p>
+              </div>
+              <a appButton variant="outline" routerLink="../..">{{
+                'live.recording.open' | transloco
+              }}</a>
             </section>
           }
 
@@ -231,6 +263,24 @@ import { LiveApi } from './live.api';
                 }}</span>
               }
 
+              <label class="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  class="mt-0.5 size-4 accent-current"
+                  [checked]="record()"
+                  [disabled]="!canEdit"
+                  (change)="record.set($any($event.target).checked)"
+                />
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-caption font-medium">{{
+                    'live.recording.setting' | transloco
+                  }}</span>
+                  <span class="text-caption text-muted">{{
+                    'live.recording.settingHint' | transloco
+                  }}</span>
+                </span>
+              </label>
+
               <label class="flex flex-col gap-1.5">
                 <span class="text-caption font-medium">{{
                   'live.settings.about' | transloco
@@ -283,6 +333,8 @@ export class LiveClassPage implements OnInit {
   readonly liveId = input.required<string>();
 
   protected readonly canEdit = this.workspace.can('content.course.edit');
+  /** May give the class, without the right to edit the course. */
+  protected readonly canHost = this.canEdit || this.workspace.can('live.session.manage');
   protected readonly canPublish = this.workspace.can('content.lesson.publish');
   protected readonly canSeeStudents = this.workspace.can('students.progress.view');
   protected readonly limits = LIVE_LIMITS;
@@ -300,6 +352,8 @@ export class LiveClassPage implements OnInit {
 
   protected readonly title = signal('');
   protected readonly description = signal('');
+  protected readonly recorder = inject(LiveRecorder);
+  protected readonly record = signal(false);
   protected readonly time = signal('');
   protected readonly minutes = signal<number>(LIVE_LIMITS.defaultMinutes);
 
@@ -315,7 +369,13 @@ export class LiveClassPage implements OnInit {
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), 10_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    const kept = this.recorder.finished.subscribe((live) => {
+      if (live.id === this.liveId()) this.live.set(live);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      kept.unsubscribe();
+    });
   }
 
   ngOnInit(): void {
@@ -341,6 +401,7 @@ export class LiveClassPage implements OnInit {
     this.description.set(live.description);
     this.time.set(live.startsAt ? isoToCairoLocal(live.startsAt) : '');
     this.minutes.set(live.durationMinutes);
+    this.record.set(live.record);
   }
 
   protected async save(): Promise<void> {
@@ -357,6 +418,7 @@ export class LiveClassPage implements OnInit {
           description: this.description(),
           startsAt,
           durationMinutes: this.minutes(),
+          record: this.record(),
         }),
       );
       this.saved.set(true);
@@ -385,6 +447,10 @@ export class LiveClassPage implements OnInit {
     // Ending it from here says so itself.
     if (this.busy() !== 'end') this.notice.set(`live.leftHost.${why}`);
     void this.load();
+  }
+
+  protected minutesOf(seconds: number): number {
+    return Math.max(1, Math.round(seconds / 60));
   }
 
   protected released(item: LessonOutline): void {

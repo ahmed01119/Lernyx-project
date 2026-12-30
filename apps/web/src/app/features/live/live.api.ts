@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { LiveAttendance, LiveDetail, LiveTicket, StudentLive } from '@edu/shared';
+import type {
+  LiveAttendance,
+  LiveDetail,
+  LiveRecordingTicket,
+  LiveTicket,
+  StudentLive,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -9,6 +15,7 @@ export interface LiveSettingsFields {
   description: string;
   startsAt: string | null;
   durationMinutes: number;
+  record: boolean;
 }
 
 /** The teacher's live classes (M7.1). The workspace header is added by the interceptor. */
@@ -47,6 +54,16 @@ export class LiveApi {
   async attendance(id: string): Promise<LiveAttendance> {
     const url = `${this.url(id)}/attendance`;
     return (await firstValueFrom(this.http.get<{ data: LiveAttendance }>(url))).data;
+  }
+
+  async startRecording(id: string): Promise<LiveRecordingTicket> {
+    const url = `${this.url(id)}/recordings`;
+    return (await firstValueFrom(this.http.post<{ data: LiveRecordingTicket }>(url, {}))).data;
+  }
+
+  async finishRecording(id: string, recordingId: string, sizeBytes: number): Promise<LiveDetail> {
+    const url = `${this.url(id)}/recordings/${encodeURIComponent(recordingId)}/finish`;
+    return (await firstValueFrom(this.http.post<{ data: LiveDetail }>(url, { sizeBytes }))).data;
   }
 
   async setSpeaker(id: string, studentId: string, allowed: boolean): Promise<void> {

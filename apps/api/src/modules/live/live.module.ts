@@ -6,7 +6,9 @@ import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { LIVE_ROOMS } from './application/live-rooms.port.js';
 import { LiveRegister } from './application/live-register.js';
+import { LiveRecordingsService } from './application/live-recordings.service.js';
 import { LiveService } from './application/live.service.js';
+import { RecordingKeeper } from './application/recording-keeper.js';
 import { LiveKitRooms } from './infrastructure/livekit-rooms.js';
 import { LiveController, StudentLiveController } from './interface/live.controller.js';
 
@@ -18,6 +20,8 @@ import { LiveController, StudentLiveController } from './interface/live.controll
   providers: [
     LiveService,
     LiveRegister,
+    LiveRecordingsService,
+    RecordingKeeper,
     LiveKitRooms,
     { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
   ],

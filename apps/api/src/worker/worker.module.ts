@@ -14,6 +14,7 @@ import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { LiveRepository } from '../modules/live/infrastructure/live.repository.js';
 import { LIVE_ROOMS } from '../modules/live/application/live-rooms.port.js';
 import { LiveRegister } from '../modules/live/application/live-register.js';
+import { RecordingKeeper } from '../modules/live/application/recording-keeper.js';
 import { LiveWatch } from '../modules/live/application/live-watch.js';
 import { LiveKitRooms } from '../modules/live/infrastructure/livekit-rooms.js';
 import { EXAM_ITEMS } from '../modules/content/application/exam-items.port.js';
@@ -113,6 +114,7 @@ export function redisConnection(url: string) {
     { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
     AuditLogWriter,
     LiveRegister,
+    RecordingKeeper,
     LiveWatch,
     // Follow-up (M4.4a): the rules, the signals they read, and names for due calls.
     IdentityRepository,

@@ -17,9 +17,9 @@ import { PlatformContext } from '../../core/platform/platform-context';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { Stars } from '../../shared/ui/stars';
 import { LearnApi } from '../learn/learn.api';
 import { nameIn } from '../public/public-text';
+import { TeacherCard } from '../public/teacher-card';
 
 /** Typing pauses this long before the list is asked again. */
 const SEARCH_DELAY_MS = 300;
@@ -38,7 +38,7 @@ const SEARCH_DELAY_MS = 300;
     LxCountPipe,
     Button,
     Icon,
-    Stars,
+    TeacherCard,
     EmptyState,
     ErrorState,
     SkeletonRows,
@@ -56,6 +56,14 @@ const SEARCH_DELAY_MS = 300;
             }}</span>
           }
         </div>
+        @if (!onCenter()) {
+          <a
+            routerLink="/explore"
+            class="flex items-center gap-1.5 self-start rounded-full bg-row px-3.5 py-2 text-caption font-medium text-fg no-underline hover:bg-track"
+          >
+            <app-icon name="search" [size]="14" />{{ 'explore.fromHome' | transloco }}
+          </a>
+        }
         @if (page(); as d) {
           <div class="flex flex-wrap gap-2">
             <label class="relative w-full sm:w-auto sm:max-w-72 sm:flex-1">
@@ -121,90 +129,8 @@ const SEARCH_DELAY_MS = 300;
         } @else {
           <ul class="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
             @for (t of items(); track t.slug + (t.teacherId ?? '')) {
-              <li>
-                <a
-                  [routerLink]="link(t)"
-                  class="flex h-full flex-col gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card ring-1 ring-transparent transition hover:ring-line"
-                  data-directory-card
-                  [attr.data-kind]="t.kind"
-                >
-                  <div class="flex items-center gap-3">
-                    <span
-                      class="flex size-14 flex-none items-center justify-center overflow-hidden rounded-full bg-row text-heading font-semibold text-muted ring-1 ring-line"
-                      aria-hidden="true"
-                    >
-                      @if (t.photoUrl) {
-                        <img [src]="t.photoUrl" alt="" class="size-full object-cover" />
-                      } @else {
-                        {{ t.name.trim().charAt(0) }}
-                      }
-                    </span>
-                    <div class="flex min-w-0 flex-col gap-1">
-                      <strong class="truncate text-body font-semibold"
-                        ><bdi>{{ t.name }}</bdi></strong
-                      >
-                      <div class="flex flex-wrap gap-1.5">
-                        @if (t.kind === 'CENTER') {
-                          <span
-                            class="inline-flex items-center gap-1 rounded-full bg-row px-2 py-0.5 text-tag font-medium"
-                            data-center-tag
-                            ><app-icon name="building" [size]="12" />{{
-                              'directory.center' | transloco
-                            }}</span
-                          >
-                        }
-                        @if (t.mine) {
-                          <span
-                            class="rounded-full bg-ink px-2 py-0.5 text-tag font-medium text-on-ink"
-                            data-mine-tag
-                            >{{ 'directory.mine' | transloco }}</span
-                          >
-                        }
-                      </div>
-                    </div>
-                  </div>
-                  @if (t.headline) {
-                    <p class="m-0 line-clamp-2 text-caption text-muted">
-                      <bdi>{{ t.headline }}</bdi>
-                    </p>
-                  }
-                  @if (t.subjects.length || t.grades.length) {
-                    <p class="m-0 line-clamp-2 text-caption">
-                      {{ names(t.subjects) }}
-                      @if (t.subjects.length && t.grades.length) {
-                        <span class="text-muted"> · </span>
-                      }
-                      <span class="text-muted">{{ names(t.grades) }}</span>
-                    </p>
-                  }
-                  <div
-                    class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-tag text-muted"
-                  >
-                    @if (t.kind === 'CENTER' && t.teacherCount) {
-                      <span class="num">{{
-                        t.teacherCount | lxCount: 'centerPage.teacherCount'
-                      }}</span>
-                    }
-                    @if (t.groupCount) {
-                      <span class="num">{{ t.groupCount | lxCount: 'centerPage.groupCount' }}</span>
-                    }
-                    @if (t.courseCount) {
-                      <span class="num">{{
-                        t.courseCount | lxCount: 'publicPages.courseCount'
-                      }}</span>
-                    }
-                    @if (t.bookCount) {
-                      <span class="num">{{ t.bookCount | lxCount: 'publicPages.bookCount' }}</span>
-                    }
-                    @if (t.rating; as r) {
-                      <span class="inline-flex items-center gap-1 text-fg" data-directory-rating>
-                        <app-stars [value]="r.average" [size]="12" />
-                        <strong class="num font-semibold">{{ r.average }}</strong>
-                        <span class="num text-muted">({{ r.count }})</span>
-                      </span>
-                    }
-                  </div>
-                </a>
+              <li class="flex">
+                <app-teacher-card [teacher]="t" />
               </li>
             }
           </ul>
@@ -293,16 +219,7 @@ export class TeacherDirectorySection implements OnInit, OnDestroy {
     if (cursor) void this.load(cursor);
   }
 
-  protected link(t: DirectoryEntry): string[] {
-    if (t.teacherId) return ['/c', t.slug, 'teachers', t.teacherId];
-    return [t.kind === 'CENTER' ? '/c' : '/t', t.slug];
-  }
-
   protected name(n: LocalizedName): string {
     return nameIn(n, this.language.lang());
-  }
-
-  protected names(list: LocalizedName[]): string {
-    return list.map((n) => this.name(n)).join('، ');
   }
 }

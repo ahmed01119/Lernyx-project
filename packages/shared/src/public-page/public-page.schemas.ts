@@ -360,6 +360,61 @@ export interface DirectoryEntry {
   mine: boolean;
 }
 
+// ---- Exploring the platform, /explore (M9.3) ----
+
+export const EXPLORE_KINDS = ['COURSE', 'BOOK', 'TEACHER'] as const;
+export type ExploreKind = (typeof EXPLORE_KINDS)[number];
+/** Newest first, best rated first, or cheapest first. */
+export const EXPLORE_SORTS = ['NEW', 'RATING', 'PRICE'] as const;
+export type ExploreSort = (typeof EXPLORE_SORTS)[number];
+
+/** Subjects and grades go by their Arabic name, as in the directory. */
+export const exploreQuerySchema = z.object({
+  kind: z.enum(EXPLORE_KINDS).default('COURSE'),
+  q: z.string().trim().max(60).optional(),
+  subject: z.string().trim().max(80).optional(),
+  grade: z.string().trim().max(80).optional(),
+  /** Courses with a free lesson, books with free pages. */
+  free: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  sort: z.enum(EXPLORE_SORTS).default('NEW'),
+  /** How many were shown already. */
+  cursor: z
+    .string()
+    .regex(/^\d{1,5}$/, 'INVALID')
+    .optional(),
+});
+export type ExploreQuery = z.output<typeof exploreQuerySchema>;
+
+/** Cards on one page of the explore page. */
+export const EXPLORE_PAGE_SIZE = 24;
+
+/** Whose course or book it is, as its card names them. */
+export type ExploreTeacher = Pick<PublicTeacherSummary, 'kind' | 'slug' | 'name' | 'photoUrl'>;
+
+export interface ExploreCourse extends PublicCourseCard {
+  teacher: ExploreTeacher;
+}
+
+export interface ExploreBook extends PublicBookCard {
+  teacher: ExploreTeacher;
+}
+
+/** Only the kind asked for is filled. */
+export interface ExplorePage {
+  courses: ExploreCourse[];
+  books: ExploreBook[];
+  teachers: Omit<DirectoryEntry, 'mine' | 'teacherId'>[];
+  /** Of every kind, matching the same words and filters. */
+  total: Record<ExploreKind, number>;
+  nextCursor: string | null;
+  /** What the filters can pick, over everything of the kind. */
+  subjects: LocalizedName[];
+  grades: LocalizedName[];
+}
+
 export interface TeacherDirectory {
   items: DirectoryEntry[];
   nextCursor: string | null;

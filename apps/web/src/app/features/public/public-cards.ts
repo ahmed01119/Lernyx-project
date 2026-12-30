@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type {
+  ExploreTeacher,
   LocalizedName,
   PublicBookCard,
   PublicBundleCard,
@@ -25,7 +26,7 @@ import { nameIn } from './public-text';
       @for (c of courses(); track c.id) {
         <li>
           <a
-            [routerLink]="['/t', slug(), 'c', c.id]"
+            [routerLink]="['/t', c.teacher?.slug ?? slug(), 'c', c.id]"
             class="flex h-full flex-col gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
           >
             <span class="flex flex-wrap gap-1.5">
@@ -44,6 +45,21 @@ import { nameIn } from './public-text';
             <strong class="text-body font-semibold break-words"
               ><bdi>{{ c.title }}</bdi></strong
             >
+            @if (c.teacher; as t) {
+              <span class="flex items-center gap-2 text-caption">
+                <span
+                  class="flex size-6 flex-none items-center justify-center overflow-hidden rounded-full bg-row text-tag font-semibold text-muted"
+                  aria-hidden="true"
+                >
+                  @if (t.photoUrl) {
+                    <img [src]="t.photoUrl" alt="" class="size-full object-cover" loading="lazy" />
+                  } @else {
+                    {{ t.name.trim().charAt(0) }}
+                  }
+                </span>
+                <bdi class="min-w-0 truncate">{{ t.name }}</bdi>
+              </span>
+            }
             <span class="text-caption text-muted">{{ name(c.grade) }} · {{ name(c.subject) }}</span>
             @if (c.rating; as rating) {
               <span class="num flex items-center gap-1.5 text-caption">
@@ -71,8 +87,9 @@ import { nameIn } from './public-text';
 })
 export class PublicCourseGrid {
   private readonly language = inject(LanguageService);
-  readonly slug = input.required<string>();
-  readonly courses = input.required<PublicCourseCard[]>();
+  /** Whose page it is; on the explore page (M9.3) each card names its own teacher. */
+  readonly slug = input('');
+  readonly courses = input.required<(PublicCourseCard & { teacher?: ExploreTeacher })[]>();
 
   protected name(n: LocalizedName): string {
     return nameIn(n, this.language.lang());
@@ -89,7 +106,7 @@ export class PublicCourseGrid {
       @for (b of books(); track b.id) {
         <li>
           <a
-            [routerLink]="['/t', slug(), 'b', b.id]"
+            [routerLink]="['/t', b.teacher?.slug ?? slug(), 'b', b.id]"
             class="flex h-full flex-col gap-2.5 rounded-card bg-card p-3 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
           >
             <app-book-cover [url]="b.coverUrl" [title]="b.title" />
@@ -110,6 +127,9 @@ export class PublicCourseGrid {
             <strong class="line-clamp-2 text-caption font-semibold break-words"
               ><bdi>{{ b.title }}</bdi></strong
             >
+            @if (b.teacher; as t) {
+              <bdi class="truncate text-tag">{{ t.name }}</bdi>
+            }
             <span class="text-tag text-muted">{{ name(b.grade) }} · {{ name(b.subject) }}</span>
             @if (b.price) {
               <strong class="num mt-auto text-caption font-semibold">{{
@@ -124,8 +144,9 @@ export class PublicCourseGrid {
 })
 export class PublicBookGrid {
   private readonly language = inject(LanguageService);
-  readonly slug = input.required<string>();
-  readonly books = input.required<PublicBookCard[]>();
+  /** As for courses. */
+  readonly slug = input('');
+  readonly books = input.required<(PublicBookCard & { teacher?: ExploreTeacher })[]>();
 
   protected name(n: LocalizedName): string {
     return nameIn(n, this.language.lang());

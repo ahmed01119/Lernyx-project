@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   CenterPlaces,
+  ExplorePage,
   PublicBook,
   PublicBundle,
   PublicCenter,
@@ -25,6 +26,15 @@ export class PublicApi {
     this.last = { slug, at: Date.now(), page };
     page.catch(() => (this.last = null));
     return page;
+  }
+
+  /** Courses, books and teachers across the platform (M9.3). */
+  async explore(query: Record<string, string | undefined>): Promise<ExplorePage> {
+    const params = Object.fromEntries(
+      Object.entries(query).filter((e): e is [string, string] => !!e[1]),
+    );
+    const url = `${API}/public/explore`;
+    return (await firstValueFrom(this.http.get<{ data: ExplorePage }>(url, { params }))).data;
   }
 
   /** A center's page (M5.4a). */

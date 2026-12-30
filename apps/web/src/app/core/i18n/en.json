@@ -1413,7 +1413,8 @@
     "hero": {
       "body": "A platform for teachers and learning centres in Egypt. We build it step by step, and every new feature appears here on the day it ships.",
       "student": "Create a student account",
-      "teacher": "Join as a teacher"
+      "teacher": "Join as a teacher",
+      "explore": "Browse courses"
     },
     "features": {
       "eyebrow": "Available now",
@@ -1700,6 +1701,10 @@
       "editions": {
         "title": "New editions of your book",
         "body": "When you renew your book, upload the new edition and decide: it reaches those who bought it before without paying, or it is sold again and every student keeps theirs."
+      },
+      "explore": {
+        "title": "Browse courses and books",
+        "body": "Any visitor searches the courses and books of all teachers and centers by subject, grade and name, and sees the price, the rating and what is free, without signing in."
       }
     },
     "steps": {
@@ -1776,8 +1781,8 @@
       "up": "Move up",
       "down": "Move down"
     },
-    "inDirectory": "Show in the teacher directory",
-    "inDirectoryHint": "Students see your page in the list of teachers on the platform, with your subjects and grades.",
+    "inDirectory": "Show in browsing and the teacher directory",
+    "inDirectoryHint": "Students and any visitor find your page and your published courses and books on the browse page and in the list of teachers. When off, your page stays open to those who have its link.",
     "acceptsBookings": "Take booking requests from the page",
     "acceptsBookingsHint": "Students ask for a place in a group from the center page, and the desk confirms it."
   },
@@ -5015,5 +5020,35 @@
     "message": "I am learning with {{teacher}}, and I would like you to join. Open the link:\n{{link}}",
     "emptyTitle": "No invitations for you yet",
     "emptyBody": "When you join a teacher who offers invitations, your link is here."
+  },
+  "explore": {
+    "nav": "Browse courses",
+    "fromHome": "Browse all courses and books",
+    "title": "Courses, books and teachers",
+    "subtitle": "Search everything teachers and centers offer on Lernova, without signing in.",
+    "meta": "Courses and books of Egypt's teachers and centers in one place: search by subject and grade, read ratings and watch free lessons.",
+    "search": "Search by course, teacher or subject",
+    "kinds": "What you are looking for",
+    "kind": {
+      "COURSE": "Courses",
+      "BOOK": "Books",
+      "TEACHER": "Teachers and centers"
+    },
+    "free": {
+      "COURSE": "With free lessons",
+      "BOOK": "With free pages"
+    },
+    "sortLabel": "Order",
+    "sort": {
+      "NEW": "Newest",
+      "RATING": "Best rated",
+      "PRICE": "Lowest price"
+    },
+    "bySize": "Most content",
+    "noneTitle": "Nothing matches",
+    "noneBody": "Try another word, subject or grade.",
+    "clear": "Clear the filters",
+    "emptyTitle": "Nothing on show yet",
+    "emptyBody": "What teachers and centers publish will show here."
   }
 }

@@ -93,6 +93,12 @@ export const routes: Routes = [
       },
     ],
   },
+  // Finding courses, books and teachers across the platform (M9.3), for anyone.
+  {
+    path: 'explore',
+    canMatch: [offPlatform],
+    loadComponent: () => import('./features/public/explore.page').then((m) => m.ExplorePage),
+  },
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',

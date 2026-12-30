@@ -27,6 +27,7 @@ import { PlatformHostsService } from './application/platform-hosts.service.js';
 import { PlatformHostController, PlatformHostMiddleware } from './interface/platform-host.js';
 import { DirectoryCache } from './application/directory.cache.js';
 import { DirectoryService } from './application/directory.service.js';
+import { ExploreController } from './interface/explore.controller.js';
 import { DirectoryController } from './interface/directory.controller.js';
 
 // Public page module (M1.4): the teacher's page settings and the public /t/:slug data, and the
@@ -42,6 +43,7 @@ import { DirectoryController } from './interface/directory.controller.js';
     AdminPlatformsController,
     PlatformHostController,
     DirectoryController,
+    ExploreController,
   ],
   providers: [
     PublicPageService,

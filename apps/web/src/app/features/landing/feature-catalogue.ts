@@ -166,6 +166,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     spotlight: 'sheet',
   },
   {
+    key: 'explore',
+    icon: 'search',
+    audience: 'all',
+    shippedOn: '2026-12-30',
+    milestone: 'M9.3',
+  },
+  {
     key: 'editions',
     icon: 'book',
     audience: 'teacher',

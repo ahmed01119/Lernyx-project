@@ -7,6 +7,8 @@ export const serverRoutes: ServerRoute[] = [
   // The home page is rendered per request: on a teacher's own platform (M2.5b) it is that
   // teacher's page, chosen by the host name, so one file made at build time cannot serve it.
   { path: '', renderMode: RenderMode.Server },
+  // Courses, books and teachers across the platform (M9.3).
+  { path: 'explore', renderMode: RenderMode.Server },
   // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
   // Watching a lesson (M1.5a) needs the session, so it renders in the browser.
   { path: 't/:slug/c/:courseId/l/:lessonId', renderMode: RenderMode.Client },

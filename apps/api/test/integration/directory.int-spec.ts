@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { CourseDetail, TeacherDirectory } from '@edu/shared';
+import type { CourseDetail, ExplorePage, TeacherDirectory } from '@edu/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
@@ -271,5 +271,118 @@ describe('teacher directory', () => {
     expect(saved.body.data.inDirectory).toBe(false);
     // The built directory was cached; the switch drops it.
     expect((await directory(student.token, { grade: '', q: `Hidden ${RUN}` })).items).toEqual([]);
+  });
+
+  const explore = async (query: Record<string, string> = {}) =>
+    (
+      await http
+        .get('/api/v1/public/explore')
+        .query({ q: RUN, ...query })
+        .expect(200)
+    ).body.data as ExplorePage;
+
+  it('lets anyone find courses, books and teachers without signing in', async () => {
+    const tag = `Xpl${next()}`;
+    const hoda = await teacher(`هدى ${tag} ${RUN}`, {
+      gradeLevelId: grades[0],
+      subjectId: physics,
+    });
+    const sami = await teacher(`Sami ${tag} ${RUN}`, {
+      gradeLevelId: grades[1],
+      subjectId: chemistry,
+    });
+    const api = '/api/v1/workspace';
+    await http
+      .put(`${api}/courses/${sami.courseId}/price`)
+      .set(sami.headers)
+      .send({ pricePiasters: 20000, access: { kind: 'FOREVER' } })
+      .expect(200);
+    await owner.pool.query(
+      `with file as (
+         insert into media_assets (workspace_id, kind, status, provider, provider_ref, file_name, content_type, size_bytes, created_by_user_id)
+         select id, 'DOCUMENT', 'READY', 'local', 'x', 'notes.pdf', 'application/pdf', 1, owner_user_id
+         from workspaces where id = $1 returning id, created_by_user_id)
+       insert into books (workspace_id, title, grade_level_id, subject_id, status, published_at, file_asset_id, created_by_user_id)
+       select $1, $2, $3, $4, 'PUBLISHED', now(), id, created_by_user_id from file`,
+      [hoda.workspaceId, `Notes ${tag} ${RUN}`, grades[0], physics],
+    );
+    await app.get(RedisService).client.flushall();
+
+    const found = await explore({ q: tag });
+    expect(found.total).toEqual({ COURSE: 2, BOOK: 1, TEACHER: 2 });
+    expect(found.courses).toHaveLength(2);
+    // Only the kind asked for comes along.
+    expect([found.books, found.teachers]).toEqual([[], []]);
+    expect(found.courses[0]).toMatchObject({ teacher: { kind: 'TEACHER' }, rating: null });
+    expect(JSON.stringify(found)).not.toMatch(/workspaceId|@example\.com/);
+
+    // Words in any order, over the title, the teacher and the subject.
+    const words = await explore({ q: `${tag} هدي` });
+    expect(words.courses.map((c) => c.id)).toEqual([hoda.courseId]);
+    const cheap = await explore({ q: tag, sort: 'PRICE' });
+    expect(cheap.courses.map((c) => c.id)).toEqual([sami.courseId, hoda.courseId]);
+    const subject = found.courses.find((c) => c.id === sami.courseId)!.subject.ar;
+    const filtered = await explore({ q: tag, subject, kind: 'TEACHER' });
+    expect(filtered.teachers.map((t) => t.name)).toEqual([`Sami ${tag} ${RUN}`]);
+    expect(filtered.teachers[0]).not.toHaveProperty('mine');
+    expect((await explore({ q: tag, free: 'true' })).total).toEqual({
+      COURSE: 0,
+      BOOK: 0,
+      TEACHER: 2,
+    });
+    expect((await explore({ q: tag, kind: 'BOOK' })).books[0]).toMatchObject({
+      title: `Notes ${tag} ${RUN}`,
+      teacher: { name: `هدى ${tag} ${RUN}` },
+    });
+    await http.get('/api/v1/public/explore').query({ kind: 'X' }).expect(400);
+    await http.get('/api/v1/public/explore').query({ cursor: '-1' }).expect(400);
+
+    // The owner's switch hides the page, the courses and the books at once.
+    await owner.pool.query(
+      `insert into workspace_profiles (workspace_id) values ($1) on conflict do nothing`,
+      [hoda.workspaceId],
+    );
+    const page = (await http.get(`${api}/public-page`).set(hoda.headers).expect(200)).body.data as {
+      version: number;
+    };
+    await http
+      .put(`${api}/public-page`)
+      .set(hoda.headers)
+      .send({
+        version: page.version,
+        headline: '',
+        bio: '',
+        whatsapp: '',
+        links: { facebook: '', youtube: '', tiktok: '', telegram: '' },
+        inDirectory: false,
+      })
+      .expect(200);
+    expect((await explore({ q: tag })).total).toEqual({ COURSE: 1, BOOK: 0, TEACHER: 1 });
+  });
+
+  it('shows the last list while an old one is rebuilt', async () => {
+    const tag = `Old${next()}`;
+    const t = await teacher(`${tag} ${RUN}`, { gradeLevelId: grades[0], subjectId: physics });
+    expect((await explore({ q: tag })).total.COURSE).toBe(1);
+    const redis = app.get(RedisService).client;
+    const [key] = (await redis.keys('*pub:dir:*')).filter((k) => /pub:dir:\d+$/.test(k));
+    const kept = JSON.parse((await redis.get('pub:dir:' + key.split(':').at(-1)))!) as {
+      builtAt: number;
+    };
+    await redis.set(
+      'pub:dir:' + key.split(':').at(-1),
+      JSON.stringify({ ...kept, builtAt: Date.now() - 301_000 }),
+      'EX',
+      100,
+    );
+    await owner.pool.query(`update courses set title = $2 where id = $1`, [
+      t.courseId,
+      `Renamed ${tag}`,
+    ]);
+    await redis.incr(`pub:gen:${t.workspaceId}`);
+    expect((await explore({ q: `Renamed ${tag}` })).total.COURSE).toBe(0);
+    await expect
+      .poll(async () => (await explore({ q: `Renamed ${tag}` })).total.COURSE, { timeout: 5000 })
+      .toBe(1);
   });
 });

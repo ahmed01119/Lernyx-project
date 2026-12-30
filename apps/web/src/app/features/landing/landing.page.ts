@@ -151,6 +151,11 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
       <div class="flex items-center gap-1 sm:gap-2">
         <app-top-tools />
         <span class="hidden sm:block">
+          <a appButton variant="ghost" size="sm" routerLink="/explore" class="whitespace-nowrap">
+            {{ 'explore.nav' | transloco }}
+          </a>
+        </span>
+        <span class="hidden sm:block">
           <a appButton variant="ghost" size="sm" routerLink="/auth/login" class="whitespace-nowrap">
             {{ 'landing.nav.login' | transloco }}
           </a>
@@ -206,6 +211,9 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
               [queryParams]="{ type: 'teacher' }"
             >
               {{ 'landing.hero.teacher' | transloco }}
+            </a>
+            <a appButton variant="ghost" routerLink="/explore">
+              <app-icon name="search" [size]="16" />{{ 'landing.hero.explore' | transloco }}
             </a>
           </div>
         </div>

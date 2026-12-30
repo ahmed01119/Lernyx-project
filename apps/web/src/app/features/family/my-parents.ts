@@ -36,7 +36,9 @@ import { FamilyApi } from './family.api';
             <app-icon name="user" [size]="16" />
           </span>
           <span class="flex min-w-0 flex-[1_1_160px] flex-col leading-snug">
-            <bdi class="truncate font-medium">{{ p.name }}</bdi>
+            <span class="truncate font-medium"
+              ><bdi>{{ p.name }}</bdi></span
+            >
             <span class="num text-caption text-muted">{{
               'family.since' | transloco: { date: (p.since | lxDate) }
             }}</span>

@@ -83,7 +83,9 @@ import { FamilyApi } from './family.api';
             <ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
               @for (m of w.missed; track m.id) {
                 <li class="flex flex-col rounded-row bg-row px-3.5 py-3">
-                  <bdi class="truncate font-medium">{{ m.title }}</bdi>
+                  <span class="truncate font-medium"
+                    ><bdi>{{ m.title }}</bdi></span
+                  >
                   <span class="truncate text-caption text-muted"
                     ><bdi>{{ m.course.title }}</bdi> · <bdi>{{ m.teacher.name }}</bdi></span
                   >
@@ -102,7 +104,9 @@ import { FamilyApi } from './family.api';
             <ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
               @for (t of w.teachers; track t.slug) {
                 <li class="flex flex-col rounded-row bg-row px-3.5 py-3">
-                  <bdi class="truncate font-medium">{{ t.name }}</bdi>
+                  <span class="truncate font-medium"
+                    ><bdi>{{ t.name }}</bdi></span
+                  >
                   <span class="num text-caption text-muted"
                     >{{ 'family.week.minutes' | transloco: { n: (t.watchedMinutes | lxNumber) } }}
                     ·

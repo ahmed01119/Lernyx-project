@@ -13,7 +13,9 @@ import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
       @for (m of marks(); track m.examId) {
         <li class="flex flex-wrap items-center gap-3 rounded-row bg-row px-3.5 py-3">
           <span class="flex min-w-0 flex-[1_1_200px] flex-col leading-snug">
-            <bdi class="truncate font-medium">{{ m.title }}</bdi>
+            <span class="truncate font-medium"
+              ><bdi>{{ m.title }}</bdi></span
+            >
             <span class="truncate text-caption text-muted"
               ><bdi>{{ m.course.title }}</bdi> · <bdi>{{ m.teacher.name }}</bdi></span
             >

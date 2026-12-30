@@ -66,7 +66,9 @@ const parentCode: ValidatorFn = (c) =>
                   <app-icon name="user" [size]="16" />
                 </span>
                 <span class="flex min-w-0 flex-1 flex-col leading-snug">
-                  <bdi class="truncate font-medium">{{ c.name }}</bdi>
+                  <span class="truncate font-medium"
+                    ><bdi>{{ c.name }}</bdi></span
+                  >
                   <span class="num text-caption text-muted">{{
                     'family.since' | transloco: { date: (c.since | lxDate) }
                   }}</span>

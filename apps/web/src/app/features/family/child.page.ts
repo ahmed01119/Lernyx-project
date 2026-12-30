@@ -89,7 +89,9 @@ import { FamilyApi } from './family.api';
             <ul class="m-0 grid list-none gap-2 p-0 md:grid-cols-2">
               @for (c of p.comingUp; track c.kind + (c.item?.id ?? c.target.id)) {
                 <li class="flex flex-col rounded-row bg-row px-3.5 py-3">
-                  <bdi class="truncate font-medium">{{ c.item?.title ?? c.target.title }}</bdi>
+                  <span class="truncate font-medium"
+                    ><bdi>{{ c.item?.title ?? c.target.title }}</bdi></span
+                  >
                   <span class="truncate text-caption text-muted"
                     ><bdi>{{ c.teacher.name }}</bdi></span
                   >

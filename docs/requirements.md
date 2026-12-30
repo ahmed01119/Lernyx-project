@@ -1931,11 +1931,11 @@ work it reuses.
 | M5.4a | The center's public page `/c/<address>`: branches, teachers, listed groups with their times, courses and books; WhatsApp questions until enrolment (D100, see 10.50) | Done 2026-12-28 |
 | M5.4b | A center's own platform at its own address: request, approval, the center page as its home, the center's content only (D101, see 10.51) | Done 2026-12-28 |
 | M5.4c | Teacher directory on the student home, own teachers first, with filters and the listing switch (D102, see 10.52) | Done 2026-12-29 |
-| M6.1 | Parent accounts, linking by the student's code, the child's page (D103, see 10.53) | Built 2026-12-30; browser check pending |
-| M6.2 | The weekly summary for parents, in the app (D103, see 10.54); attendance joins it after M5.6 | Built 2026-12-30; browser check pending |
+| M6.1 | Parent accounts, linking by the student's code, the child's page (D103, see 10.53) | Done 2026-12-30 |
+| M6.2 | The weekly summary for parents, in the app (D103, see 10.54); attendance joins it after M5.6 | Done 2026-12-30 |
 | M6.3 | The weekly summary on WhatsApp (D103) | Needs the Meta account (16.3) |
-| M6.4a | Complaints from students and parents to a teacher or center (D103, see 10.55) | Built 2026-12-30; browser check pending |
-| M6.4b | A complaint that was not settled goes to Lernova (D103, see 10.56) | Built 2026-12-30; browser check pending |
+| M6.4a | Complaints from students and parents to a teacher or center (D103, see 10.55) | Done 2026-12-30 |
+| M6.4b | A complaint that was not settled goes to Lernova (D103, see 10.56) | Done 2026-12-30 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

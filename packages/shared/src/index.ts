@@ -22,6 +22,7 @@ export * from './content/content.schemas.js';
 export * from './content/media.schemas.js';
 export * from './content/book.schemas.js';
 export * from './commerce/access.schemas.js';
+export * from './commerce/bundles.schemas.js';
 export * from './commerce/codes.schemas.js';
 export * from './commerce/coupons.schemas.js';
 export * from './commerce/pricing.schemas.js';

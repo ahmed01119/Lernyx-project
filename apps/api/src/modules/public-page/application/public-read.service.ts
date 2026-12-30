@@ -5,6 +5,8 @@ import {
   isLessonReleased,
   type LocalizedName,
   type PublicBook,
+  type PublicBundle,
+  type PublicBundleCard,
   type PublicBookCard,
   type PublicCenter,
   type PublicGroup,
@@ -17,6 +19,7 @@ import {
   type PublicTeacherSummary,
   WEEK_ORDER,
 } from '@edu/shared';
+import { BUNDLES_MAX } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/database.service.js';
 import { PublicPageRepository } from '../infrastructure/public-page.repository.js';
@@ -24,6 +27,7 @@ import { PublicReadRepository } from '../infrastructure/public-read.repository.j
 import { PublicCenterRepository } from '../infrastructure/public-center.repository.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { BundleRepository, separately } from '../../commerce/infrastructure/bundle.repository.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { ReviewLookup } from '../../reviews/application/review-lookup.js';
 import { EXAM_ITEMS, type ExamItems } from '../../content/application/exam-items.port.js';
@@ -49,6 +53,7 @@ export class PublicReadService {
     private readonly sales: AccessLookup,
     private readonly reviews: ReviewLookup,
     private readonly centers: PublicCenterRepository,
+    private readonly bundles: BundleRepository,
     private readonly accounts: AccountDirectory,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
@@ -105,7 +110,50 @@ export class PublicReadService {
       grades: distinct([...cards, ...books].map((c) => c.grade)),
       courses: cards,
       books,
+      bundles: await this.bundleCards(tx, workspace.id),
     };
+  }
+
+  /** Bundles that can be bought now (M8.2): on sale, with everything in them published. */
+  private async bundleCards(tx: Tx, workspaceId: string): Promise<PublicBundleCard[]> {
+    const rows = await this.bundles.list(tx, workspaceId, BUNDLES_MAX);
+    const contents = await this.bundles.contents(
+      tx,
+      rows.map((r) => r.bundle.id),
+    );
+    return rows.flatMap(({ bundle, product }) => {
+      const price = product.onSale ? publicPrice(product) : null;
+      const items = contents(bundle.id);
+      if (!price || !items.length || !items.every((i) => i.live)) return [];
+      return [
+        {
+          id: bundle.id,
+          title: bundle.title,
+          description: bundle.description,
+          items: items.map(({ kind, id, title }) => ({ kind, id, title })),
+          price,
+          separatePiasters: separately(items),
+        },
+      ];
+    });
+  }
+
+  /** A bundle's page (M8.2), with its courses and books as the teacher's page shows them. */
+  async bundle(slug: string, bundleId: string): Promise<PublicBundle> {
+    return this.cached(slug, `bundle:${bundleId}`, async (tx, workspace, now) => {
+      const { courses, books, bundles } = await this.page(tx, workspace, now);
+      const bundle = bundles.find((b) => b.id === bundleId);
+      if (!bundle) throw new AppError('BUNDLE_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const of = <T extends { id: string }>(cards: T[]) =>
+        bundle.items.flatMap((i) => cards.find((c) => c.id === i.id) ?? []);
+      return {
+        ...bundle,
+        courses: of(courses),
+        books: of(books),
+        teacher: await this.summary(tx, workspace),
+        transfer: await this.sales.takesTransfers(tx, workspace.id),
+      };
+    });
   }
 
   /**

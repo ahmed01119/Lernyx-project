@@ -39,6 +39,7 @@
     "books": "Books",
     "students": "Students",
     "codes": "Codes",
+    "bundles": "Bundles",
     "coupons": "Coupons",
     "redeem": "Use a code",
     "receipts": "Receipts",
@@ -942,7 +943,9 @@
         "centers_session_start": "Started a group's online session",
         "centers_session_end": "Ended a group's online session",
         "commerce_coupon_create": "Added a discount coupon",
-        "commerce_coupon_update": "Changed a discount coupon"
+        "commerce_coupon_update": "Changed a discount coupon",
+        "commerce_bundle_create": "Added a bundle",
+        "commerce_bundle_update": "Changed a bundle"
       }
     },
     "reviews": {
@@ -1337,7 +1340,10 @@
     "COUPON_EXPIRED": "This coupon has expired.",
     "COUPON_USED_UP": "This coupon has been used up.",
     "COUPON_ALREADY_USED": "You have already used this coupon.",
-    "COUPON_NOT_FOR_THIS": "This coupon does not work on this item."
+    "COUPON_NOT_FOR_THIS": "This coupon does not work on this item.",
+    "BUNDLE_NOT_FOUND": "This bundle does not exist.",
+    "BUNDLES_LIMIT": "You have reached the most bundles allowed. Change a stopped one instead of adding another.",
+    "BUNDLE_CHANGED": "The teacher has just changed what is in the bundle. Check it above, then send the receipt again."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1649,6 +1655,10 @@
       "coupons": {
         "title": "Discount coupons",
         "body": "The teacher makes a discount code, by percent or amount, with a number of uses and a last day. Students type it before sending the money and see the lower amount."
+      },
+      "bundles": {
+        "title": "Bundles at one price",
+        "body": "A teacher puts courses and books together at one price. Students pay with one transfer, and all of them open at once."
       }
     },
     "steps": {
@@ -1781,7 +1791,17 @@
     "youHaveIt": "You have access to this course",
     "accessUntil": "Until {{date}}",
     "startWatching": "Start watching",
-    "youHaveBook": "You have access to this book"
+    "youHaveBook": "You have access to this book",
+    "bundles": "Bundles",
+    "bundleMore": "and {{n}} more",
+    "bundleMissing": "This bundle is not available",
+    "bundleMissingBody": "The teacher may have stopped selling it, or changed what is in it.",
+    "bundleOpens": "You pay once, and everything in the bundle opens for you.",
+    "bundleCourses": "Courses in the bundle",
+    "bundleBooks": "Books in the bundle",
+    "bundleSeparately": "Instead of {{full}} bought one by one. You save {{saved}}.",
+    "askBundle": "Ask about the bundle",
+    "bundleHello": "Hello, I would like to ask about the bundle “{{title}}”."
   },
   "learn": {
     "play": "Play",
@@ -1970,7 +1990,8 @@
     "noMatch": "Nothing matches this search.",
     "kind": {
       "COURSE": "Course",
-      "BOOK": "Book"
+      "BOOK": "Book",
+      "BUNDLE": "Bundle"
     },
     "until": "Until {{date}}",
     "forever": "Lifetime access",
@@ -2070,7 +2091,7 @@
     "add": "Add a coupon",
     "emptyTitle": "No coupons yet",
     "emptyBody": "Make a discount code, by percent or amount, and send it to your students. They type it on the transfer payment page.",
-    "everything": "All courses and books",
+    "everything": "Everything you sell",
     "kind": {
       "PERCENT": "Percent",
       "AMOUNT": "Amount"
@@ -2118,6 +2139,43 @@
       "submit": "Add the coupon"
     }
   },
+  "bundles": {
+    "title": "Bundles",
+    "subtitle": "Courses and books you sell together at one price. Students pay once and all of them open.",
+    "add": "Add a bundle",
+    "emptyTitle": "No bundles yet",
+    "emptyBody": "Put two or more courses together, or a course with its book, at one price. The bundle shows on your public page and students pay with one receipt.",
+    "state": {
+      "ON_SALE": "On sale",
+      "STOPPED": "Stopped",
+      "INCOMPLETE": "Not showing",
+      "ENDED": "Day passed"
+    },
+    "hidden": {
+      "INCOMPLETE": "Students do not see the bundle until everything in it is published. Publish what is missing or take it out.",
+      "ENDED": "The last day of access has passed, so students do not see the bundle. Change the day to sell it again."
+    },
+    "separately": "Separately: {{amount}}",
+    "notCheaper": "The bundle does not cost less than buying its items one by one.",
+    "notLive": "Not published",
+    "sold": "Receipts accepted: {{n}}",
+    "edit": "Edit",
+    "stop": "Stop selling",
+    "start": "Sell it",
+    "dayPassed": "The last day of access in this bundle has passed. Change the day first, then sell it.",
+    "form": {
+      "title": "Bundle name",
+      "description": "Description",
+      "items": "What is in it",
+      "itemsHint": "{{n}} chosen. Students see them in the order you choose.",
+      "tooFew": "Choose at least {{min}}.",
+      "tooMany": "A bundle holds {{max}} at most.",
+      "tooFewToSell": "You need at least two courses or books to make a bundle.",
+      "pounds": "Price of the whole bundle in pounds",
+      "changeHint": "Changes apply to those who pay afterwards. Anyone whose receipt was sent before gets what was in the bundle then.",
+      "submit": "Add the bundle"
+    }
+  },
   "redeem": {
     "title": "Use an access code",
     "subtitle": "Type the code you bought from your teacher, and the course or book opens at once.",
@@ -2131,7 +2189,8 @@
     "until": "Until {{date}}",
     "open": {
       "COURSE": "Open the course",
-      "BOOK": "Open the book's page"
+      "BOOK": "Open the book's page",
+      "BUNDLE": "Open my courses"
     },
     "another": "Use another code",
     "triesLeft": {
@@ -2151,7 +2210,8 @@
     "title": "Pay by transfer",
     "back": {
       "COURSE": "Course page",
-      "BOOK": "Book page"
+      "BOOK": "Book page",
+      "BUNDLE": "Bundle page"
     },
     "step": {
       "send": "Send {{amount}}",
@@ -2220,13 +2280,18 @@
     "mine": "My payments",
     "mineHint": "The receipts you sent, and the teacher's answer to each.",
     "emptyTitle": "No payments yet",
-    "emptyBody": "When you pay for a course or book by transfer, you follow the receipt from here.",
+    "emptyBody": "When you pay for a course, book or bundle by transfer, you follow the receipt from here.",
     "coupon": {
       "label": "Discount coupon",
       "hint": "Type it before you send the money, to see the lower amount.",
       "apply": "Apply",
       "saved": "{{amount}} off",
       "remove": "Remove"
+    },
+    "bundle": {
+      "title": "What the bundle opens for you",
+      "addsNothing": "You already have this for as long as the bundle gives.",
+      "held": "You have it until {{date}}; the bundle adds to that."
     }
   },
   "receipts": {
@@ -2320,7 +2385,9 @@
       "EXPIRED": "The coupon had expired when this receipt arrived. Accept or refuse it as you see fit.",
       "USED_UP": "The coupon was used up when this receipt arrived. Accept or refuse it as you see fit.",
       "ALREADY_USED": "This student used the coupon before, and it is once per student. Accept or refuse the receipt as you see fit."
-    }
+    },
+    "bundleItems": "In the bundle when it was paid for",
+    "itemHeldUntil": "Has access until {{date}}."
   },
   "library": {
     "title": "My courses and books",
@@ -3339,7 +3406,7 @@
       "content_media_upload": "Upload videos and files",
       "content_book_view": "View books",
       "content_book_manage": "Manage books",
-      "commerce_product_manage": "Manage products",
+      "commerce_product_manage": "Manage bundles",
       "commerce_price_edit": "Edit prices",
       "commerce_code_view": "View codes",
       "commerce_code_generate": "Create and disable codes",
@@ -3989,7 +4056,7 @@
         "MONTH": "Sales per month"
       },
       "chartHint": "Approved transfers and the worth of codes used, at the course or book's current price.",
-      "targets": "By course or book",
+      "targets": "By course, book or bundle",
       "none": "No sales in this period."
     },
     "sheet": {

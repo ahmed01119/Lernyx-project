@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { AccessTarget, AccessTargetOption, Coupon, CouponDiscount } from '@edu/shared';
+import type { Coupon, CouponDiscount, CouponTargetOption, SaleTarget } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -12,7 +12,7 @@ export interface CouponLimits {
 export interface NewCoupon extends CouponLimits {
   code: string;
   discount: CouponDiscount;
-  target: AccessTarget | null;
+  target: SaleTarget | null;
   oncePerStudent: boolean;
 }
 
@@ -26,9 +26,9 @@ export class CouponsApi {
     return (await firstValueFrom(this.http.get<{ data: Coupon[] }>(this.base))).data;
   }
 
-  async targets(): Promise<AccessTargetOption[]> {
+  async targets(): Promise<CouponTargetOption[]> {
     const url = `${this.base}/targets`;
-    return (await firstValueFrom(this.http.get<{ data: AccessTargetOption[] }>(url))).data;
+    return (await firstValueFrom(this.http.get<{ data: CouponTargetOption[] }>(url))).data;
   }
 
   async create(fields: NewCoupon): Promise<Coupon[]> {

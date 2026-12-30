@@ -19,7 +19,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { PageMeta } from './page-meta';
 import { PublicApi } from './public.api';
-import { PublicBookGrid, PublicCourseGrid } from './public-cards';
+import { PublicBookGrid, PublicBundleGrid, PublicCourseGrid } from './public-cards';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
 
@@ -42,6 +42,7 @@ import { nameIn, whatsappWith } from './public-text';
     PublicFrame,
     PublicCourseGrid,
     PublicBookGrid,
+    PublicBundleGrid,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -166,6 +167,17 @@ import { nameIn, whatsappWith } from './public-text';
             <app-public-course-grid [slug]="t.slug" [courses]="t.courses" />
           }
         </section>
+
+        <!-- Bundles (M8.2): shown only when there is something to buy together. -->
+        @if (t.bundles.length) {
+          <section
+            class="mt-8 flex flex-col gap-4"
+            [attr.aria-label]="'publicPages.bundles' | transloco"
+          >
+            <h2 class="m-0 text-heading font-semibold">{{ 'publicPages.bundles' | transloco }}</h2>
+            <app-public-bundle-grid [slug]="t.slug" [bundles]="t.bundles" />
+          </section>
+        }
 
         <!-- Books (M1.6b): shown only when the teacher has published some. -->
         @if (t.books.length) {

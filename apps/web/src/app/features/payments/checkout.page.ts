@@ -10,20 +10,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CouponQuote, StudentPayment, TransferCheckout } from '@edu/shared';
+import type { CouponQuote, SaleTarget, StudentPayment, TransferCheckout } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { CouponBox } from './coupon-box';
 import { PaymentCard } from './payment-card';
 import { PaymentsApi } from './payments.api';
 import { ReceiptForm } from './receipt-form';
 
+/** Address letters, as TARGET_PART. */
+const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: 'BUNDLE' };
+
 /**
- * Paying for a course or book by transfer (M2.3), /learn/pay/:slug/:kind/:targetId. Anything that
+ * Paying for a course, book or bundle by transfer (M2.3), /learn/pay/:slug/:kind/:targetId. Anything that
  * would stop the payment shows here instead of the numbers, before any money is sent.
  */
 @Component({
@@ -34,6 +38,7 @@ import { ReceiptForm } from './receipt-form';
     TranslocoPipe,
     LxMoneyPipe,
     LxAccessPipe,
+    LxDatePipe,
     Button,
     Icon,
     EmptyState,
@@ -96,6 +101,38 @@ import { ReceiptForm } from './receipt-form';
                 {{ 'payments.renew' | transloco }}
               </button>
             } @else {
+              @if (c.items.length) {
+                <!-- What the bundle opens (M8.2), and what the student has of it already -->
+                <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card sm:p-6">
+                  <h2 class="m-0 text-heading font-semibold">
+                    {{ 'payments.bundle.title' | transloco }}
+                  </h2>
+                  <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                    @for (i of c.items; track i.id) {
+                      <li class="flex items-start gap-2 text-body">
+                        <app-icon
+                          [name]="i.kind === 'COURSE' ? 'layers' : 'book'"
+                          [size]="16"
+                          class="mt-1 flex-none text-muted"
+                        />
+                        <span class="flex min-w-0 flex-col">
+                          <bdi class="break-words">{{ i.title }}</bdi>
+                          @if (!i.adds) {
+                            <span class="text-caption text-accent-text">{{
+                              'payments.bundle.addsNothing' | transloco
+                            }}</span>
+                          } @else if (i.held?.endsOn) {
+                            <span class="num text-caption text-muted">{{
+                              'payments.bundle.held'
+                                | transloco: { date: (i.held?.endsOn | lxDate: day) }
+                            }}</span>
+                          }
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
               @if (c.coupons || quote()) {
                 <app-coupon-box [checkout]="c" (quoted)="quote.set($event)" />
               }
@@ -135,11 +172,12 @@ import { ReceiptForm } from './receipt-form';
 export class CheckoutPage {
   private readonly api = inject(PaymentsApi);
 
-  /** Route parameters; `kind` is `c` or `b`, as in public addresses. */
+  /** Route parameters; `kind` is `c`, `b` or `p`, as in public addresses. */
   readonly slug = input.required<string>();
   readonly kind = input.required<string>();
   readonly targetId = input.required<string>();
 
+  protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   protected readonly checkout = signal<TransferCheckout | null>(null);
   protected readonly loadError = signal<string | null>(null);
   /** The coupon applied (M8.1): what to send instead of the price. */
@@ -185,7 +223,7 @@ export class CheckoutPage {
     try {
       this.checkout.set(
         await this.api.checkout(this.slug(), {
-          kind: this.kind() === 'b' ? 'BOOK' : 'COURSE',
+          kind: KINDS[this.kind()] ?? 'COURSE',
           id: this.targetId(),
         }),
       );

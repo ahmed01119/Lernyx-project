@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
 import {
-  type AccessTargetOption,
   type Coupon,
+  type CouponTargetOption,
   createCouponSchema,
   updateCouponSchema,
 } from '@edu/shared';
@@ -12,6 +12,7 @@ import {
   WorkspaceRoute,
 } from '../../workspaces/interface/workspace-route.decorator.js';
 import { AccessService } from '../application/access.service.js';
+import { BundlesService } from '../application/bundles.service.js';
 import { CouponsService } from '../application/coupons.service.js';
 
 /** Discount coupons (M8.1). Every change answers with the whole list, as the page shows it. */
@@ -22,6 +23,7 @@ export class CouponsController {
   constructor(
     private readonly coupons: CouponsService,
     private readonly access: AccessService,
+    private readonly bundles: BundlesService,
   ) {}
 
   @Get()
@@ -29,10 +31,11 @@ export class CouponsController {
     return { data: await this.coupons.list() };
   }
 
-  /** The courses and books a coupon can be for. */
+  /** The courses, books and bundles a coupon can be for. */
   @Get('targets')
-  async targets(): Promise<{ data: AccessTargetOption[] }> {
-    return { data: await this.access.targets() };
+  async targets(): Promise<{ data: CouponTargetOption[] }> {
+    const single = await this.access.targets();
+    return { data: [...single, ...(await this.bundles.options())] };
   }
 
   /** Selling needs an active plan (D26); closing or limiting a coupon does not. */

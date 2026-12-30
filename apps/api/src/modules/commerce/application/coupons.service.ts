@@ -16,6 +16,7 @@ import { actingMember } from '../../workspaces/application/acting-member.js';
 import type { CouponRow } from '../infrastructure/commerce.schema.js';
 import { CouponRepository, type CouponUses } from '../infrastructure/coupon.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { targetIds, targetNotFound } from '../infrastructure/sale-target.js';
 import { discountOf, issueOf } from './coupon-check.js';
 
 /** The team's side of coupons (M8.1): make them, follow their use, change their limits, close them. */
@@ -39,10 +40,7 @@ export class CouponsService {
     try {
       return await this.database.transaction(async (tx) => {
         if (target && !(await this.products.targetExists(tx, target))) {
-          throw new AppError(
-            target.kind === 'COURSE' ? 'COURSE_NOT_FOUND' : 'BOOK_NOT_FOUND',
-            HttpStatus.NOT_FOUND,
-          );
+          throw targetNotFound(target);
         }
         if ((await this.repo.countAll(tx, workspaceId)) >= COUPONS_MAX) {
           throw new AppError('COUPONS_LIMIT', HttpStatus.CONFLICT, {
@@ -55,8 +53,7 @@ export class CouponsService {
           kind: discount.kind,
           percent: discount.kind === 'PERCENT' ? discount.percent : null,
           amountPiasters: discount.kind === 'AMOUNT' ? discount.amountPiasters : null,
-          courseId: target?.kind === 'COURSE' ? target.id : null,
-          bookId: target?.kind === 'BOOK' ? target.id : null,
+          ...(target && targetIds(target)),
           oncePerStudent: input.oncePerStudent,
           maxUses: input.maxUses,
           expiresOn: input.expiresOn,
@@ -126,14 +123,13 @@ function refusePast(day: string | null): void {
 }
 
 function toCoupon(c: CouponRow, title: string | null, uses: CouponUses): Coupon {
-  const targetId = c.courseId ?? c.bookId;
+  const targetId = c.courseId ?? c.bookId ?? c.bundleId;
+  const kind = c.courseId ? 'COURSE' : c.bookId ? 'BOOK' : 'BUNDLE';
   return {
     id: c.id,
     code: c.code,
     discount: discountOf(c),
-    target: targetId
-      ? { kind: c.courseId ? 'COURSE' : 'BOOK', id: targetId, title: title ?? '' }
-      : null,
+    target: targetId ? { kind, id: targetId, title: title ?? '' } : null,
     oncePerStudent: c.oncePerStudent,
     maxUses: c.maxUses,
     expiresOn: c.expiresOn,

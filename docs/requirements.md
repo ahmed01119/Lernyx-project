@@ -133,6 +133,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D109 | Recording live classes (M7.3) | (1) A class is recorded in the teacher's own browser, not on LiveKit's servers: no recording fee, but it uses the teacher's computer and upload, and works in Chrome and Edge on a computer only. (2) The teacher chooses for each class: with "Record the class" on, recording starts when they enter; a button in the room starts and stops it either way. Everyone in the room sees that it is on. (3) The recording becomes a hidden lesson right after the class; the teacher checks it, then shows it. (4) The team permission "manage live classes" (`live.session.manage`) is enough to give, end and record a class; who may edit the course still can (changes D108-7). | 2026-12-30 |
 | D110 | Center groups online (M7.4) | (1) A session of an online group is given in the platform's own room, at the time its weekly slots set; nothing is added by hand. (2) A group that meets both ways stays at the branch until its teacher opens the session online; only then are its students told and let in. A group in person only has no online room. (3) The group's teacher gives its sessions without any extra permission; another member needs to see every group and hold "manage live classes" (`live.session.manage`). (4) A session opens from an hour before its time until an hour after its end; later it counts as missed. Reminders, attendance and closing a session left open work as for classes (D108). (5) Whoever sees the group sees who came. (6) Group sessions are not recorded yet: a recording becomes a course's lesson (D109), and most groups have no course. (7) Cancelling a session and make-ups wait for M5.6; the official attendance with its QR card too, and what is noted here will feed it. | 2026-12-30 |
 | D111 | Discount coupons (M8.1) | (1) A coupon is one code many students may type while paying by transfer; it takes off a percent (1 to 99) or an amount, for one course or book or for everything the teacher sells. It never makes anything free: that is access given by hand (M2.1b). (2) Optional limits: a number of uses and a last day; once per student by default. (3) What is left to pay is rounded down to a whole pound. (4) A receipt waiting or accepted is a use; a refused or withdrawn one gives its place back. (5) A coupon that stopped working after the student saw its price does not stop the receipt, since the money may already have moved: the reviewer is told and decides. (6) The code, discount and target cannot change once made; limits can, and a coupon is stopped, never deleted. (7) Making coupons needs `commerce.coupon.manage`, which no preset role of a teacher holds. | 2026-12-30 |
+| D112 | Bundles (M8.2) | (1) A bundle is 2 to 20 courses and books of one teacher or center, at one price, with one access rule for all of them (D29's three kinds). (2) Students see it only while it is on sale and everything in it is published; drafts may be put in ahead of time. It is stopped, never deleted; up to 100 for each workspace. (3) What a student gets is what was in the bundle when the receipt was sent, whatever changes afterwards; if the bundle changed while the page was open, the student is told before the receipt is taken. (4) Accepting one receipt opens everything: time is added to what the student holds, and what they already hold for as long is left as it is, with no price cut for it. A bundle that would add nothing cannot be paid for. (5) A coupon for everything works on bundles too, and a coupon can be for one bundle; a coupon for a course does not work on a bundle with that course. (6) Paid for by transfer only: no prepaid codes for bundles. (7) Managed with `commerce.product.manage` | 2026-12-30 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -401,6 +402,7 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - **`access_grants`** — single source of truth: student × target (typed FKs) × `starts_at`/`ends_at`, source (order, code, subscription, manual, group).
 - `student_subscriptions` — monthly student subscription periods.
 - `workspace_payment_accounts` — gateway sub-merchant info for split payments (M8).
+- `bundles` → `bundle_items` (M8.2): the bundle's price is a row of `products`, as for a course or book; `payment_request_items` keeps what a paid bundle held and the grant each item got.
 - `coupons` (M8.1): their uses are the `payment_requests` made with them, so there is no table of redemptions; `installment_plans` → `installments`; `referral_codes` → `referrals` → `referral_rewards` (M8).
 - `session_credit_ledger` (prepaid session packs) and `student_ledger_entries` (post-paid dues) (M5).
 
@@ -1649,6 +1651,16 @@ From the gateways' own public pages, read 2026-12-30. "Not stated" means the pag
 
 **Suggested: Paymob**, the only one whose pages describe D3 as it is. To ask its sales team before signing: (1) what papers a teacher without a commercial register needs, (2) fees for cards and wallets, and who pays them on a split, (3) whether splitting works with wallets and kiosks too, (4) when each side receives its money, (5) how a refund of a split payment is divided. If (1) rules most teachers out, transfers stay their way of being paid.
 
+### 10.69 Implementation Notes (M8.2: bundles)
+
+- Migration 0053. `products` and `payment_requests` have a `bundle_id` and use a new enum, `sale_kind` (COURSE, BOOK, BUNDLE); grants and codes keep `product_kind`, since a grant is always for one course or book.
+- Sending a receipt writes the bundle's items to `payment_request_items`. Accepting it reads them from there, makes or extends one grant for each item that gains time, and keeps the grant's id on the item; `payment_requests.grant_id` stays empty for a bundle.
+- A receipt carries `bundleVersion`, the bundle as the student saw it; another version gives `BUNDLE_CHANGED` and the page reads the bundle again. Changing a bundle takes the workspace's grants lock, as sending a receipt does.
+- A course or book in a bundle with a receipt waiting cannot be deleted (`COURSE_HAS_RECEIPTS`, `BOOK_HAS_RECEIPTS`). Hiding or deleting one otherwise only takes the bundle off the public page; the team sees which item is missing.
+- The team: `GET|POST workspace/bundles`, `PUT workspace/bundles/:id`, `GET workspace/bundles/targets`; the page is "Bundles" in the menu («باقات البيع» in Arabic, to tell them from the platform's plans, «الباقات»). Making one needs an active plan (D26). Audited: `commerce.bundle.create|update`.
+- Everyone: bundles show on the teacher's or center's page; `GET public/teachers/:slug/bundles/:id` is the page `/t/:slug/p/:id`. "Instead of" shows only when every item has its own price and together they cost more.
+- Reports: a bundle is one sale under its own name. Its money is not divided between its courses, so a report asked for one course leaves bundles out.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2070,6 +2082,7 @@ work it reuses.
 | M7.3 | Recordings that become a lesson's video (D109, see 10.65) | Built 2026-12-30, tried in Edge with a local LiveKit server |
 | M7.4 | Center groups' online sessions (D110, see 10.66); cancelling and make-ups come with M5.6 | Built 2026-12-30, tried in Edge with a local LiveKit server |
 | M8.1 | Discount coupons on transfer payments (D111, see 10.67) | Built 2026-12-30 |
+| M8.2 | Bundles of courses and books at one price (D112, see 10.69) | Built 2026-12-30 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

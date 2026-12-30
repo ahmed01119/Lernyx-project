@@ -32,7 +32,7 @@ import { GovernoratePipe } from '../centers/governorate.pipe';
 import { clockTime, PoundsPipe, weekdayName } from '../centers/schedule-format';
 import { GroupBooking } from './group-booking';
 import { PageMeta } from './page-meta';
-import { PublicBookGrid, PublicCourseGrid } from './public-cards';
+import { PublicBookGrid, PublicBundleGrid, PublicCourseGrid } from './public-cards';
 import { PublicApi } from './public.api';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
@@ -57,6 +57,7 @@ import { nameIn, whatsappWith } from './public-text';
     PublicFrame,
     PublicCourseGrid,
     PublicBookGrid,
+    PublicBundleGrid,
     GovernoratePipe,
     PoundsPipe,
     GroupBooking,
@@ -492,6 +493,17 @@ import { nameIn, whatsappWith } from './public-text';
             <app-public-course-grid [slug]="c.slug" [courses]="shownCourses()" />
           </section>
         }
+        <!-- Bundles (M8.2): shown only when there is something to buy together. -->
+        @if (!teacher() && c.bundles.length) {
+          <section
+            class="mt-8 flex flex-col gap-4"
+            [attr.aria-label]="'publicPages.bundles' | transloco"
+          >
+            <h2 class="m-0 text-heading font-semibold">{{ 'publicPages.bundles' | transloco }}</h2>
+            <app-public-bundle-grid [slug]="c.slug" [bundles]="c.bundles" />
+          </section>
+        }
+
         @if (!teacher() && c.books.length) {
           <section
             class="mt-8 flex flex-col gap-4"

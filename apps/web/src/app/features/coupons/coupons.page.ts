@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import type { AccessTargetOption, Coupon } from '@edu/shared';
+import type { Coupon, CouponTargetOption } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
@@ -210,7 +210,7 @@ export class CouponsPage {
   protected readonly loadError = signal<string | null>(null);
   /** What opening the form or closing a coupon ran into. */
   protected readonly error = signal<string | null>(null);
-  protected readonly targets = signal<AccessTargetOption[] | null>(null);
+  protected readonly targets = signal<CouponTargetOption[] | null>(null);
   protected readonly adding = signal(false);
   protected readonly editing = signal<string | null>(null);
   protected readonly toggling = signal<string | null>(null);

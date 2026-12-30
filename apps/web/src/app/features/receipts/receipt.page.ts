@@ -182,6 +182,40 @@ const REVIEWER_MESSAGES = new Set([
                   </dd>
                 </div>
               </dl>
+              @if (r.items.length) {
+                <!-- What was in the bundle when it was paid for (M8.2) -->
+                <div class="flex flex-col gap-2 border-t border-line pt-4">
+                  <h2 class="m-0 text-body font-semibold">
+                    {{ 'receipts.bundleItems' | transloco }}
+                  </h2>
+                  <ul class="m-0 flex list-none flex-col gap-2 p-0 text-caption">
+                    @for (i of r.items; track i.id) {
+                      <li class="flex items-start gap-2">
+                        <app-icon
+                          [name]="i.kind === 'COURSE' ? 'layers' : 'book'"
+                          [size]="15"
+                          class="mt-0.5 flex-none text-muted"
+                        />
+                        <span class="flex min-w-0 flex-col">
+                          <bdi class="font-medium break-words">{{ i.title }}</bdi>
+                          @if (i.held && r.state === 'PENDING') {
+                            <span class="num text-muted">
+                              @if (i.held.endsOn) {
+                                {{
+                                  'receipts.itemHeldUntil'
+                                    | transloco: { date: (i.held.endsOn | lxDate: day) }
+                                }}
+                              } @else {
+                                {{ 'receipts.holdsForever' | transloco }}
+                              }
+                            </span>
+                          }
+                        </span>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
             </section>
 
             @if (r.coupon?.issue; as issue) {

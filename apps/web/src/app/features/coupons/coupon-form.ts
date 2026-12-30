@@ -10,7 +10,6 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn } from '@angular/forms';
 import {
-  type AccessTargetOption,
   cairoToday,
   type Coupon,
   COUPON_CODE_MAX,
@@ -18,8 +17,10 @@ import {
   COUPON_PERCENT_MAX,
   COUPON_USES_MAX,
   type CouponKind,
+  type CouponTargetOption,
   normalizeCoupon,
   PRICE_MAX_PIASTERS,
+  type SaleTarget,
 } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -95,6 +96,13 @@ const when =
                 <optgroup [label]="'nav.books' | transloco">
                   @for (t of books(); track t.id) {
                     <option [value]="'BOOK:' + t.id">{{ t.title }}</option>
+                  }
+                </optgroup>
+              }
+              @if (bundles().length) {
+                <optgroup [label]="'nav.bundles' | transloco">
+                  @for (t of bundles(); track t.id) {
+                    <option [value]="'BUNDLE:' + t.id">{{ t.title }}</option>
                   }
                 </optgroup>
               }
@@ -225,7 +233,7 @@ export class CouponForm implements OnInit {
 
   /** The coupon whose limits change; null makes a new one. */
   readonly coupon = input<Coupon | null>(null);
-  readonly targets = input<AccessTargetOption[]>([]);
+  readonly targets = input<CouponTargetOption[]>([]);
   readonly saved = output<Coupon[]>();
   readonly cancelled = output();
 
@@ -257,6 +265,7 @@ export class CouponForm implements OnInit {
 
   protected readonly courses = computed(() => this.targets().filter((t) => t.kind === 'COURSE'));
   protected readonly books = computed(() => this.targets().filter((t) => t.kind === 'BOOK'));
+  protected readonly bundles = computed(() => this.targets().filter((t) => t.kind === 'BUNDLE'));
   protected readonly kinds = computed<SegmentOption<CouponKind>[]>(() => {
     this.language.lang();
     return COUPON_KINDS.map((value) => ({
@@ -301,7 +310,7 @@ export class CouponForm implements OnInit {
         list = await this.api.save(coupon, limits);
         return;
       }
-      const [kind, id] = v.target.split(':') as ['COURSE' | 'BOOK', string];
+      const [kind, id] = v.target.split(':') as [SaleTarget['kind'], string];
       list = await this.api.create({
         ...limits,
         code: v.code,

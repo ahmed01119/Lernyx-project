@@ -120,6 +120,12 @@ export const routes: Routes = [
     canActivate: [platformTeacher],
     loadComponent: () => import('./features/public/book.page').then((m) => m.PublicBookPage),
   },
+  // A bundle's public page (M8.2).
+  {
+    path: 't/:slug/p/:bundleId',
+    canActivate: [platformTeacher],
+    loadComponent: () => import('./features/public/bundle.page').then((m) => m.PublicBundlePage),
+  },
   // Reading a held book, and its free sample for anyone (M2.4b).
   {
     path: 't/:slug/b/:bookId/read',
@@ -224,7 +230,7 @@ export const routes: Routes = [
         path: 'redeem',
         loadComponent: () => import('./features/redeem/redeem.page').then((m) => m.RedeemPage),
       },
-      // Paying by transfer (M2.3); `kind` is `c` or `b`, as in public addresses.
+      // Paying by transfer (M2.3); `kind` is `c`, `b` or `p`, as in public addresses.
       {
         path: 'pay/:slug/:kind/:targetId',
         canActivate: [platformTeacher],
@@ -514,6 +520,12 @@ export const routes: Routes = [
         path: 'coupons',
         canActivate: [permissionGuard('commerce.coupon.manage')],
         loadComponent: () => import('./features/coupons/coupons.page').then((m) => m.CouponsPage),
+      },
+      // Bundles (M8.2).
+      {
+        path: 'bundles',
+        canActivate: [permissionGuard('commerce.product.manage')],
+        loadComponent: () => import('./features/bundles/bundles.page').then((m) => m.BundlesPage),
       },
       // Transfer receipts (M2.3). The accounts come first: `:receiptId` would otherwise claim them.
       {

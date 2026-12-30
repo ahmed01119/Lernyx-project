@@ -155,6 +155,14 @@ export class CheckoutController {
     return { data: await this.payments.checkout(slug, { kind: 'BOOK', id }) };
   }
 
+  @Get('bundles/:id/checkout')
+  async bundle(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: TransferCheckout }> {
+    return { data: await this.payments.checkout(slug, { kind: 'BUNDLE', id }) };
+  }
+
   /** What a coupon makes the price (M8.1); nothing is kept until the receipt is sent. */
   @Post('coupon')
   @HttpCode(HttpStatus.OK)

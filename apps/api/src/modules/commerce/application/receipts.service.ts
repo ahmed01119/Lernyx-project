@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+  type AccessTarget,
   cairoToday,
   type ReceiptDetail,
   type ReceiptItem,
@@ -18,7 +19,9 @@ import { actingMember } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
 import { lastDayAfter, termsOf } from '../domain/access-terms.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
+import { BundleRepository } from '../infrastructure/bundle.repository.js';
 import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
+import { targetOf } from '../infrastructure/sale-target.js';
 import { AccessService } from './access.service.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
@@ -44,6 +47,7 @@ export class ReceiptsService {
     private readonly audit: AuditLogWriter,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     private readonly notifier: Notifier,
+    private readonly bundles: BundleRepository,
   ) {}
 
   async summary(): Promise<ReceiptSummary> {
@@ -108,26 +112,41 @@ export class ReceiptsService {
           extensions: { resource: 'students', used: place.used, limit: place.limit },
         });
       }
-      const held = await this.grants.currentFor(tx, studentUserId, target);
-      const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
-      if (endsOn === undefined) throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
-
-      await this.students.enrol(tx, actor.workspaceId, studentUserId);
-      const grant = held
-        ? await this.grants.update(tx, held.id, { endsOn, version: held.version + 1 })
-        : await this.grants.insert(tx, {
-            workspaceId: actor.workspaceId,
-            studentUserId,
-            target,
-            endsOn,
-            source: 'RECEIPT',
-            productId: payment.productId,
-            note: null,
-            grantedByUserId: actor.userId,
-          });
+      // A bundle opens what was in it when it was paid for; what already lasts as long is left.
+      const paid = (await this.bundles.paidItems(tx, [id]))(id);
+      const opens: (AccessTarget & { rowId?: string })[] =
+        target.kind === 'BUNDLE' ? paid : [{ kind: target.kind, id: target.id }];
+      const given: {
+        target: AccessTarget;
+        grantId: string;
+        before?: string | null;
+        endsOn: string | null;
+      }[] = [];
+      for (const { rowId, kind, id: itemId } of opens) {
+        const item: AccessTarget = { kind, id: itemId };
+        const held = await this.grants.currentFor(tx, studentUserId, item);
+        const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
+        if (endsOn === undefined) continue;
+        if (!given.length) await this.students.enrol(tx, actor.workspaceId, studentUserId);
+        const grant = held
+          ? await this.grants.update(tx, held.id, { endsOn, version: held.version + 1 })
+          : await this.grants.insert(tx, {
+              workspaceId: actor.workspaceId,
+              studentUserId,
+              target: item,
+              endsOn,
+              source: 'RECEIPT',
+              productId: payment.productId,
+              note: null,
+              grantedByUserId: actor.userId,
+            });
+        if (rowId) await this.bundles.setPaidGrant(tx, rowId, grant.id);
+        given.push({ target: item, grantId: grant.id, before: held?.endsOn, endsOn });
+      }
+      if (!given.length) throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
       await this.payments.answer(tx, payment, {
         state: 'APPROVED',
-        grantId: grant.id,
+        grantId: target.kind === 'BUNDLE' ? null : given[0].grantId,
         reviewedByUserId: actor.userId,
         reviewedAt: new Date(),
       });
@@ -135,21 +154,29 @@ export class ReceiptsService {
         action: 'commerce.payment.approve',
         entityType: 'payment_request',
         entityId: id,
-        before: held ? { endsOn: held.endsOn } : undefined,
+        before:
+          target.kind !== 'BUNDLE' && given[0].before !== undefined
+            ? { endsOn: given[0].before }
+            : undefined,
         after: {
           studentUserId,
           target,
           pricePiasters: payment.pricePiasters,
           reference: payment.reference,
-          grantId: grant.id,
-          endsOn,
+          ...(target.kind === 'BUNDLE'
+            ? { opened: given.map(({ target: t, before, endsOn }) => ({ ...t, before, endsOn })) }
+            : { grantId: given[0].grantId, endsOn: given[0].endsOn }),
         },
       });
       const titles = await this.payments.titles(tx, [payment]);
       await this.notifier.notify(tx, [studentUserId], actor.workspaceId, {
         kind: 'RECEIPT_APPROVED',
-        params: { title: titles.get(target.id) ?? '', endsOn: endsOn ?? null },
-        link: targetLink(target),
+        // One last day for all of it, or none said.
+        params: {
+          title: titles.get(target.id) ?? '',
+          endsOn: given.every((g) => g.endsOn === given[0].endsOn) ? given[0].endsOn : null,
+        },
+        link: target.kind === 'BUNDLE' ? '/learn/library' : targetLink(given[0].target),
       });
       return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
     });
@@ -207,7 +234,16 @@ export class ReceiptsService {
       ...(payment.reviewedByUserId ? [payment.reviewedByUserId] : []),
     ]);
     const student = people.get(payment.studentUserId);
-    const held = await this.grants.currentFor(tx, payment.studentUserId, target);
+    const holding = async (item: AccessTarget) => {
+      const held = await this.grants.currentFor(tx, payment.studentUserId, item);
+      return held ? { endsOn: held.endsOn } : null;
+    };
+    const items: ReceiptDetail['items'] = [];
+    for (const { kind, id, title } of (await this.bundles.paidItems(tx, [payment.id]))(
+      payment.id,
+    )) {
+      items.push({ kind, id, title, held: await holding({ kind, id }) });
+    }
     return {
       id: payment.id,
       student: {
@@ -230,7 +266,8 @@ export class ReceiptsService {
       sender: payment.sender,
       reference: payment.reference,
       imageUrl: await this.storage.fileUrl(receiptFile(payment), RECEIPT_URL_SECONDS),
-      held: held ? { endsOn: held.endsOn } : null,
+      held: target.kind === 'BUNDLE' ? null : await holding({ kind: target.kind, id: target.id }),
+      items,
       matches: matches.map((m) => {
         const other = targetOf(m.payment);
         return {
@@ -256,10 +293,6 @@ export class ReceiptsService {
 
 function missing(): AppError {
   return new AppError('PAYMENT_NOT_FOUND', HttpStatus.NOT_FOUND);
-}
-
-function targetOf(row: PaymentRow) {
-  return { kind: row.kind, id: (row.courseId ?? row.bookId)! };
 }
 
 function person(people: Map<string, { id: string; fullName: string }>, id: string) {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessTarget } from '@edu/shared';
+import type { AccessTarget, SaleTarget } from '@edu/shared';
 import {
   and,
   asc,
@@ -18,11 +18,14 @@ import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
 import { MIN_MARKS, NEAR_COPY } from '../domain/receipt-image.js';
 import {
+  bundles,
+  paymentRequestItems,
   type PaymentRequestRow,
   paymentRequests,
   type TransferAccountRow,
   transferAccounts,
 } from './commerce.schema.js';
+import { targetIds, targetOf } from './sale-target.js';
 
 /** Receipts a new picture is compared with: the workspace's latest. */
 const COMPARED = 2000;
@@ -44,8 +47,16 @@ const columns = (() => {
 export type PaymentRow = Omit<PaymentRequestRow, Fingerprint>;
 export type NewPayment = Omit<
   Payment['$inferInsert'],
-  'id' | 'kind' | 'courseId' | 'bookId' | 'state' | 'createdAt' | 'updatedAt' | 'version'
-> & { target: AccessTarget };
+  | 'id'
+  | 'kind'
+  | 'courseId'
+  | 'bookId'
+  | 'bundleId'
+  | 'state'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'version'
+> & { target: SaleTarget };
 
 /**
  * Transfer accounts and payments by transfer (M2.3), in a transaction scoped to the workspace. A
@@ -106,8 +117,7 @@ export class PaymentRepository {
       .values({
         ...fields,
         kind: target.kind,
-        courseId: target.kind === 'COURSE' ? target.id : null,
-        bookId: target.kind === 'BOOK' ? target.id : null,
+        ...targetIds(target),
       })
       .returning(columns);
     return row;
@@ -157,7 +167,7 @@ export class PaymentRepository {
     tx: Tx,
     workspaceId: string,
     studentUserId: string,
-    target: AccessTarget,
+    target: SaleTarget,
   ): Promise<PaymentRow | undefined> {
     const [row] = await tx
       .select(columns)
@@ -191,6 +201,7 @@ export class PaymentRepository {
       .from(paymentRequests)
       .leftJoin(courses, eq(courses.id, paymentRequests.courseId))
       .leftJoin(books, eq(books.id, paymentRequests.bookId))
+      .leftJoin(bundles, eq(bundles.id, paymentRequests.bundleId))
       .where(
         and(
           eq(paymentRequests.workspaceId, workspaceId),
@@ -203,13 +214,14 @@ export class PaymentRepository {
       .limit(limit);
   }
 
-  async titles(tx: Tx, rows: Pick<PaymentRow, 'courseId' | 'bookId'>[]) {
-    const ids = (key: 'courseId' | 'bookId') => [
+  async titles(tx: Tx, rows: Pick<PaymentRow, 'courseId' | 'bookId' | 'bundleId'>[]) {
+    const ids = (key: 'courseId' | 'bookId' | 'bundleId') => [
       ...new Set(rows.map((r) => r[key]).filter((id): id is string => !!id)),
     ];
     const found = new Map<string, string>();
     const courseIds = ids('courseId');
     const bookIds = ids('bookId');
+    const bundleIds = ids('bundleId');
     const named = [
       ...(courseIds.length
         ? await tx
@@ -222,6 +234,12 @@ export class PaymentRepository {
             .select({ id: books.id, title: books.title })
             .from(books)
             .where(inArray(books.id, bookIds))
+        : []),
+      ...(bundleIds.length
+        ? await tx
+            .select({ id: bundles.id, title: bundles.title })
+            .from(bundles)
+            .where(inArray(bundles.id, bundleIds))
         : []),
     ];
     for (const { id, title } of named) found.set(id, title);
@@ -238,12 +256,33 @@ export class PaymentRepository {
     return row?.value ?? 0;
   }
 
-  /** Whether a receipt for the course or book still waits for an answer. */
+  /** Whether a receipt for the course or book, or a bundle with it, still waits for an answer. */
   async hasPending(tx: Tx, target: AccessTarget): Promise<boolean> {
     const [row] = await tx
       .select({ id: paymentRequests.id })
       .from(paymentRequests)
-      .where(and(eq(paymentRequests.state, 'PENDING'), of(target)))
+      .where(
+        and(
+          eq(paymentRequests.state, 'PENDING'),
+          or(
+            of(target),
+            inArray(
+              paymentRequests.id,
+              tx
+                .select({ id: paymentRequestItems.paymentId })
+                .from(paymentRequestItems)
+                .where(
+                  eq(
+                    target.kind === 'COURSE'
+                      ? paymentRequestItems.courseId
+                      : paymentRequestItems.bookId,
+                    target.id,
+                  ),
+                ),
+            ),
+          ),
+        ),
+      )
       .limit(1);
     return !!row;
   }
@@ -289,10 +328,7 @@ export class PaymentRepository {
         and bit_count(other.image_marks & ~mine.image_faint)
           + bit_count(mine.image_marks & ~other.image_faint) < marks * ${NEAR_COPY}::float8`);
     const nearIds = (await near).rows.map((r) => r.id);
-    const target: AccessTarget = {
-      kind: payment.kind,
-      id: (payment.courseId ?? payment.bookId)!,
-    };
+    const target = targetOf(payment);
     return tx
       .select({ payment: columns, sameReference })
       .from(paymentRequests)
@@ -313,11 +349,12 @@ export class PaymentRepository {
   }
 
   private title() {
-    return sql<string>`coalesce(${courses.title}, ${books.title}, '')`;
+    return sql<string>`coalesce(${courses.title}, ${books.title}, ${bundles.title}, '')`;
   }
 }
 
-function of(target: AccessTarget) {
+function of(target: SaleTarget) {
+  if (target.kind === 'BUNDLE') return eq(paymentRequests.bundleId, target.id);
   return target.kind === 'COURSE'
     ? eq(paymentRequests.courseId, target.id)
     : eq(paymentRequests.bookId, target.id);

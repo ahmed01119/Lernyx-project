@@ -161,6 +161,10 @@ export const ERROR_CODES = [
   'PAYMENT_REVIEWED',
   'PAYMENT_ADDS_NOTHING',
   'COURSE_HAS_RECEIPTS',
+  // Bundles (M8.2). The last: the teacher changed it while the student was paying.
+  'BUNDLE_NOT_FOUND',
+  'BUNDLES_LIMIT',
+  'BUNDLE_CHANGED',
   // Coupons (M8.1): managing them, then trying one while paying.
   'COUPON_EXISTS',
   'COUPONS_LIMIT',

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ReportBucket, ReportPoint, SaleSource } from '@edu/shared';
+import type { ReportBucket, ReportPoint, SaleSource, SaleTarget } from '@edu/shared';
 import { type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { bucketOf, type Period, periodBounds as bounds } from '../../../database/period.js';
@@ -17,7 +17,7 @@ export interface CourseHolders {
 
 export interface SaleRow {
   source: SaleSource;
-  kind: 'COURSE' | 'BOOK';
+  kind: SaleTarget['kind'];
   targetId: string;
   title: string;
   count: number;
@@ -150,7 +150,7 @@ export class CommerceFigures {
     const rows = await this.saleRows(tx, p, courseId, sql`s.source, s.kind, s.target`);
     return rows.map((r) => ({
       source: r.source as SaleSource,
-      kind: r.kind as 'COURSE' | 'BOOK',
+      kind: r.kind as SaleTarget['kind'],
       targetId: r.target,
       title: r.title ?? '',
       count: Number(r.n),
@@ -236,7 +236,7 @@ export class CommerceFigures {
     {
       at: Date;
       source: SaleSource;
-      kind: 'COURSE' | 'BOOK';
+      kind: SaleTarget['kind'];
       title: string;
       studentId: string;
       piasters: number;
@@ -252,15 +252,16 @@ export class CommerceFigures {
       piasters: number | string;
     }>(sql`
       with s as (${this.saleUnion(start, end, courseId)})
-      select s.at, s.source, s.kind, coalesce(c.title, b.title) as title, s.student, s.piasters
+      select s.at, s.source, s.kind, coalesce(c.title, b.title, bu.title) as title, s.student, s.piasters
       from s
       left join courses c on s.kind = 'COURSE' and c.id = s.target
       left join books b on s.kind = 'BOOK' and b.id = s.target
+      left join bundles bu on s.kind = 'BUNDLE' and bu.id = s.target
       order by s.at desc limit ${limit}`);
     return result.rows.map((r) => ({
       at: new Date(r.at),
       source: r.source as SaleSource,
-      kind: r.kind as 'COURSE' | 'BOOK',
+      kind: r.kind as SaleTarget['kind'],
       title: r.title ?? '',
       studentId: r.student,
       piasters: Number(r.piasters),
@@ -278,20 +279,24 @@ export class CommerceFigures {
       piasters: number | string;
     }>(sql`
       with s as (${this.saleUnion(start, end, courseId)})
-      select s.source, s.kind, s.target, min(coalesce(c.title, b.title)) as title,
+      select s.source, s.kind, s.target, min(coalesce(c.title, b.title, bu.title)) as title,
         count(*) as n, sum(s.piasters) as piasters
       from s
       left join courses c on s.kind = 'COURSE' and c.id = s.target
       left join books b on s.kind = 'BOOK' and b.id = s.target
+      left join bundles bu on s.kind = 'BUNDLE' and bu.id = s.target
       group by ${by}`);
     return result.rows;
   }
 
-  /** Every sale in the period: when, how, what, who and how much. */
+  /**
+   * Every sale in the period: when, how, what, who and how much. A bundle (M8.2) is one sale; its
+   * money belongs to no single course, so it is left out when one course is asked about.
+   */
   private saleUnion(start: SQL, end: SQL, courseId?: string): SQL {
     const course = (column: SQL) => (courseId ? sql`and ${column} = ${courseId}` : sql``);
     return sql`
-      select 'RECEIPT' as source, r.kind::text as kind, coalesce(r.course_id, r.book_id) as target,
+      select 'RECEIPT' as source, r.kind::text as kind, coalesce(r.course_id, r.book_id, r.bundle_id) as target,
         r.student_user_id as student, r.price_piasters::bigint as piasters, r.reviewed_at as at
       from payment_requests r
       where r.state = 'APPROVED' and r.reviewed_at >= ${start} and r.reviewed_at < ${end}

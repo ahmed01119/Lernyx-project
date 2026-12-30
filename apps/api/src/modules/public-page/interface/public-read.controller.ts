@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import type {
   PublicBook,
+  PublicBundle,
   PublicCenter,
   PublicCourse,
   PublicReviewPage,
@@ -66,6 +67,16 @@ export class PublicReadController {
   ): Promise<{ data: PublicBook }> {
     await this.limit();
     return { data: await this.pages.book(slug, id) };
+  }
+
+  /** A bundle's page (M8.2). */
+  @Get(':slug/bundles/:id')
+  async bundle(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: PublicBundle }> {
+    await this.limit();
+    return { data: await this.pages.bundle(slug, id) };
   }
 
   private async limit(): Promise<void> {

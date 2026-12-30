@@ -1,10 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { LocalizedName, PublicBookCard, PublicCourseCard } from '@edu/shared';
+import type {
+  LocalizedName,
+  PublicBookCard,
+  PublicBundleCard,
+  PublicCourseCard,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Stars } from '../../shared/ui/stars';
+import { Icon } from '../../shared/ui/icon';
 import { BookCover } from '../books/book-cover';
 import { LxMoneyPipe } from '../commerce/price-text';
 import { nameIn } from './public-text';
@@ -124,4 +130,58 @@ export class PublicBookGrid {
   protected name(n: LocalizedName): string {
     return nameIn(n, this.language.lang());
   }
+}
+
+/** Bundles on sale as cards (M8.2); each opens /t/:slug/p/:id. */
+@Component({
+  selector: 'app-public-bundle-grid',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, TranslocoPipe, Icon, LxMoneyPipe],
+  template: `
+    <ul class="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      @for (b of bundles(); track b.id) {
+        <li>
+          <a
+            [routerLink]="['/t', slug(), 'p', b.id]"
+            class="flex h-full flex-col gap-3 rounded-card bg-card p-5 text-fg no-underline shadow-card transition-transform duration-150 hover:-translate-y-0.5"
+          >
+            <strong class="text-body font-semibold break-words"
+              ><bdi>{{ b.title }}</bdi></strong
+            >
+            <ul class="m-0 flex list-none flex-col gap-1 p-0 text-caption text-muted">
+              @for (i of b.items.slice(0, shown); track i.id) {
+                <li class="flex items-center gap-1.5">
+                  <app-icon
+                    [name]="i.kind === 'COURSE' ? 'layers' : 'book'"
+                    [size]="13"
+                    class="flex-none"
+                  />
+                  <span class="min-w-0 truncate"
+                    ><bdi>{{ i.title }}</bdi></span
+                  >
+                </li>
+              }
+              @if (b.items.length > shown) {
+                <li class="num">
+                  {{ 'publicPages.bundleMore' | transloco: { n: b.items.length - shown } }}
+                </li>
+              }
+            </ul>
+            <span class="num mt-auto flex flex-wrap items-baseline justify-end gap-2">
+              @if (b.separatePiasters && b.separatePiasters > b.price.pricePiasters) {
+                <s class="text-caption text-muted">{{ b.separatePiasters | lxMoney }}</s>
+              }
+              <strong class="text-body font-semibold">{{ b.price.pricePiasters | lxMoney }}</strong>
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  `,
+})
+export class PublicBundleGrid {
+  /** Items named on the card; the bundle's page shows all. */
+  protected readonly shown = 4;
+  readonly slug = input.required<string>();
+  readonly bundles = input.required<PublicBundleCard[]>();
 }

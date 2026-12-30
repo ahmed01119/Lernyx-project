@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { LessonKind } from '../content/content.schemas.js';
 import { normalizeEgyptianMobile } from '../auth/identifier.js';
+import type { PublicBundleCard } from '../commerce/bundles.schemas.js';
 import type { PublicPrice } from '../commerce/pricing.schemas.js';
 import type { CourseRating, PublicReviewPage } from '../reviews/review.schemas.js';
 
@@ -180,6 +181,8 @@ export interface PublicTeacher extends PublicTeacherSummary {
   courses: PublicCourseCard[];
   /** Published books, newest first (M1.6b). */
   books: PublicBookCard[];
+  /** Bundles that can be bought now (M8.2). */
+  bundles: PublicBundleCard[];
 }
 
 export interface PublicLesson {

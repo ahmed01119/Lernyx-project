@@ -372,6 +372,13 @@
       "when": 1798614451183,
       "tag": "0052_coupons",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798616783784,
+      "tag": "0053_bundles",
+      "breakpoints": true
     }
   ]
 }

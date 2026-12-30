@@ -9,16 +9,16 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CourseAccess, PublicPrice, StudentPayment } from '@edu/shared';
+import type { CourseAccess, PublicPrice, SaleTarget, StudentPayment } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { PaymentChip } from './payment-chip';
-import { PaymentsApi } from './payments.api';
+import { PaymentsApi, TARGET_PART } from './payments.api';
 
 /**
- * "Pay by transfer" on a course or book page (M2.3), shown when the teacher takes transfers. A
+ * "Pay by transfer" on a course, book or bundle page (M2.3), shown when the teacher takes transfers. A
  * student with a receipt already sent sees where it stands; one who holds the course is offered
  * more time only when the price would add some.
  */
@@ -52,7 +52,7 @@ export class PayLink {
   private readonly auth = inject(AuthService);
 
   readonly slug = input.required<string>();
-  readonly kind = input.required<'COURSE' | 'BOOK'>();
+  readonly kind = input.required<SaleTarget['kind']>();
   readonly targetId = input.required<string>();
   readonly price = input.required<PublicPrice | null>();
   readonly transfer = input.required<boolean>();
@@ -63,7 +63,7 @@ export class PayLink {
   protected readonly path = computed(() => [
     '/learn/pay',
     this.slug(),
-    this.kind() === 'COURSE' ? 'c' : 'b',
+    TARGET_PART[this.kind()],
     this.targetId(),
   ]);
   protected readonly offered = computed(() => {

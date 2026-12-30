@@ -56,7 +56,8 @@ export const wholeBetween = (value: string, min: number, max: number): string | 
   return n > max ? 'TOO_HIGH' : null;
 };
 
-const pounds: ValidatorFn = (c) => {
+/** A price in whole pounds. */
+export const pounds: ValidatorFn = (c) => {
   const code = wholeBetween(
     String(c.value ?? '').trim(),
     PRICE_MIN_PIASTERS / 100,

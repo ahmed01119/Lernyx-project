@@ -1,16 +1,17 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
-  type AccessTarget,
   cairoToday,
   type CouponDiscount,
   type CouponIssue,
   type CouponQuote,
+  type SaleTarget,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Tx } from '../../../database/database.service.js';
 import { couponIssueNow, discounted } from '../domain/coupon-terms.js';
 import type { CouponRow } from '../infrastructure/commerce.schema.js';
 import { CouponRepository, type CouponUses } from '../infrastructure/coupon.repository.js';
+import { targetIds } from '../infrastructure/sale-target.js';
 
 /** A coupon worked out on a price. `issue`: it does not work for this student now. */
 export interface CheckedCoupon extends CouponQuote {
@@ -32,7 +33,7 @@ export class CouponCheck {
     workspaceId: string,
     studentUserId: string,
     code: string,
-    target: AccessTarget,
+    target: SaleTarget,
     pricePiasters: number,
   ): Promise<CheckedCoupon> {
     const coupon = await this.coupons.byCode(tx, workspaceId, code);
@@ -48,7 +49,7 @@ export class CouponCheck {
     tx: Tx,
     workspaceId: string,
     studentUserId: string,
-    target: AccessTarget,
+    target: SaleTarget,
     pricePiasters: number,
   ): Promise<boolean> {
     const rows = await this.coupons.activeFor(tx, workspaceId, target);
@@ -72,7 +73,9 @@ export function issueOf(c: CouponRow, uses: CouponUses): CouponIssue | null {
   return couponIssueNow(c, { all: uses.accepted + uses.waiting, mine: uses.mine }, cairoToday());
 }
 
-function isFor(c: CouponRow, target: AccessTarget): boolean {
-  if (!c.courseId && !c.bookId) return true;
-  return (target.kind === 'COURSE' ? c.courseId : c.bookId) === target.id;
+function isFor(c: CouponRow, target: SaleTarget): boolean {
+  const own = c.courseId ?? c.bookId ?? c.bundleId;
+  return (
+    !own || targetIds(target)[c.courseId ? 'courseId' : c.bookId ? 'bookId' : 'bundleId'] === own
+  );
 }

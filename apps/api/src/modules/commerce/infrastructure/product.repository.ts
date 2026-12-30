@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { courseState } from '@edu/shared';
+import { courseState, type SaleTarget } from '@edu/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
-import { type ProductRow, products } from './commerce.schema.js';
+import { BundleRepository } from './bundle.repository.js';
+import { bundles, type ProductRow, products } from './commerce.schema.js';
+import { targetIds } from './sale-target.js';
 
 /** What a price belongs to. */
-export type PriceTarget = { kind: 'COURSE'; id: string } | { kind: 'BOOK'; id: string };
+export type PriceTarget = SaleTarget;
 
 export type ProductFields = Pick<
   ProductRow,
@@ -17,8 +19,17 @@ export type ProductFields = Pick<
 /** Products (M2.1). Every query runs in a transaction scoped to the workspace (RLS). */
 @Injectable()
 export class ProductRepository {
-  /** Whether the course or book exists in this workspace (removed ones do not). */
+  constructor(private readonly bundles: BundleRepository) {}
+
+  /** Whether the course, book or bundle exists in this workspace (removed ones do not). */
   async targetExists(tx: Tx, target: PriceTarget): Promise<boolean> {
+    if (target.kind === 'BUNDLE') {
+      const [bundle] = await tx
+        .select({ id: bundles.id })
+        .from(bundles)
+        .where(eq(bundles.id, target.id));
+      return !!bundle;
+    }
     const table = target.kind === 'COURSE' ? courses : books;
     const [row] = await tx
       .select({ id: table.id })
@@ -27,7 +38,10 @@ export class ProductRepository {
     return !!row;
   }
 
-  /** Title of a course or book, and whether students can see it now (published, its time come). */
+  /**
+   * Title of a course or book, and whether students can see it now (published, its time come). A
+   * bundle shows while everything in it does.
+   */
   async shown(tx: Tx, target: PriceTarget): Promise<{ title: string; live: boolean } | undefined> {
     if (target.kind === 'COURSE') {
       const [course] = await tx
@@ -35,6 +49,15 @@ export class ProductRepository {
         .from(courses)
         .where(and(eq(courses.id, target.id), isNull(courses.deletedAt)));
       return course && { title: course.title, live: courseState(course) === 'PUBLISHED' };
+    }
+    if (target.kind === 'BUNDLE') {
+      const [bundle] = await tx
+        .select({ title: bundles.title })
+        .from(bundles)
+        .where(eq(bundles.id, target.id));
+      if (!bundle) return undefined;
+      const items = (await this.bundles.contents(tx, [target.id]))(target.id);
+      return { title: bundle.title, live: items.length > 0 && items.every((i) => i.live) };
     }
     const [book] = await tx
       .select({ title: books.title, status: books.status })
@@ -83,8 +106,7 @@ export class ProductRepository {
       .values({
         ...fields,
         kind: target.kind,
-        courseId: target.kind === 'COURSE' ? target.id : null,
-        bookId: target.kind === 'BOOK' ? target.id : null,
+        ...targetIds(target),
       })
       .returning();
     return row;
@@ -100,6 +122,7 @@ export class ProductRepository {
   }
 
   private of(target: PriceTarget) {
+    if (target.kind === 'BUNDLE') return eq(products.bundleId, target.id);
     return target.kind === 'COURSE'
       ? eq(products.courseId, target.id)
       : eq(products.bookId, target.id);

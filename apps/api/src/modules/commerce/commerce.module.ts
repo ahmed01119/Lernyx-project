@@ -6,6 +6,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { AccessService } from './application/access.service.js';
+import { BundlesService } from './application/bundles.service.js';
 import { CodesService } from './application/codes.service.js';
 import { CouponCheck } from './application/coupon-check.js';
 import { CouponsService } from './application/coupons.service.js';
@@ -23,6 +24,7 @@ import {
   CodeBatchesController,
   RedeemController,
 } from './interface/codes.controller.js';
+import { BundlesController } from './interface/bundles.controller.js';
 import { CouponsController } from './interface/coupons.controller.js';
 import {
   CheckoutController,
@@ -33,7 +35,8 @@ import {
 import { PricingController } from './interface/pricing.controller.js';
 
 // Sales module (M2): prices and access terms, access given by hand (M2.1), prepaid codes (M2.2);
-// payments by transfer (M2.3), discount coupons (M8.1). Access lookups for other modules live in the global AccessLookupModule.
+// payments by transfer (M2.3), discount coupons (M8.1), bundles
+// (M8.2). Access lookups for other modules live in the global AccessLookupModule.
 @Module({
   imports: [
     AdminModule,
@@ -54,6 +57,7 @@ import { PricingController } from './interface/pricing.controller.js';
     CheckoutController,
     MyPaymentsController,
     CouponsController,
+    BundlesController,
   ],
   providers: [
     PricingService,
@@ -64,6 +68,7 @@ import { PricingController } from './interface/pricing.controller.js';
     PaymentsService,
     ReceiptsService,
     CouponsService,
+    BundlesService,
     CouponCheck,
     CouponRepository,
     StudentPlaces,

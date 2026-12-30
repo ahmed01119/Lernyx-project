@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessTarget } from '@edu/shared';
+import type { SaleTarget } from '@edu/shared';
 import { and, count, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
-import { type CouponRow, coupons, paymentRequests } from './commerce.schema.js';
+import { bundles, type CouponRow, coupons, paymentRequests } from './commerce.schema.js';
 
 export interface CouponUses {
   accepted: number;
@@ -17,16 +17,17 @@ const NONE: CouponUses = { accepted: 0, waiting: 0, mine: 0 };
 /** Coupons (M8.1), in a transaction scoped to the workspace; every query names it all the same. */
 @Injectable()
 export class CouponRepository {
-  /** Newest first, with the title of the one course or book a coupon is for. */
+  /** Newest first, with the title of the one course, book or bundle a coupon is for. */
   async list(tx: Tx, workspaceId: string, limit: number) {
     return tx
       .select({
         coupon: coupons,
-        title: sql<string | null>`coalesce(${courses.title}, ${books.title})`,
+        title: sql<string | null>`coalesce(${courses.title}, ${books.title}, ${bundles.title})`,
       })
       .from(coupons)
       .leftJoin(courses, eq(courses.id, coupons.courseId))
       .leftJoin(books, eq(books.id, coupons.bookId))
+      .leftJoin(bundles, eq(bundles.id, coupons.bundleId))
       .where(eq(coupons.workspaceId, workspaceId))
       .orderBy(desc(coupons.id))
       .limit(limit);
@@ -57,9 +58,11 @@ export class CouponRepository {
     return row;
   }
 
-  /** Coupons not closed that are for this course or book, or for everything. */
-  async activeFor(tx: Tx, workspaceId: string, target: AccessTarget): Promise<CouponRow[]> {
-    const own = target.kind === 'COURSE' ? coupons.courseId : coupons.bookId;
+  /** Coupons not closed that are for this course, book or bundle, or for everything. */
+  async activeFor(tx: Tx, workspaceId: string, target: SaleTarget): Promise<CouponRow[]> {
+    const own = { COURSE: coupons.courseId, BOOK: coupons.bookId, BUNDLE: coupons.bundleId }[
+      target.kind
+    ];
     return tx
       .select()
       .from(coupons)
@@ -67,7 +70,10 @@ export class CouponRepository {
         and(
           eq(coupons.workspaceId, workspaceId),
           eq(coupons.active, true),
-          or(eq(own, target.id), and(isNull(coupons.courseId), isNull(coupons.bookId))),
+          or(
+            eq(own, target.id),
+            and(isNull(coupons.courseId), isNull(coupons.bookId), isNull(coupons.bundleId)),
+          ),
         ),
       );
   }

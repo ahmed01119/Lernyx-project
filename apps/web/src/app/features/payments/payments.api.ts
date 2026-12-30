@@ -1,9 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
-  AccessTarget,
   CouponQuote,
   FileLink,
+  SaleTarget,
   StudentPayment,
   TransferCheckout,
 } from '@edu/shared';
@@ -12,7 +12,9 @@ import { API } from '../../core/api/api-error';
 
 /** What a student sends with a receipt. */
 export interface ReceiptInput {
-  target: AccessTarget;
+  target: SaleTarget;
+  /** The bundle as the student saw it (M8.2); null for a course or book. */
+  bundleVersion: number | null;
   accountId: string;
   pricePiasters: number;
   reference: string;
@@ -21,19 +23,22 @@ export interface ReceiptInput {
   picture: Blob;
 }
 
+/** What each kind is called in addresses: /t/:slug/c/…, /learn/pay/:slug/c/… */
+export const TARGET_PART = { COURSE: 'c', BOOK: 'b', BUNDLE: 'p' } as const;
+
 /** A student paying by transfer (M2.3). */
 @Injectable({ providedIn: 'root' })
 export class PaymentsApi {
   private readonly http = inject(HttpClient);
 
-  async checkout(slug: string, { kind, id }: AccessTarget): Promise<TransferCheckout> {
-    const part = kind === 'COURSE' ? 'courses' : 'books';
+  async checkout(slug: string, { kind, id }: SaleTarget): Promise<TransferCheckout> {
+    const part = { COURSE: 'courses', BOOK: 'books', BUNDLE: 'bundles' }[kind];
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/${part}/${encodeURIComponent(id)}/checkout`;
     return (await firstValueFrom(this.http.get<{ data: TransferCheckout }>(url))).data;
   }
 
   /** What a coupon makes the price (M8.1). */
-  async tryCoupon(slug: string, { kind, id }: AccessTarget, code: string): Promise<CouponQuote> {
+  async tryCoupon(slug: string, { kind, id }: SaleTarget, code: string): Promise<CouponQuote> {
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/coupon`;
     const body = { target: { kind, id }, code };
     return (await firstValueFrom(this.http.post<{ data: CouponQuote }>(url, body))).data;
@@ -47,6 +52,7 @@ export class PaymentsApi {
     body.set('pricePiasters', String(input.pricePiasters));
     body.set('reference', input.reference);
     body.set('sender', input.sender);
+    if (input.bundleVersion !== null) body.set('bundleVersion', String(input.bundleVersion));
     if (input.coupon) body.set('coupon', input.coupon);
     body.set('receipt', input.picture, 'receipt');
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/payments`;

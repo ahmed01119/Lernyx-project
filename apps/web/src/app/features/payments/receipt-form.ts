@@ -29,6 +29,9 @@ import { prepareReceipt } from './receipt-picture';
 const reference: ValidatorFn = (c) =>
   !c.value || normalizeReference(String(c.value)) ? null : { code: 'INVALID_REFERENCE' };
 
+/** Refusals that mean the page no longer shows what is true. */
+const OUTDATED = new Set(['PRICE_CHANGED', 'BUNDLE_CHANGED', 'PAYMENT_PENDING']);
+
 /**
  * Paying by transfer (M2.3) in the order it happens: where to send the money, then the receipt
  * and its numbers. The picture and what was typed stay after a refusal, to be sent again.
@@ -211,7 +214,7 @@ export class ReceiptForm implements OnDestroy {
   /** The coupon the student applied (M8.1). */
   readonly quote = input<CouponQuote | null>(null);
   readonly sent = output<StudentPayment>();
-  /** The price changed, or a receipt already waits: the page should ask again. */
+  /** The price or the bundle changed, or a receipt already waits: the page should ask again. */
   readonly outdated = output();
 
   /** What to send, after the coupon. */
@@ -280,6 +283,7 @@ export class ReceiptForm implements OnDestroy {
     const ok = await this.state.submit(async () => {
       payment = await this.api.submit(checkout.teacher.slug, {
         target: checkout.target,
+        bundleVersion: checkout.bundleVersion,
         accountId: account.id,
         pricePiasters,
         coupon,
@@ -288,7 +292,7 @@ export class ReceiptForm implements OnDestroy {
       });
     });
     if (ok && payment) this.sent.emit(payment);
-    else if (['PRICE_CHANGED', 'PAYMENT_PENDING'].includes(this.state.error()?.code ?? '')) {
+    else if (OUTDATED.has(this.state.error()?.code ?? '')) {
       this.outdated.emit();
     }
   }

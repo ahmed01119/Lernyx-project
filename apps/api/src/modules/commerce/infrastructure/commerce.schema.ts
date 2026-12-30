@@ -22,10 +22,62 @@ import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js
 // for how much, and for how long a buyer keeps it.
 
 export const productKind = pgEnum('product_kind', ['COURSE', 'BOOK']);
+/** What has a price and is paid for: also bundles (M8.2), which open courses and books. */
+export const saleKind = pgEnum('sale_kind', ['COURSE', 'BOOK', 'BUNDLE']);
 export const accessKind = pgEnum('access_kind', ['UNTIL_DATE', 'DAYS', 'FOREVER']);
 
 /**
- * One course or book offered for sale (M2.1). A removed price keeps its row (`on_sale` false) so
+ * Courses and books sold together (M8.2). Its price is in `products`, like any other. Stopped, never
+ * deleted. Changing what is in it does not touch what was already paid for.
+ */
+export const bundles = pgTable(
+  'bundles',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    title: text().notNull(),
+    description: text(),
+    version: integer().notNull().default(1),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.createdByUserId),
+    check(
+      'bundles_texts',
+      sql`char_length(${t.title}) between 3 and 120
+        and char_length(coalesce(${t.description}, '')) <= 1000`,
+    ),
+  ],
+);
+
+export const bundleItems = pgTable(
+  'bundle_items',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    bundleId: uuid()
+      .notNull()
+      .references(() => bundles.id, { onDelete: 'cascade' }),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    position: integer().notNull(),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    uniqueIndex('bundle_items_course').on(t.bundleId, t.courseId),
+    uniqueIndex('bundle_items_book').on(t.bundleId, t.bookId),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    check('bundle_items_target', sql`num_nonnulls(${t.courseId}, ${t.bookId}) = 1`),
+  ],
+);
+
+/**
+ * One course, book or bundle offered for sale (M2.1). A removed price keeps its row (`on_sale` false) so
  * that sales made at that price keep pointing at it. Prices live only here (D38).
  */
 export const products = pgTable(
@@ -33,9 +85,10 @@ export const products = pgTable(
   {
     id: primaryId(),
     workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
-    kind: productKind().notNull(),
+    kind: saleKind().notNull(),
     courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
     bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    bundleId: uuid().references(() => bundles.id, { onDelete: 'restrict' }),
     pricePiasters: integer().notNull(),
     accessKind: accessKind().notNull(),
     accessUntil: date({ mode: 'string' }),
@@ -54,12 +107,16 @@ export const products = pgTable(
     uniqueIndex('products_one_per_book')
       .on(t.bookId)
       .where(sql`${t.bookId} is not null`),
+    uniqueIndex('products_one_per_bundle')
+      .on(t.bundleId)
+      .where(sql`${t.bundleId} is not null`),
     index().on(t.workspaceId),
     index().on(t.createdByUserId),
     check(
       'products_target',
-      sql`(${t.kind} = 'COURSE' and ${t.courseId} is not null and ${t.bookId} is null)
-        or (${t.kind} = 'BOOK' and ${t.bookId} is not null and ${t.courseId} is null)`,
+      sql`num_nonnulls(${t.courseId}, ${t.bookId}, ${t.bundleId}) = 1
+        and (${t.kind} = 'COURSE') = (${t.courseId} is not null)
+        and (${t.kind} = 'BOOK') = (${t.bookId} is not null)`,
     ),
     check('products_price', sql`${t.pricePiasters} between 100 and 10000000`),
     check(
@@ -255,8 +312,8 @@ export const couponKind = pgEnum('coupon_kind', ['PERCENT', 'AMOUNT']);
 export const couponIssue = pgEnum('coupon_issue', ['CLOSED', 'EXPIRED', 'USED_UP', 'ALREADY_USED']);
 
 /**
- * A discount many students may use while paying (M8.1). For one course or book, or for everything
- * when neither is set. Closed, never deleted: payments made with it point at it. Its uses are the
+ * A discount many students may use while paying (M8.1). For one course, book or bundle, or for
+ * everything when none is set. Closed, never deleted: payments made with it point at it. Its uses are the
  * payments waiting or accepted with it, so a refused one frees its place by itself.
  */
 export const coupons = pgTable(
@@ -270,6 +327,7 @@ export const coupons = pgTable(
     amountPiasters: integer(),
     courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
     bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    bundleId: uuid().references(() => bundles.id, { onDelete: 'restrict' }),
     oncePerStudent: boolean().notNull(),
     maxUses: integer(),
     expiresOn: date({ mode: 'string' }),
@@ -284,6 +342,7 @@ export const coupons = pgTable(
     uniqueIndex('coupons_code').on(t.workspaceId, t.code),
     index().on(t.courseId),
     index().on(t.bookId),
+    index().on(t.bundleId),
     index().on(t.createdByUserId),
     check('coupons_code_form', sql`${t.code} ~ '^[A-Z0-9]{3,20}$'`),
     check(
@@ -291,7 +350,7 @@ export const coupons = pgTable(
       sql`(${t.kind} = 'PERCENT' and ${t.percent} is not null and ${t.percent} between 1 and 99 and ${t.amountPiasters} is null)
         or (${t.kind} = 'AMOUNT' and ${t.amountPiasters} is not null and ${t.amountPiasters} between 100 and 10000000 and ${t.percent} is null)`,
     ),
-    check('coupons_target', sql`${t.courseId} is null or ${t.bookId} is null`),
+    check('coupons_target', sql`num_nonnulls(${t.courseId}, ${t.bookId}, ${t.bundleId}) <= 1`),
     check('coupons_max_uses', sql`${t.maxUses} between 1 and 100000`),
   ],
 );
@@ -312,9 +371,11 @@ export const paymentRequests = pgTable(
     studentUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
-    kind: productKind().notNull(),
+    kind: saleKind().notNull(),
     courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
     bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    // What it held is in `payment_request_items`.
+    bundleId: uuid().references(() => bundles.id, { onDelete: 'restrict' }),
     productId: uuid()
       .notNull()
       .references(() => products.id, { onDelete: 'restrict' }),
@@ -347,6 +408,7 @@ export const paymentRequests = pgTable(
     reviewNote: text(),
     reviewedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     reviewedAt: timestamptz(),
+    // A bundle's grants are with its items.
     grantId: uuid().references(() => accessGrants.id, { onDelete: 'restrict' }),
     version: integer().notNull().default(1),
     ...timestamps,
@@ -364,8 +426,12 @@ export const paymentRequests = pgTable(
     uniqueIndex('payment_requests_one_pending_book')
       .on(t.studentUserId, t.bookId)
       .where(sql`${t.state} = 'PENDING' and ${t.bookId} is not null`),
+    uniqueIndex('payment_requests_one_pending_bundle')
+      .on(t.studentUserId, t.bundleId)
+      .where(sql`${t.state} = 'PENDING' and ${t.bundleId} is not null`),
     index().on(t.courseId),
     index().on(t.bookId),
+    index().on(t.bundleId),
     index().on(t.productId),
     index().on(t.transferAccountId),
     index().on(t.couponId),
@@ -373,8 +439,9 @@ export const paymentRequests = pgTable(
     index().on(t.grantId),
     check(
       'payment_requests_target',
-      sql`(${t.kind} = 'COURSE' and ${t.courseId} is not null and ${t.bookId} is null)
-        or (${t.kind} = 'BOOK' and ${t.bookId} is not null and ${t.courseId} is null)`,
+      sql`num_nonnulls(${t.courseId}, ${t.bookId}, ${t.bundleId}) = 1
+        and (${t.kind} = 'COURSE') = (${t.courseId} is not null)
+        and (${t.kind} = 'BOOK') = (${t.bookId} is not null)`,
     ),
     check(
       'payment_requests_access',
@@ -392,7 +459,7 @@ export const paymentRequests = pgTable(
     check(
       'payment_requests_state',
       sql`(${t.state} in ('APPROVED', 'REJECTED')) = (${t.reviewedAt} is not null and ${t.reviewedByUserId} is not null)
-        and (${t.state} = 'APPROVED') = (${t.grantId} is not null)
+        and (${t.state} = 'APPROVED' and ${t.bundleId} is null) = (${t.grantId} is not null)
         and (${t.state} = 'REJECTED') = (${t.rejectReason} is not null)`,
     ),
     check(
@@ -404,6 +471,33 @@ export const paymentRequests = pgTable(
   ],
 );
 
+/**
+ * What was in a bundle when a student paid for it (M8.2), and the access each part gave once the
+ * receipt was accepted (null: what they held already lasted as long).
+ */
+export const paymentRequestItems = pgTable(
+  'payment_request_items',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    paymentId: uuid()
+      .notNull()
+      .references(() => paymentRequests.id, { onDelete: 'restrict' }),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    grantId: uuid().references(() => accessGrants.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.paymentId),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    index().on(t.grantId),
+    check('payment_request_items_target', sql`num_nonnulls(${t.courseId}, ${t.bookId}) = 1`),
+  ],
+);
+
+export type BundleRow = typeof bundles.$inferSelect;
 export type CouponRow = typeof coupons.$inferSelect;
 export type TransferAccountRow = typeof transferAccounts.$inferSelect;
 export type PaymentRequestRow = typeof paymentRequests.$inferSelect;

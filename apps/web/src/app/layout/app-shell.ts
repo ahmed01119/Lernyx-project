@@ -86,6 +86,12 @@ const NAV: NavItem[] = [
   { key: 'nav.grading', icon: 'exam', path: 'grading', permission: 'assessment.grade' },
   { key: 'nav.codes', icon: 'ticket', path: 'codes', permission: 'commerce.code.view' },
   {
+    key: 'nav.bundles',
+    icon: 'archive',
+    path: 'bundles',
+    permission: 'commerce.product.manage',
+  },
+  {
     key: 'nav.coupons',
     icon: 'percent',
     path: 'coupons',

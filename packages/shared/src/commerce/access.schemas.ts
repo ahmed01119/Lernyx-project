@@ -24,6 +24,13 @@ export const accessTargetSchema = z.object({
 });
 export type AccessTarget = z.infer<typeof accessTargetSchema>;
 
+/** What a student can pay for: a course, a book, or a bundle of them (M8.2). */
+export const saleTargetSchema = z.object({
+  kind: z.enum(['COURSE', 'BOOK', 'BUNDLE'], 'INVALID'),
+  id,
+});
+export type SaleTarget = z.infer<typeof saleTargetSchema>;
+
 export const grantAccessSchema = z.object({
   /** The student's phone number or email; they need a student account. */
   identifier: identifierSchema,

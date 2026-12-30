@@ -111,7 +111,7 @@ export interface SalesBySource {
 }
 
 export interface SalesByTarget {
-  target: { kind: 'COURSE' | 'BOOK'; id: string; title: string };
+  target: { kind: 'COURSE' | 'BOOK' | 'BUNDLE'; id: string; title: string };
   count: number;
   piasters: number;
 }

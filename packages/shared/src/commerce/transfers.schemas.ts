@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { normalizeEgyptianMobile, toAsciiDigits } from '../auth/identifier.js';
 import type { UsageItem } from '../billing/billing.schemas.js';
-import { accessTargetSchema } from './access.schemas.js';
+import { type AccessTarget, type SaleTarget, saleTargetSchema } from './access.schemas.js';
+import type { BundleItem } from './bundles.schemas.js';
 import { couponCodeSchema, type CouponIssue } from './coupons.schemas.js';
 import {
   type AccessTerms,
@@ -99,8 +100,10 @@ export type TransferAccountOption = Pick<
 
 /** The fields sent with the receipt's picture (`multipart/form-data`, so numbers come as text). */
 export const submitReceiptSchema = z.object({
-  kind: accessTargetSchema.shape.kind,
-  targetId: accessTargetSchema.shape.id,
+  kind: saleTargetSchema.shape.kind,
+  targetId: saleTargetSchema.shape.id,
+  /** For a bundle, the version the student saw: one changed since is refused (M8.2). */
+  bundleVersion: z.coerce.number().int().min(1).optional(),
   accountId: z.uuid('REQUIRED'),
   /**
    * What the student was told to send, after any coupon: a changed price is refused, so nobody
@@ -135,9 +138,7 @@ export const rejectReceiptSchema = z
   })
   .refine((v) => v.reason !== 'OTHER' || !!v.note, { path: ['note'], message: 'REQUIRED' });
 
-interface PaymentTarget {
-  kind: 'COURSE' | 'BOOK';
-  id: string;
+interface PaymentTarget extends SaleTarget {
   title: string;
 }
 
@@ -151,6 +152,8 @@ export interface PaymentCoupon {
 export interface StudentPayment {
   id: string;
   target: PaymentTarget;
+  /** What a bundle held when it was paid for; empty for a course or a book. */
+  items: BundleItem[];
   teacher: { slug: string; name: string };
   /** What was to be sent, after the coupon's discount. */
   pricePiasters: number;
@@ -183,12 +186,24 @@ export const CHECKOUT_STATES = [
 ] as const;
 export type CheckoutState = (typeof CHECKOUT_STATES)[number];
 
+/** One thing in a bundle, for the student about to buy it. */
+export interface CheckoutItem extends AccessTarget {
+  title: string;
+  /** What they have now; null: nothing. */
+  held: { endsOn: string | null } | null;
+  /** False when the bundle would not make their access any longer. */
+  adds: boolean;
+}
+
 /** What the payment page shows a signed-in student. */
 export interface TransferCheckout {
   state: CheckoutState;
   target: PaymentTarget;
   teacher: { slug: string; name: string };
   price: PublicPrice | null;
+  /** What is in a bundle, and its version; empty and null for a course or a book. */
+  items: CheckoutItem[];
+  bundleVersion: number | null;
   /** Whether some coupon works on it now, so the page offers a place to type one. */
   coupons: boolean;
   /** Empty unless the state is `OPEN`. */
@@ -233,6 +248,8 @@ export interface ReceiptDetail extends Omit<ReceiptItem, 'student'> {
   imageUrl: string;
   /** What the student holds now; null: nothing. */
   held: { endsOn: string | null } | null;
+  /** What is in the bundle paid for, and what the student holds of it now (M8.2). */
+  items: (BundleItem & { held: { endsOn: string | null } | null })[];
   matches: ReceiptMatch[];
   rejectReason: RejectReason | null;
   reviewNote: string | null;

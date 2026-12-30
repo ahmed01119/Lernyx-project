@@ -2,13 +2,17 @@ import { shownOnPlatform } from '../../../common/request-context/request-context
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AccessTarget,
+  type AccessTerms,
+  type BundleItem,
   cairoToday,
+  type CheckoutItem,
   type CheckoutState,
   type CouponIssue,
   type CouponQuote,
   type FileLink,
   MY_PAYMENTS_MAX,
   RECEIPT_MAX_BYTES,
+  type SaleTarget,
   type StudentPayment,
   type submitReceiptSchema,
   type TransferCheckout,
@@ -26,8 +30,10 @@ import { WorkspaceStudents } from '../../workspaces/application/workspace-studen
 import { columnsOf, lastDayAfter, termsOf } from '../domain/access-terms.js';
 import { readReceipt } from '../domain/receipt-image.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
+import { BundleRepository } from '../infrastructure/bundle.repository.js';
 import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { targetNotFound, targetOf } from '../infrastructure/sale-target.js';
 import { CouponCheck } from './coupon-check.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
@@ -72,14 +78,15 @@ export class PaymentsService {
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     private readonly notifier: Notifier,
     private readonly coupons: CouponCheck,
+    private readonly bundles: BundleRepository,
   ) {}
 
   /** What the payment page shows: the price, the open accounts and the last payment. */
-  async checkout(slug: string, target: AccessTarget): Promise<TransferCheckout> {
+  async checkout(slug: string, target: SaleTarget): Promise<TransferCheckout> {
     const userId = currentUserId();
     return this.inTeacher(slug, userId, async (tx, teacher) => {
       const item = await this.products.shown(tx, target);
-      if (!item) throw notFound(target);
+      if (!item) throw targetNotFound(target);
       const product = item.live ? await this.products.find(tx, target) : undefined;
       const price =
         product?.onSale && !past(product)
@@ -87,12 +94,13 @@ export class PaymentsService {
           : null;
       const accounts = price ? await this.payments.accounts(tx, teacher.id, true) : [];
       const latest = await this.payments.latest(tx, teacher.id, userId, target);
+      const { version: bundleVersion, contents } = await this.contents(tx, teacher.id, target);
+      const items = price ? await this.gains(tx, userId, contents, price.access) : [];
 
       const state = async (): Promise<CheckoutState> => {
         if ((await this.accounts.studentGrade(tx, userId)) === undefined) return 'STUDENTS_ONLY';
         if (!price || !accounts.length) return 'NOT_OFFERED';
-        const held = await this.access.currentFor(tx, userId, target);
-        if (lastDayAfter(price.access, cairoToday(), held) === undefined) return 'HELD';
+        if (!items.some((i) => i.adds)) return 'HELD';
         if (await this.students.isBanned(tx, teacher.id, userId)) return 'UNAVAILABLE';
         const place = await this.places.check(tx, teacher.id, userId);
         return place.state === 'OK' ? 'OPEN' : 'UNAVAILABLE';
@@ -107,6 +115,8 @@ export class PaymentsService {
         target: { ...target, title: item.title },
         teacher: { slug: teacher.slug, name: teacher.name },
         price,
+        items: target.kind === 'BUNDLE' ? items : [],
+        bundleVersion,
         // Also when an earlier receipt's coupon is to be sent again (see `tryCoupon`).
         coupons: coupons || (now === 'OPEN' && resends(latest)),
         accounts:
@@ -118,7 +128,14 @@ export class PaymentsService {
                 holderName,
               }))
             : [],
-        latest: latest ? toPayment(latest, item.title, teacher) : null,
+        latest: latest
+          ? toPayment(
+              latest,
+              item.title,
+              teacher,
+              (await this.bundles.paidItems(tx, [latest.id]))(latest.id),
+            )
+          : null,
       };
     });
   }
@@ -127,12 +144,12 @@ export class PaymentsService {
    * What a coupon makes the price. A student whose receipt was refused may send it again with the
    * same coupon even after it stopped working: they already sent the lowered amount.
    */
-  async tryCoupon(slug: string, target: AccessTarget, code: string): Promise<CouponQuote> {
+  async tryCoupon(slug: string, target: SaleTarget, code: string): Promise<CouponQuote> {
     const userId = currentUserId();
     await this.limiter.hit(TRYING, userId);
     return this.inTeacher(slug, userId, async (tx, teacher) => {
       const item = await this.products.shown(tx, target);
-      if (!item) throw notFound(target);
+      if (!item) throw targetNotFound(target);
       const product = item.live ? await this.products.find(tx, target) : undefined;
       if (!product?.onSale || past(product)) {
         throw new AppError('PAYMENT_NOT_OFFERED', HttpStatus.CONFLICT);
@@ -176,7 +193,7 @@ export class PaymentsService {
     const image = await readReceipt(picture);
     if (!image) throw new AppError('PHOTO_INVALID', HttpStatus.UNPROCESSABLE_ENTITY);
 
-    const target: AccessTarget = { kind: input.kind, id: input.targetId };
+    const target: SaleTarget = { kind: input.kind, id: input.targetId };
     let written: string | undefined;
     try {
       return await this.inTeacher(slug, userId, async (tx, teacher) => {
@@ -190,11 +207,14 @@ export class PaymentsService {
         // being accepted, are looked at one after the other.
         await this.access.lockWorkspace(tx, teacher.id);
         const item = await this.products.shown(tx, target);
-        if (!item) throw notFound(target);
+        if (!item) throw targetNotFound(target);
         const latest = await this.payments.latest(tx, teacher.id, userId, target);
         if (latest?.state === 'PENDING') {
           // The same receipt sent again (a lost answer, a second tap) gets the same answer.
-          if (latest.reference === input.reference) return toPayment(latest, item.title, teacher);
+          if (latest.reference === input.reference) {
+            const paid = await this.bundles.paidItems(tx, [latest.id]);
+            return toPayment(latest, item.title, teacher, paid(latest.id));
+          }
           throw new AppError('PAYMENT_PENDING', HttpStatus.CONFLICT);
         }
         // An account closed a moment ago is fine: the money already went there.
@@ -220,8 +240,11 @@ export class PaymentsService {
           throw new AppError('PRICE_CHANGED', HttpStatus.CONFLICT);
         }
         const terms = termsOf(product);
-        const held = await this.access.currentFor(tx, userId, target);
-        if (lastDayAfter(terms, cairoToday(), held) === undefined) {
+        const { version, contents } = await this.contents(tx, teacher.id, target);
+        if (version !== null && version !== input.bundleVersion) {
+          throw new AppError('BUNDLE_CHANGED', HttpStatus.CONFLICT);
+        }
+        if (!(await this.gains(tx, userId, contents, terms)).some((i) => i.adds)) {
           throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
         }
         if (await this.payments.referenceUsed(tx, teacher.id, input.reference)) {
@@ -252,6 +275,9 @@ export class PaymentsService {
           imageMarks: image.fingerprint.marks,
           imageFaint: image.fingerprint.faint,
         });
+        if (target.kind === 'BUNDLE') {
+          await this.bundles.addPaidItems(tx, teacher.id, row.id, contents);
+        }
         await this.audit.record(tx, {
           action: 'commerce.payment.submit',
           entityType: 'payment_request',
@@ -270,7 +296,7 @@ export class PaymentsService {
           link: '/w/{slug}/receipts',
           groupKey: 'receipts',
         });
-        return toPayment(row, item.title, teacher);
+        return toPayment(row, item.title, teacher, target.kind === 'BUNDLE' ? contents : []);
       });
     } catch (error) {
       if (written) await this.storage.remove(written).catch(() => undefined);
@@ -294,8 +320,13 @@ export class PaymentsService {
           // Titles belong to the teacher's workspace, so they are read in its scope.
           await setWorkspaceScope(tx, workspaceId);
           const titles = await this.payments.titles(tx, own);
+          const items = await this.bundles.paidItems(
+            tx,
+            own.map((r) => r.id),
+          );
           for (const row of own) {
-            told.set(row.id, toPayment(row, titles.get(targetOf(row).id) ?? '', teacher));
+            const title = titles.get(targetOf(row).id) ?? '';
+            told.set(row.id, toPayment(row, title, teacher, items(row.id)));
           }
         }
         return rows.map((r) => told.get(r.id)).filter((p) => p !== undefined);
@@ -339,6 +370,39 @@ export class PaymentsService {
     return payment;
   }
 
+  /** What the target opens: a bundle's items (with its version), or the course or book itself. */
+  private async contents(
+    tx: Tx,
+    workspaceId: string,
+    target: SaleTarget,
+  ): Promise<{ version: number | null; contents: BundleItem[] }> {
+    if (target.kind !== 'BUNDLE') {
+      return { version: null, contents: [{ kind: target.kind, id: target.id, title: '' }] };
+    }
+    const [row] = await this.bundles.list(tx, workspaceId, 1, target.id);
+    if (!row) throw targetNotFound(target);
+    return {
+      version: row.bundle.version,
+      contents: (await this.bundles.contents(tx, [target.id]))(target.id),
+    };
+  }
+
+  /** What the student holds of these now, and whether the terms would make it last longer. */
+  private async gains(
+    tx: Tx,
+    userId: string,
+    items: (AccessTarget & { title: string })[],
+    terms: AccessTerms,
+  ): Promise<CheckoutItem[]> {
+    const found: CheckoutItem[] = [];
+    for (const { kind, id, title } of items) {
+      const held = await this.access.currentFor(tx, userId, { kind, id });
+      const adds = lastDayAfter(terms, cairoToday(), held) !== undefined;
+      found.push({ kind, id, title, held: held ? { endsOn: held.endsOn } : null, adds });
+    }
+    return found;
+  }
+
   private inTeacher<T>(
     slug: string,
     userId: string,
@@ -366,23 +430,16 @@ function resends(latest: PaymentRow | undefined): boolean {
   return latest?.state === 'REJECTED' && !!latest.couponCode;
 }
 
-function notFound(target: AccessTarget): AppError {
-  const code = target.kind === 'COURSE' ? 'COURSE_NOT_FOUND' : 'BOOK_NOT_FOUND';
-  return new AppError(code, HttpStatus.NOT_FOUND);
-}
-
-function targetOf(row: PaymentRow): AccessTarget {
-  return { kind: row.kind, id: (row.courseId ?? row.bookId)! };
-}
-
 function toPayment(
   row: PaymentRow,
   title: string,
   teacher: { slug: string; name: string },
+  items: BundleItem[],
 ): StudentPayment {
   return {
     id: row.id,
     target: { ...targetOf(row), title },
+    items: items.map(({ kind, id, title: name }) => ({ kind, id, title: name })),
     teacher: { slug: teacher.slug, name: teacher.name },
     pricePiasters: row.pricePiasters,
     coupon: row.couponCode

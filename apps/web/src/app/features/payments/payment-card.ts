@@ -17,7 +17,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
 import { PaymentChip } from './payment-chip';
-import { PaymentsApi } from './payments.api';
+import { PaymentsApi, TARGET_PART } from './payments.api';
 
 /** One of the student's payments (M2.3): what was sent, where it stands, and what to do next. */
 @Component({
@@ -48,6 +48,24 @@ import { PaymentsApi } from './payments.api';
       </div>
       <app-payment-chip [state]="p.state" />
     </div>
+
+    @if (p.items.length) {
+      <!-- What was in the bundle when it was paid for (M8.2) -->
+      <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-caption">
+        @for (i of p.items; track i.id) {
+          <li class="flex items-center gap-2">
+            <app-icon
+              [name]="i.kind === 'COURSE' ? 'layers' : 'book'"
+              [size]="14"
+              class="flex-none text-muted"
+            />
+            <span class="min-w-0 break-words"
+              ><bdi>{{ i.title }}</bdi></span
+            >
+          </li>
+        }
+      </ul>
+    }
 
     @switch (p.state) {
       @case ('PENDING') {
@@ -174,9 +192,12 @@ export class PaymentCard {
 
   private readonly address = computed(() => {
     const p = this.payment();
-    return [p.teacher.slug, p.target.kind === 'COURSE' ? 'c' : 'b', p.target.id];
+    return [p.teacher.slug, TARGET_PART[p.target.kind], p.target.id];
   });
-  protected readonly page = computed(() => ['/t', ...this.address()]);
+  /** What it opened: a bundle's courses and books are all in the student's library. */
+  protected readonly page = computed(() =>
+    this.payment().target.kind === 'BUNDLE' ? ['/learn/library'] : ['/t', ...this.address()],
+  );
   protected readonly payPath = computed(() => ['/learn/pay', ...this.address()]);
 
   protected async openPicture(): Promise<void> {

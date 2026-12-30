@@ -3,6 +3,7 @@ import { STUDENT_USAGE } from '../workspaces/application/student-usage.port.js';
 import { AccessLookup } from './application/access-lookup.js';
 import { CommerceFigures } from './application/commerce-figures.js';
 import { AccessRepository } from './infrastructure/access.repository.js';
+import { BundleRepository } from './infrastructure/bundle.repository.js';
 import { CodeRepository } from './infrastructure/code.repository.js';
 import { PaymentRepository } from './infrastructure/payment.repository.js';
 
@@ -14,6 +15,7 @@ import { PaymentRepository } from './infrastructure/payment.repository.js';
 @Module({
   providers: [
     AccessRepository,
+    BundleRepository,
     CodeRepository,
     PaymentRepository,
     AccessLookup,
@@ -22,6 +24,7 @@ import { PaymentRepository } from './infrastructure/payment.repository.js';
   ],
   exports: [
     AccessRepository,
+    BundleRepository,
     CodeRepository,
     PaymentRepository,
     AccessLookup,

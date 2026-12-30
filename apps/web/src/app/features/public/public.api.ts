@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import type {
   CenterPlaces,
   PublicBook,
+  PublicBundle,
   PublicCenter,
   PublicCourse,
   PublicTeacher,
@@ -47,6 +48,12 @@ export class PublicApi {
   async book(slug: string, bookId: string): Promise<PublicBook> {
     const url = `${API}/public/teachers/${encodeURIComponent(slug)}/books/${encodeURIComponent(bookId)}`;
     return (await firstValueFrom(this.http.get<{ data: PublicBook }>(url))).data;
+  }
+
+  /** A bundle's page (M8.2). */
+  async bundle(slug: string, bundleId: string): Promise<PublicBundle> {
+    const url = `${API}/public/teachers/${encodeURIComponent(slug)}/bundles/${encodeURIComponent(bundleId)}`;
+    return (await firstValueFrom(this.http.get<{ data: PublicBundle }>(url))).data;
   }
 }
 

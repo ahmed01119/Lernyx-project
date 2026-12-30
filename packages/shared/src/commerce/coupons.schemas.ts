@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { toAsciiDigits } from '../auth/identifier.js';
-import { type AccessTarget, accessTargetSchema } from './access.schemas.js';
+import { type SaleTarget, saleTargetSchema } from './access.schemas.js';
 import { PRICE_MAX_PIASTERS, PRICE_MIN_PIASTERS } from './pricing.schemas.js';
 
 // Discount coupons (M8.1, D111). One code many students may type while paying, unlike a prepaid
@@ -74,8 +74,8 @@ const limits = {
 export const createCouponSchema = z.object({
   code: couponCodeSchema,
   discount: couponDiscountSchema,
-  /** Null: every course and book of the teacher, later ones too. */
-  target: accessTargetSchema.nullable(),
+  /** Null: everything the teacher sells, later things too. */
+  target: saleTargetSchema.nullable(),
   oncePerStudent: z.boolean(),
   ...limits,
 });
@@ -95,11 +95,16 @@ export const COUPON_STATES = ['OPEN', 'CLOSED', 'EXPIRED', 'USED_UP'] as const;
 export type CouponState = (typeof COUPON_STATES)[number];
 
 /** A coupon as the team sees it. */
+/** Something a coupon can be for: a course, a book, or a bundle on sale (M8.2). */
+export interface CouponTargetOption extends SaleTarget {
+  title: string;
+}
+
 export interface Coupon {
   id: string;
   code: string;
   discount: CouponDiscount;
-  target: (AccessTarget & { title: string }) | null;
+  target: (SaleTarget & { title: string }) | null;
   oncePerStudent: boolean;
   maxUses: number | null;
   expiresOn: string | null;
@@ -114,7 +119,7 @@ export interface Coupon {
 
 /** Trying a coupon on the payment page, before any money is sent. */
 export const tryCouponSchema = z.object({
-  target: accessTargetSchema,
+  target: saleTargetSchema,
   code: couponCodeSchema,
 });
 

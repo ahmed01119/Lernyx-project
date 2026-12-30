@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { PublicBook, PublicCenter, PublicCourse, PublicTeacher } from '@edu/shared';
+import type {
+  CenterPlaces,
+  PublicBook,
+  PublicCenter,
+  PublicCourse,
+  PublicTeacher,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -24,6 +30,12 @@ export class PublicApi {
   async center(slug: string): Promise<PublicCenter> {
     const url = `${API}/public/centers/${encodeURIComponent(slug)}`;
     return (await firstValueFrom(this.http.get<{ data: PublicCenter }>(url))).data;
+  }
+
+  /** How full the center's listed groups are, as badges (M5.5d); never cached. */
+  async places(slug: string): Promise<CenterPlaces> {
+    const url = `${API}/public/centers/${encodeURIComponent(slug)}/places`;
+    return (await firstValueFrom(this.http.get<{ data: CenterPlaces }>(url))).data;
   }
 
   async course(slug: string, courseId: string): Promise<PublicCourse> {

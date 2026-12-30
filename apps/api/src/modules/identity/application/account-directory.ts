@@ -11,6 +11,8 @@ export interface AccountInfo {
   email: string | null;
   emailVerified: boolean;
   phone: string | null;
+  /** The phone was confirmed by a code sent to it. */
+  phoneVerified: boolean;
   preferredLocale: 'ar' | 'en';
 }
 
@@ -118,6 +120,7 @@ function toInfo(user: {
   email: string | null;
   emailVerifiedAt: Date | null;
   phone: string | null;
+  phoneVerifiedAt: Date | null;
   preferredLocale: 'ar' | 'en';
 }): AccountInfo {
   return {
@@ -126,6 +129,7 @@ function toInfo(user: {
     email: user.email,
     emailVerified: user.emailVerifiedAt !== null,
     phone: user.phone,
+    phoneVerified: user.phoneVerifiedAt !== null,
     preferredLocale: user.preferredLocale,
   };
 }

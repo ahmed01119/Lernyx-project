@@ -31,6 +31,12 @@ import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
+import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
+import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
+import { BookingRepository } from '../modules/centers/infrastructure/booking.repository.js';
+import { EnrollmentRepository } from '../modules/centers/infrastructure/enrollment.repository.js';
+import { GroupRepository } from '../modules/centers/infrastructure/group.repository.js';
+import { WaitlistRepository } from '../modules/centers/infrastructure/waitlist.repository.js';
 import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -92,6 +98,14 @@ export function redisConnection(url: string) {
     AlertRules,
     AlertWatch,
     FollowupWatch,
+    // Waitlists (M5.5b): offers that ran out pass to the next one waiting.
+    GroupRepository,
+    EnrollmentRepository,
+    WaitlistRepository,
+    WaitlistEngine,
+    // Booking requests (M5.5d): unanswered ones end after 7 days.
+    BookingRepository,
+    BookingSweeper,
     // Parents' weekly summaries (M6.2).
     FamilyRepository,
     WeeklyWatch,

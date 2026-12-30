@@ -194,6 +194,7 @@ export class PublicReadService {
         teachers,
         groups,
         courses,
+        acceptsBookings: (await this.profiles.profile(tx, workspace.id))?.acceptsBookings ?? true,
       };
     });
   }

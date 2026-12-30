@@ -7,6 +7,8 @@ import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
+import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
 
@@ -27,6 +29,10 @@ export const SCHEDULES = {
   'alert-watch': { pattern: '0 7 * * *', tz: 'Africa/Cairo' },
   /** Follow-up calls now due (M4.4a). */
   'followup-watch': HOURLY,
+  /** Places offered from a waitlist whose 24 hours ran out pass to the next (M5.5b). */
+  'waitlist-watch': { every: 600_000 },
+  /** Booking requests nobody answered in 7 days end (M5.5d). */
+  'booking-watch': HOURLY,
   /** Parents' weekly summaries, Saturday at 9; Sunday again in case the worker was down (M6.2). */
   'family-week': { pattern: '0 9 * * 6,0', tz: 'Africa/Cairo' },
 } as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
@@ -57,6 +63,8 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly help: HelpWatch,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
+    private readonly waitlists: WaitlistEngine,
+    private readonly bookings: BookingSweeper,
     private readonly weeks: WeeklyWatch,
   ) {
     super();
@@ -70,6 +78,8 @@ export class ScheduleProcessor extends WorkerHost {
       'help-watch': () => this.help.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
+      'waitlist-watch': () => this.waitlists.sweep(),
+      'booking-watch': () => this.bookings.sweep(),
       'family-week': () => this.weeks.run(),
     }[name];
     const done = await run();

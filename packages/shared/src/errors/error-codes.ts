@@ -52,6 +52,22 @@ export const ERROR_CODES = [
   'TEACHER_NOT_SUSPENDED',
   'GROUP_NOT_FOUND',
   'GROUP_ARCHIVED',
+  // M5.5a: students in groups.
+  'ALREADY_ENROLLED',
+  'GROUP_FULL',
+  // M5.5b: waitlists.
+  'ALREADY_WAITING',
+  'GROUP_HAS_PLACES',
+  'OFFER_ENDED',
+  'WAITLIST_ENTRY_NOT_FOUND',
+  // M5.5c: transfers and withdrawals.
+  'ENROLLMENT_NOT_FOUND',
+  // M5.5d: booking from the center's page.
+  'BOOKINGS_CLOSED',
+  'ALREADY_REQUESTED',
+  'TOO_MANY_BOOKINGS',
+  'BOOKING_NOT_FOUND',
+  'BOOKING_ENDED',
   'SCHEDULE_CONFLICT',
   'NO_ACADEMIC_YEAR',
   'APPLICATION_NOT_EDITABLE',

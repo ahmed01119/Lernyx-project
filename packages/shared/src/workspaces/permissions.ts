@@ -62,7 +62,7 @@ export const PERMISSION_GROUPS = {
     'support.ticket.reply',
     'support.ticket.assign',
     'support.ticket.close',
-    // Complaints (M6.4, D103): in no teacher preset, as they may be about the team.
+    // Complaints (M6.4, D107): in no teacher preset, as they may be about the team.
     'support.complaint.manage',
   ],
   notifications: ['notifications.announcement.send'],

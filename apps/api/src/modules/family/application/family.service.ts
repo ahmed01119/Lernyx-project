@@ -28,7 +28,7 @@ const WRONG_CODES: RateLimit = {
 };
 
 /**
- * Parents and children (M6.1, D103). The student agrees by giving a parent their code, so nobody
+ * Parents and children (M6.1, D107). The student agrees by giving a parent their code, so nobody
  * is followed without knowing: linking and ending are told to the other side and audited.
  */
 @Injectable()

@@ -10,6 +10,10 @@ import type {
   HeartbeatResult,
   LearnLesson,
   LibraryItem,
+  BookingInput,
+  MyBookings,
+  MyGroup,
+  MyOffer,
   PlayTicket,
   TeacherDirectory,
 } from '@edu/shared';
@@ -31,6 +35,39 @@ export class LearnApi {
   async continueWatching(): Promise<ContinueItem[]> {
     const url = `${API}/learn/continue`;
     return (await firstValueFrom(this.http.get<{ data: ContinueItem[] }>(url))).data;
+  }
+
+  /** The student's groups in centers, soonest first (M5.5a). */
+  async groups(): Promise<MyGroup[]> {
+    const url = `${API}/learn/groups`;
+    return (await firstValueFrom(this.http.get<{ data: MyGroup[] }>(url))).data;
+  }
+
+  /** The student's open booking requests, across centers (M5.5d). */
+  async bookings(): Promise<MyBookings> {
+    const url = `${API}/learn/bookings`;
+    return (await firstValueFrom(this.http.get<{ data: MyBookings }>(url))).data;
+  }
+
+  async book(body: BookingInput): Promise<MyBookings> {
+    const url = `${API}/learn/bookings`;
+    return (await firstValueFrom(this.http.post<{ data: MyBookings }>(url, body))).data;
+  }
+
+  async cancelBooking(id: string): Promise<MyBookings> {
+    const url = `${API}/learn/bookings/${id}/cancel`;
+    return (await firstValueFrom(this.http.post<{ data: MyBookings }>(url, {}))).data;
+  }
+
+  /** Places offered to the student from waitlists, soonest ending first (M5.5b). */
+  async groupOffers(): Promise<MyOffer[]> {
+    const url = `${API}/learn/group-offers`;
+    return (await firstValueFrom(this.http.get<{ data: MyOffer[] }>(url))).data;
+  }
+
+  async decideOffer(id: string, accept: boolean): Promise<void> {
+    const url = `${API}/learn/group-offers/${id}/${accept ? 'accept' : 'decline'}`;
+    await firstValueFrom(this.http.post(url, {}));
   }
 
   /** Teachers and centers on the platform, the student's own first (D102). */

@@ -223,6 +223,166 @@ export const groupSessions = pgTable(
   ],
 );
 
+/**
+ * A student of a center (M5.5a, D103), known by phone. The desk can register a student who has no
+ * account yet; `user_id` is filled when an account with that phone exists, or when the student
+ * signs up and verifies that phone later (claimed on their first visit to "my groups").
+ */
+export const centerStudents = pgTable(
+  'center_students',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    fullName: text().notNull(),
+    // E.164 (+2010…).
+    phone: text().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('center_students_id_workspace').on(t.id, t.workspaceId),
+    uniqueIndex('center_students_phone_unique').on(t.workspaceId, t.phone),
+    index('center_students_by_phone')
+      .on(t.phone)
+      .where(sql`${t.userId} is null`),
+    index('center_students_by_user')
+      .on(t.userId)
+      .where(sql`${t.userId} is not null`),
+    index().on(t.createdByUserId),
+    check('center_students_name', sql`char_length(${t.fullName}) between 2 and 80`),
+  ],
+);
+
+export const enrollmentStatus = pgEnum('enrollment_status', ['ACTIVE', 'ENDED']);
+/** Why a place ended (M5.5c): the desk's choice, or a transfer to another group. */
+export const enrollmentEndReason = pgEnum('enrollment_end_reason', [
+  'SCHEDULE',
+  'MONEY',
+  'MOVED_AWAY',
+  'OTHER',
+  'TRANSFER',
+]);
+
+/**
+ * A student's place in a group (M5.5a). One active place per student and group; a place that
+ * ends (withdrawal, transfer: M5.5c) stays as history.
+ */
+export const groupEnrollments = pgTable(
+  'group_enrollments',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: enrollmentStatus().notNull().default('ACTIVE'),
+    startedAt: timestamptz().notNull().defaultNow(),
+    endedAt: timestamptz(),
+    endReason: enrollmentEndReason(),
+    endNote: text(),
+    endedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    /** Where a transferred student went. */
+    transferredToGroupId: uuid(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'group_enrollments_end',
+      sql`(${t.status} = 'ENDED') = (${t.endedAt} is not null)
+        and (${t.status} = 'ENDED') = (${t.endReason} is not null)
+        and (${t.endReason} = 'TRANSFER') = (${t.transferredToGroupId} is not null)
+        and char_length(${t.endNote}) <= 200`,
+    ),
+    foreignKey({
+      name: 'group_enrollments_moved_fk',
+      columns: [t.transferredToGroupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.transferredToGroupId),
+    index().on(t.endedByUserId),
+    foreignKey({
+      name: 'group_enrollments_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_enrollments_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_enrollments_one_active')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} = 'ACTIVE'`),
+    index().on(t.groupId, t.workspaceId, t.status),
+    index().on(t.studentId, t.workspaceId),
+    index().on(t.workspaceId, t.status),
+    index().on(t.createdByUserId),
+  ],
+);
+
+export const waitlistStatus = pgEnum('waitlist_status', [
+  'WAITING',
+  'OFFERED',
+  'ENROLLED',
+  'DECLINED',
+  'EXPIRED',
+  'REMOVED',
+]);
+
+/**
+ * A student waiting for a place in a full group (M5.5b, D104), first come first served. When a
+ * place frees, the first one waiting is offered it for 24 hours and the place is held meanwhile.
+ * Ended entries stay as history.
+ */
+export const groupWaitlist = pgTable(
+  'group_waitlist',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: waitlistStatus().notNull().default('WAITING'),
+    offeredAt: timestamptz(),
+    offerExpiresAt: timestamptz(),
+    decidedAt: timestamptz(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_waitlist_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_waitlist_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_waitlist_one_open')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} in ('WAITING', 'OFFERED')`),
+    index().on(t.groupId, t.workspaceId, t.status, t.createdAt),
+    index().on(t.studentId, t.workspaceId),
+    index('group_waitlist_offers_due')
+      .on(t.offerExpiresAt)
+      .where(sql`${t.status} = 'OFFERED'`),
+    index().on(t.createdByUserId),
+    check(
+      'group_waitlist_offer',
+      sql`(${t.status} <> 'OFFERED' or ${t.offerExpiresAt} is not null)
+        and (${t.offeredAt} is null) = (${t.offerExpiresAt} is null)`,
+    ),
+  ],
+);
+
 export type BranchRow = typeof branches.$inferSelect;
 export type NewBranchRow = typeof branches.$inferInsert;
 export type RoomRow = typeof rooms.$inferSelect;
@@ -231,3 +391,66 @@ export type StudyGroupRow = typeof studyGroups.$inferSelect;
 export type NewStudyGroupRow = typeof studyGroups.$inferInsert;
 export type GroupSlotRow = typeof groupSlots.$inferSelect;
 export type GroupSessionRow = typeof groupSessions.$inferSelect;
+export type CenterStudentRow = typeof centerStudents.$inferSelect;
+export const bookingKind = pgEnum('booking_kind', ['PLACE', 'WAITLIST']);
+export const bookingStatus = pgEnum('booking_status', [
+  'PENDING',
+  'CONFIRMED',
+  'WAITLISTED',
+  'DECLINED',
+  'CANCELLED',
+  'EXPIRED',
+]);
+
+/**
+ * A student's request from the center's page for a place in a group, or for its waitlist when it
+ * was full (M5.5d, D106). It holds no place: the desk confirms (a place or the waitlist) or
+ * declines; the student may cancel; unanswered, it ends after 7 days.
+ */
+export const groupBookings = pgTable(
+  'group_bookings',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    fullName: text().notNull(),
+    /** E.164: the account's confirmed phone, or the one typed with the request. */
+    phone: text().notNull(),
+    kind: bookingKind().notNull(),
+    status: bookingStatus().notNull().default('PENDING'),
+    declineReason: text(),
+    decidedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamptz(),
+    expiresAt: timestamptz().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'group_bookings_text',
+      sql`char_length(${t.fullName}) between 2 and 80 and char_length(${t.declineReason}) <= 200`,
+    ),
+    check('group_bookings_decided', sql`(${t.status} = 'PENDING') = (${t.decidedAt} is null)`),
+    foreignKey({
+      name: 'group_bookings_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_bookings_one_pending')
+      .on(t.groupId, t.userId)
+      .where(sql`${t.status} = 'PENDING'`),
+    index().on(t.workspaceId, t.status, t.createdAt),
+    index().on(t.groupId, t.workspaceId),
+    index().on(t.userId, t.status),
+    index('group_bookings_due')
+      .on(t.expiresAt)
+      .where(sql`${t.status} = 'PENDING'`),
+    index().on(t.decidedByUserId),
+  ],
+);
+
+export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;
+export type WaitlistRow = typeof groupWaitlist.$inferSelect;
+export type BookingRow = typeof groupBookings.$inferSelect;

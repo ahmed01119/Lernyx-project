@@ -186,6 +186,13 @@ type View = 'open' | 'archived';
                       · <bdi>{{ g.room.name }}</bdi>
                     }
                   </span>
+                  <span class="flex items-center gap-1.5" data-group-seats>
+                    <app-icon name="users" [size]="14" class="text-muted" />
+                    <span class="num" [class.text-accent-text]="g.enrolledCount >= g.capacity">{{
+                      'enrollment.seats'
+                        | transloco: { taken: g.enrolledCount, capacity: g.capacity }
+                    }}</span>
+                  </span>
                 </div>
                 @if (g.slots.length) {
                   <ul class="m-0 flex list-none flex-col gap-1 p-0">

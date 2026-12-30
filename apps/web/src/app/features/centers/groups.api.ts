@@ -1,6 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+  EnrollInput,
+  EnrollResult,
+  GroupStudents,
+  GroupWaitlist,
+  TransferTarget,
+  WithdrawInput,
+  StudentLookup,
   GroupDetail,
   GroupList,
   GroupOptions,
@@ -85,5 +92,63 @@ export class GroupsApi {
     return this.data(
       this.http.get<{ data: Timetable }>(`${this.base}/timetable`, { params: params(filter) }),
     );
+  }
+
+  /** The group's students now (M5.5a). */
+  async students(id: string): Promise<GroupStudents> {
+    const url = `${API}/workspace/groups/${id}/students`;
+    return (await firstValueFrom(this.http.get<{ data: GroupStudents }>(url))).data;
+  }
+
+  /** What the platform knows about a phone, before the desk types a name. */
+  async lookup(phone: string): Promise<StudentLookup> {
+    const url = `${API}/workspace/center-students/lookup`;
+    return (
+      await firstValueFrom(this.http.get<{ data: StudentLookup }>(url, { params: { phone } }))
+    ).data;
+  }
+
+  async enroll(id: string, body: EnrollInput): Promise<EnrollResult> {
+    const url = `${API}/workspace/groups/${id}/students`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, body))).data;
+  }
+
+  /** Who waits for a place, offers first (M5.5b). */
+  async waitlist(id: string): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/groups/${id}/waitlist`;
+    return (await firstValueFrom(this.http.get<{ data: GroupWaitlist }>(url))).data;
+  }
+
+  async wait(id: string, body: EnrollInput): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/groups/${id}/waitlist`;
+    return (await firstValueFrom(this.http.post<{ data: GroupWaitlist }>(url, body))).data;
+  }
+
+  /** The desk gives an offered place itself, e.g. after calling a student with no account. */
+  async give(entryId: string): Promise<EnrollResult> {
+    const url = `${API}/workspace/waitlist/${entryId}/enroll`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, {}))).data;
+  }
+
+  /** Open groups a student of this group can move to (M5.5c). */
+  async transferTargets(id: string): Promise<TransferTarget[]> {
+    const url = `${API}/workspace/groups/${id}/transfer-targets`;
+    return (await firstValueFrom(this.http.get<{ data: TransferTarget[] }>(url))).data;
+  }
+
+  /** Moves a student; answers with the group they left. */
+  async transfer(enrollmentId: string, toGroupId: string): Promise<EnrollResult> {
+    const url = `${API}/workspace/enrollments/${enrollmentId}/transfer`;
+    return (await firstValueFrom(this.http.post<{ data: EnrollResult }>(url, { toGroupId }))).data;
+  }
+
+  async withdraw(enrollmentId: string, body: WithdrawInput): Promise<GroupStudents> {
+    const url = `${API}/workspace/enrollments/${enrollmentId}/withdraw`;
+    return (await firstValueFrom(this.http.post<{ data: GroupStudents }>(url, body))).data;
+  }
+
+  async unwait(entryId: string): Promise<GroupWaitlist> {
+    const url = `${API}/workspace/waitlist/${entryId}/remove`;
+    return (await firstValueFrom(this.http.post<{ data: GroupWaitlist }>(url, {}))).data;
   }
 }

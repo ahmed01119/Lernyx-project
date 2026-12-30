@@ -46,7 +46,7 @@ interface Place extends ComplaintPlace {
 type Side = 'sender' | 'team' | 'platform';
 
 /**
- * Complaints (M6.4, D103), all sides. A student complains to a teacher or center that gave them
+ * Complaints (M6.4, D107), all sides. A student complains to a teacher or center that gave them
  * something, a parent to one that gave their child something. The team's side needs
  * `support.complaint.manage`; one about the team itself reaches the owner alone. The child is
  * never shown what a parent sent about them: the row belongs to its sender (`student_user_id`).

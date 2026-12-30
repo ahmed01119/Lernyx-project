@@ -1,4 +1,4 @@
-// The week of a parent's summary (M6.2, D103): Saturday to Friday, on Egypt's calendar.
+// The week of a parent's summary (M6.2, D107): Saturday to Friday, on Egypt's calendar.
 
 const DAY_MS = 86_400_000;
 

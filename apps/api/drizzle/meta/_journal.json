@@ -285,22 +285,50 @@
     {
       "idx": 40,
       "version": "7",
-      "when": 1798582862037,
-      "tag": "0040_parents",
+      "when": 1798572080764,
+      "tag": "0040_group_enrollments",
       "breakpoints": true
     },
     {
       "idx": 41,
       "version": "7",
-      "when": 1798585509415,
-      "tag": "0041_complaints",
+      "when": 1798573991727,
+      "tag": "0041_group_waitlist",
       "breakpoints": true
     },
     {
       "idx": 42,
       "version": "7",
+      "when": 1798577535825,
+      "tag": "0042_enrollment_endings",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798579817134,
+      "tag": "0043_group_bookings",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798582862037,
+      "tag": "0044_parents",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798585509415,
+      "tag": "0045_complaints",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
       "when": 1798586868101,
-      "tag": "0042_complaints_escalation",
+      "tag": "0046_complaints_escalation",
       "breakpoints": true
     }
   ]

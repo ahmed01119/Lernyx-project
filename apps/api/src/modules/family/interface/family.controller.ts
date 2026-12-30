@@ -25,7 +25,7 @@ import { FamilyService } from '../application/family.service.js';
 const idSchema = z.uuid('INVALID');
 const daySchema = z.iso.date({ error: 'INVALID' });
 
-/** Parents and children (M6.1, D103), for any signed-in account. */
+/** Parents and children (M6.1, D107), for any signed-in account. */
 @Controller('family')
 export class FamilyController {
   constructor(

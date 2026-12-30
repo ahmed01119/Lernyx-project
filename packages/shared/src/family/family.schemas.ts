@@ -3,7 +3,7 @@ import type { MyResult } from '../assessment/results.schemas.js';
 import { normalizeCode } from '../commerce/codes.schemas.js';
 import type { ComingUpItem } from '../reports/coming-up.schemas.js';
 
-// Parents (M6.1, D103). A student makes a short code and gives it to a parent; the parent types it
+// Parents (M6.1, D107). A student makes a short code and gives it to a parent; the parent types it
 // in and sees that student's studying, read only. Either side ends it at any time.
 
 export const FAMILY_LIMITS = {

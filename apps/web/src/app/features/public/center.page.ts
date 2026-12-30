@@ -7,14 +7,17 @@ import {
   inject,
   input,
   PendingTasks,
+  PLATFORM_ID,
   signal,
   untracked,
 } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   type LocalizedName,
   type PublicBranch,
   type PublicCenter,
+  type PlaceStatus,
   type PublicGroup,
   SOCIAL_NETWORKS,
 } from '@edu/shared';
@@ -27,6 +30,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { GovernoratePipe } from '../centers/governorate.pipe';
 import { clockTime, PoundsPipe, weekdayName } from '../centers/schedule-format';
+import { GroupBooking } from './group-booking';
 import { PageMeta } from './page-meta';
 import { PublicBookGrid, PublicCourseGrid } from './public-cards';
 import { PublicApi } from './public.api';
@@ -55,6 +59,7 @@ import { nameIn, whatsappWith } from './public-text';
     PublicBookGrid,
     GovernoratePipe,
     PoundsPipe,
+    GroupBooking,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -395,6 +400,14 @@ import { nameIn, whatsappWith } from './public-text';
                         ><bdi>{{ b.name }}</bdi></span
                       >
                     }
+                    @if (places()[g.id]; as p) {
+                      <span
+                        class="rounded-full px-2.5 py-0.5 text-tag font-medium"
+                        [class]="placeTone[p]"
+                        [attr.data-places]="p"
+                        >{{ 'booking.places.' + p | transloco }}</span
+                      >
+                    }
                   </span>
                   <strong class="text-body font-semibold break-words"
                     ><bdi>{{ g.name }}</bdi></strong
@@ -453,6 +466,9 @@ import { nameIn, whatsappWith } from './public-text';
                       </a>
                     }
                   </span>
+                  @if (c.acceptsBookings) {
+                    <app-group-booking [slug]="c.slug" [groupId]="g.id" [status]="places()[g.id]" />
+                  }
                 </li>
               }
             </ul>
@@ -507,6 +523,14 @@ export class CenterPage {
 
   protected readonly center = signal<PublicCenter | null>(null);
   protected readonly loading = signal(true);
+  /** How full each listed group is (M5.5d): asked in the browser, never cached. */
+  protected readonly places = signal<Record<string, PlaceStatus>>({});
+  protected readonly placeTone: Record<PlaceStatus, string> = {
+    OPEN: 'bg-positive-soft text-positive',
+    FEW: 'bg-accent-soft text-accent',
+    FULL: 'bg-row text-muted',
+  };
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   protected readonly missing = signal(false);
   protected readonly loadError = signal<string | null>(null);
 
@@ -680,6 +704,12 @@ export class CenterPage {
       this.loadError.set(null);
       try {
         this.center.set(await this.api.center(slug));
+        if (this.browser) {
+          this.api.places(slug).then(
+            (p) => this.places.set(p.groups),
+            () => this.places.set({}),
+          );
+        }
       } catch (e) {
         const error = toApiError(e);
         if (error.status === 404 || error.status === 400) {

@@ -13,13 +13,15 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { GroupForm } from './group-form';
+import { GroupStudentsSection } from './group-students';
 import { GroupsApi } from './groups.api';
 import { PoundsPipe, SlotPipe } from './schedule-format';
 import { SlotsEditor } from './slots-editor';
 
 /**
- * One group (M5.3, D98): its details, weekly slots and the sessions to come. Holders of
- * `centers.group.manage` edit and archive it, of `centers.schedule.manage` its slots.
+ * One group (M5.3, D98): its details, weekly slots, the sessions to come and its students
+ * (M5.5a). Holders of `centers.group.manage` edit and archive it, of `centers.schedule.manage` its
+ * slots, of `centers.student.register` register students.
  */
 @Component({
   selector: 'app-group-page',
@@ -36,6 +38,7 @@ import { SlotsEditor } from './slots-editor';
     ErrorState,
     SkeletonRows,
     GroupForm,
+    GroupStudentsSection,
     SlotsEditor,
     SlotPipe,
     PoundsPipe,
@@ -139,49 +142,63 @@ import { SlotsEditor } from './slots-editor';
         }
 
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-          <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
-            <h2 class="m-0 text-heading font-semibold">{{ 'groups.details' | transloco }}</h2>
-            <dl class="m-0 flex flex-col gap-2">
-              <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                <dt class="text-caption text-muted">{{ 'groups.form.teacher' | transloco }}</dt>
-                <dd class="m-0 font-medium">
-                  <bdi>{{ g.teacher.fullName }}</bdi>
-                </dd>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                <dt class="text-caption text-muted">{{ 'groups.form.branch' | transloco }}</dt>
-                <dd class="m-0 text-end font-medium">
-                  <bdi>{{ g.branch.name }}</bdi>
-                  @if (g.room) {
-                    · <bdi>{{ g.room.name }}</bdi>
-                  }
-                </dd>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                <dt class="text-caption text-muted">{{ 'groups.form.capacity' | transloco }}</dt>
-                <dd class="num m-0 font-medium">{{ g.capacity | lxCount: 'groups.students' }}</dd>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                <dt class="text-caption text-muted">{{ 'groups.form.payment' | transloco }}</dt>
-                <dd class="num m-0 text-end font-medium">
-                  @if (g.paymentType === 'FREE_WITH_COURSE') {
-                    {{ 'groups.freeWith' | transloco: { course: g.course?.title ?? '' } }}
-                  } @else {
+          <div class="flex flex-col gap-5">
+            <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+              <h2 class="m-0 text-heading font-semibold">{{ 'groups.details' | transloco }}</h2>
+              <dl class="m-0 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
+                  <dt class="text-caption text-muted">{{ 'groups.form.teacher' | transloco }}</dt>
+                  <dd class="m-0 font-medium">
+                    <bdi>{{ g.teacher.fullName }}</bdi>
+                  </dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
+                  <dt class="text-caption text-muted">{{ 'groups.form.branch' | transloco }}</dt>
+                  <dd class="m-0 text-end font-medium">
+                    <bdi>{{ g.branch.name }}</bdi>
+                    @if (g.room) {
+                      · <bdi>{{ g.room.name }}</bdi>
+                    }
+                  </dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
+                  <dt class="text-caption text-muted">{{ 'groups.form.capacity' | transloco }}</dt>
+                  <dd class="num m-0 font-medium" data-capacity>
                     {{
-                      'groups.priceOf.' + g.paymentType
-                        | transloco: { amount: (g.pricePiasters | lxPounds) }
+                      'enrollment.seats'
+                        | transloco: { taken: g.enrolledCount, capacity: g.capacity }
                     }}
-                  }
-                </dd>
-              </div>
-              <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
-                <dt class="text-caption text-muted">{{ 'groups.remaining' | transloco }}</dt>
-                <dd class="num m-0 font-medium" data-remaining>
-                  {{ g.remainingSessions | lxNumber }}
-                </dd>
-              </div>
-            </dl>
-          </section>
+                  </dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
+                  <dt class="text-caption text-muted">{{ 'groups.form.payment' | transloco }}</dt>
+                  <dd class="num m-0 text-end font-medium">
+                    @if (g.paymentType === 'FREE_WITH_COURSE') {
+                      {{ 'groups.freeWith' | transloco: { course: g.course?.title ?? '' } }}
+                    } @else {
+                      {{
+                        'groups.priceOf.' + g.paymentType
+                          | transloco: { amount: (g.pricePiasters | lxPounds) }
+                      }}
+                    }
+                  </dd>
+                </div>
+                <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
+                  <dt class="text-caption text-muted">{{ 'groups.remaining' | transloco }}</dt>
+                  <dd class="num m-0 font-medium" data-remaining>
+                    {{ g.remainingSessions | lxNumber }}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+            <app-group-students
+              [groupId]="g.id"
+              [capacity]="g.capacity"
+              [archived]="!!g.archivedAt"
+              [canRegister]="canRegister()"
+              (changed)="enrolled($event)"
+            />
+          </div>
 
           <div class="flex flex-col gap-5">
             <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
@@ -288,6 +305,10 @@ export class GroupPage {
     this.workspace.access();
     return this.workspace.can('centers.group.manage');
   });
+  protected readonly canRegister = computed(() => {
+    this.workspace.access();
+    return this.workspace.can('centers.student.register');
+  });
   protected readonly canSchedule = computed(() => {
     this.workspace.access();
     return this.workspace.can('centers.schedule.manage');
@@ -306,6 +327,10 @@ export class GroupPage {
       const error = toApiError(e);
       this.failed.set(error.status === 404 ? 'groups.notFound' : 'state.errorBody');
     }
+  }
+
+  protected enrolled(count: number): void {
+    this.group.update((g) => (g ? { ...g, enrolledCount: count } : g));
   }
 
   protected seatRooms(g: GroupDetail): string {

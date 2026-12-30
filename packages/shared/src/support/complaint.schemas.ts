@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { HELP_LIMITS, type HelpMessage, type HelpStatus, HELP_STATUSES } from './help.schemas.js';
 
-// Complaints (M6.4, D103): a student, or a parent about their child, complains to a teacher or a
+// Complaints (M6.4, D107): a student, or a parent about their child, complains to a teacher or a
 // center. Kept in one table with help requests (C1), but read by far fewer people.
 
 export const COMPLAINT_LIMITS = {

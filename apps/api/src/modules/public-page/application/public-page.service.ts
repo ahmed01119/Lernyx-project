@@ -27,6 +27,7 @@ const EMPTY = {
   tiktokUrl: null,
   telegramUrl: null,
   inDirectory: true,
+  acceptsBookings: true,
   version: 0,
 } satisfies Omit<WorkspaceProfileRow, 'workspaceId' | 'createdAt' | 'updatedAt'>;
 
@@ -73,6 +74,7 @@ export class PublicPageService {
         tiktokUrl: input.links.tiktok,
         telegramUrl: input.links.telegram,
         inDirectory: input.inDirectory,
+        acceptsBookings: input.acceptsBookings,
       };
       const saved = await this.repo.save(tx, workspaceId, {
         ...next,
@@ -166,6 +168,7 @@ export class PublicPageService {
       },
       photoUrl: p.photoRef ? this.photos.url(p.photoRef) : null,
       inDirectory: p.inDirectory,
+      acceptsBookings: p.acceptsBookings,
       version: Math.max(p.version, 1),
       updatedAt: profile ? profile.updatedAt.toISOString() : null,
     };
@@ -182,5 +185,6 @@ function textOf(p: typeof EMPTY | WorkspaceProfileRow) {
     tiktokUrl: p.tiktokUrl,
     telegramUrl: p.telegramUrl,
     inDirectory: p.inDirectory,
+    acceptsBookings: p.acceptsBookings,
   };
 }

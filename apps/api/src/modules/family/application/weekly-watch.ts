@@ -12,7 +12,7 @@ const BATCH = 200;
 const HOLDINGS_MAX = 500;
 
 /**
- * Run by the worker on Saturday mornings (M6.2, D103): tells each parent that the week of each
+ * Run by the worker on Saturday mornings (M6.2, D107): tells each parent that the week of each
  * child who holds something now is ready. Once per child and week, so a second run is harmless.
  */
 @Injectable()

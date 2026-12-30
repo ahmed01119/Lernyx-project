@@ -4,7 +4,7 @@ import { primaryId, timestamps, timestamptz } from '../../../database/columns.js
 import { users } from '../../identity/infrastructure/identity.schema.js';
 
 /**
- * The one unused parent code of a student (M6.1, D103): a new code replaces it, using it deletes
+ * The one unused parent code of a student (M6.1, D107): a new code replaces it, using it deletes
  * it. Only an HMAC is kept. No row-level security, like `otp_codes`: the parent finds the row by
  * the code before anything ties them to the student.
  */

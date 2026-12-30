@@ -16,7 +16,7 @@ import { FamilyService } from './family.service.js';
 const HOLDINGS_MAX = 500;
 
 /**
- * A child's week for their parent (M6.2, D103), worked out when it is opened, so a mark given
+ * A child's week for their parent (M6.2, D107), worked out when it is opened, so a mark given
  * later shows too. Read in the child's own scope, like the child's page.
  */
 @Injectable()

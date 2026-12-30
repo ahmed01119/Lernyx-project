@@ -10,7 +10,7 @@ import { FamilyService } from './application/family.service.js';
 import { FamilyRepository } from './infrastructure/family.repository.js';
 import { FamilyController } from './interface/family.controller.js';
 
-// Family module (M6, D103): parents linked to students by a code, the child's page and week, built
+// Family module (M6, D107): parents linked to students by a code, the child's page and week, built
 // from what content, assessment, commerce (global lookup) and reports export.
 @Module({
   imports: [AdminModule, IdentityModule, ContentModule, AssessmentModule, ReportsModule],

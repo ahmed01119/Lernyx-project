@@ -12,7 +12,7 @@ import { FamilyService } from './family.service.js';
 const HOLDINGS_MAX = 500;
 
 /**
- * One child as their parent sees them (M6.1, D103): what they hold now and how far they got,
+ * One child as their parent sees them (M6.1, D107): what they hold now and how far they got,
  * what is coming up, and their marks, across teachers. Read only. The link is checked first; the
  * rest is read in the child's own scope, so it is exactly what the child sees and no more.
  */

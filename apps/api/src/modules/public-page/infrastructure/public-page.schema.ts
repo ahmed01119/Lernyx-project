@@ -21,6 +21,8 @@ export const workspaceProfiles = pgTable('workspace_profiles', {
   telegramUrl: text(),
   // Listed in the platform's teacher directory for students (D102); on unless the owner turns it off.
   inDirectory: boolean().notNull().default(true),
+  // A center takes booking requests from its page (M5.5d, D106); on unless the owner turns it off.
+  acceptsBookings: boolean().notNull().default(true),
   version: integer().notNull().default(1),
   ...timestamps,
 });

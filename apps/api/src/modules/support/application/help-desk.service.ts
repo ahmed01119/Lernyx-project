@@ -228,7 +228,13 @@ export class HelpDeskService {
     });
   }
 
-  async reply(id: string, body: string, upload?: Uint8Array): Promise<HelpRequestDetail> {
+  /** `fromDraft`: it began as a draft written with AI (M10.3b); the activity log says so. */
+  async reply(
+    id: string,
+    body: string,
+    upload?: Uint8Array,
+    fromDraft = false,
+  ): Promise<HelpRequestDetail> {
     const member = actingMember();
     await this.limiter.hit(REPLIES, member.userId);
     const picture = upload ? await readHelpPicture(upload) : undefined;
@@ -264,7 +270,7 @@ export class HelpDeskService {
         });
         if (takes) await this.event(tx, row, 'CLAIMED', member.userId, member.userId);
         await this.audit.record(tx, {
-          action: 'support.ticket.reply',
+          action: fromDraft ? 'support.ticket.reply_draft' : 'support.ticket.reply',
           entityType: 'ticket',
           entityId: row.id,
         });

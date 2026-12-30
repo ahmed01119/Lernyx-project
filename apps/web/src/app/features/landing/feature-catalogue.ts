@@ -173,6 +173,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     milestone: 'M10.3',
   },
   {
+    key: 'replyDrafts',
+    icon: 'chat',
+    audience: 'teacher',
+    shippedOn: '2026-12-31',
+    milestone: 'M10.3',
+  },
+  {
     key: 'studentLevel',
     icon: 'chart',
     audience: 'teacher',

@@ -102,6 +102,11 @@ const MAX_BOX_PX = 168;
       </div>
     }
 
+    @if (holdsGap()) {
+      <p class="m-0 px-1 text-tag text-accent-text">
+        {{ 'help.draft.gap' | transloco: { gap: gap() } }}
+      </p>
+    }
     <div class="flex items-end gap-2">
       @if (savedReplies()) {
         <button
@@ -184,7 +189,11 @@ export class ChatComposer {
   readonly studentName = input('');
   /** Where saved replies are kept, for those who keep them. */
   readonly manageLink = input<string | null>(null);
+  /** A mark that must be filled in before sending (M10.3b). */
+  readonly gap = input<string | null>(null);
   readonly send = output<ComposedMessage>();
+  /** The writer deleted everything in the box. */
+  readonly cleared = output<void>();
 
   private readonly injector = inject(Injector);
   private readonly box = viewChild.required<ElementRef<HTMLTextAreaElement>>('box');
@@ -202,7 +211,13 @@ export class ChatComposer {
   protected readonly picture = signal<File | null>(null);
   protected readonly preview = signal<string | null>(null);
   protected readonly pickError = signal<string | null>(null);
-  protected readonly valid = computed(() => this.body().trim().length > 0 && !this.busy());
+  protected readonly valid = computed(
+    () => this.body().trim().length > 0 && !this.busy() && !this.holdsGap(),
+  );
+  protected readonly holdsGap = computed(() => {
+    const gap = this.gap();
+    return !!gap && this.body().includes(gap);
+  });
   /** A keyboard and a mouse: Enter sends. A touch screen: Enter is a new line. */
   protected readonly enterSends =
     typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -222,9 +237,13 @@ export class ChatComposer {
     this.box().nativeElement.focus();
   }
 
-  /** Puts the reply in the box, with the student's name, to read over before sending. */
   protected use(reply: SavedReply): void {
-    const words = fillSavedReply(reply.body, this.studentName());
+    this.put(reply.body);
+  }
+
+  /** Puts words in the box, with the student's name, to read over before sending. */
+  put(text: string): void {
+    const words = fillSavedReply(text, this.studentName());
     const before = this.body().trimEnd();
     this.body.set((before ? `${before}\n` : '') + words);
     this.picking.set(false);
@@ -233,7 +252,11 @@ export class ChatComposer {
       () => {
         const el = this.box().nativeElement;
         el.focus();
-        el.setSelectionRange(el.value.length, el.value.length);
+        // At the first gap to fill in, or at the end.
+        const gap = this.gap();
+        const at = gap ? el.value.indexOf(gap) : -1;
+        const end = el.value.length;
+        el.setSelectionRange(at < 0 ? end : at, at < 0 ? end : at + gap!.length);
       },
       { injector: this.injector },
     );
@@ -241,6 +264,7 @@ export class ChatComposer {
 
   protected typed(field: HTMLTextAreaElement): void {
     this.body.set(field.value);
+    if (!field.value) this.cleared.emit();
     this.fit();
   }
 

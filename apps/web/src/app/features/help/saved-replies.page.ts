@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { SAVED_REPLY_LIMITS, type SavedReply } from '@edu/shared';
+import { type ReplyDraftsState, SAVED_REPLY_LIMITS, type SavedReply } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
@@ -9,7 +9,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { SavedRepliesApi } from './help.api';
+import { ReplyDraftsApi, SavedRepliesApi } from './help.api';
 
 /**
  * The team's saved replies (M4.3b-2, D93), /w/:slug/help/replies. Everyone on the team reads
@@ -181,11 +181,53 @@ import { SavedRepliesApi } from './help.api';
           <div class="p-2"><app-skeleton-rows [rows]="4" /></div>
         }
       </section>
+
+      <!-- Drafting replies with AI: the owner's choice, off until then (D121). -->
+      @if (drafts(); as d) {
+        @if (d.available) {
+          <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="m-0 text-body font-semibold">{{ 'help.draft.title' | transloco }}</h2>
+              <span
+                class="rounded-full px-2.5 py-0.5 text-tag font-semibold"
+                [class]="d.enabled ? 'bg-positive-soft text-positive' : 'bg-row text-muted'"
+                >{{ (d.enabled ? 'help.draft.on' : 'help.draft.off') | transloco }}</span
+              >
+            </div>
+            <p class="m-0 text-caption">{{ 'help.draft.body' | transloco }}</p>
+            <p class="m-0 text-tag text-muted">{{ 'help.draft.privacy' | transloco }}</p>
+            @if (d.enabled) {
+              <p class="num m-0 text-tag text-muted">
+                {{ 'help.draft.left' | transloco: { n: (d.left | lxNumber) } }}
+              </p>
+            }
+            @if (draftsError(); as e) {
+              <app-alert>{{ e | transloco }}</app-alert>
+            }
+            @if (isOwner()) {
+              <button
+                appButton
+                type="button"
+                class="self-start"
+                size="sm"
+                [variant]="d.enabled ? 'outline' : 'ink'"
+                [loading]="busy() === 'drafts'"
+                (click)="turnDrafts(!d.enabled)"
+              >
+                {{ (d.enabled ? 'help.draft.turnOff' : 'help.draft.turnOn') | transloco }}
+              </button>
+            } @else {
+              <p class="m-0 text-tag text-muted">{{ 'help.draft.ownerOnly' | transloco }}</p>
+            }
+          </section>
+        }
+      }
     </div>
   `,
 })
 export class SavedRepliesPage {
   private readonly api = inject(SavedRepliesApi);
+  private readonly replyDrafts = inject(ReplyDraftsApi);
   private readonly workspace = inject(WorkspaceContext);
 
   protected readonly limits = SAVED_REPLY_LIMITS;
@@ -196,9 +238,12 @@ export class SavedRepliesPage {
   protected readonly body = signal('');
   protected readonly editingId = signal<string | null>(null);
   protected readonly deleting = signal<string | null>(null);
-  /** 'save', or the id of the reply being deleted. */
+  /** 'save', 'drafts', or the id of the reply being deleted. */
   protected readonly busy = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly drafts = signal<ReplyDraftsState | null>(null);
+  protected readonly draftsError = signal<string | null>(null);
+  protected readonly isOwner = computed(() => !!this.workspace.access()?.workspace.isOwner);
 
   protected readonly canManage = computed(() => this.workspace.can('support.ticket.assign'));
   protected readonly valid = computed(
@@ -210,6 +255,7 @@ export class SavedRepliesPage {
 
   constructor() {
     void this.load();
+    void this.loadDrafts();
   }
 
   protected async load(): Promise<void> {
@@ -219,6 +265,24 @@ export class SavedRepliesPage {
       this.loaded.set(true);
     } catch (err) {
       this.loadError.set(toApiError(err).messageKey);
+    }
+  }
+
+  private async loadDrafts(): Promise<void> {
+    if (!this.workspace.can('support.ticket.reply')) return;
+    this.drafts.set(await this.replyDrafts.state().catch(() => null));
+  }
+
+  protected async turnDrafts(enabled: boolean): Promise<void> {
+    this.busy.set('drafts');
+    this.draftsError.set(null);
+    try {
+      await this.replyDrafts.turn(enabled);
+      this.drafts.update((d) => d && { ...d, enabled });
+    } catch (err) {
+      this.draftsError.set(toApiError(err).messageKey);
+    } finally {
+      this.busy.set(null);
     }
   }
 

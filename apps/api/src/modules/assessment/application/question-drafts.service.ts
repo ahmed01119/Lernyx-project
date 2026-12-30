@@ -12,7 +12,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
-import { type AiCost, AiNotSent, NO_COST } from '../../ai/application/ai-cost.js';
+import { type AiCost, settle } from '../../ai/application/ai-cost.js';
 import { AiLedger, type AiRefusal } from '../../ai/application/ai-ledger.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
@@ -29,7 +29,6 @@ import { BankService } from './bank.service.js';
 import {
   QUESTION_WRITER,
   type QuestionBrief,
-  type QuestionsOutcome,
   type QuestionWriter,
 } from './question-writer.port.js';
 
@@ -209,19 +208,9 @@ export class QuestionDraftsService {
     request: DraftRequest,
     known: string[],
   ): Promise<{ questions: DraftedQuestion[]; error: string | null; usage: AiCost | null }> {
-    let outcome: QuestionsOutcome;
-    try {
-      outcome = await writer.write(brief);
-    } catch (error) {
-      if (error instanceof AiNotSent) {
-        return { questions: [], error: error.message, usage: NO_COST };
-      }
-      // The line broke: they may have been written, so the most it can cost stays counted.
-      return { questions: [], error: error instanceof Error ? error.name : 'unknown', usage: null };
-    }
-    const { usage } = outcome;
-    if (outcome.state === 'FAILED') return { questions: [], error: outcome.reason, usage };
-    const questions = usableDrafts(outcome.questions, request, known);
+    const { answer, error, usage } = await settle(writer.write(brief));
+    if (!answer) return { questions: [], error, usage };
+    const questions = usableDrafts(answer.questions, request, known);
     return { questions, error: questions.length ? null : 'none_usable', usage };
   }
 

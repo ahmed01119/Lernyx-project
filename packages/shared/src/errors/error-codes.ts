@@ -278,6 +278,14 @@ export const ERROR_CODES = [
   'QUESTION_DRAFTS_RUNNING',
   'QUESTION_DRAFTS_FAILED',
   'QUESTION_DRAFT_NOT_FOUND',
+  // A reply drafted with AI (M10.3b): the workspace's month is used up, one is being written for
+  // this request, nothing usable came back, the exam's answers are still hidden from the student,
+  // or the request does not wait for an answer.
+  'REPLY_DRAFTS_LIMIT',
+  'REPLY_DRAFT_RUNNING',
+  'REPLY_DRAFT_FAILED',
+  'REPLY_DRAFT_EXAM',
+  'REPLY_DRAFT_ANSWERED',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

@@ -1787,6 +1787,16 @@ From the gateways' own public pages, read 2026-12-30. "Not stated" means the pag
 - The answer is waited for, up to four minutes, and is not asked for again by itself. The drafts are kept even if the member leaves the page.
 - The worker (`QuestionDraftKeeper`, daily at 04:10 Cairo time) deletes drafts older than 7 days.
 
+**Drafts of replies (M10.3b)**
+- Migration 0062: `ai_settings.reply_drafts` and the `REPLIES` kind of AI use. A draft is kept nowhere: it goes back to whoever asked and lands in the reply box.
+- API: `GET workspace/reply-drafts` (is it on, how many are left), `POST …/:ticketId`, and `PUT …/switch` for the owner. The first two need `support.ticket.reply`. The switch is on the saved replies page.
+- Only a request that waits for an answer gets a draft, one at a time for each request. A request about an exam or assignment waits until its answers show to the student, by the same rules as their result page (`StudentWork.answersShow`).
+- Sent of a long conversation: its latest 6,000 letters. Of what the team keeps: up to 12,000 letters of published common questions, those on the same lesson first, then saved replies in the room left (at least 4,000). Common questions on other exams are left out.
+- For a request about one question of an exam, the question's words are not sent, since D121 does not list them; the team is told so, as with a picture.
+- Gaps show as `[…]`. The page does not send a reply that still has one. Besides what the model is told, `readReply` turns sums of money, times and dates into gaps when their numbers appear nowhere in what the team wrote. It catches the usual ways of writing them, not days of the week, numbers in words, or a number the team wrote about something else.
+- The activity log records a reply that began as a draft as `support.ticket.reply_draft`. The page says so when it sends; deleting everything in the box clears it. Asking for a draft without sending is counted in AI use, not in the log.
+- A failed draft that cost something counts toward the 100. The answer is waited for, up to a minute and a half, and is not asked for again by itself.
+
 **Both steps**
 - **What no check catches:** a question whose marked answer is wrong. That is why drafts show a reason and are accepted one by one.
 - **Text to draw from:** pasted text only, up to 8,000 characters. Reading a lesson's PDF or a video's words is not included; it costs more and needs its own rules.
@@ -2231,7 +2241,7 @@ work it reuses.
 | M9.3 | Exploring the platform: courses, books and teachers for any visitor (D118, see 10.75); ratings already complete (M2.4c) | Built 2026-12-30 |
 | M10.1 | Common questions: written by the team, or drafted with AI from answered help requests (D119, see 10.76) | Built 2026-12-30; drafting not yet tried with the real API |
 | M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
-| M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a built 2026-12-31, not yet tried with the real API; M10.3b not built |
+| M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

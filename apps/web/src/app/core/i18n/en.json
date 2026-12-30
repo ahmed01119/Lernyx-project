@@ -889,6 +889,7 @@
         "assessment_question_delete": "Deleted a question",
         "assessment_bank_delete": "Deleted a question from the question bank",
         "support_ticket_reply": "Answered a help request",
+        "support_ticket_reply_draft": "Answered a help request, starting from an AI draft",
         "support_ticket_close": "Closed a help request",
         "support_ticket_assign": "Assigned a help request",
         "support_ticket_escalate": "Handed a help request over to the teacher",
@@ -900,6 +901,8 @@
         "support_faq_delete": "Deleted a common question",
         "support_faq_ai_on": "Turned on AI question suggestions",
         "support_faq_ai_off": "Turned off AI question suggestions",
+        "support_draft_ai_on": "Turned on AI reply drafts",
+        "support_draft_ai_off": "Turned off AI reply drafts",
         "learning_followup_take": "Took a student to follow up",
         "learning_followup_release": "Let go of a student",
         "learning_followup_contact": "Wrote down a contact with a student",
@@ -1389,7 +1392,12 @@
     "QUESTION_DRAFTS_WAITING": "No more than {{limit}} drafts can wait for you. Read those you have first.",
     "QUESTION_DRAFTS_RUNNING": "Questions you asked for are being written. Wait a little, then refresh.",
     "QUESTION_DRAFTS_FAILED": "The questions could not be written. Try again.",
-    "QUESTION_DRAFT_NOT_FOUND": "This draft is gone. It may have been accepted or deleted."
+    "QUESTION_DRAFT_NOT_FOUND": "This draft is gone. It may have been accepted or deleted.",
+    "REPLY_DRAFTS_LIMIT": "Your team used all {{limit}} of this month's reply drafts. They start again next month.",
+    "REPLY_DRAFT_RUNNING": "A draft is being written for this request. Wait a little, then try again.",
+    "REPLY_DRAFT_FAILED": "The draft could not be written. Try again, or write the reply yourself.",
+    "REPLY_DRAFT_EXAM": "No draft can be written, as the student cannot see the answers of this exam or assignment yet.",
+    "REPLY_DRAFT_ANSWERED": "The team answered this request, and it has no new question."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1744,6 +1752,10 @@
       "questionDrafts": {
         "title": "Question drafts with AI",
         "body": "The teacher names a topic or pastes a text and gets draft questions with answers, then reviews them and picks what enters the bank."
+      },
+      "replyDrafts": {
+        "title": "Reply drafts with AI",
+        "body": "The team asks for a draft answer to a student's question, and it appears in the reply box. They read it, edit it and send it themselves."
       }
     },
     "steps": {
@@ -4077,6 +4089,24 @@
     },
     "others": {
       "button": "Past requests ({{n}})"
+    },
+    "draft": {
+      "title": "Reply drafts with AI",
+      "body": "When answering a help request, a team member can ask for a draft, which appears in the reply box. They read it, edit it and send it themselves; nothing goes to the student by itself. Dates and prices come from your common questions, saved replies and what your team wrote; what is not there is left blank to fill in.",
+      "privacy": "The request and its answers, the course and lesson descriptions, published common questions and saved replies are sent to Anthropic, after removing the names of students and the team, phone numbers, emails and links. A name written differently may remain. Pictures, marks, payments and team notes are not sent.",
+      "on": "On",
+      "off": "Off",
+      "turnOn": "Turn on reply drafts",
+      "turnOff": "Turn off reply drafts",
+      "ownerOnly": "Only the account owner can turn them on.",
+      "left": "Left this month: {{n}}",
+      "ask": "Draft with AI",
+      "writing": "Writing the draft",
+      "check": "AI wrote this draft. Read it over before sending.",
+      "ownKnowledge": "The explanation of the subject comes from AI, not from your team. Check that it is right.",
+      "unseenPicture": "The student sent a picture that AI did not see.",
+      "unseenQuestion": "AI did not read the exam question.",
+      "gap": "Fill in or delete each {{gap}} in the reply before sending."
     }
   },
   "faqs": {

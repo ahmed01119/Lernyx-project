@@ -18,6 +18,7 @@ const SWITCH = {
   FAQ: 'faqDrafts',
   SUMMARY: 'studentSummaries',
   QUESTIONS: 'questionDrafts',
+  REPLIES: 'replyDrafts',
 } as const;
 
 export interface AiRun {

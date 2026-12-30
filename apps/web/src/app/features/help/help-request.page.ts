@@ -16,12 +16,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type {
-  HelpRequestDetail,
-  HelpRequestSummary,
-  HelpTeamMember,
-  HelpUpdates,
-  SavedReply,
+import {
+  type HelpRequestDetail,
+  type HelpRequestSummary,
+  type HelpTeamMember,
+  type HelpUpdates,
+  REPLY_DRAFT_LIMITS,
+  REPLY_GAP,
+  type ReplyDraft,
+  type ReplyDraftsState,
+  type SavedReply,
 } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -33,7 +37,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ChatComposer } from './chat-composer';
-import { HelpDeskApi, MyHelpApi, SavedRepliesApi } from './help.api';
+import { HelpDeskApi, MyHelpApi, ReplyDraftsApi, SavedRepliesApi } from './help.api';
 import { type ChatMessage, HelpAboutCard, HelpStatusTag, HelpThread } from './help-thread';
 import type { ComposedMessage } from './message-composer';
 
@@ -355,32 +359,76 @@ const STICK_PX = 96;
             <footer class="border-t border-line px-3 py-3 sm:px-4">
               @if (canReply()) {
                 @if (side() === 'team') {
-                  <div
-                    class="mb-2 flex gap-1"
-                    role="group"
-                    [attr.aria-label]="'help.note.mode' | transloco"
-                  >
-                    @for (m of modes; track m) {
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-1">
+                    <div
+                      class="flex gap-1"
+                      role="group"
+                      [attr.aria-label]="'help.note.mode' | transloco"
+                    >
+                      @for (m of modes; track m) {
+                        <button
+                          type="button"
+                          class="flex items-center gap-1.5 rounded-full border-0 px-3 py-1 text-tag font-medium"
+                          [class]="
+                            mode() === m
+                              ? m === 'note'
+                                ? 'bg-accent-soft text-accent-text'
+                                : 'bg-ink text-on-ink'
+                              : 'bg-transparent text-muted hover:bg-row hover:text-fg'
+                          "
+                          [attr.aria-pressed]="mode() === m"
+                          (click)="mode.set(m)"
+                        >
+                          @if (m === 'note') {
+                            <app-icon name="lock" [size]="12" />
+                          }
+                          {{ 'help.note.' + m | transloco }}
+                        </button>
+                      }
+                    </div>
+                    @if (canDraft()) {
                       <button
+                        appButton
                         type="button"
-                        class="flex items-center gap-1.5 rounded-full border-0 px-3 py-1 text-tag font-medium"
-                        [class]="
-                          mode() === m
-                            ? m === 'note'
-                              ? 'bg-accent-soft text-accent-text'
-                              : 'bg-ink text-on-ink'
-                            : 'bg-transparent text-muted hover:bg-row hover:text-fg'
-                        "
-                        [attr.aria-pressed]="mode() === m"
-                        (click)="mode.set(m)"
+                        variant="ghost"
+                        size="sm"
+                        [loading]="drafting()"
+                        [disabled]="busy()"
+                        (click)="draft()"
                       >
-                        @if (m === 'note') {
-                          <app-icon name="lock" [size]="12" />
-                        }
-                        {{ 'help.note.' + m | transloco }}
+                        <app-icon name="pencil" [size]="14" />{{
+                          (drafting() ? 'help.draft.writing' : 'help.draft.ask') | transloco
+                        }}
                       </button>
                     }
                   </div>
+                  @if (mode() === 'reply') {
+                    @if (draftError(); as e) {
+                      <app-alert class="mb-2">{{
+                        e | transloco: { limit: draftLimits.perMonth }
+                      }}</app-alert>
+                    }
+                    @if (drafted(); as d) {
+                      <div
+                        class="mb-2 flex flex-col gap-1 rounded-row bg-row px-3 py-2.5 text-tag"
+                        role="status"
+                      >
+                        <strong class="font-semibold">{{ 'help.draft.check' | transloco }}</strong>
+                        @if (d.ownKnowledge) {
+                          <span>{{ 'help.draft.ownKnowledge' | transloco }}</span>
+                        }
+                        @if (d.unseenPicture) {
+                          <span>{{ 'help.draft.unseenPicture' | transloco }}</span>
+                        }
+                        @if (d.unseenQuestion) {
+                          <span>{{ 'help.draft.unseenQuestion' | transloco }}</span>
+                        }
+                        <span class="num text-muted">{{
+                          'help.draft.left' | transloco: { n: (d.left | lxNumber) }
+                        }}</span>
+                      </div>
+                    }
+                  }
                 }
                 <app-chat-composer
                   [busy]="busy()"
@@ -396,7 +444,9 @@ const STICK_PX = 96;
                         ? 'help.desk.placeholder'
                         : 'help.replyPlaceholder'
                   "
+                  [gap]="mode() === 'reply' && drafted() ? gapMark : null"
                   (send)="reply($event)"
+                  (cleared)="drafted.set(null)"
                 />
               } @else {
                 @if (error(); as e) {
@@ -421,6 +471,7 @@ export class HelpRequestPage {
   private readonly mine = inject(MyHelpApi);
   private readonly saved = inject(SavedRepliesApi);
   private readonly desk = inject(HelpDeskApi);
+  private readonly replyDrafts = inject(ReplyDraftsApi);
   private readonly workspace = inject(WorkspaceContext);
   private readonly auth = inject(AuthService);
   private readonly injector = inject(Injector);
@@ -452,6 +503,19 @@ export class HelpRequestPage {
   protected readonly members = signal<HelpTeamMember[]>([]);
   /** The team's saved replies, loaded once (M4.3b-2). */
   protected readonly savedReplies = signal<SavedReply[]>([]);
+
+  // A reply drafted with AI (M10.3b, D121): it lands in the writing bar, and is sent by hand.
+  private readonly drafts = signal<ReplyDraftsState | null>(null);
+  protected readonly drafting = signal(false);
+  /** The draft in the writing bar, until it is sent or deleted. */
+  protected readonly drafted = signal<ReplyDraft | null>(null);
+  protected readonly draftError = signal<string | null>(null);
+  protected readonly draftLimits = REPLY_DRAFT_LIMITS;
+  protected readonly gapMark = REPLY_GAP;
+  protected readonly canDraft = computed(
+    () => this.mode() === 'reply' && !!this.drafts()?.enabled && this.request()?.status === 'NEW',
+  );
+
   protected readonly manageLink = computed(
     () => `/w/${this.workspace.access()?.workspace.slug ?? ''}/help/replies`,
   );
@@ -505,6 +569,9 @@ export class HelpRequestPage {
         this.request.set(null);
         this.showOthers.set(false);
         this.others.set(null);
+        this.drafting.set(false);
+        this.drafted.set(null);
+        this.draftError.set(null);
         void this.load();
       });
     });
@@ -539,6 +606,10 @@ export class HelpRequestPage {
             .list()
             .then((r) => this.savedReplies.set(r))
             .catch(() => undefined);
+          void this.replyDrafts
+            .state()
+            .then((s) => this.drafts.set(s))
+            .catch(() => undefined);
         }
       }
     } catch (err) {
@@ -548,9 +619,32 @@ export class HelpRequestPage {
     }
   }
 
+  protected async draft(): Promise<void> {
+    const id = this.id();
+    this.drafting.set(true);
+    this.draftError.set(null);
+    try {
+      const draft = await this.replyDrafts.write(id);
+      // Another request was opened, or somebody answered meanwhile.
+      if (this.id() !== id || this.request()?.status !== 'NEW') return;
+      this.mode.set('reply');
+      this.drafted.set(draft);
+      this.composer()?.put(draft.body);
+    } catch (err) {
+      if (this.id() !== id) return;
+      const e = toApiError(err);
+      this.draftError.set(e.messageKey);
+      if (e.status === 409) void this.refresh();
+    } finally {
+      if (this.id() === id) this.drafting.set(false);
+    }
+  }
+
   protected async reply(message: ComposedMessage): Promise<void> {
     const id = this.id();
-    const note = this.side() === 'team' && this.mode() === 'note';
+    const team = this.side() === 'team';
+    const note = team && this.mode() === 'note';
+    const draft = this.drafted();
     this.busy.set(true);
     this.error.set(null);
     this.pending.set({
@@ -565,15 +659,20 @@ export class HelpRequestPage {
       pending: true,
     });
     this.composer()?.reset();
+    this.drafted.set(null);
+    this.draftError.set(null);
     this.scrollDown();
     try {
       const next = note
         ? await this.desk.note(id, message.body)
-        : await this.api().reply(id, message.body, message.picture);
+        : team
+          ? await this.desk.answer(id, message.body, message.picture, !!draft)
+          : await this.mine.reply(id, message.body, message.picture);
       if (this.id() === id) this.request.set(next);
     } catch (err) {
       this.error.set(toApiError(err).messageKey);
       this.composer()?.restore(message);
+      this.drafted.set(draft);
     } finally {
       this.dropPending();
       this.busy.set(false);

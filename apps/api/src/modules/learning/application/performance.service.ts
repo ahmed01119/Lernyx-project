@@ -10,7 +10,7 @@ import {
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
-import { type AiCost, AiNotSent, NO_COST } from '../../ai/application/ai-cost.js';
+import { type AiCost, settle } from '../../ai/application/ai-cost.js';
 import { AiLedger, type AiRefusal } from '../../ai/application/ai-ledger.js';
 import { hidePeople } from '../../ai/domain/hide-people.js';
 import { MarkSignals } from '../../assessment/application/mark-signals.js';
@@ -35,7 +35,6 @@ import {
   factsText,
   SUMMARY_WRITER,
   type SummaryBrief,
-  type SummaryOutcome,
   type SummaryWriter,
 } from './summary-writer.port.js';
 
@@ -159,17 +158,9 @@ export class PerformanceService {
     writer: SummaryWriter,
     brief: SummaryBrief,
   ): Promise<{ words: SummaryWords | null; error: string | null; usage: AiCost | null }> {
-    let outcome: SummaryOutcome;
-    try {
-      outcome = await writer.write(brief);
-    } catch (error) {
-      if (error instanceof AiNotSent) return { words: null, error: error.message, usage: NO_COST };
-      // The line broke: it may have been written, so the most it can cost stays counted.
-      return { words: null, error: error instanceof Error ? error.name : 'unknown', usage: null };
-    }
-    const { usage } = outcome;
-    if (outcome.state === 'FAILED') return { words: null, error: outcome.reason, usage };
-    const words = tidyWords(outcome.words);
+    const { answer, error, usage } = await settle(writer.write(brief));
+    if (!answer) return { words: null, error, usage };
+    const words = tidyWords(answer.words);
     if (!words) return { words: null, error: 'wrong_length', usage };
     if (!keepsToNumbers(words, factsText(brief))) {
       return { words: null, error: 'unknown_number', usage };

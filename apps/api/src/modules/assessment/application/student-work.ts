@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PERFORMANCE_LIMITS } from '@edu/shared';
-import { sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { assignmentRevealed, isRevealed } from '../domain/grading.js';
+import { assignments, examAttempts, exams } from '../infrastructure/exam.schema.js';
 
 export interface WorkMark {
   itemId: string;
@@ -29,6 +31,35 @@ export interface WorkLost {
  */
 @Injectable()
 export class StudentWork {
+  /**
+   * Whether the student may see the right answers of an exam or a questions assignment now, by the
+   * same rules as on their result page (D87, D90).
+   */
+  async answersShow(tx: Tx, studentId: string, itemId: string, now = new Date()): Promise<boolean> {
+    const [assignment] = await tx
+      .select({ dueAt: assignments.dueAt })
+      .from(assignments)
+      .where(eq(assignments.lessonId, itemId));
+    if (assignment) return assignmentRevealed(assignment.dueAt, now);
+    const [exam] = await tx
+      .select({ reveal: exams.reveal, closesAt: exams.closesAt })
+      .from(exams)
+      .where(eq(exams.lessonId, itemId));
+    if (!exam) return false;
+    const [seen] = await tx
+      .select({ id: examAttempts.id })
+      .from(examAttempts)
+      .where(
+        and(
+          eq(examAttempts.examId, itemId),
+          eq(examAttempts.studentUserId, studentId),
+          isNotNull(examAttempts.answersSeenAt),
+        ),
+      )
+      .limit(1);
+    return isRevealed(exam, now, !!seen);
+  }
+
   /** The latest marks, oldest first. */
   async marks(tx: Tx, studentId: string, courseId: string): Promise<WorkMark[]> {
     const result = await tx.execute<{

@@ -175,7 +175,14 @@ export const askHelpSchema = z.discriminatedUnion('kind', [
 export type AskHelp = z.infer<typeof askHelpSchema>;
 
 /** A reply, from the student or the team, as `multipart/form-data` with an optional `picture`. */
-export const helpReplySchema = z.object({ body });
+export const helpReplySchema = z.object({
+  body,
+  /** From the team: it began as a draft written with AI (M10.3b). */
+  fromDraft: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+});
 
 /** `after`: how many messages the reader already has; `events`: how many history lines. */
 export const helpUpdatesSchema = z.object({

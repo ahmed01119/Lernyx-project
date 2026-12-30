@@ -190,7 +190,7 @@ export class HelpDeskController {
     @Body({ schema: helpReplySchema }) body: z.output<typeof helpReplySchema>,
     @UploadedFile() file: Upload,
   ): Promise<{ data: HelpRequestDetail }> {
-    return { data: await this.desk.reply(id, body.body, file?.buffer) };
+    return { data: await this.desk.reply(id, body.body, file?.buffer, body.fromDraft) };
   }
 
   /** The member takes the request (from another member only with `support.ticket.assign`). */

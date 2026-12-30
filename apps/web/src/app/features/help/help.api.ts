@@ -16,6 +16,8 @@ import type {
   HelpQueueTab,
   HelpTeamMember,
   HelpUpdates,
+  ReplyDraft,
+  ReplyDraftsState,
   SavedReply,
   SavedReplyInput,
 } from '@edu/shared';
@@ -136,17 +138,6 @@ export class HelpDeskApi {
     return (await firstValueFrom(this.http.get<{ data: HelpUpdates }>(url, { params }))).data;
   }
 
-  async reply(id: string, body: string, picture: File | null): Promise<HelpRequestDetail> {
-    const url = `${this.base}/${encodeURIComponent(id)}/replies`;
-    const detail = (
-      await firstValueFrom(
-        this.http.post<{ data: HelpRequestDetail }>(url, form({ body }, picture)),
-      )
-    ).data;
-    void this.refreshWaiting();
-    return detail;
-  }
-
   async close(id: string): Promise<HelpRequestDetail> {
     const url = `${this.base}/${encodeURIComponent(id)}/close`;
     const detail = (await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, {})))
@@ -177,6 +168,22 @@ export class HelpDeskApi {
 
   async escalate(id: string, note: string): Promise<HelpRequestDetail> {
     return this.act(id, 'escalate', note ? { note } : {});
+  }
+
+  /** `fromDraft`: the reply began as a draft written with AI (M10.3b). */
+  async answer(
+    id: string,
+    body: string,
+    picture: File | null,
+    fromDraft: boolean,
+  ): Promise<HelpRequestDetail> {
+    const url = `${this.base}/${encodeURIComponent(id)}/replies`;
+    const fields = { body, fromDraft: String(fromDraft) };
+    const detail = (
+      await firstValueFrom(this.http.post<{ data: HelpRequestDetail }>(url, form(fields, picture)))
+    ).data;
+    void this.refreshWaiting();
+    return detail;
   }
 
   /** A note for the team only. */
@@ -217,6 +224,27 @@ export class SavedRepliesApi {
 
   async remove(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(`${this.base}/${encodeURIComponent(id)}`));
+  }
+}
+
+/** Answers drafted with AI (M10.3b). */
+@Injectable({ providedIn: 'root' })
+export class ReplyDraftsApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/workspace/reply-drafts`;
+
+  async state(): Promise<ReplyDraftsState> {
+    return (await firstValueFrom(this.http.get<{ data: ReplyDraftsState }>(this.base))).data;
+  }
+
+  async turn(enabled: boolean): Promise<void> {
+    await firstValueFrom(this.http.put(`${this.base}/switch`, { enabled }));
+  }
+
+  /** Takes as long as the AI does, up to a minute and a half. */
+  async write(requestId: string): Promise<ReplyDraft> {
+    const url = `${this.base}/${encodeURIComponent(requestId)}`;
+    return (await firstValueFrom(this.http.post<{ data: ReplyDraft }>(url, {}))).data;
   }
 }
 

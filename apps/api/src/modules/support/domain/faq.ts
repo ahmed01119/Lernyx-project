@@ -83,7 +83,7 @@ export function readDrafts(groups: DraftGroup[], sent: AskedRequest[]): FaqDraft
 }
 
 /** Without the marks of what was taken out, should the AI repeat one. */
-const clean = (text: string) =>
+export const clean = (text: string) =>
   text
     .replaceAll(HIDDEN.name, '')
     .replaceAll(HIDDEN.contact, '')

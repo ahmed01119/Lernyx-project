@@ -20,6 +20,10 @@ import { FaqController, StudentFaqController } from './interface/faq.controller.
 import { ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { HelpDeskService } from './application/help-desk.service.js';
+import { ReplyDraftsService } from './application/reply-drafts.service.js';
+import { REPLY_WRITER } from './application/reply-writer.port.js';
+import { replyWriterFromEnv } from './infrastructure/reply.writers.js';
+import { ReplyDraftsController } from './interface/reply-drafts.controller.js';
 import { HelpView } from './application/help-view.js';
 import { HelpWatch } from './application/help-watch.js';
 import { HelpWork } from './application/help-work.js';
@@ -53,6 +57,7 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     MyHelpController,
     HelpDeskController,
     SavedRepliesController,
+    ReplyDraftsController,
     FaqController,
     StudentFaqController,
     MyComplaintsController,
@@ -68,6 +73,8 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     HelpWatch,
     SavedReplyRepository,
     SavedRepliesService,
+    ReplyDraftsService,
+    { provide: REPLY_WRITER, inject: [ENV], useFactory: replyWriterFromEnv },
     FaqRepository,
     FaqService,
     StudentFaqs,

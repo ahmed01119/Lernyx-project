@@ -180,7 +180,9 @@ describe('gifts', () => {
   }
 
   const api = '/api/v1/workspace';
-  const inDays = (days: number) => cairoToday(new Date(Date.now() + days * 86_400_000));
+  /** Counted in calendar days: hours would land a day off near midnight when summer time starts. */
+  const inDays = (days: number) =>
+    new Date(Date.parse(cairoToday()) + days * 86_400_000).toISOString().slice(0, 10);
 
   async function priced(headers: Record<string, string>, giftable: boolean) {
     const course = await createCourse(headers);

@@ -104,7 +104,7 @@ export class InstallmentEngine {
     await this.students.enrol(tx, workspaceId, studentUserId);
     return {
       planId: plan.plan.id,
-      given: await this.open(tx, actorId, plan, plan.parts[1].dueOn),
+      given: await this.open(tx, actorId, plan, plan.parts[1].dueOn, true),
     };
   }
 
@@ -134,35 +134,45 @@ export class InstallmentEngine {
     });
   }
 
-  /** Opens what the plan holds until a few days past `nextDue`. Never makes access shorter. */
+  /**
+   * Opens what the plan holds until a few days past `nextDue`. Never makes access shorter. Only the
+   * first part brings the edition of a book on show (M9.2).
+   */
   async open(
     tx: Tx,
     actorId: string,
     { plan, items }: FullPlan,
     nextDue: string | null,
+    first = false,
   ): Promise<Given[]> {
     const today = cairoToday();
     const given: Given[] = [];
     for (const { kind, id, endsOn: end } of items) {
       const target: AccessTarget = { kind, id };
       const held = await this.grants.currentFor(tx, plan.studentUserId, target);
-      const endsOn = openUntil(end, nextDue, today);
-      if (held && !lastsLonger(endsOn, held.endsOn)) {
+      let endsOn = openUntil(end, nextDue, today);
+      if (held && first && !lastsLonger(endsOn, held.endsOn)) endsOn = held.endsOn;
+      else if (held && !lastsLonger(endsOn, held.endsOn)) {
         given.push({ target, grantId: held.id, before: held.endsOn, endsOn: held.endsOn });
         continue;
       }
       // In a bundle, one course's time may be over before the others'.
       if (endsOn !== null && endsOn < today) continue;
-      const grant = await this.grants.put(tx, held, {
-        workspaceId: plan.workspaceId,
-        studentUserId: plan.studentUserId,
-        target,
-        endsOn,
-        source: 'RECEIPT',
-        productId: plan.productId,
-        note: null,
-        grantedByUserId: actorId,
-      });
+      const grant = await this.grants.put(
+        tx,
+        held,
+        {
+          workspaceId: plan.workspaceId,
+          studentUserId: plan.studentUserId,
+          target,
+          endsOn,
+          source: 'RECEIPT',
+          productId: plan.productId,
+          note: null,
+          grantedByUserId: actorId,
+        },
+        !first,
+      );
       given.push({ target, grantId: grant.id, before: held?.endsOn, endsOn });
     }
     return given;

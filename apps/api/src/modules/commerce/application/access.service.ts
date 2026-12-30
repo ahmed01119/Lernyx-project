@@ -129,6 +129,9 @@ export class AccessService {
       }
       await this.repo.lockWorkspace(tx, actor.workspaceId);
       const existing = await this.repo.currentFor(tx, student.id, input.target);
+      if (existing && (await this.repo.isBehind(tx, existing))) {
+        return this.giveNewEdition(tx, existing, input);
+      }
       if (existing) {
         throw new AppError('ACCESS_EXISTS', HttpStatus.CONFLICT, {
           extensions: { grantId: existing.id },
@@ -169,6 +172,39 @@ export class AccessService {
       });
       return given;
     });
+  }
+
+  /** They hold an older edition of the book: the grant moves to the one on show (M9.2). */
+  private async giveNewEdition(
+    tx: Tx,
+    held: AccessGrantRow,
+    input: GrantAccess,
+  ): Promise<AccessGrant> {
+    const { workspaceId, studentUserId } = held;
+    const grant = await this.repo.put(tx, held, {
+      workspaceId,
+      studentUserId,
+      target: input.target,
+      endsOn: input.endsOn,
+      source: 'MANUAL',
+      productId: null,
+      note: null,
+      grantedByUserId: actingMember().userId,
+    });
+    await this.audit.record(tx, {
+      action: 'commerce.access.update',
+      entityType: 'access_grant',
+      entityId: grant.id,
+      before: { endsOn: held.endsOn, edition: held.edition },
+      after: { endsOn: grant.endsOn, edition: grant.edition },
+    });
+    const given = await this.one(tx, grant.id);
+    await this.notifier.notify(tx, [studentUserId], workspaceId, {
+      kind: 'BOOK_EDITION',
+      params: { title: given.target.title },
+      link: targetLink(input.target),
+    });
+    return given;
   }
 
   /** Moves the last day (longer or shorter), or makes the access never end. */

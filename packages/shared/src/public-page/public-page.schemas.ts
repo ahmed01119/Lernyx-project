@@ -234,6 +234,8 @@ export interface PublicBookCard {
 /** A book's page, /t/:slug/b/:bookId. The sample opens through its own address. */
 export interface PublicBook extends PublicBookCard {
   description: string | null;
+  /** What is on show once the book had more than one edition (M9.2). */
+  edition: { number: number; label: string | null; changes: string | null } | null;
   /** Live courses the book goes with. */
   courses: { id: string; title: string }[];
   teacher: PublicTeacherSummary;

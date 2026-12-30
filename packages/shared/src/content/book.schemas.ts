@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Books (M1.6, D77): PDF books and notes a teacher shows on their page, with a cover and free
-// sample pages. Selling them comes with M2; versions of a book with M9.
+// sample pages; sold since M2. A new edition may be sold again or given to those who hold it (M9.2).
 
 export const BOOK_STATUSES = ['DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
 export type BookStatus = (typeof BOOK_STATUSES)[number];
@@ -43,6 +43,22 @@ export const updateBookSchema = z.object({
     .optional(),
 });
 
+export const EDITION_LABEL_MAX = 60;
+export const EDITION_CHANGES_MAX = 500;
+
+/** A new edition (M9.2): its file takes the book's place once it was checked. */
+export const newEditionSchema = z.object({
+  label: z.string().trim().max(EDITION_LABEL_MAX, 'TOO_LONG').default(''),
+  changes: z.string().trim().max(EDITION_CHANGES_MAX, 'TOO_LONG').default(''),
+  /** Those who hold the book read this edition too; else they keep the one they have. */
+  giveToHolders: z.boolean(),
+});
+
+/** Without `edition` the file replaces the current one, for everybody who reads it. */
+export const completeBookFileSchema = z
+  .object({ edition: newEditionSchema.optional() })
+  .default({});
+
 export const bookVersionSchema = z.object({ version: z.number().int().min(1) });
 
 /** The PDF file as uploaded; the full book never leaves the team (selling comes in M2). */
@@ -65,9 +81,24 @@ export interface BookSummary {
   /** A PDF is ready; a book needs one to be published. */
   hasFile: boolean;
   publishedAt: string | null;
+  /** The edition on show, from 1 (M9.2). */
+  edition: number;
   version: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface BookEdition {
+  number: number;
+  label: string | null;
+  changes: string | null;
+  releasedAt: string;
+  pageCount: number | null;
+  givenToHolders: boolean;
+  /** Students reading it now. */
+  readers: number;
+  /** Its file is still kept: it is the current one, or somebody holds it. */
+  hasFile: boolean;
 }
 
 export interface BookDetail extends BookSummary {
@@ -78,6 +109,8 @@ export interface BookDetail extends BookSummary {
   /** An upload in progress, so a page opened meanwhile knows. */
   uploading: boolean;
   courses: { id: string; title: string }[];
+  /** Newest first; empty while the book has had one edition only (M9.2). */
+  editions: BookEdition[];
 }
 
 // ---- Reading (M2.4b) ----

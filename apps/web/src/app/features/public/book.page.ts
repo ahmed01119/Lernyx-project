@@ -119,6 +119,22 @@ import { nameIn, whatsappWith } from './public-text';
                   {{ b.pageCount | lxCount: 'books.pageCount' }}
                 </p>
               }
+              @if (b.edition; as e) {
+                <!-- What is new in the edition on show (M9.2) -->
+                <div class="flex flex-col gap-0.5 rounded-row bg-row px-3.5 py-3">
+                  <strong class="num text-caption font-semibold">
+                    {{ 'books.editions.number' | transloco: { number: e.number } }}
+                    @if (e.label) {
+                      · <bdi>{{ e.label }}</bdi>
+                    }
+                  </strong>
+                  @if (e.changes) {
+                    <p class="m-0 text-caption whitespace-pre-line">
+                      <bdi>{{ e.changes }}</bdi>
+                    </p>
+                  }
+                </div>
+              }
               @if (b.description) {
                 <p class="m-0 max-w-3xl text-body whitespace-pre-line">
                   <bdi>{{ b.description }}</bdi>
@@ -213,6 +229,9 @@ import { nameIn, whatsappWith } from './public-text';
                     {{ 'pricing.access.FOREVER' | transloco }}
                   }
                 </span>
+                @if (held.newEdition) {
+                  <span class="text-caption">{{ 'publicPages.olderEdition' | transloco }}</span>
+                }
                 <a appButton variant="ink" [routerLink]="['/t', b.teacher.slug, 'b', b.id, 'read']">
                   <app-icon name="book" [size]="16" />{{ 'reader.read' | transloco }}
                 </a>
@@ -244,7 +263,7 @@ import { nameIn, whatsappWith } from './public-text';
               [price]="b.price"
               [transfer]="b.transfer"
             />
-            @if (!holding()) {
+            @if (!holding() || holding()?.newEdition) {
               <!-- A code bought from the teacher (M2.2b) -->
               <div class="flex flex-col gap-3 border-t border-line pt-4">
                 @if (redeeming()) {

@@ -292,7 +292,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
       <div class="flex flex-1 items-start gap-5">
         <nav
           [attr.aria-label]="'nav.tools' | transloco"
-          class="sticky top-5 hidden w-14 flex-none flex-col items-center gap-1.5 rounded-[28px] bg-rail py-3 md:flex"
+          class="sticky top-5 z-20 hidden w-14 flex-none flex-col items-center gap-1.5 rounded-[28px] bg-rail py-3 md:flex"
         >
           <button
             type="button"

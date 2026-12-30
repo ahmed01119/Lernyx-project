@@ -160,6 +160,8 @@ export const accessGrants = pgTable(
     courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
     bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
     endsOn: date({ mode: 'string' }),
+    // Books: the edition in force when it was given or last paid for (M9.2).
+    edition: integer(),
     source: accessSource().notNull(),
     // The price in force when granted, if any (sales reports later).
     productId: uuid().references(() => products.id, { onDelete: 'restrict' }),
@@ -183,6 +185,7 @@ export const accessGrants = pgTable(
       sql`(${t.kind} = 'COURSE' and ${t.courseId} is not null and ${t.bookId} is null)
         or (${t.kind} = 'BOOK' and ${t.bookId} is not null and ${t.courseId} is null)`,
     ),
+    check('access_grants_edition', sql`(${t.kind} = 'BOOK') = (${t.edition} is not null)`),
     check('access_grants_note', sql`char_length(coalesce(${t.note}, '')) <= 200`),
   ],
 );

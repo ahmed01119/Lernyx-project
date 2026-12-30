@@ -251,8 +251,9 @@ export class ReceiptsService {
     for (const { kind, id } of items) {
       const target: AccessTarget = { kind, id };
       const held = await this.grants.currentFor(tx, studentUserId, target);
-      const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
-      if (endsOn === undefined) continue;
+      const after = await this.grants.after(tx, termsOf(payment), held);
+      if (!after) continue;
+      const { endsOn } = after;
       if (!given.length) await this.students.enrol(tx, workspaceId, studentUserId);
       const grant = await this.grants.put(tx, held, {
         workspaceId,

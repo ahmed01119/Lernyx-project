@@ -28,6 +28,8 @@ import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { ContentRepository } from '../infrastructure/content.repository.js';
+import { editionFor } from '../domain/book-editions.js';
+import { BookRepository } from '../infrastructure/book.repository.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
@@ -67,6 +69,7 @@ export class LearningService {
     private readonly content: ContentRepository,
     private readonly media: MediaRepository,
     private readonly learning: LearningRepository,
+    private readonly books: BookRepository,
     private readonly access: WorkspaceAccessService,
     private readonly limiter: RateLimiter,
     private readonly holdings: AccessLookup,
@@ -316,7 +319,11 @@ export class LearningService {
     const scope = await this.scope(slug);
     return this.inScope(scope, async (tx) => {
       const held = await this.holdings.holding(tx, scope.userId, target);
-      return held ? { endsOn: held.endsOn } : null;
+      if (!held) return null;
+      if (target.kind !== 'BOOK') return { endsOn: held.endsOn };
+      const [book] = await this.learning.booksByIds(tx, [target.id]);
+      const reads = editionFor(held.edition, await this.books.editions(tx, [target.id]));
+      return { endsOn: held.endsOn, newEdition: !!book && reads < book.edition };
     });
   }
 

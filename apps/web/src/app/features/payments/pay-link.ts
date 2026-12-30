@@ -9,12 +9,13 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type {
-  CourseAccess,
-  PaymentInstallment,
-  PublicPrice,
-  SaleTarget,
-  StudentPayment,
+import {
+  cairoToday,
+  type CourseAccess,
+  type PaymentInstallment,
+  type PublicPrice,
+  type SaleTarget,
+  type StudentPayment,
 } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
@@ -47,7 +48,14 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
       } @else {
         <a appButton [variant]="held() && !late() ? 'outline' : 'accent'" [routerLink]="path()">
           <app-icon name="receipt" [size]="16" />{{
-            (part() ? 'installments.pay' : held() ? 'payments.renew' : 'payments.pay') | transloco
+            (part()
+              ? 'installments.pay'
+              : held()?.newEdition
+                ? 'payments.newEdition'
+                : held()
+                  ? 'payments.renew'
+                  : 'payments.pay'
+            ) | transloco
           }}
           {{ part() | lxPart }}
         </a>
@@ -82,6 +90,9 @@ export class PayLink {
     if (!this.transfer() || !price) return false;
     const held = this.held();
     if (!held) return true;
+    if (held.newEdition) {
+      return price.access.kind !== 'UNTIL_DATE' || price.access.until >= cairoToday();
+    }
     if (held.endsOn === null) return false;
     return price.access.kind !== 'UNTIL_DATE' || price.access.until > held.endsOn;
   });

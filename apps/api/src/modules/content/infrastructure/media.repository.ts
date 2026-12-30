@@ -28,7 +28,7 @@ export class MediaRepository {
 
   /**
    * Whether a center teacher may use this file (M5.3): it belongs to a lesson of one of their
-   * courses, or is the file or sample of a book that goes with one.
+   * courses, or is the file (of any edition) or sample of a book that goes with one.
    */
   async teacherMayUse(tx: Tx, assetId: string, teacherUserId: string): Promise<boolean> {
     const result = await tx.execute<{ ok: boolean }>(sql`
@@ -43,6 +43,11 @@ export class MediaRepository {
           join course_teachers ct on ct.course_id = bc.course_id
           where (b.file_asset_id = ${assetId} or b.sample_asset_id = ${assetId})
             and ct.teacher_user_id = ${teacherUserId}
+        union all
+        select 1 from book_editions be
+          join book_courses bc on bc.book_id = be.book_id
+          join course_teachers ct on ct.course_id = bc.course_id
+          where be.file_asset_id = ${assetId} and ct.teacher_user_id = ${teacherUserId}
       ) as ok`);
     return result.rows[0]?.ok ?? false;
   }

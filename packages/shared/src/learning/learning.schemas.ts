@@ -252,6 +252,8 @@ export interface LibraryItem {
   progress: { done: number; total: number } | null;
   /** Books: the page the student stopped at, and how many there are; null until they start. */
   reading: { page: number; pages: number } | null;
+  /** Books with more than one edition (M9.2): the one they read, and whether a newer one is out. */
+  edition: { number: number; label: string | null; newer: boolean } | null;
   /** The lesson to open next: where they stopped, or the first one. Only while `OPEN`. */
   next: { id: string; title: string; percent: number } | null;
   /** Courses: the stars this student gave, or null (M2.4c). */

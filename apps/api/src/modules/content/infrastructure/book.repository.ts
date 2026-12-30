@@ -5,6 +5,8 @@ import {
   type BookBundleRow,
   bookBundles,
   bookCourses,
+  type BookEditionRow,
+  bookEditions,
   type BookRow,
   books,
   type ReadingProgressRow,
@@ -32,6 +34,7 @@ export type BookChange = Partial<
     | 'pageCount'
     | 'samplePages'
     | 'alsoPrinted'
+    | 'edition'
     | 'version'
     | 'deletedAt'
   >
@@ -137,6 +140,43 @@ export class BookRepository {
         .insert(bookCourses)
         .values(courseIds.map((courseId) => ({ workspaceId, bookId, courseId })));
     }
+  }
+
+  // ---- Editions (M9.2) ----
+
+  /** The editions of these books, newest first. */
+  async editions(tx: Tx, bookIds: string[]): Promise<BookEditionRow[]> {
+    if (!bookIds.length) return [];
+    return tx
+      .select()
+      .from(bookEditions)
+      .where(inArray(bookEditions.bookId, bookIds))
+      .orderBy(desc(bookEditions.number));
+  }
+
+  async insertEdition(tx: Tx, data: typeof bookEditions.$inferInsert): Promise<void> {
+    await tx.insert(bookEditions).values(data);
+  }
+
+  async updateEdition(
+    tx: Tx,
+    bookId: string,
+    number: number,
+    data: Partial<Pick<BookEditionRow, 'fileAssetId' | 'pageCount' | 'givenToHolders'>>,
+  ): Promise<void> {
+    await tx
+      .update(bookEditions)
+      .set(data)
+      .where(and(eq(bookEditions.bookId, bookId), eq(bookEditions.number, number)));
+  }
+
+  /** Lets go of every older edition's file; returns their ids, to be released. */
+  async dropEditionFiles(tx: Tx, bookId: string): Promise<string[]> {
+    const kept = (await this.editions(tx, [bookId]))
+      .map((e) => e.fileAssetId)
+      .filter((id) => id !== null);
+    await tx.update(bookEditions).set({ fileAssetId: null }).where(eq(bookEditions.bookId, bookId));
+    return kept;
   }
 
   // ---- Reading (M2.4b) ----

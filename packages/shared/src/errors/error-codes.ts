@@ -120,6 +120,7 @@ export const ERROR_CODES = [
   // Reading (M2.4b): held by no one signed in here, and a file replaced while it was open.
   'BOOK_LOCKED',
   'BOOK_FILE_CHANGED',
+  'BOOK_EDITION_GIVEN',
   'BOOK_FILE_INVALID',
   'BOOK_FILE_ENCRYPTED',
   'BOOK_STATUS_CONFLICT',

@@ -315,6 +315,7 @@ export class PublicReadService {
       return {
         ...this.bookCard(book),
         description: book.description,
+        edition: await this.read.edition(tx, book.id),
         courses,
         teacher: await this.summary(tx, workspace),
         transfer: await this.transfer(tx, workspace.id, book),

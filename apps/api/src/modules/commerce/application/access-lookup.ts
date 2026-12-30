@@ -12,6 +12,8 @@ export interface StudentHolding {
   target: AccessTarget;
   /** Its last day; null when it never ends. */
   endsOn: string | null;
+  /** Books: the edition it was given for (M9.2). */
+  edition: number | null;
   /** Not ended. */
   current: boolean;
 }
@@ -49,14 +51,17 @@ export class AccessLookup implements StudentUsage {
     return this.repo.workspacesWithStudents(tx);
   }
 
-  /** The student's live access to a target: its last day (null: never ends), or undefined. */
+  /**
+   * The student's live access to a target: its last day (null: never ends), and a book's edition it
+   * was given for (M9.2); or undefined.
+   */
   async holding(
     tx: Tx,
     studentUserId: string,
     target: AccessTarget,
-  ): Promise<{ endsOn: string | null } | undefined> {
+  ): Promise<{ endsOn: string | null; edition: number | null } | undefined> {
     const grant = await this.repo.currentFor(tx, studentUserId, target);
-    return grant ? { endsOn: grant.endsOn } : undefined;
+    return grant ? { endsOn: grant.endsOn, edition: grant.edition } : undefined;
   }
 
   /** True once the student was given the target, ended or not, unless it was taken back. */
@@ -75,11 +80,11 @@ export class AccessLookup implements StudentUsage {
         ? { kind: 'COURSE', id: g.courseId }
         : { kind: 'BOOK', id: g.bookId! };
       const seen = found.get(target.id);
-      const { workspaceId, endsOn, current } = g;
-      if (!seen) found.set(target.id, { workspaceId, target, endsOn, current });
+      const { workspaceId, endsOn, edition, current } = g;
+      if (!seen) found.set(target.id, { workspaceId, target, endsOn, edition, current });
       // Given again after it ended: the live one counts, else the one that lasted longest.
       else if (!seen.current && (current || (endsOn ?? '') > (seen.endsOn ?? ''))) {
-        Object.assign(seen, { endsOn, current });
+        Object.assign(seen, { endsOn, edition, current });
       }
     }
     return [...found.values()];
@@ -88,6 +93,16 @@ export class AccessLookup implements StudentUsage {
   /** Students holding the target now (M3.3b: who has not sat an exam yet). */
   holders(tx: Tx, target: AccessTarget): Promise<string[]> {
     return this.repo.currentHolders(tx, target);
+  }
+
+  /** Students holding a book now, given for an edition older than this one (M9.2). */
+  holdersBefore(tx: Tx, bookId: string, edition: number): Promise<string[]> {
+    return this.repo.holdersBefore(tx, bookId, edition);
+  }
+
+  /** Students holding a book now, by the edition they were given (M9.2). */
+  readersByEdition(tx: Tx, bookId: string): Promise<{ edition: number; readers: number }[]> {
+    return this.repo.readersByEdition(tx, bookId);
   }
 
   /** True once anyone was given the target and not revoked: it can no longer go back to draft. */

@@ -10,6 +10,8 @@ export const NOTIFICATION_KINDS = [
   'RECEIPT_REJECTED',
   'ACCESS_GRANTED',
   'ACCESS_ENDING',
+  // A new edition of a book they hold is theirs too (M9.2).
+  'BOOK_EDITION',
   // A part of a price is due in a few days, or was due and access stops soon (M8.3).
   'INSTALLMENT_DUE',
   'INSTALLMENT_LATE',

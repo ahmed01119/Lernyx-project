@@ -9,6 +9,7 @@ import { WorkspaceAccessService } from '../../workspaces/application/workspace-a
 import { stampPage } from '../domain/book-pages.js';
 import { type MarkOutline, outlineText } from '../domain/mark-outline.js';
 import { BookRepository } from '../infrastructure/book.repository.js';
+import { editionFor } from '../domain/book-editions.js';
 import type { BookRow } from '../infrastructure/book.schema.js';
 import { LearningRepository, type WatchWorkspace } from '../infrastructure/learning.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
@@ -93,12 +94,12 @@ export class BookReaderService {
     const reader = await this.reader(slug);
     if (reader.staff) return;
     await this.inScope(reader, async (tx) => {
-      const { book } = await this.readable(tx, reader, bookId);
+      const { book, pageCount } = await this.readable(tx, reader, bookId);
       await this.books.savePosition(tx, {
         userId: reader.userId,
         bookId: book.id,
         workspaceId: reader.workspace.id,
-        page: Math.min(page, book.pageCount ?? page),
+        page: Math.min(page, pageCount ?? page),
       });
     });
   }
@@ -107,26 +108,28 @@ export class BookReaderService {
 
   /**
    * A book this person may read now: staff any with a file; students one they hold, shown or
-   * archived (archived books stay with their buyers).
+   * archived (archived books stay with their buyers), in the edition that is theirs (M9.2).
    */
   private async readable(
     tx: Tx,
     reader: Reader,
     bookId: string,
-  ): Promise<{ book: BookRow; file: MediaAssetRow }> {
+  ): Promise<{ book: BookRow; file: MediaAssetRow; pageCount: number | null }> {
     const book = await this.books.find(tx, bookId);
     if (!book || (!reader.staff && book.status === 'DRAFT')) {
       throw new AppError('BOOK_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
-    if (
-      !reader.staff &&
-      !(await this.holdings.holding(tx, reader.userId, { kind: 'BOOK', id: book.id }))
-    ) {
-      throw new AppError('BOOK_LOCKED', HttpStatus.FORBIDDEN);
+    let read: { fileAssetId: string | null; pageCount: number | null } = book;
+    if (!reader.staff) {
+      const held = await this.holdings.holding(tx, reader.userId, { kind: 'BOOK', id: book.id });
+      if (!held) throw new AppError('BOOK_LOCKED', HttpStatus.FORBIDDEN);
+      const editions = await this.books.editions(tx, [book.id]);
+      const number = editionFor(held.edition, editions);
+      if (number < book.edition) read = editions.find((e) => e.number === number) ?? book;
     }
-    const file = book.fileAssetId && (await this.media.findAsset(tx, book.fileAssetId));
+    const file = read.fileAssetId && (await this.media.findAsset(tx, read.fileAssetId));
     if (!file) throw new AppError('BOOK_NO_FILE', HttpStatus.CONFLICT);
-    return { book, file };
+    return { book, file, pageCount: read.pageCount };
   }
 
   private async reader(slug: string): Promise<Reader> {

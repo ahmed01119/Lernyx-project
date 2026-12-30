@@ -42,6 +42,14 @@ import { BookCover } from '../books/book-cover';
               <bdi>{{ i.title }}</bdi>
             }
           </h3>
+          @if (i.edition; as e) {
+            <span class="num text-caption text-muted">
+              {{ 'books.editions.number' | transloco: { number: e.number } }}
+              @if (e.label) {
+                · <bdi>{{ e.label }}</bdi>
+              }
+            </span>
+          }
           <span class="num flex items-center gap-1.5 text-caption text-muted">
             <app-icon [name]="i.state === 'ENDED' ? 'lock' : 'calendar'" [size]="14" />
             @if (!i.endsOn) {
@@ -81,6 +89,16 @@ import { BookCover } from '../books/book-cover';
             </span>
             <span class="num text-tag text-muted">{{ 'library.atPage' | transloco: r }}</span>
           </div>
+        }
+
+        <!-- They read an older edition (M9.2); its page says how to get the newer one. -->
+        @if (i.edition?.newer && i.onPage && i.state === 'OPEN') {
+          <a
+            [routerLink]="page()"
+            class="flex items-center gap-1.5 self-start rounded-full bg-row px-3 py-1.5 text-caption font-medium text-fg no-underline hover:bg-track"
+          >
+            <app-icon name="book" [size]="14" />{{ 'library.newEdition' | transloco }}
+          </a>
         }
 
         <!-- Rating the course (M2.4c), on its page. -->

@@ -129,13 +129,22 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                 (click)="more.set(true)"
               >
                 {{
-                  (c.gift ? 'gifts.another' : c.plan ? 'installments.payNow' : 'payments.renew')
-                    | transloco
+                  (c.gift
+                    ? 'gifts.another'
+                    : c.plan
+                      ? 'installments.payNow'
+                      : c.newEdition
+                        ? 'payments.newEdition'
+                        : 'payments.renew'
+                  ) | transloco
                 }}
               </button>
             } @else {
               @if (c.gift) {
                 <app-alert tone="info">{{ 'gifts.how' | transloco }}</app-alert>
+              }
+              @if (c.newEdition) {
+                <app-alert tone="info">{{ 'payments.newEditionHow' | transloco }}</app-alert>
               }
               @if (c.items.length) {
                 <!-- What the bundle opens (M8.2), and what the student has of it already -->
@@ -156,6 +165,10 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                           @if (!i.adds) {
                             <span class="text-caption text-accent-text">{{
                               'payments.bundle.addsNothing' | transloco
+                            }}</span>
+                          } @else if (i.newEdition) {
+                            <span class="text-caption text-muted">{{
+                              'payments.bundle.newEdition' | transloco
                             }}</span>
                           } @else if (i.held?.endsOn) {
                             <span class="num text-caption text-muted">{{

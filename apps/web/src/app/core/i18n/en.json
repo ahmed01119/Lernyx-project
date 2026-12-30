@@ -956,7 +956,9 @@
         "commerce_gift_stop": "Stopped a gift",
         "commerce_referral_program": "Changed the invite-a-friend settings",
         "commerce_referral_reward": "Gave a coupon for inviting a friend",
-        "commerce_referral_stop": "Stopped an invitation coupon"
+        "commerce_referral_stop": "Stopped an invitation coupon",
+        "content_book_edition": "Brought out a new edition of a book",
+        "content_book_edition_give": "Gave the new edition to those who have the book"
       }
     },
     "reviews": {
@@ -1360,7 +1362,8 @@
     "INSTALLMENT_RECEIPT_WAITING": "A receipt for these installments is waiting for review. Answer it first.",
     "GIFT_NOT_FOUND": "We could not find this gift.",
     "GIFT_ACCOUNT_REQUIRED": "Gifts are bought from a student or a parent account.",
-    "REFERRAL_NOT_FOUND": "We could not find this invitation, or it has no coupon."
+    "REFERRAL_NOT_FOUND": "We could not find this invitation, or it has no coupon.",
+    "BOOK_EDITION_GIVEN": "Everyone who has the book has this edition already."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1693,6 +1696,10 @@
       "referrals": {
         "title": "Invite a friend, earn a discount",
         "body": "The teacher turns it on and sets the discount. A student sends their link, and gets a coupon of their own when the friend’s first receipt is accepted."
+      },
+      "editions": {
+        "title": "New editions of your book",
+        "body": "When you renew your book, upload the new edition and decide: it reaches those who bought it before without paying, or it is sold again and every student keeps theirs."
       }
     },
     "steps": {
@@ -1835,7 +1842,8 @@
     "bundleBooks": "Books in the bundle",
     "bundleSeparately": "Instead of {{full}} bought one by one. You save {{saved}}.",
     "askBundle": "Ask about the bundle",
-    "bundleHello": "Hello, I would like to ask about the bundle “{{title}}”."
+    "bundleHello": "Hello, I would like to ask about the bundle “{{title}}”.",
+    "olderEdition": "A newer edition than yours is out. Yours stays open for you."
   },
   "learn": {
     "play": "Play",
@@ -1948,7 +1956,8 @@
       "replace": "Replace the file",
       "open": "Open the book",
       "reading": "Reading the file's pages…",
-      "preview": "Preview as a student"
+      "preview": "Preview as a student",
+      "replaceHint": "To correct the edition on show: the new file reaches everyone who reads it. For a new edition, use the editions section."
     },
     "showing": "On your page",
     "sample": {
@@ -1968,6 +1977,36 @@
     "pageCount": {
       "one": "1 page",
       "other": "{{n}} pages"
+    },
+    "editions": {
+      "title": "Editions",
+      "hint": "When a new edition comes out, you decide whether those who have the book get it, or only those who buy from now on.",
+      "number": "Edition {{number}}",
+      "current": "On show now",
+      "readers": {
+        "one": "1 student reads it",
+        "other": "{{n}} students read it"
+      },
+      "open": "Open its file",
+      "behind": {
+        "one": "1 student reads an older edition.",
+        "other": "{{n}} students read an older edition."
+      },
+      "give": "Give them the one on show",
+      "giveConfirm": "They will read the edition on show without paying, and the files of older editions are deleted. This cannot be undone.",
+      "giveYes": "Give it to them",
+      "add": "New edition",
+      "label": "Edition name (optional)",
+      "labelHint": "For example: 2027 edition",
+      "changes": "What is new (optional)",
+      "changesHint": "Shown on the book's page.",
+      "who": "Who is this edition for?",
+      "everyone": "Everyone who has the book, and those who buy from now on",
+      "everyoneHint": "It takes the place of theirs at once, without paying, and they are told.",
+      "newOnly": "Only those who buy from now on",
+      "newOnlyHint": "Those who have the book keep their edition, and may pay the book's price again for the new one. The older file stays in your storage while it has readers.",
+      "atOnce": "The edition takes the last one's place as soon as the file is uploaded and read, at the same price. You can change the price in its own section.",
+      "upload": "Choose a PDF and upload"
     }
   },
   "pricing": {
@@ -2326,8 +2365,11 @@
     "bundle": {
       "title": "What the bundle opens for you",
       "addsNothing": "You already have this for as long as the bundle gives.",
-      "held": "You have it until {{date}}; the bundle adds to that."
-    }
+      "held": "You have it until {{date}}; the bundle adds to that.",
+      "newEdition": "Opens its new edition in place of yours; your time stays the same."
+    },
+    "newEdition": "Get the new edition by transfer",
+    "newEditionHow": "You have an older edition of this book. Paying opens the new edition in its place; your time stays the same."
   },
   "receipts": {
     "title": "Receipts",
@@ -2448,7 +2490,8 @@
     "emptyBody": "What you buy with a code or a transfer, or your teacher opens for you, shows here.",
     "read": "Read",
     "readOn": "Continue from page {{page}}",
-    "atPage": "Page {{page}} of {{pages}}"
+    "atPage": "Page {{page}} of {{pages}}",
+    "newEdition": "A newer edition is out"
   },
   "reader": {
     "read": "Read the book",
@@ -3799,6 +3842,10 @@
         "title": "You earned a discount coupon",
         "body": "A friend you invited paid for the first time. Your coupon is {{code}}, and it works for you alone.",
         "until": "It works until {{endsOn}}."
+      },
+      "BOOK_EDITION": {
+        "title": "A new edition of your book",
+        "body": "{{workspace}} opened the new edition of “{{title}}” for you."
       }
     }
   },

@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessTarget } from '@edu/shared';
-import { and, countDistinct, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
+import { type AccessTarget, type AccessTerms, cairoToday as today } from '@edu/shared';
+import { and, countDistinct, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
-import { books } from '../../content/infrastructure/book.schema.js';
+import { bookEditions, books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
+import { lastDayAfter } from '../domain/access-terms.js';
 import { type AccessGrantRow, accessGrants } from './commerce.schema.js';
 
 /** Today on Egypt's calendar, in SQL: access lasts through its last day there. */
@@ -168,6 +169,7 @@ export class AccessRepository {
         courseId: accessGrants.courseId,
         bookId: accessGrants.bookId,
         endsOn: accessGrants.endsOn,
+        edition: accessGrants.edition,
         current: sql<boolean>`${current!}`,
       })
       .from(accessGrants)
@@ -205,6 +207,15 @@ export class AccessRepository {
     return rows.map((r) => r.id);
   }
 
+  /** Students holding a book now, given for an edition older than this one (M9.2). */
+  async holdersBefore(tx: Tx, bookId: string, edition: number): Promise<string[]> {
+    const rows = await tx
+      .selectDistinct({ id: accessGrants.studentUserId })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.bookId, bookId), lt(accessGrants.edition, edition), current));
+    return rows.map((r) => r.id);
+  }
+
   async hasHolders(tx: Tx, target: AccessTarget): Promise<boolean> {
     const [row] = await tx
       .select({ id: accessGrants.id })
@@ -224,15 +235,100 @@ export class AccessRepository {
     );
   }
 
-  /** Gives the grant a new last day, or makes one when the student holds none. */
-  async put(tx: Tx, held: AccessGrantRow | undefined, values: NewGrant): Promise<AccessGrantRow> {
-    return held
-      ? this.update(tx, held.id, { endsOn: values.endsOn, version: held.version + 1 })
-      : this.insert(tx, values);
+  /**
+   * The last day the student has after getting these terms today, or undefined when they add
+   * nothing. A newer edition of a book they hold adds something even when the last day stays
+   * (M9.2): then it is the day they already have.
+   */
+  async after(
+    tx: Tx,
+    terms: AccessTerms,
+    held: AccessGrantRow | undefined,
+  ): Promise<{ endsOn: string | null; newEdition: boolean } | undefined> {
+    const endsOn = lastDayAfter(terms, today(), held);
+    if (endsOn !== undefined) return { endsOn, newEdition: false };
+    if (!held || (terms.kind === 'UNTIL_DATE' && terms.until < today())) return undefined;
+    return (await this.isBehind(tx, held)) ? { endsOn: held.endsOn, newEdition: true } : undefined;
   }
 
-  async insert(tx: Tx, values: NewGrant): Promise<AccessGrantRow> {
+  /** Whether the grant is for an older edition of a book than the one on show (M9.2). */
+  async isBehind(tx: Tx, held: AccessGrantRow): Promise<boolean> {
+    if (!held.bookId || held.edition === null) return false;
+    const [row] = await tx
+      .select({
+        behind: sql<boolean>`${books.edition} > greatest(${held.edition}::int, coalesce((
+          select max(${bookEditions.number}) from ${bookEditions}
+          where ${bookEditions.bookId} = ${held.bookId} and ${bookEditions.givenToHolders}), 1))`,
+      })
+      .from(books)
+      .where(eq(books.id, held.bookId));
+    return row?.behind ?? false;
+  }
+
+  /** Current holders of a book by the edition they were given (M9.2). */
+  async readersByEdition(tx: Tx, bookId: string): Promise<{ edition: number; readers: number }[]> {
+    const rows = await tx
+      .select({ edition: accessGrants.edition, readers: countDistinct(accessGrants.studentUserId) })
+      .from(accessGrants)
+      .where(and(eq(accessGrants.bookId, bookId), current))
+      .groupBy(accessGrants.edition);
+    return rows.map((r) => ({ edition: r.edition ?? 1, readers: r.readers }));
+  }
+
+  /**
+   * Gives the grant a new last day, or makes one when the student holds none. Paying brings the
+   * edition of a book on show; with `keepEdition` (a later part of a price, M8.3) the student stays
+   * on the one they started with.
+   */
+  async put(
+    tx: Tx,
+    held: AccessGrantRow | undefined,
+    values: NewGrant,
+    keepEdition = false,
+  ): Promise<AccessGrantRow> {
+    if (!held) return this.insert(tx, values, keepEdition);
+    return this.update(tx, held.id, {
+      endsOn: values.endsOn,
+      version: held.version + 1,
+      ...(!keepEdition && { edition: await this.editionOnShow(tx, values.target) }),
+    });
+  }
+
+  /**
+   * The book's edition now. Waits for one being released, which decides by the grants it sees
+   * whether the older file is still needed.
+   */
+  private async editionOnShow(tx: Tx, target: AccessTarget): Promise<number | null> {
+    if (target.kind !== 'BOOK') return null;
+    const [row] = await tx
+      .select({ edition: books.edition })
+      .from(books)
+      .where(eq(books.id, target.id))
+      .for('share');
+    return row?.edition ?? 1;
+  }
+
+  /** The edition of the student's last grant for the book, ended or not. */
+  private async lastEdition(tx: Tx, studentUserId: string, target: AccessTarget) {
+    const [row] = await tx
+      .select({ edition: accessGrants.edition })
+      .from(accessGrants)
+      .where(
+        and(
+          eq(accessGrants.studentUserId, studentUserId),
+          this.of(target),
+          isNull(accessGrants.revokedAt),
+        ),
+      )
+      .orderBy(desc(accessGrants.id))
+      .limit(1);
+    return row?.edition ?? null;
+  }
+
+  async insert(tx: Tx, values: NewGrant, keepEdition = false): Promise<AccessGrantRow> {
     const { target, ...fields } = values;
+    const onShow = await this.editionOnShow(tx, target);
+    const before = keepEdition ? await this.lastEdition(tx, values.studentUserId, target) : null;
     const [row] = await tx
       .insert(accessGrants)
       .values({
@@ -240,6 +336,7 @@ export class AccessRepository {
         kind: target.kind,
         courseId: target.kind === 'COURSE' ? target.id : null,
         bookId: target.kind === 'BOOK' ? target.id : null,
+        edition: before ?? onShow,
       })
       .returning();
     return row;
@@ -248,7 +345,9 @@ export class AccessRepository {
   async update(
     tx: Tx,
     id: string,
-    fields: Partial<Pick<AccessGrantRow, 'endsOn' | 'revokedAt' | 'revokedByUserId'>> & {
+    fields: Partial<
+      Pick<AccessGrantRow, 'endsOn' | 'edition' | 'revokedAt' | 'revokedByUserId'>
+    > & {
       version: number;
     },
   ): Promise<AccessGrantRow> {

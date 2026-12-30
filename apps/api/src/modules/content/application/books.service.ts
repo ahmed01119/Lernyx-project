@@ -1,11 +1,13 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   type BookDetail,
+  type BookEdition,
   type BookSummary,
   BOOKS_PER_WORKSPACE,
   type createBookSchema,
   detectPhotoType,
   PHOTO_MAX_BYTES,
+  type newEditionSchema,
   type UploadTicket,
   type updateBookSchema,
 } from '@edu/shared';
@@ -20,8 +22,10 @@ import {
   PHOTO_STORAGE,
   type PhotoStorage,
 } from '../../public-page/application/photo-storage.port.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
+import { editionFor } from '../domain/book-editions.js';
 import { openPdf, samplePdf } from '../domain/pdf-book.js';
 import { type BookChange, BookRepository } from '../infrastructure/book.repository.js';
 import type { BookRow } from '../infrastructure/book.schema.js';
@@ -31,11 +35,12 @@ import { MediaService } from './media.service.js';
 
 type CreateBook = z.output<typeof createBookSchema>;
 type UpdateBook = z.output<typeof updateBookSchema>;
+type NewEdition = z.output<typeof newEditionSchema>;
 
 /**
  * Books (M1.6a): a PDF with a cover and free sample pages, shown on the teacher's page once
  * published (M1.6b). The server reads the PDF's pages and cuts the sample from it, so the full
- * file never has to leave the team. A new file replaces the old one (versions are M9).
+ * file never has to leave the team. A new file replaces the old one, or starts a new edition (M9.2).
  */
 @Injectable()
 export class BooksService {
@@ -49,6 +54,7 @@ export class BooksService {
     private readonly audit: AuditLogWriter,
     private readonly holdings: AccessLookup,
     private readonly pages: BookPagesService,
+    private readonly notifier: Notifier,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
@@ -198,6 +204,7 @@ export class BooksService {
         book.fileAssetId,
         book.sampleAssetId,
         book.uploadAssetId,
+        ...(await this.repo.dropEditionFiles(tx, book.id)),
       ]);
     });
     await this.afterCommit([], refs);
@@ -225,8 +232,11 @@ export class BooksService {
     return this.media.ticketFor(asset);
   }
 
-  /** After the last chunk: reads the pages, cuts the sample, and puts the new file in place. */
-  async completeFile(id: string, mediaId: string): Promise<BookDetail> {
+  /**
+   * After the last chunk: reads the pages, cuts the sample, and puts the new file in place, as the
+   * same edition or as a new one (M9.2).
+   */
+  async completeFile(id: string, mediaId: string, edition?: NewEdition): Promise<BookDetail> {
     const writes: (() => Promise<void>)[] = [];
     let dropped: string[] = [];
     let refused: string | null = null;
@@ -240,6 +250,9 @@ export class BooksService {
       const upload =
         book.uploadAssetId === mediaId ? await this.media.asset(tx, mediaId) : undefined;
       if (!upload) throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+      if (edition && !book.fileAssetId) {
+        throw new AppError('BOOK_NO_FILE', HttpStatus.CONFLICT);
+      }
       const bytes = await this.media.uploadedBytes(upload);
       if (!bytes) throw new AppError('UPLOAD_INCOMPLETE', HttpStatus.CONFLICT);
       const pdf = await openPdf(bytes);
@@ -254,21 +267,31 @@ export class BooksService {
       cut = { file, doc: pdf.doc };
       const sample = await this.cutSample(tx, book, file, book.samplePages, pdf.doc);
       if (sample.write) writes.push(sample.write);
-      dropped = await this.media.releaseAssets(tx, [book.fileAssetId, book.sampleAssetId]);
+      const old = edition
+        ? await this.release(tx, book, edition, pdf.pageCount)
+        : [book.fileAssetId];
+      dropped = await this.media.releaseAssets(tx, [...old, book.sampleAssetId]);
       const saved = await this.repo.update(tx, book.id, {
         fileAssetId: file.id,
         sampleAssetId: sample.sampleId,
         uploadAssetId: null,
         pageCount: pdf.pageCount,
+        ...(edition && { edition: book.edition + 1 }),
         version: book.version + 1,
       });
       await this.audit.record(tx, {
-        action: 'content.book.file',
+        action: edition ? 'content.book.edition' : 'content.book.file',
         entityType: 'book',
         entityId: book.id,
         before: { fileName: book.fileAssetId ? 'replaced' : null },
-        after: { fileName: file.fileName, sizeBytes: file.sizeBytes, pageCount: pdf.pageCount },
+        after: {
+          fileName: file.fileName,
+          sizeBytes: file.sizeBytes,
+          pageCount: pdf.pageCount,
+          ...(edition && { edition: saved.edition, giveToHolders: edition.giveToHolders }),
+        },
       });
+      if (edition?.giveToHolders) await this.tellHolders(tx, saved);
       return this.detail(tx, saved);
     });
     await this.afterCommit(writes, dropped);
@@ -281,6 +304,45 @@ export class BooksService {
       });
     }
     return detail!;
+  }
+
+  /**
+   * Gives the edition on show to everybody who holds an older one (M9.2). It is not taken back:
+   * they may be reading it.
+   */
+  async giveEdition(id: string, version: number): Promise<BookDetail> {
+    let dropped: string[] = [];
+    const detail = await this.database.transaction(async (tx) => {
+      const book = await this.locked(tx, id, version);
+      const [latest] = await this.repo.editions(tx, [book.id]);
+      if (!latest || latest.givenToHolders) {
+        throw new AppError('BOOK_EDITION_GIVEN', HttpStatus.CONFLICT);
+      }
+      await this.tellHolders(tx, book);
+      await this.repo.updateEdition(tx, book.id, latest.number, { givenToHolders: true });
+      dropped = await this.media.releaseAssets(tx, await this.repo.dropEditionFiles(tx, book.id));
+      const saved = await this.repo.update(tx, book.id, { version: book.version + 1 });
+      await this.audit.record(tx, {
+        action: 'content.book.edition_give',
+        entityType: 'book',
+        entityId: book.id,
+        after: { edition: latest.number },
+      });
+      return this.detail(tx, saved);
+    });
+    await this.afterCommit([], dropped);
+    return detail;
+  }
+
+  /** An older edition's file, for the team, while somebody holds it (M9.2). */
+  async editionUrl(id: string, number: number): Promise<{ url: string }> {
+    const asset = await this.database.transaction(async (tx) => {
+      const book = await this.found(tx, id);
+      const found = (await this.repo.editions(tx, [book.id])).find((e) => e.number === number);
+      return this.media.asset(tx, found?.fileAssetId ?? null);
+    });
+    if (!asset) throw new AppError('MEDIA_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return { url: await this.media.fileUrl(asset) };
   }
 
   /** A short-lived address for the team to open the full book or its sample. */
@@ -340,6 +402,76 @@ export class BooksService {
   }
 
   // ---- Helpers ----
+
+  /**
+   * Writes the new edition down and returns the older files nobody needs any more. The one it
+   * follows keeps its file while a student holds the book and is not given the new one.
+   */
+  private async release(
+    tx: Tx,
+    book: BookRow,
+    edition: NewEdition,
+    pageCount: number,
+  ): Promise<(string | null)[]> {
+    const common = { workspaceId: book.workspaceId, bookId: book.id };
+    if (!(await this.repo.editions(tx, [book.id])).length) {
+      await this.repo.insertEdition(tx, {
+        ...common,
+        number: book.edition,
+        releasedAt: book.publishedAt ?? book.createdAt,
+      });
+    }
+    const needed =
+      !edition.giveToHolders && (await this.holdings.hasHolders(tx, { kind: 'BOOK', id: book.id }));
+    await this.repo.updateEdition(tx, book.id, book.edition, {
+      pageCount: book.pageCount,
+      fileAssetId: needed ? book.fileAssetId : null,
+    });
+    await this.repo.insertEdition(tx, {
+      ...common,
+      number: book.edition + 1,
+      label: edition.label || null,
+      changes: edition.changes || null,
+      givenToHolders: edition.giveToHolders,
+      pageCount,
+      releasedAt: new Date(),
+    });
+    return needed ? [] : [book.fileAssetId, ...(await this.repo.dropEditionFiles(tx, book.id))];
+  }
+
+  /** Those who held an older edition hear that the one on show is theirs too. */
+  private async tellHolders(tx: Tx, book: BookRow): Promise<void> {
+    await this.notifier.notify(
+      tx,
+      await this.holdings.holdersBefore(tx, book.id, book.edition),
+      book.workspaceId,
+      {
+        kind: 'BOOK_EDITION',
+        params: { title: book.title },
+        link: `/t/{slug}/b/${book.id}`,
+      },
+    );
+  }
+
+  private async editions(tx: Tx, book: BookRow): Promise<BookEdition[]> {
+    const rows = await this.repo.editions(tx, [book.id]);
+    if (!rows.length) return [];
+    const readers = new Map<number, number>();
+    for (const r of await this.holdings.readersByEdition(tx, book.id)) {
+      const number = editionFor(r.edition, rows);
+      readers.set(number, (readers.get(number) ?? 0) + r.readers);
+    }
+    return rows.map((e) => ({
+      number: e.number,
+      label: e.label,
+      changes: e.changes,
+      releasedAt: e.releasedAt.toISOString(),
+      pageCount: e.number === book.edition ? book.pageCount : e.pageCount,
+      givenToHolders: e.givenToHolders,
+      readers: readers.get(e.number) ?? 0,
+      hasFile: e.number === book.edition || e.fileAssetId !== null,
+    }));
+  }
 
   /**
    * Cuts the sample pages into a new stored file (written after the commit). Returns its id, or
@@ -470,6 +602,7 @@ export class BooksService {
       alsoPrinted: b.alsoPrinted,
       hasFile: b.fileAssetId !== null,
       publishedAt: b.publishedAt?.toISOString() ?? null,
+      edition: b.edition,
       version: b.version,
       createdAt: b.createdAt.toISOString(),
       updatedAt: b.updatedAt.toISOString(),
@@ -488,6 +621,7 @@ export class BooksService {
       sample: fileOf(sample),
       uploading: b.uploadAssetId !== null,
       courses: await this.repo.courses(tx, b.id),
+      editions: await this.editions(tx, b),
     };
   }
 }

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull, lte, min, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { products } from '../../commerce/infrastructure/commerce.schema.js';
-import { bookCourses, books } from '../../content/infrastructure/book.schema.js';
+import { bookCourses, bookEditions, books } from '../../content/infrastructure/book.schema.js';
 import { courses, courseUnits, lessons } from '../../content/infrastructure/content.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
@@ -150,6 +150,21 @@ export class PublicReadRepository {
         ),
       )
       .orderBy(sql`${books.publishedAt} desc`, sql`${books.id} desc`);
+  }
+
+  /** The edition of a book on show, once it had more than one (M9.2). */
+  async edition(tx: Tx, bookId: string) {
+    const [row] = await tx
+      .select({
+        number: bookEditions.number,
+        label: bookEditions.label,
+        changes: bookEditions.changes,
+      })
+      .from(bookEditions)
+      .where(eq(bookEditions.bookId, bookId))
+      .orderBy(sql`${bookEditions.number} desc`)
+      .limit(1);
+    return row ?? null;
   }
 
   /** The courses a book is linked to, by id (the caller keeps the live ones). */

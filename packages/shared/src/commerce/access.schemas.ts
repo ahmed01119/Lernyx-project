@@ -70,6 +70,8 @@ export interface StudentAccess {
 /** What a signed-in student holds for one course or book (shown on its page). */
 export interface CourseAccess {
   endsOn: string | null;
+  /** They read an older edition of the book, and paying again brings the one on show (M9.2). */
+  newEdition?: boolean;
 }
 
 /** A course or book the team can give, with the access terms of its price (if on sale). */

@@ -212,8 +212,10 @@ export interface CheckoutItem extends AccessTarget {
   title: string;
   /** What they have now; null: nothing. */
   held: { endsOn: string | null } | null;
-  /** False when the bundle would not make their access any longer. */
+  /** False when paying would give them nothing. */
   adds: boolean;
+  /** All it adds is a newer edition of the book; the last day stays (M9.2). */
+  newEdition: boolean;
 }
 
 /** What the payment page shows a signed-in student. */
@@ -224,6 +226,8 @@ export interface TransferCheckout {
   target: PaymentTarget;
   teacher: { slug: string; name: string };
   price: PublicPrice | null;
+  /** The student holds the book, and paying gives them its newer edition only (M9.2). */
+  newEdition: boolean;
   /** What is in a bundle, and its version; empty and null for a course or a book. */
   items: CheckoutItem[];
   bundleVersion: number | null;

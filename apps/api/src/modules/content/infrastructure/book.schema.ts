@@ -9,6 +9,7 @@ import {
   pgTable,
   primaryKey,
   text,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
@@ -20,7 +21,7 @@ import { courses } from './content.schema.js';
 import { mediaAssets } from './media.schema.js';
 
 // Books (section 8.2 `books`, M1.6, D77): a PDF with a cover and free sample pages. Selling them
-// is M2; versions of a book (`book_versions`) are M9, so for now a new file replaces the old one.
+// is M2. A new file replaces the old one, or starts a new edition (M9.2, D117).
 
 export const bookStatus = pgEnum('book_status', ['DRAFT', 'PUBLISHED', 'ARCHIVED']);
 
@@ -50,6 +51,8 @@ export const books = pgTable(
     samplePages: integer().notNull().default(0),
     // Shown on the book's page only: no stock or shipping (D39).
     alsoPrinted: boolean().notNull().default(false),
+    // The edition whose file is above (M9.2).
+    edition: integer().notNull().default(1),
     version: integer().notNull().default(1),
     createdByUserId: uuid()
       .notNull()
@@ -67,6 +70,36 @@ export const books = pgTable(
     check('books_sample_pages', sql`${t.samplePages} between 0 and 20`),
     check('books_published_at', sql`(${t.status} = 'DRAFT') = (${t.publishedAt} is null)`),
     check('books_published_has_file', sql`${t.status} = 'DRAFT' or ${t.fileAssetId} is not null`),
+  ],
+);
+
+/**
+ * Editions of a book (M9.2, D117), written once a second one comes out. The current edition's file
+ * is the book's own; an older one keeps its file here while somebody holds it.
+ */
+export const bookEditions = pgTable(
+  'book_editions',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    bookId: uuid()
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    number: integer().notNull(),
+    label: text(),
+    changes: text(),
+    // Whoever holds the book reads it too, not only those who pay from now on.
+    givenToHolders: boolean().notNull().default(false),
+    fileAssetId: uuid().references(() => mediaAssets.id, { onDelete: 'restrict' }),
+    pageCount: integer(),
+    releasedAt: timestamptz().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('book_editions_one').on(t.bookId, t.number),
+    index().on(t.workspaceId),
+    index().on(t.fileAssetId),
+    check('book_editions_number', sql`${t.number} >= 1`),
   ],
 );
 
@@ -127,5 +160,6 @@ export const readingProgress = pgTable(
 );
 
 export type ReadingProgressRow = typeof readingProgress.$inferSelect;
+export type BookEditionRow = typeof bookEditions.$inferSelect;
 export type BookBundleRow = typeof bookBundles.$inferSelect;
 export type BookRow = typeof books.$inferSelect;

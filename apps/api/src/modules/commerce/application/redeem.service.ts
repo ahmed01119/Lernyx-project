@@ -19,7 +19,7 @@ import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
-import { lastDayAfter, termsOf } from '../domain/access-terms.js';
+import { termsOf } from '../domain/access-terms.js';
 import { CodeVault } from '../domain/code-vault.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { CodeRepository } from '../infrastructure/code.repository.js';
@@ -156,10 +156,11 @@ export class RedeemService {
     }
     if (!items.every((i) => i.live)) throw refuse('CODE_NOT_OPEN');
     // What the student already holds for as long is left as it is.
-    const gains = items.flatMap((i) => {
-      const endsOn = lastDayAfter(terms, today, i.held);
-      return endsOn === undefined ? [] : [{ ...i, endsOn }];
-    });
+    const gains: (Opening & { endsOn: string | null })[] = [];
+    for (const i of items) {
+      const after = await this.access.after(tx, terms, i.held);
+      if (after) gains.push({ ...i, endsOn: after.endsOn });
+    }
     if (!gains.length) throw refuse('CODE_ADDS_NOTHING');
     // The plan ended (D26), or is full for a new student (D25).
     const place = await this.places.check(tx, workspaceId, userId);

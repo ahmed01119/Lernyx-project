@@ -29,7 +29,7 @@ import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/medi
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
-import { columnsOf, lastDayAfter, termsOf } from '../domain/access-terms.js';
+import { columnsOf, termsOf } from '../domain/access-terms.js';
 import { offerOf, splitOf } from '../domain/installments.js';
 import { readReceipt } from '../domain/receipt-image.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
@@ -119,14 +119,23 @@ export class PaymentsService {
               ...(!gift && offered(product)),
             }
           : null;
-      const accounts = price ? await this.payments.accounts(tx, teacher.id, true) : [];
       const latest = await this.payments.latest(tx, teacher.id, userId, target, gift);
       const { version: bundleVersion, contents } = await this.contents(tx, teacher.id, target);
       const items = gift
-        ? contents.map(({ kind, id, title }) => ({ kind, id, title, held: null, adds: true }))
+        ? contents.map(({ kind, id, title }) => ({
+            kind,
+            id,
+            title,
+            held: null,
+            adds: true,
+            newEdition: false,
+          }))
         : price && !next
           ? await this.gains(tx, userId, contents, price.access)
           : [];
+      // Parts of a price each open some time, so there must be time to add (M9.2).
+      if (price && !next && !gift && !items.some(lengthens)) delete price.installments;
+      const accounts = price ? await this.payments.accounts(tx, teacher.id, true) : [];
 
       const state = async (): Promise<CheckoutState> => {
         if (!(await this.mayPay(tx, userId, gift))) return 'STUDENTS_ONLY';
@@ -150,6 +159,7 @@ export class PaymentsService {
         target: { ...target, title: item.title },
         teacher: { slug: teacher.slug, name: teacher.name },
         price,
+        newEdition: target.kind === 'BOOK' && items.some((i) => i.newEdition),
         items: target.kind === 'BUNDLE' ? items : [],
         bundleVersion,
         // Also when an earlier receipt's coupon is to be sent again (see `tryCoupon`).
@@ -334,7 +344,8 @@ export class PaymentsService {
         if (version !== null && version !== input.bundleVersion) {
           throw new AppError('BUNDLE_CHANGED', HttpStatus.CONFLICT);
         }
-        if (!gift && !(await this.gains(tx, userId, contents, terms)).some((i) => i.adds)) {
+        const gains = gift ? [] : await this.gains(tx, userId, contents, terms);
+        if (!gift && !gains.some(offer ? lengthens : (i) => i.adds)) {
           throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
         }
         return this.keep(tx, teacher, userId, input, image, account, {
@@ -516,7 +527,7 @@ export class PaymentsService {
     };
   }
 
-  /** What the student holds of these now, and whether the terms would make it last longer. */
+  /** What the student holds of these now, and what the terms would add to it. */
   private async gains(
     tx: Tx,
     userId: string,
@@ -526,8 +537,15 @@ export class PaymentsService {
     const found: CheckoutItem[] = [];
     for (const { kind, id, title } of items) {
       const held = await this.access.currentFor(tx, userId, { kind, id });
-      const adds = lastDayAfter(terms, cairoToday(), held) !== undefined;
-      found.push({ kind, id, title, held: held ? { endsOn: held.endsOn } : null, adds });
+      const after = await this.access.after(tx, terms, held);
+      found.push({
+        kind,
+        id,
+        title,
+        held: held ? { endsOn: held.endsOn } : null,
+        adds: !!after,
+        newEdition: !!after?.newEdition,
+      });
     }
     return found;
   }
@@ -547,6 +565,11 @@ export class PaymentsService {
       { userId },
     );
   }
+}
+
+/** Paying makes the access last longer, rather than only bring a new edition (M9.2). */
+function lengthens(item: CheckoutItem): boolean {
+  return item.adds && !item.newEdition;
 }
 
 /** What a receipt is for, worked out before it is kept. */

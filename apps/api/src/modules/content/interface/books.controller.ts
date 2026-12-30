@@ -16,6 +16,7 @@ import {
   type BookDetail,
   type BookSummary,
   bookVersionSchema,
+  completeBookFileSchema,
   createBookSchema,
   createUploadSchema,
   PHOTO_MAX_BYTES,
@@ -35,6 +36,7 @@ import {
 import { BooksService } from '../application/books.service.js';
 
 const idSchema = z.uuid('INVALID');
+const numberSchema = z.coerce.number().int().min(1);
 const partSchema = z.object({ part: z.enum(['file', 'sample'], 'INVALID').default('file') });
 
 /**
@@ -138,8 +140,30 @@ export class BooksController {
   async completeFile(
     @Param('id', { schema: idSchema }) id: string,
     @Param('mediaId', { schema: idSchema }) mediaId: string,
+    @Body({ schema: completeBookFileSchema }) body: z.output<typeof completeBookFileSchema>,
   ): Promise<{ data: BookDetail }> {
-    return { data: await this.books.completeFile(id, mediaId) };
+    return { data: await this.books.completeFile(id, mediaId, body.edition) };
+  }
+
+  /** Gives the edition on show to those who hold an older one (M9.2). */
+  @Post(':id/editions/give')
+  @RequirePermission('content.book.manage')
+  @HttpCode(HttpStatus.OK)
+  async giveEdition(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: bookVersionSchema }) body: { version: number },
+  ): Promise<{ data: BookDetail }> {
+    return { data: await this.books.giveEdition(id, body.version) };
+  }
+
+  /** An older edition some students still read, for the team to look at (M9.2). */
+  @Get(':id/editions/:number/file-url')
+  @RequirePermission('content.book.view')
+  async editionUrl(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('number', { schema: numberSchema }) number: number,
+  ): Promise<{ data: { url: string } }> {
+    return { data: await this.books.editionUrl(id, number) };
   }
 
   /** The full book or its sample, for the team to look at. */

@@ -10,7 +10,8 @@ import {
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { ReviewLookup } from '../../reviews/application/review-lookup.js';
 import { BookRepository } from '../infrastructure/book.repository.js';
-import type { BookRow } from '../infrastructure/book.schema.js';
+import { editionFor } from '../domain/book-editions.js';
+import type { BookEditionRow, BookRow } from '../infrastructure/book.schema.js';
 import type { CourseRow, LessonRow } from '../infrastructure/content.schema.js';
 import { LearningRepository } from '../infrastructure/learning.repository.js';
 import type { LessonProgressRow } from '../infrastructure/learning.schema.js';
@@ -97,10 +98,18 @@ export class LibraryService {
     const stopped = new Map(
       (await this.books.positions(tx, userId, ids('BOOK'))).map((p) => [p.bookId, p]),
     );
+    const editions = await this.books.editions(tx, ids('BOOK'));
     for (const book of await this.learning.booksByIds(tx, ids('BOOK'))) {
       const at = stopped.get(book.id);
       items.set(book.id, {
-        item: this.book(book, holding.get(book.id)!, teacher, active, at?.page),
+        item: this.book(
+          book,
+          holding.get(book.id)!,
+          teacher,
+          active,
+          at?.page,
+          editions.filter((e) => e.bookId === book.id),
+        ),
         watchedAt: at?.updatedAt.getTime() ?? 0,
       });
     }
@@ -141,6 +150,7 @@ export class LibraryService {
       onPage: live,
       progress: { done: open.filter(done).length, total: open.length },
       reading: null,
+      edition: null,
       next:
         state === 'OPEN' && next
           ? {
@@ -156,11 +166,15 @@ export class LibraryService {
 
   private book(
     book: BookRow,
-    { endsOn, current }: StudentHolding,
+    { endsOn, current, edition }: StudentHolding,
     teacher: LibraryItem['teacher'],
     active: boolean,
     page: number | undefined,
+    editions: BookEditionRow[],
   ): LibraryItem {
+    const number = editionFor(edition, editions);
+    const own = editions.find((e) => e.number === number);
+    const pages = number < book.edition ? own?.pageCount : book.pageCount;
     return {
       kind: 'BOOK',
       id: book.id,
@@ -172,10 +186,8 @@ export class LibraryService {
       opensAt: null,
       onPage: active && book.status === 'PUBLISHED',
       progress: null,
-      reading:
-        page && book.pageCount
-          ? { page: Math.min(page, book.pageCount), pages: book.pageCount }
-          : null,
+      reading: page && pages ? { page: Math.min(page, pages), pages } : null,
+      edition: own ? { number, label: own.label, newer: number < book.edition } : null,
       next: null,
       stars: null,
     };

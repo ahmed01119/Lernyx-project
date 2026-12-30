@@ -7,6 +7,7 @@ import {
   input,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -32,9 +33,10 @@ import { CoursesApi } from '../courses/courses.api';
 import { PriceCard } from '../commerce/price-card';
 import { UploadQueue } from '../courses/upload-queue';
 import { PhotoCropper } from '../public-page/photo-cropper';
+import { BookEditions } from './book-editions';
 import { BookCover } from './book-cover';
 import { BookStatusChip } from './book-status-chip';
-import { BooksApi } from './books.api';
+import { BooksApi, type NewEdition } from './books.api';
 
 /** Picture types the cover accepts before cropping (as the public page photo, M1.4a). */
 const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -66,6 +68,7 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     CourseForm,
     PhotoCropper,
     BookCover,
+    BookEditions,
     BookStatusChip,
   ],
   template: `
@@ -388,8 +391,24 @@ const COVER_SOURCE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
                 (b.file ? 'books.file.replace' : 'books.file.add') | transloco
               }}
             </label>
+            @if (b.file) {
+              <p class="m-0 text-caption text-muted">
+                {{ 'books.file.replaceHint' | transloco }}
+              </p>
+            }
           }
         </section>
+
+        <!-- Editions (M9.2) -->
+        @if (b.file && (canManage || b.editions.length)) {
+          <app-book-editions
+            [book]="b"
+            [canManage]="canManage"
+            [uploading]="uploading()"
+            (changed)="keep($event)"
+            (released)="release($event.file, $event.edition)"
+          />
+        }
 
         <!-- Sample, printed copy, courses -->
         <section class="flex flex-col gap-5 rounded-card bg-card p-6 shadow-card">
@@ -511,6 +530,8 @@ export class BookEditorPage implements OnInit {
       .find(Boolean) ?? '';
   protected readonly canManage = inject(WorkspaceContext).can('content.book.manage');
   protected readonly canPrice = inject(WorkspaceContext).can('commerce.price.edit');
+
+  private readonly editions = viewChild(BookEditions);
 
   /** Route parameter. */
   readonly bookId = input.required<string>();
@@ -660,14 +681,23 @@ export class BookEditorPage implements OnInit {
   protected pickFile(box: HTMLInputElement): void {
     const file = box.files?.[0];
     box.value = '';
-    if (!file) return;
+    if (file) this.upload(file);
+  }
+
+  protected release(file: File, edition: NewEdition): void {
+    if (this.upload(file, edition)) this.editions()?.close();
+  }
+
+  /** Sends the PDF up; false when it cannot be the book's file. */
+  private upload(file: File, edition?: NewEdition): boolean {
     this.fileError.set(this.queue.check(file, 'DOCUMENT'));
-    if (this.fileError()) return;
+    if (this.fileError()) return false;
     const id = this.bookId();
     this.queue.add(this.owner(), 'DOCUMENT', file, {
       start: (f) => this.api.startFile(id, f),
-      complete: (mediaId) => this.api.completeFile(id, mediaId),
+      complete: (mediaId) => this.api.completeFile(id, mediaId, edition),
     });
+    return true;
   }
 
   protected async open(part: 'file' | 'sample'): Promise<void> {
@@ -745,6 +775,11 @@ export class BookEditorPage implements OnInit {
     } catch {
       // Keep what is shown; the next action reports the problem.
     }
+  }
+
+  /** The book changed elsewhere on the page: what is typed in the form below stays. */
+  protected keep(book: BookDetail): void {
+    this.book.set(book);
   }
 
   private take(book: BookDetail): void {

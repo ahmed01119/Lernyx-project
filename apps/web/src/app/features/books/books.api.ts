@@ -17,6 +17,13 @@ export interface BookChange extends Partial<BookFields> {
   courseIds?: string[];
 }
 
+/** A new edition (M9.2); `giveToHolders`: those who hold the book read it too. */
+export interface NewEdition {
+  label: string;
+  changes: string;
+  giveToHolders: boolean;
+}
+
 /** The teacher's books (M1.6a). */
 @Injectable({ providedIn: 'root' })
 export class BooksApi {
@@ -65,9 +72,24 @@ export class BooksApi {
     );
   }
 
-  completeFile(id: string, mediaId: string): Promise<BookDetail> {
+  /** The file is up: it replaces the current edition's, or starts the edition given. */
+  completeFile(id: string, mediaId: string, edition?: NewEdition): Promise<BookDetail> {
     return this.data(
-      this.http.post<{ data: BookDetail }>(`${this.base}/${id}/file/${mediaId}/complete`, {}),
+      this.http.post<{ data: BookDetail }>(`${this.base}/${id}/file/${mediaId}/complete`, {
+        edition,
+      }),
+    );
+  }
+
+  giveEdition(id: string, version: number): Promise<BookDetail> {
+    return this.data(
+      this.http.post<{ data: BookDetail }>(`${this.base}/${id}/editions/give`, { version }),
+    );
+  }
+
+  editionUrl(id: string, number: number): Promise<{ url: string }> {
+    return this.data(
+      this.http.get<{ data: { url: string } }>(`${this.base}/${id}/editions/${number}/file-url`),
     );
   }
 

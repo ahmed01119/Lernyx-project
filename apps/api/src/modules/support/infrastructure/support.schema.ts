@@ -11,7 +11,6 @@ import {
   primaryKey,
   smallint,
   text,
-  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
@@ -207,8 +206,6 @@ export const cannedResponses = pgTable(
 
 export const faqStatus = pgEnum('faq_status', FAQ_STATUSES);
 export const faqGap = pgEnum('faq_gap', FAQ_GAPS);
-export const aiFeature = pgEnum('ai_feature', ['FAQ']);
-export const aiRunState = pgEnum('ai_run_state', ['SENDING', 'SENT', 'DONE', 'FAILED']);
 
 /**
  * Common questions of a course (M10.1, D119), or of one of its items with `lesson_id`. Written by
@@ -262,63 +259,7 @@ export const faqRequests = pgTable(
   ],
 );
 
-/** The owner's switch for AI (D119): no row, or `faq_drafts` false, sends nothing. */
-export const aiSettings = pgTable(
-  'ai_settings',
-  {
-    workspaceId: workspaceId()
-      .primaryKey()
-      .references(() => workspaces.id, { onDelete: 'restrict' }),
-    faqDrafts: boolean().notNull(),
-    changedByUserId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'restrict' }),
-    ...timestamps,
-  },
-  (t) => [index().on(t.changedByUserId)],
-);
-
-/**
- * Every request made to an AI provider and what it cost (M10). While it is open the cost is the
- * most it can come to, so the monthly limit also counts what is under way.
- */
-export const aiUsage = pgTable(
-  'ai_usage',
-  {
-    id: primaryId(),
-    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
-    feature: aiFeature().notNull(),
-    state: aiRunState().notNull().default('SENDING'),
-    model: text().notNull(),
-    // The provider's name for it, to collect the answer with.
-    providerRef: text(),
-    // What was sent, in the order the model knows it by.
-    ticketIds: uuid().array().notNull(),
-    results: integer().notNull().default(0),
-    inputTokens: integer().notNull().default(0),
-    outputTokens: integer().notNull().default(0),
-    // Millionths of a dollar.
-    costMicros: integer().notNull(),
-    // A short reason for the log, never what was sent.
-    error: text(),
-    finishedAt: timestamptz(),
-    ...timestamps,
-  },
-  (t) => [
-    index('ai_usage_by_workspace').on(t.workspaceId, t.feature, t.createdAt.desc()),
-    index('ai_usage_by_time').on(t.createdAt),
-    uniqueIndex('ai_usage_one_open')
-      .on(t.workspaceId, t.feature)
-      .where(sql`${t.state} in ('SENDING', 'SENT')`),
-    check(
-      'ai_usage_finished',
-      sql`(${t.state} in ('DONE', 'FAILED')) = (${t.finishedAt} is not null)`,
-    ),
-  ],
-);
-
 export type FaqRow = typeof faqs.$inferSelect;
-export type AiUsageRow = typeof aiUsage.$inferSelect;
 export type TicketRow = typeof tickets.$inferSelect;
 export type NewTicketRow = typeof tickets.$inferInsert;
 export type TicketMessageRow = typeof ticketMessages.$inferSelect;

@@ -25,6 +25,7 @@ import { LocalPhotoStorage } from '../modules/public-page/infrastructure/local-p
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { StaffRolesModule } from '../modules/workspaces/staff-roles.module.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { AiLedger } from '../modules/ai/application/ai-ledger.js';
 import { FaqWatch } from '../modules/support/application/faq-watch.js';
 import { FAQ_DRAFTER } from '../modules/support/application/faq-drafter.port.js';
 import { faqDrafterFromEnv } from '../modules/support/infrastructure/faq.drafters.js';
@@ -52,6 +53,8 @@ import { WeekMessageRepository } from '../modules/family/infrastructure/week-mes
 import { weekSenderFromEnv } from '../modules/family/infrastructure/week.senders.js';
 import { FamilyRepository } from '../modules/family/infrastructure/family.repository.js';
 import { AlertRules } from '../modules/learning/application/alert-rules.js';
+import { SummaryKeeper } from '../modules/learning/application/summary-keeper.js';
+import { SummaryRepository } from '../modules/learning/infrastructure/summary.repository.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
@@ -114,6 +117,7 @@ export function redisConnection(url: string) {
     HelpPictureStore,
     HelpWatch,
     // Common questions drafted with AI (M10.1).
+    AiLedger,
     FaqRepository,
     { provide: FAQ_DRAFTER, inject: [ENV], useFactory: faqDrafterFromEnv },
     FaqWatch,
@@ -136,6 +140,8 @@ export function redisConnection(url: string) {
     FollowupRepository,
     AlertRules,
     AlertWatch,
+    SummaryRepository,
+    SummaryKeeper,
     FollowupWatch,
     // Waitlists (M5.5b): offers that ran out pass to the next one waiting.
     GroupRepository,

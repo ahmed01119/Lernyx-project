@@ -166,6 +166,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     spotlight: 'sheet',
   },
   {
+    key: 'studentLevel',
+    icon: 'chart',
+    audience: 'teacher',
+    shippedOn: '2026-12-30',
+    milestone: 'M10.2',
+  },
+  {
     key: 'commonQuestions',
     icon: 'chat',
     audience: 'all',

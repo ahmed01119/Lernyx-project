@@ -15,6 +15,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
+import { courses } from '../../content/infrastructure/content.schema.js';
+import type { SummaryWords } from '../domain/performance.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 // Student follow-up (section 8.2 `alert_rules` → `student_alerts` → `student_followups`, M4.4a,
@@ -182,6 +184,38 @@ export const studentNotes = pgTable(
   ],
 );
 
+/**
+ * The last summary AI wrote of a student in a course (M10.2, D120), for the team only: never shown
+ * to the student. Deleted after 90 days.
+ */
+export const studentSummaries = pgTable(
+  'student_summaries',
+  {
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    courseId: uuid()
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    words: jsonb().$type<SummaryWords>().notNull(),
+    // What the facts were, to tell when something changed.
+    factsKey: text().notNull(),
+    byUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    writtenAt: timestamptz().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.studentUserId, t.courseId] }),
+    index().on(t.workspaceId),
+    index().on(t.courseId),
+    index().on(t.byUserId),
+    index().on(t.writtenAt),
+  ],
+);
+
+export type StudentSummaryRow = typeof studentSummaries.$inferSelect;
 export type AlertRuleRow = typeof alertRules.$inferSelect;
 export type StudentAlertRow = typeof studentAlerts.$inferSelect;
 export type StudentFollowupRow = typeof studentFollowups.$inferSelect;

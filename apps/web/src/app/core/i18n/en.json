@@ -908,6 +908,9 @@
         "students_note_add": "wrote a note about a student",
         "students_note_edit": "changed a note about a student",
         "students_note_delete": "deleted a note about a student",
+        "students_summary_write": "Asked for a student's summary",
+        "students_summary_ai_on": "Turned on student summaries with AI",
+        "students_summary_ai_off": "Turned off student summaries with AI",
         "reports_export_students": "exported the students list",
         "reports_export_marks": "exported a marks sheet",
         "reports_export_sales": "exported sales",
@@ -1372,7 +1375,13 @@
     "BOOK_EDITION_GIVEN": "Everyone who has the book has this edition already.",
     "FAQ_LIMIT": "You reached the limit of {{limit}} questions. Delete one to add another.",
     "FAQ_NOT_FOUND": "This question is no longer there.",
-    "AI_UNAVAILABLE": "AI is not available now."
+    "AI_UNAVAILABLE": "AI is not available now.",
+    "AI_LIMIT": "The platform reached this month's limit for AI. It starts again next month.",
+    "SUMMARY_LIMIT": "You used all {{limit}} of this month's summaries. They start again next month.",
+    "SUMMARY_TOO_EARLY": "There are not enough marks for a summary yet.",
+    "SUMMARY_UP_TO_DATE": "Nothing changed since the last summary.",
+    "SUMMARY_RUNNING": "A summary of this student is being written. Wait a little, then refresh.",
+    "SUMMARY_FAILED": "The summary could not be written. Try again."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1718,6 +1727,10 @@
       "commonQuestions": {
         "title": "Common questions, answered",
         "body": "Students find the answer to a question others asked, on the course and lesson, before they ask. The teacher writes them and publishes when ready."
+      },
+      "studentLevel": {
+        "title": "Every student's level at a glance",
+        "body": "On the student's page, the team sees where marks are heading, where they were lost and what was missed in each course, so they know how to help."
       }
     },
     "steps": {
@@ -4242,6 +4255,45 @@
       "edit": "Edit note",
       "delete": "Delete note",
       "edited": "edited"
+    }
+  },
+  "performance": {
+    "title": "How the student is doing",
+    "course": "Course",
+    "average": "Average mark",
+    "lessons": "Lessons finished",
+    "live": "Live classes",
+    "watched": "Last watched",
+    "trend": {
+      "UP": "Marks are rising",
+      "DOWN": "Marks are falling",
+      "STEADY": "Marks are steady"
+    },
+    "trendText": "The latest marks average {{latest}}%, and those before {{earlier}}%.",
+    "class": "(class average {{n}}%)",
+    "noMarks": "No marks in this course yet.",
+    "lost": "Where marks were lost",
+    "lostOf": "{{lost}} of {{points}} lost",
+    "missed": "Missed exams:",
+    "ai": {
+      "title": "Summary in words",
+      "well": "What goes well",
+      "hard": "Where the difficulty is",
+      "changed": "What changed",
+      "actions": "What the team could do",
+      "written": "Written {{date}}, asked for by",
+      "check": "AI wrote it from the numbers above, so check it before relying on it.",
+      "outdated": "Something changed since this summary was written.",
+      "about": "AI writes a short summary from these numbers when your team asks. Only the team sees it; it never reaches the student or their parents.",
+      "privacy": "The student's marks and their dates, watching and attendance, and the questions they lost marks on go to Anthropic, without their name, phone, written answers or your team's notes.",
+      "turnOn": "Turn on summaries",
+      "turnOff": "Turn off summaries",
+      "ownerOnly": "Only the account owner can turn on summaries.",
+      "tooEarly": "A summary needs at least {{n}} marks.",
+      "write": "Write a summary",
+      "again": "Write a new summary",
+      "writing": "Writing the summary. It can take a minute.",
+      "left": "Left this month: {{n}}"
     }
   },
   "reports": {

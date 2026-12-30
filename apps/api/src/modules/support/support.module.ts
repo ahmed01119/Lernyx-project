@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AiModule } from '../ai/ai.module.js';
 import { AdminModule } from '../admin/admin.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
 import { ContentModule } from '../content/content.module.js';
@@ -45,6 +46,7 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     IdentityModule,
     LearningModule,
     FamilyLookupModule,
+    AiModule,
   ],
   controllers: [
     AskHelpController,

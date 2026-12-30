@@ -24,12 +24,13 @@ import { Notifier } from '../../src/modules/notifications/application/notifier.j
 import {
   type FaqBrief,
   type FaqDrafter,
-  FaqNotSent,
   type FaqOutcome,
 } from '../../src/modules/support/application/faq-drafter.port.js';
 import { FaqWatch } from '../../src/modules/support/application/faq-watch.js';
 import { FaqRepository } from '../../src/modules/support/infrastructure/faq.repository.js';
 import { WorkspaceTeam } from '../../src/modules/workspaces/application/workspace-team.js';
+import { AiNotSent } from '../../src/modules/ai/application/ai-cost.js';
+import { AiLedger } from '../../src/modules/ai/application/ai-ledger.js';
 import { ENV } from '../../src/config/config.module.js';
 import type { Env } from '../../src/config/env.js';
 import {
@@ -350,8 +351,8 @@ describe('support: common questions', () => {
       get(AccountDirectory),
       get(WorkspaceTeam),
       get(Notifier),
+      new AiLedger(get(DatabaseService), env),
       drafter,
-      env,
     );
   }
 
@@ -711,7 +712,7 @@ describe('support: common questions', () => {
     await answered(c, student, 20);
     await setAi(c.teacher.headers, true).expect(200);
     const ai = new FakeDrafter();
-    ai.sending = () => Promise.reject(new FaqNotSent('401 AuthenticationError'));
+    ai.sending = () => Promise.reject(new AiNotSent('401 AuthenticationError'));
     const watch = watchWith(ai);
     const runs = async () =>
       (

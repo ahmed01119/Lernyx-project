@@ -31,6 +31,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { FollowupCard } from '../followup/followup-card';
 import { FollowupApi } from '../followup/followup.api';
 import { HelpStatusTag } from '../help/help-thread';
+import { StudentPerformanceCard } from './student-performance';
 import { StudentMarks } from './student-marks';
 import { StudentNotes } from './student-notes';
 import { StudentPageApi } from './student-page.api';
@@ -59,6 +60,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
     FollowupCard,
     HelpStatusTag,
     StudentMarks,
+    StudentPerformanceCard,
     StudentNotes,
   ],
   template: `
@@ -184,6 +186,15 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
                 }
               </ul>
             </section>
+
+            <!-- How they do in a course (M10.2), for those who see marks -->
+            @if (canSeeMarks() && p.courses.length && p.student.id !== me()) {
+              <app-student-performance
+                [studentId]="p.student.id"
+                [courses]="p.courses"
+                [isOwner]="isOwner()"
+              />
+            }
 
             <!-- Marks, and extra attempts -->
             <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
@@ -342,6 +353,7 @@ export class StudentPage {
   protected readonly me = computed(() => this.auth.user()?.id ?? '');
   protected readonly isOwner = computed(() => !!this.workspace.access()?.workspace.isOwner);
   protected readonly canGrant = computed(() => this.workspace.can('assessment.attempt.grant'));
+  protected readonly canSeeMarks = computed(() => this.workspace.can('assessment.result.view'));
   protected readonly canNote = computed(() => this.workspace.can('students.notes.manage'));
   protected readonly canFollow = computed(() => this.workspace.can('learning.alert.view'));
   protected readonly canManageFollowup = computed(() =>

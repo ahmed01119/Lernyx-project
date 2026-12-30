@@ -6,6 +6,7 @@ import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { LIVE_ROOMS } from './application/live-rooms.port.js';
 import { LiveRegister } from './application/live-register.js';
+import { LiveSignals } from './application/live-signals.js';
 import { LiveRecordingsService } from './application/live-recordings.service.js';
 import { LiveService } from './application/live.service.js';
 import { RecordingKeeper } from './application/recording-keeper.js';
@@ -20,12 +21,13 @@ import { LiveController, StudentLiveController } from './interface/live.controll
   providers: [
     LiveService,
     LiveRegister,
+    LiveSignals,
     LiveRecordingsService,
     RecordingKeeper,
     LiveKitRooms,
     { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
   ],
   // Center groups meet in the same rooms (M7.4).
-  exports: [LIVE_ROOMS],
+  exports: [LIVE_ROOMS, LiveSignals],
 })
 export class LiveModule {}

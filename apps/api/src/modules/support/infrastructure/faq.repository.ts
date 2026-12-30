@@ -18,10 +18,8 @@ import {
 import type { Tx } from '../../../database/database.service.js';
 import { courses, lessons } from '../../content/infrastructure/content.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+import { aiSettings, aiUsage, type AiUsageRow } from '../../ai/infrastructure/ai.schema.js';
 import {
-  aiSettings,
-  aiUsage,
-  type AiUsageRow,
   faqRequests,
   type FaqRow,
   faqs,
@@ -231,24 +229,6 @@ export class FaqRepository {
 
   // ---- AI ----
 
-  async aiOn(tx: Tx, workspaceId: string): Promise<boolean> {
-    const [row] = await tx
-      .select({ on: aiSettings.faqDrafts })
-      .from(aiSettings)
-      .where(eq(aiSettings.workspaceId, workspaceId));
-    return row?.on ?? false;
-  }
-
-  async setAi(tx: Tx, workspaceId: string, on: boolean, userId: string): Promise<void> {
-    await tx
-      .insert(aiSettings)
-      .values({ workspaceId, faqDrafts: on, changedByUserId: userId })
-      .onConflictDoUpdate({
-        target: aiSettings.workspaceId,
-        set: { faqDrafts: on, changedByUserId: userId },
-      });
-  }
-
   async lastRun(tx: Tx, workspaceId: string): Promise<AiUsageRow | undefined> {
     const [row] = await tx
       .select()
@@ -351,53 +331,13 @@ export class FaqRepository {
     return tx
       .select()
       .from(aiUsage)
-      .where(inArray(aiUsage.state, ['SENDING', 'SENT']))
+      .where(and(eq(aiUsage.feature, 'FAQ'), inArray(aiUsage.state, ['SENDING', 'SENT'])))
       .orderBy(asc(aiUsage.createdAt));
-  }
-
-  /** What AI cost since then in every workspace, with the most that is still under way. */
-  async spent(tx: Tx, since: Date): Promise<number> {
-    const [row] = await tx
-      .select({ sum: sql<string | null>`sum(${aiUsage.costMicros})` })
-      .from(aiUsage)
-      .where(gt(aiUsage.createdAt, since));
-    return Number(row?.sum ?? 0);
-  }
-
-  async startRun(
-    tx: Tx,
-    data: { workspaceId: string; model: string; ticketIds: string[]; costMicros: number },
-  ): Promise<string> {
-    const [row] = await tx
-      .insert(aiUsage)
-      .values({ ...data, feature: 'FAQ' })
-      .returning({ id: aiUsage.id });
-    return row.id;
   }
 
   async lockRun(tx: Tx, id: string): Promise<AiUsageRow | undefined> {
     const [row] = await tx.select().from(aiUsage).where(eq(aiUsage.id, id)).for('update');
     return row;
-  }
-
-  async updateRun(
-    tx: Tx,
-    id: string,
-    data: Partial<
-      Pick<
-        AiUsageRow,
-        | 'state'
-        | 'providerRef'
-        | 'results'
-        | 'inputTokens'
-        | 'outputTokens'
-        | 'costMicros'
-        | 'error'
-        | 'finishedAt'
-      >
-    >,
-  ): Promise<void> {
-    await tx.update(aiUsage).set(data).where(eq(aiUsage.id, id));
   }
 }
 

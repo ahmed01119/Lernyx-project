@@ -52,6 +52,7 @@ export * from './live/group-live.schemas.js';
 export * from './notifications/notification.schemas.js';
 export * from './support/complaint.schemas.js';
 export * from './support/faq.schemas.js';
+export * from './learning/performance.schemas.js';
 export * from './support/help.schemas.js';
 export * from './family/family.schemas.js';
 export * from './family/week.js';

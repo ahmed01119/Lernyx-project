@@ -2,10 +2,12 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   ExtraAttempt,
+  Locale,
   ExtraAttemptInput,
   HelpRequestSummary,
   StudentNote,
   StudentPage,
+  StudentPerformance,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
@@ -58,6 +60,30 @@ export class StudentPageApi {
     return this.get<HelpRequestSummary[]>(
       `${API}/workspace/help/students/${encodeURIComponent(studentId)}`,
     );
+  }
+
+  performance(studentId: string, courseId: string): Promise<StudentPerformance> {
+    return this.get<StudentPerformance>(this.performanceAt(studentId, courseId));
+  }
+
+  /** Has AI write the summary (M10.2): takes up to a minute and a half. */
+  async writeSummary(
+    studentId: string,
+    courseId: string,
+    locale: Locale,
+  ): Promise<StudentPerformance> {
+    const url = `${this.performanceAt(studentId, courseId)}/summary`;
+    return (await firstValueFrom(this.http.post<{ data: StudentPerformance }>(url, { locale })))
+      .data;
+  }
+
+  /** The owner's switch for summaries with AI. */
+  async turnSummaries(enabled: boolean): Promise<void> {
+    await firstValueFrom(this.http.put(`${API}/workspace/student-summaries`, { enabled }));
+  }
+
+  private performanceAt(studentId: string, courseId: string): string {
+    return `${this.at(studentId)}/courses/${encodeURIComponent(courseId)}/performance`;
   }
 
   private at(studentId: string): string {

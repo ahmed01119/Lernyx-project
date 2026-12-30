@@ -1,21 +1,21 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { cairoToday, FAQ_LIMITS } from '@edu/shared';
-import { ENV } from '../../../config/config.module.js';
-import type { Env } from '../../../config/env.js';
+import { FAQ_LIMITS } from '@edu/shared';
 import { DatabaseService } from '../../../database/database.service.js';
+import { type AiCost, AiNotSent } from '../../ai/application/ai-cost.js';
+import { AiLedger } from '../../ai/application/ai-ledger.js';
+import { hidePeople } from '../../ai/domain/hide-people.js';
+import type { AiUsageRow } from '../../ai/infrastructure/ai.schema.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { WorkspaceTeam } from '../../workspaces/application/workspace-team.js';
 import { Notifier } from '../../notifications/application/notifier.js';
-import { hidePeople, isOpenPlace, readDrafts, trimTalk } from '../domain/faq.js';
+import { isOpenPlace, readDrafts, trimTalk } from '../domain/faq.js';
 import { enoughToRead, FaqRepository, readSince } from '../infrastructure/faq.repository.js';
-import type { AiUsageRow, TicketRow } from '../infrastructure/support.schema.js';
+import type { TicketRow } from '../infrastructure/support.schema.js';
 import {
   FAQ_DRAFTER,
   type FaqBrief,
   type FaqDrafter,
-  FaqNotSent,
   type FaqOutcome,
-  type FaqUsage,
 } from './faq-drafter.port.js';
 
 const HOUR = 3_600_000;
@@ -47,8 +47,8 @@ export class FaqWatch {
     private readonly accounts: AccountDirectory,
     private readonly team: WorkspaceTeam,
     private readonly notifier: Notifier,
+    private readonly ledger: AiLedger,
     @Inject(FAQ_DRAFTER) private readonly drafter: FaqDrafter | null,
-    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** Returns how many runs were sent or finished. */
@@ -106,8 +106,8 @@ export class FaqWatch {
       async (tx) => {
         const row = await this.repo.lockRun(tx, run.id);
         if (!row || row.finishedAt) return;
-        const close = (usage: FaqUsage, results = 0, error: string | null = null) =>
-          this.repo.updateRun(tx, run.id, {
+        const close = (usage: AiCost, results = 0, error: string | null = null) =>
+          this.ledger.update(tx, run.id, {
             state: error === null ? 'DONE' : 'FAILED',
             ...usage,
             results,
@@ -119,7 +119,7 @@ export class FaqWatch {
           return;
         }
         // Turned off meanwhile: what came back is not kept.
-        if (!(await this.repo.aiOn(tx, workspaceId))) {
+        if (!(await this.ledger.isOn(tx, workspaceId, 'FAQ'))) {
           await close(outcome.usage);
           return;
         }
@@ -192,35 +192,36 @@ export class FaqWatch {
       const prepared = await this.prepare(workspaceId, now);
       if (!prepared) continue;
       const ceiling = drafter.ceiling(prepared.brief);
-      if (!(await this.affordable(ceiling, now))) {
+      const reserved = await this.ledger.reserve(
+        {
+          workspaceId,
+          feature: 'FAQ',
+          model: drafter.model,
+          ticketIds: prepared.ticketIds,
+          costMicros: ceiling,
+        },
+        now,
+      );
+      if ('refused' in reserved) {
         this.logger.warn(
-          `AI has reached its limit of $${this.env.AI_MONTHLY_LIMIT_USD} for this month; drafting waits.`,
+          `AI has reached its limit of $${this.ledger.limitUsd} for this month; drafting waits.`,
         );
         break;
       }
-      const run = await this.database.transaction(
-        (tx) =>
-          this.repo.startRun(tx, {
-            workspaceId,
-            model: drafter.model,
-            ticketIds: prepared.ticketIds,
-            costMicros: ceiling,
-          }),
-        { workspaceId },
-      );
+      const run = reserved.id;
       try {
         const ref = await drafter.send(prepared.brief);
         await this.database.transaction(
-          (tx) => this.repo.updateRun(tx, run, { state: 'SENT', providerRef: ref }),
+          (tx) => this.ledger.update(tx, run, { state: 'SENT', providerRef: ref }),
           { workspaceId },
         );
         sent++;
       } catch (error) {
         this.logger.error(`Sending help requests to AI failed (${run}): ${reasonOf(error)}`);
-        if (error instanceof FaqNotSent) {
+        if (error instanceof AiNotSent) {
           await this.database.transaction(
             (tx) =>
-              this.repo.updateRun(tx, run, {
+              this.ledger.update(tx, run, {
                 state: 'FAILED',
                 costMicros: 0,
                 error: error.message.slice(0, 100),
@@ -234,14 +235,6 @@ export class FaqWatch {
       }
     }
     return sent;
-  }
-
-  private async affordable(ceiling: number, now: Date): Promise<boolean> {
-    const month = new Date(`${cairoToday(now).slice(0, 7)}-01T00:00:00+02:00`);
-    const spent = await this.database.transaction((tx) => this.repo.spent(tx, month), {
-      platformAdmin: true,
-    });
-    return spent + ceiling <= this.env.AI_MONTHLY_LIMIT_USD * 1_000_000;
   }
 
   /** Reads what a run sends, without who the people are; null when there is too little new. */
@@ -308,4 +301,4 @@ export class FaqWatch {
 
 /** For the log: the kind of failure, never what was sent. */
 const reasonOf = (error: unknown) =>
-  error instanceof FaqNotSent ? error.message : error instanceof Error ? error.name : 'unknown';
+  error instanceof AiNotSent ? error.message : error instanceof Error ? error.name : 'unknown';

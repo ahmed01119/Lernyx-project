@@ -263,6 +263,14 @@ export const ERROR_CODES = [
   'FAQ_LIMIT',
   'FAQ_NOT_FOUND',
   'AI_UNAVAILABLE',
+  // A student's summary (M10.2): the month's AI is used up on the platform or here, too few marks,
+  // nothing new since the last one, one being written, or what came back could not be used.
+  'AI_LIMIT',
+  'SUMMARY_LIMIT',
+  'SUMMARY_TOO_EARLY',
+  'SUMMARY_UP_TO_DATE',
+  'SUMMARY_RUNNING',
+  'SUMMARY_FAILED',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

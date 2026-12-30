@@ -14,6 +14,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { AiLedger } from '../../ai/application/ai-ledger.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
@@ -40,6 +41,7 @@ export class FaqService {
     private readonly items: OutlineItems,
     private readonly view: HelpView,
     private readonly audit: AuditLogWriter,
+    private readonly ledger: AiLedger,
     @Inject(FAQ_DRAFTING) private readonly drafting: boolean,
   ) {}
 
@@ -170,8 +172,8 @@ export class FaqService {
     }
     if (enabled && !this.drafting) throw new AppError('AI_UNAVAILABLE', HttpStatus.CONFLICT);
     return this.database.transaction(async (tx) => {
-      if ((await this.repo.aiOn(tx, workspaceId)) !== enabled) {
-        await this.repo.setAi(tx, workspaceId, enabled, userId);
+      if ((await this.ledger.isOn(tx, workspaceId, 'FAQ')) !== enabled) {
+        await this.ledger.turn(tx, workspaceId, 'FAQ', enabled, userId);
         await this.audit.record(tx, {
           action: enabled ? 'support.faq.ai_on' : 'support.faq.ai_off',
           entityType: 'workspace',
@@ -187,7 +189,7 @@ export class FaqService {
     const states = { SENDING: 'RUNNING', SENT: 'RUNNING', DONE: 'DONE', FAILED: 'FAILED' } as const;
     return {
       available: this.drafting,
-      enabled: await this.repo.aiOn(tx, workspaceId),
+      enabled: await this.ledger.isOn(tx, workspaceId, 'FAQ'),
       waiting: await this.repo.unread(tx, workspaceId, readSince(new Date())),
       last: last
         ? {

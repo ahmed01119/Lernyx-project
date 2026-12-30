@@ -18,6 +18,7 @@ import { BankController } from './interface/bank.controller.js';
 import { ExamsService } from './application/exams.service.js';
 import { GradingService } from './application/grading.service.js';
 import { ResultsService } from './application/results.service.js';
+import { StudentWork } from './application/student-work.js';
 import { StudentMarks } from './application/student-marks.js';
 import { ResultsRepository } from './infrastructure/results.repository.js';
 import { MyResultsController, ResultsController } from './interface/results.controller.js';
@@ -59,6 +60,7 @@ import {
     ExtraAttemptRepository,
     ExtraAttemptsService,
     MarkSignals,
+    StudentWork,
     ExamsService,
     BankService,
     BankRepository,
@@ -74,6 +76,6 @@ import {
   ],
   // Help requests (M4.3) read a finished attempt as its student sees it.
   // Parents (M6.1) read their child's marks.
-  exports: [AttemptsService, MarkSignals, StudentMarks],
+  exports: [AttemptsService, MarkSignals, StudentMarks, StudentWork],
 })
 export class AssessmentModule {}

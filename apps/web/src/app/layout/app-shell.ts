@@ -26,6 +26,7 @@ import { NotificationBell } from '../features/notifications/notification-bell';
 import { NotificationsApi } from '../features/notifications/notifications.api';
 import { Icon, type IconName } from '../shared/ui/icon';
 import { PlatformContext } from '../core/platform/platform-context';
+import { PhoneNav, type PhoneNavItem } from './phone-nav';
 import { PoweredBy } from './powered-by';
 import { Logo, TopTools } from './top-tools';
 import { WorkspaceSwitcher } from './workspace-switcher';
@@ -43,6 +44,8 @@ interface NavItem {
   href?: string;
   /** Shown only in a center's console (M5.1). */
   centerOnly?: boolean;
+  /** Its place among the four kept in the phone bar; the others are under "More". */
+  phone?: number;
 }
 
 /**
@@ -50,10 +53,10 @@ interface NavItem {
  * backed by data (D71).
  */
 const NAV: NavItem[] = [
-  { key: 'nav.home', icon: 'home', path: '' },
+  { key: 'nav.home', phone: 1, icon: 'home', path: '' },
   { key: 'nav.branches', icon: 'building', path: 'branches', centerOnly: true },
   { key: 'nav.groups', icon: 'users', path: 'groups', centerOnly: true },
-  { key: 'nav.timetable', icon: 'calendar', path: 'timetable', centerOnly: true },
+  { key: 'nav.timetable', phone: 2, icon: 'calendar', path: 'timetable', centerOnly: true },
   {
     key: 'nav.teachers',
     icon: 'users',
@@ -61,18 +64,25 @@ const NAV: NavItem[] = [
     permission: 'centers.teacher.manage',
     centerOnly: true,
   },
-  { key: 'nav.courses', icon: 'layers', path: 'courses', permission: 'content.course.view' },
+  {
+    key: 'nav.courses',
+    phone: 5,
+    icon: 'layers',
+    path: 'courses',
+    permission: 'content.course.view',
+  },
   { key: 'nav.books', icon: 'book', path: 'books', permission: 'content.book.view' },
-  { key: 'nav.students', icon: 'users', path: 'students', permission: 'students.view' },
+  { key: 'nav.students', phone: 3, icon: 'users', path: 'students', permission: 'students.view' },
   { key: 'nav.grading', icon: 'exam', path: 'grading', permission: 'assessment.grade' },
   { key: 'nav.codes', icon: 'ticket', path: 'codes', permission: 'commerce.code.view' },
   {
     key: 'nav.receipts',
+    phone: 4,
     icon: 'receipt',
     path: 'receipts',
     permission: 'commerce.receipt.view',
   },
-  { key: 'nav.help', icon: 'chat', path: 'help', permission: 'support.ticket.view' },
+  { key: 'nav.help', phone: 6, icon: 'chat', path: 'help', permission: 'support.ticket.view' },
   {
     key: 'nav.complaints',
     icon: 'flag',
@@ -90,9 +100,9 @@ const NAV: NavItem[] = [
   },
   { key: 'nav.team', icon: 'users', path: 'team', permission: 'members.view' },
   { key: 'nav.settings', icon: 'shield', path: 'settings', permission: 'workspace.settings.view' },
-  { key: 'nav.library', icon: 'book', path: 'library', base: '/learn' },
-  { key: 'nav.results', icon: 'exam', path: 'results', base: '/learn' },
-  { key: 'nav.myHelp', icon: 'chat', path: 'help', base: '/learn' },
+  { key: 'nav.library', phone: 2, icon: 'book', path: 'library', base: '/learn' },
+  { key: 'nav.results', phone: 3, icon: 'exam', path: 'results', base: '/learn' },
+  { key: 'nav.myHelp', phone: 4, icon: 'chat', path: 'help', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -100,13 +110,13 @@ const NAV: NavItem[] = [
 
 /** The Super Admin area (section 10.7); sections are added as their screens are built. */
 const ADMIN_NAV: NavItem[] = [
-  { key: 'nav.adminHome', icon: 'home', path: '' },
-  { key: 'nav.adminWorkspaces', icon: 'shield', path: 'workspaces' },
+  { key: 'nav.adminHome', phone: 1, icon: 'home', path: '' },
+  { key: 'nav.adminWorkspaces', phone: 2, icon: 'shield', path: 'workspaces' },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
-  { key: 'nav.adminReviews', icon: 'star', path: 'reviews' },
-  { key: 'nav.complaints', icon: 'flag', path: 'complaints' },
+  { key: 'nav.adminReviews', phone: 3, icon: 'star', path: 'reviews' },
+  { key: 'nav.complaints', phone: 4, icon: 'flag', path: 'complaints' },
   { key: 'nav.adminReports', icon: 'chart', path: 'reports' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -131,6 +141,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
     Icon,
     Logo,
     TopTools,
+    PhoneNav,
     PoweredBy,
     NotificationBell,
     WorkspaceSwitcher,
@@ -142,13 +153,18 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
       <header dir="rtl" class="flex flex-wrap items-center justify-between gap-4">
         <app-logo class="min-w-[150px]" [height]="24" />
 
+        @if (compact()) {
+          <!-- Too many sections for a phone: four with their names, the others under "More". -->
+          <app-phone-nav [class]="long() ? 'xl:hidden' : 'md:hidden'" [items]="phoneItems()" />
+        }
         <!-- A long menu needs a wide screen to stand beside the name; until then it has its own row. -->
         <nav
           [attr.aria-label]="'nav.sections' | transloco"
           class="relative order-last grid w-full rounded-full bg-card p-1 shadow-card"
           [class]="
             compact()
-              ? 'min-[1360px]:order-none min-[1360px]:w-auto'
+              ? (long() ? 'max-xl:hidden' : 'max-md:hidden') +
+                ' min-[1360px]:order-none min-[1360px]:w-auto'
               : 'md:order-none md:w-auto md:min-w-[320px]'
           "
           [style.grid-template-columns]="'repeat(' + items().length + ', minmax(0, 1fr))'"
@@ -163,7 +179,6 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
             <a
               [routerLink]="link(item)"
               [attr.aria-current]="i === activeIndex() ? 'page' : null"
-              [attr.title]="compact() ? (item.key | transloco) : null"
               class="relative flex items-center justify-center gap-2 rounded-full max-md:px-1 text-caption whitespace-nowrap no-underline transition-colors duration-150"
               [class]="
                 (stacked() ? 'h-9 max-md:h-12 ' : 'h-9 ') +
@@ -171,11 +186,7 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
                 (i === activeIndex() ? 'font-semibold text-on-ink' : 'text-muted hover:text-fg')
               "
             >
-              @if (compact()) {
-                <!-- Too many sections for a phone: icons there, names from md up. -->
-                <app-icon [name]="item.icon" [size]="17" class="md:hidden" />
-                <span class="max-md:sr-only">{{ item.key | transloco }}</span>
-              } @else if (stacked()) {
+              @if (stacked()) {
                 <!-- Five fit a phone with their names under their icons. -->
                 <span class="flex min-w-0 flex-col items-center gap-0.5">
                   <app-icon [name]="item.icon" [size]="17" class="md:hidden" />
@@ -188,7 +199,12 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
               }
               @if (count(item); as n) {
                 <span
-                  class="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent max-md:absolute max-md:-top-0.5 max-md:end-0"
+                  class="num flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-semibold text-on-accent"
+                  [class]="
+                    long()
+                      ? 'absolute -top-1.5 end-0'
+                      : 'max-md:absolute max-md:-top-0.5 max-md:end-0'
+                  "
                   ><span aria-hidden="true">{{ n > 99 ? '99+' : n }}</span
                   ><span class="sr-only">{{ n | lxCount: countKey(item) }}</span></span
                 >
@@ -297,6 +313,8 @@ export class AppShell {
   /** Items for this area: workspace items need the console and their permission. */
   /** More sections than fit as words across a phone. */
   protected readonly compact = computed(() => this.items().length > 5);
+  /** Too many for a tablet too. */
+  protected readonly long = computed(() => this.items().length > 10);
   protected readonly stacked = computed(() => this.items().length === 5);
   protected readonly items = computed(() => {
     if (this.inAdmin()) return ADMIN_NAV;
@@ -414,6 +432,22 @@ export class AppShell {
     if (item.path === 'help' && item.permission) return this.helpDesk.waiting() ?? 0;
     return item.path === 'receipts' ? (this.receipts.summary()?.pending ?? 0) : 0;
   }
+
+  /** The same sections for the phone bar, with everything it needs worked out. */
+  protected readonly phoneItems = computed<PhoneNavItem[]>(() => {
+    return this.items().map((item, i) => {
+      const count = this.count(item);
+      return {
+        key: item.key,
+        icon: item.icon,
+        phone: item.phone,
+        link: this.link(item),
+        active: i === this.activeIndex(),
+        count,
+        countKey: this.countKey(item),
+      };
+    });
+  });
 
   protected link(item: NavItem): string {
     if (item.href) return item.href;

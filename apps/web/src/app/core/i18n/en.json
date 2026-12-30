@@ -22,6 +22,8 @@
   "nav": {
     "sections": "Sections",
     "tools": "Quick tools",
+    "more": "More",
+    "moreWaiting": "Waiting in the other sections: {{n}}",
     "home": "Home",
     "courses": "Courses",
     "account": "Account",

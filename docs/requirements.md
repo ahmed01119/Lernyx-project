@@ -1524,6 +1524,12 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - Lernova's changes run in the complaint's workspace scope, not the platform scope, where the list of who to tell would hold every workspace's members.
 - Notifications: `COMPLAINT_ESCALATED` to the team, `COMPLAINT_PLATFORM_REPLIED` and `COMPLAINT_PLATFORM_CLOSED` to both sides.
 
+### 10.57 Implementation Notes (navigation on small screens)
+
+- An area with more than five sections shows four of them with their names and "More", which lists the rest (`app-phone-nav`). It applies below 768 px, and below 1280 px with more than ten sections, where the names do not fit side by side.
+- The four are the ones with the lowest `phone` number in the shell's list that the member may see, then the first of the others (`splitForPhone`). Teacher: home, courses, students, receipts. Center: home, timetable, students, receipts. A new section goes under "More" by itself.
+- "More" is highlighted when the open page is in it, and carries the sum of the counts waiting there.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.

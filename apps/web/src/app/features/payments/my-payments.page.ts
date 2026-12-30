@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import type { StudentInstallmentPlan, StudentPayment } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -8,7 +8,10 @@ import { InstallmentsApi } from '../installments/installments.api';
 import { PaymentCard } from './payment-card';
 import { PaymentsApi } from './payments.api';
 
-/** A student's payments by transfer with every teacher (M2.3), /learn/payments. */
+/**
+ * A student's payments by transfer with every teacher (M2.3), /learn/payments; and a parent's, which
+ * are gifts (M8.4), /family/payments.
+ */
 @Component({
   selector: 'app-my-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,7 +20,9 @@ import { PaymentsApi } from './payments.api';
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-0.5">
         <h1 class="m-0 text-title font-semibold">{{ 'payments.mine' | transloco }}</h1>
-        <p class="m-0 text-caption text-muted">{{ 'payments.mineHint' | transloco }}</p>
+        <p class="m-0 text-caption text-muted">
+          {{ (area() === 'family' ? 'gifts.familyHint' : 'payments.mineHint') | transloco }}
+        </p>
       </div>
       @if (loadError(); as e) {
         <section class="rounded-card bg-card shadow-card">
@@ -47,7 +52,9 @@ import { PaymentsApi } from './payments.api';
             <app-empty-state
               icon="receipt"
               [title]="'payments.emptyTitle' | transloco"
-              [body]="'payments.emptyBody' | transloco"
+              [body]="
+                (area() === 'family' ? 'gifts.familyEmpty' : 'payments.emptyBody') | transloco
+              "
             />
           </section>
         }
@@ -62,6 +69,8 @@ import { PaymentsApi } from './payments.api';
 export class MyPaymentsPage {
   private readonly api = inject(PaymentsApi);
   private readonly installments = inject(InstallmentsApi);
+  /** From the route. */
+  readonly area = input<'learn' | 'family'>('learn');
   protected readonly payments = signal<StudentPayment[] | null>(null);
   protected readonly plans = signal<StudentInstallmentPlan[]>([]);
   protected readonly loadError = signal<string | null>(null);

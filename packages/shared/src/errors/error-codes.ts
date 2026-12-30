@@ -168,6 +168,9 @@ export const ERROR_CODES = [
   // Installments (M8.3): plans the team follows.
   'INSTALLMENT_PLAN_NOT_FOUND',
   'INSTALLMENT_RECEIPT_WAITING',
+  // Gifts (M8.4)
+  'GIFT_NOT_FOUND',
+  'GIFT_ACCOUNT_REQUIRED',
   // Coupons (M8.1): managing them, then trying one while paying.
   'COUPON_EXISTS',
   'COUPONS_LIMIT',

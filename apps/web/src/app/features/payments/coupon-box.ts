@@ -116,10 +116,10 @@ export class CouponBox implements OnInit {
   }
 
   protected async apply(): Promise<void> {
-    const { teacher, target } = this.checkout();
+    const { teacher, target, gift } = this.checkout();
     let quote: CouponQuote | null = null;
     await this.state.submit(async () => {
-      quote = await this.api.tryCoupon(teacher.slug, target, this.form.getRawValue().code);
+      quote = await this.api.tryCoupon(teacher.slug, target, this.form.getRawValue().code, gift);
     });
     this.quote.set(quote);
     this.quoted.emit(quote);

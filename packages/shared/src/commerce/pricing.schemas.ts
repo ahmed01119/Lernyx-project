@@ -44,6 +44,8 @@ export const setPriceSchema = z.object({
   access: accessTermsSchema,
   /** Null or left out: paid at once only (M8.3). */
   installments: installmentTermsSchema.nullable().default(null),
+  /** Others may pay for it as a gift (M8.4); off unless the teacher turns it on. */
+  giftable: z.boolean().default(false),
   version: z.number().int().min(1).optional(),
 });
 
@@ -52,6 +54,7 @@ export interface Pricing {
   pricePiasters: number;
   access: AccessTerms;
   installments: InstallmentTerms | null;
+  giftable: boolean;
   onSale: boolean;
   version: number;
   updatedAt: string;
@@ -63,6 +66,8 @@ export interface PublicPrice {
   access: AccessTerms;
   /** Present while the price can be paid in parts (M8.3). */
   installments?: InstallmentOffer;
+  /** Present while it can be bought as a gift (M8.4). */
+  giftable?: true;
 }
 
 /** Today in Egypt as YYYY-MM-DD: access dates are days on Egypt's calendar. */

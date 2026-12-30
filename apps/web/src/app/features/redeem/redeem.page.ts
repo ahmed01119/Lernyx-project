@@ -42,23 +42,39 @@ import { RedeemForm } from './redeem-form';
           <span
             class="num rounded-full bg-positive-soft px-3 py-1 text-caption font-medium text-positive"
           >
-            @if (r.endsOn) {
+            @if (r.target.kind === 'BUNDLE') {
+              {{ 'redeem.bundle' | transloco }}
+            } @else if (r.endsOn) {
               {{ 'redeem.until' | transloco: { date: (r.endsOn | lxDate: day) } }}
             } @else {
               {{ 'pricing.access.FOREVER' | transloco }}
             }
           </span>
+          @if (r.items.length) {
+            <!-- A bundle given as a gift (M8.4) -->
+            <ul class="m-0 flex w-full list-none flex-col gap-2 p-0 text-start">
+              @for (i of r.items; track i.id) {
+                <li class="flex flex-col rounded-row bg-row px-3.5 py-2.5">
+                  <bdi class="font-medium break-words">{{ i.title }}</bdi>
+                  <span class="num text-caption text-muted">{{
+                    i.endsOn
+                      ? ('redeem.until' | transloco: { date: (i.endsOn | lxDate: day) })
+                      : ('pricing.access.FOREVER' | transloco)
+                  }}</span>
+                </li>
+              }
+            </ul>
+          }
           <div class="mt-3 flex w-full flex-col gap-2">
             <a
               appButton
               variant="accent"
               [block]="true"
-              [routerLink]="[
-                '/t',
-                r.teacher.slug,
-                r.target.kind === 'COURSE' ? 'c' : 'b',
-                r.target.id,
-              ]"
+              [routerLink]="
+                r.target.kind === 'BUNDLE'
+                  ? ['/learn/library']
+                  : ['/t', r.teacher.slug, r.target.kind === 'COURSE' ? 'c' : 'b', r.target.id]
+              "
             >
               {{ 'redeem.open.' + r.target.kind | transloco }}
             </a>

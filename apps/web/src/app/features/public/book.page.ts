@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
 import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
 import { LearnApi } from '../learn/learn.api';
+import { GiftLink } from '../gifts/gift-link';
 import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
@@ -55,6 +56,7 @@ import { nameIn, whatsappWith } from './public-text';
     Button,
     RedeemForm,
     PayLink,
+    GiftLink,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -235,6 +237,13 @@ import { nameIn, whatsappWith } from './public-text';
               [transfer]="b.transfer"
               [held]="holding()"
             />
+            <app-gift-link
+              [slug]="b.teacher.slug"
+              kind="BOOK"
+              [targetId]="b.id"
+              [price]="b.price"
+              [transfer]="b.transfer"
+            />
             @if (!holding()) {
               <!-- A code bought from the teacher (M2.2b) -->
               <div class="flex flex-col gap-3 border-t border-line pt-4">
@@ -349,6 +358,9 @@ export class PublicBookPage {
     this.redeeming.set(false);
     if (target.kind === 'BOOK' && target.id === this.bookId()) {
       void this.loadHolding(teacher.slug, target.id);
+    } else if (target.kind === 'BUNDLE') {
+      // A gift may open several things at once (M8.4).
+      void this.router.navigate(['/learn/library']);
     } else {
       const part = target.kind === 'COURSE' ? 'c' : 'b';
       void this.router.navigate(['/t', teacher.slug, part, target.id]);

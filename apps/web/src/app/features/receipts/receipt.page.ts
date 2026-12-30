@@ -134,7 +134,9 @@ const REVIEWER_MESSAGES = new Set([
 
               <dl class="m-0 grid grid-cols-1 gap-x-4 gap-y-3 text-caption sm:grid-cols-2">
                 <div class="flex flex-col">
-                  <dt class="text-muted">{{ 'receipts.student' | transloco }}</dt>
+                  <dt class="text-muted">
+                    {{ (r.gift ? 'gifts.payer' : 'receipts.student') | transloco }}
+                  </dt>
                   <dd class="m-0 font-medium">
                     <bdi>{{ r.student.fullName }}</bdi>
                     <span class="num block font-normal text-muted"
@@ -168,9 +170,11 @@ const REVIEWER_MESSAGES = new Set([
                   <dd class="num m-0 font-medium">{{ r.createdAt | lxDate: moment }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-muted">{{ 'receipts.gives' | transloco }}</dt>
+                  <dt class="text-muted">
+                    {{ (r.gift ? 'gifts.gives' : 'receipts.gives') | transloco }}
+                  </dt>
                   <dd class="num m-0 font-medium">
-                    {{ r.access | lxAccess: 'RECEIPT' }}
+                    {{ r.access | lxAccess: (r.gift ? 'CODE' : 'RECEIPT') }}
                     @if (r.installment) {
                       <span class="block font-normal text-muted">{{
                         'installments.team.opensByPart' | transloco
@@ -227,6 +231,9 @@ const REVIEWER_MESSAGES = new Set([
               }
             </section>
 
+            @if (r.gift && r.state === 'PENDING') {
+              <app-alert tone="info">{{ 'gifts.reviewHint' | transloco }}</app-alert>
+            }
             @if (r.coupon?.issue; as issue) {
               <app-alert tone="info">{{ 'receipts.couponIssue.' + issue | transloco }}</app-alert>
             }
@@ -284,7 +291,9 @@ const REVIEWER_MESSAGES = new Set([
                         [loading]="approving()"
                         (click)="approve(r)"
                       >
-                        <app-icon name="check" [size]="18" />{{ 'receipts.approve' | transloco }}
+                        <app-icon name="check" [size]="18" />{{
+                          (r.gift ? 'gifts.approve' : 'receipts.approve') | transloco
+                        }}
                       </button>
                       <button
                         appButton
@@ -479,7 +488,13 @@ export class ReceiptPage {
     } catch (e) {
       const { code, messageKey } = toApiError(e);
       if (code === 'PAYMENT_REVIEWED') await this.reload(r.id);
-      this.error.set(REVIEWER_MESSAGES.has(code) ? `receipts.refused.${code}` : messageKey);
+      this.error.set(
+        r.gift && code === 'PAYMENT_ADDS_NOTHING'
+          ? 'gifts.pastItsDay'
+          : REVIEWER_MESSAGES.has(code)
+            ? `receipts.refused.${code}`
+            : messageKey,
+      );
     } finally {
       this.approving.set(false);
     }

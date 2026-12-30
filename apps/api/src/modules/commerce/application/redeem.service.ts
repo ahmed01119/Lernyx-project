@@ -2,10 +2,12 @@ import { shownOnPlatform } from '../../../common/request-context/request-context
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   type AccessTarget,
+  type AccessTerms,
   cairoToday,
   REDEEM_TRIES,
   REDEEM_WINDOW_MINUTES,
   type RedeemResult,
+  type SaleTarget,
 } from '@edu/shared';
 import { AppError } from '../../../common/errors/app-error.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -21,7 +23,13 @@ import { lastDayAfter, termsOf } from '../domain/access-terms.js';
 import { CodeVault } from '../domain/code-vault.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { CodeRepository } from '../infrastructure/code.repository.js';
+import { BundleRepository } from '../infrastructure/bundle.repository.js';
+import type { AccessCodeRow, AccessGrantRow } from '../infrastructure/commerce.schema.js';
+import { PaymentRepository } from '../infrastructure/payment.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { targetOf } from '../infrastructure/sale-target.js';
+import { Notifier } from '../../notifications/application/notifier.js';
+import { GiftEngine } from './gift-engine.js';
 import { StudentPlaces } from './student-places.js';
 
 const tries = (name: string): RateLimit => ({
@@ -34,8 +42,8 @@ const PER_ACCOUNT = tries('redeem-user');
 const PER_DEVICE = tries('redeem-device');
 
 /**
- * A student uses a prepaid code (M2.2b, D8): it opens its course or book, or makes the access they
- * hold longer. Only codes that exist nowhere count as wrong tries (five per account and per device
+ * A student uses a prepaid code (M2.2b, D8), or the code of a gift (M8.4): it opens its course,
+ * book or bundle, or makes the access they hold longer. Only codes that exist nowhere count as wrong tries (five per account and per device
  * in 15 minutes). A code that cannot be used now, for the plan's limit or an unpublished course,
  * is refused and stays usable.
  */
@@ -53,6 +61,10 @@ export class RedeemService {
     private readonly places: StudentPlaces,
     private readonly limiter: RateLimiter,
     private readonly audit: AuditLogWriter,
+    private readonly payments: PaymentRepository,
+    private readonly bundles: BundleRepository,
+    private readonly gifts: GiftEngine,
+    private readonly notifier: Notifier,
     @Inject(ENV) env: Env,
   ) {
     this.vault = new CodeVault(env.DATA_ENCRYPTION_KEY);
@@ -102,65 +114,130 @@ export class RedeemService {
     // One grant at a time per workspace, then the code itself: two uses at once wait here.
     await this.access.lockWorkspace(tx, workspaceId);
     const code = (await this.codes.findCode(tx, found.id, true))!;
-    const batch = (await this.codes.findBatch(tx, code.batchId))!;
-    const target: AccessTarget = { kind: batch.kind, id: (batch.courseId ?? batch.bookId)! };
-    const item = await this.products.shown(tx, target);
-    const held = await this.access.currentFor(tx, userId, target);
-    const answer = (endsOn: string | null, extended: boolean): RedeemResult => ({
-      target: { ...target, title: item?.title ?? '' },
+    const { target, title, opens, terms, redeemBy, productId, payerId } = await this.gives(
+      tx,
+      workspaceId,
+      code,
+    );
+    const items: Opening[] = [];
+    for (const { kind, id, rowId } of opens) {
+      const shown = await this.products.shown(tx, { kind, id });
+      const held = await this.access.currentFor(tx, userId, { kind, id });
+      items.push({ kind, id, rowId, title: shown?.title ?? '', live: !!shown?.live, held });
+    }
+    const answer = (last: Map<string, string | null>, extended: boolean): RedeemResult => ({
+      target: { ...target, title },
       teacher,
-      endsOn,
+      endsOn: target.kind === 'BUNDLE' ? null : (last.get(target.id) ?? null),
+      items:
+        target.kind === 'BUNDLE'
+          ? items
+              .filter((i) => last.has(i.id))
+              .map((i) => ({ kind: i.kind, id: i.id, title: i.title, endsOn: last.get(i.id)! }))
+          : [],
       extended,
     });
 
     if (code.state === 'REDEEMED') {
       // The same student sending it again (a lost answer, a second tap) sees what it opened.
-      if (code.redeemedByUserId === userId && held?.id === code.grantId) {
-        return answer(held.endsOn, false);
+      const now = items.filter((i) => i.held && (!code.grantId || i.held.id === code.grantId));
+      if (code.redeemedByUserId === userId && now.length) {
+        return answer(new Map(now.map((i) => [i.id, i.held!.endsOn])), false);
       }
       throw refuse('CODE_USED');
     }
     if (code.state === 'DISABLED') throw refuse('CODE_DISABLED');
     const today = cairoToday();
-    const terms = termsOf(batch);
-    if (
-      (batch.redeemBy && batch.redeemBy < today) ||
-      (terms.kind === 'UNTIL_DATE' && terms.until < today)
-    ) {
+    if ((redeemBy && redeemBy < today) || (terms.kind === 'UNTIL_DATE' && terms.until < today)) {
       throw refuse('CODE_EXPIRED');
     }
     if (await this.students.isBanned(tx, workspaceId, userId)) {
       throw new AppError('STUDENT_BANNED', HttpStatus.FORBIDDEN);
     }
-    if (!item?.live) throw refuse('CODE_NOT_OPEN');
-    const endsOn = lastDayAfter(terms, today, held);
-    if (endsOn === undefined) throw refuse('CODE_ADDS_NOTHING');
+    if (!items.every((i) => i.live)) throw refuse('CODE_NOT_OPEN');
+    // What the student already holds for as long is left as it is.
+    const gains = items.flatMap((i) => {
+      const endsOn = lastDayAfter(terms, today, i.held);
+      return endsOn === undefined ? [] : [{ ...i, endsOn }];
+    });
+    if (!gains.length) throw refuse('CODE_ADDS_NOTHING');
     // The plan ended (D26), or is full for a new student (D25).
     const place = await this.places.check(tx, workspaceId, userId);
     if (place.state !== 'OK') throw refuse('TEACHER_UNAVAILABLE');
 
     await this.students.enrol(tx, workspaceId, userId);
-    const grant = held
-      ? await this.access.update(tx, held.id, { endsOn, version: held.version + 1 })
-      : await this.access.insert(tx, {
-          workspaceId,
-          studentUserId: userId,
-          target,
-          endsOn,
-          source: 'CODE',
-          productId: batch.productId,
-          note: null,
-          grantedByUserId: null,
-        });
-    await this.codes.redeemCode(tx, code, userId, grant.id);
+    const opened = [];
+    for (const { kind, id, rowId, held, endsOn } of gains) {
+      const grant = await this.access.put(tx, held, {
+        workspaceId,
+        studentUserId: userId,
+        target: { kind, id },
+        endsOn,
+        source: 'CODE',
+        productId,
+        note: null,
+        grantedByUserId: null,
+      });
+      if (rowId) await this.bundles.setPaidGrant(tx, rowId, grant.id);
+      opened.push({ kind, id, grantId: grant.id, before: held?.endsOn, endsOn });
+    }
+    const [first] = opened;
+    await this.codes.redeemCode(tx, code, userId, target.kind === 'BUNDLE' ? null : first.grantId);
     await this.audit.record(tx, {
       action: 'commerce.code.redeem',
       entityType: 'access_code',
       entityId: code.id,
-      before: held ? { endsOn: held.endsOn } : undefined,
-      after: { batchId: batch.id, tail: code.tail, target, grantId: grant.id, endsOn },
+      before: gains[0].held && target.kind !== 'BUNDLE' ? { endsOn: first.before } : undefined,
+      after: {
+        ...(code.batchId ? { batchId: code.batchId } : { giftPaymentId: code.giftPaymentId }),
+        tail: code.tail,
+        target,
+        ...(target.kind === 'BUNDLE'
+          ? { opened }
+          : { grantId: first.grantId, endsOn: first.endsOn }),
+      },
     });
-    return answer(endsOn, !!held);
+    if (payerId && payerId !== userId) {
+      await this.notifier.notify(tx, [payerId], workspaceId, {
+        kind: 'GIFT_USED',
+        params: { title },
+        link: await this.gifts.paymentsPage(tx, payerId),
+      });
+    }
+    return answer(
+      new Map(gains.map((g) => [g.id, g.endsOn])),
+      gains.every((g) => !!g.held),
+    );
+  }
+
+  /** What a code opens and for how long: as its batch says, or the payment of a gift (M8.4). */
+  private async gives(tx: Tx, workspaceId: string, code: AccessCodeRow): Promise<Gives> {
+    if (code.batchId) {
+      const batch = (await this.codes.findBatch(tx, code.batchId))!;
+      const target: AccessTarget = { kind: batch.kind, id: (batch.courseId ?? batch.bookId)! };
+      return {
+        target,
+        title: (await this.products.shown(tx, target))?.title ?? '',
+        opens: [target],
+        terms: termsOf(batch),
+        redeemBy: batch.redeemBy,
+        productId: batch.productId,
+      };
+    }
+    const payment = (await this.payments.find(tx, workspaceId, code.giftPaymentId!))!;
+    const target = targetOf(payment);
+    return {
+      target,
+      title: (await this.payments.titles(tx, [payment])).get(target.id) ?? '',
+      opens:
+        target.kind === 'BUNDLE'
+          ? (await this.bundles.paidItems(tx, [payment.id]))(payment.id)
+          : [{ kind: target.kind, id: target.id }],
+      terms: termsOf(payment),
+      redeemBy: null,
+      productId: payment.productId,
+      payerId: payment.studentUserId,
+    };
   }
 
   /** Counts this try as wrong until proven otherwise; returns the higher count so far. */
@@ -179,6 +256,26 @@ export class RedeemService {
     }
     return most;
   }
+}
+
+interface Opening extends AccessTarget {
+  rowId?: string;
+  title: string;
+  live: boolean;
+  /** What the student has of it now. */
+  held: AccessGrantRow | undefined;
+}
+
+interface Gives {
+  target: SaleTarget;
+  title: string;
+  /** `rowId`: of a bundle's item, in what the payment was for. */
+  opens: (AccessTarget & { rowId?: string })[];
+  terms: AccessTerms;
+  redeemBy: string | null;
+  productId: string | null;
+  /** Who paid for it, when it is a gift. */
+  payerId?: string;
 }
 
 type Refusal =

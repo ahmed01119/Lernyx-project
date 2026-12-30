@@ -17,6 +17,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
+import { GiftLink } from '../gifts/gift-link';
 import { PayLink } from '../payments/pay-link';
 import { PageMeta } from './page-meta';
 import { pageLink, PublicApi } from './public.api';
@@ -45,6 +46,7 @@ import { whatsappWith } from './public-text';
     PublicCourseGrid,
     PublicBookGrid,
     PayLink,
+    GiftLink,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -162,6 +164,13 @@ import { whatsappWith } from './public-text';
               }
             </div>
             <app-pay-link
+              [slug]="b.teacher.slug"
+              kind="BUNDLE"
+              [targetId]="b.id"
+              [price]="b.price"
+              [transfer]="b.transfer"
+            />
+            <app-gift-link
               [slug]="b.teacher.slug"
               kind="BUNDLE"
               [targetId]="b.id"

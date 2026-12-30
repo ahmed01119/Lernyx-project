@@ -433,6 +433,7 @@ interface PriceColumns {
   accessDays: number | null;
   installmentCount: number | null;
   installmentDays: number | null;
+  giftable: boolean | null;
 }
 
 /**
@@ -446,7 +447,12 @@ function publicPrice(row: PriceColumns): PublicPrice | null {
   if (access.kind === 'UNTIL_DATE' && access.until < today) return null;
   const { pricePiasters } = row;
   const installments = offerOf(pricePiasters, access, splitOf(row), today);
-  return { pricePiasters, access, ...(installments && { installments }) };
+  return {
+    pricePiasters,
+    access,
+    ...(installments && { installments }),
+    ...(row.giftable && { giftable: true as const }),
+  };
 }
 
 function localized(n: { ar: string; en: string }): LocalizedName {

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bit,
   boolean,
   check,
@@ -96,6 +97,8 @@ export const products = pgTable(
     // Paid in parts (M8.3): how many, and the days between them. Both null: at once only.
     installmentCount: integer(),
     installmentDays: integer(),
+    // May be paid for as a gift (M8.4).
+    giftable: boolean().notNull().default(false),
     onSale: boolean().notNull().default(true),
     version: integer().notNull().default(1),
     createdByUserId: uuid()
@@ -235,7 +238,7 @@ export const accessCodeBatches = pgTable(
 );
 
 /**
- * One prepaid code. Never stored in the clear: `code_hash` (keyed HMAC, unique across the
+ * One prepaid code, of a batch or for one gift paid by transfer (M8.4). Never stored in the clear: `code_hash` (keyed HMAC, unique across the
  * platform) finds it when typed; `code_sealed` (encrypted) lets the team print it again;
  * `tail` (its last four characters) tells codes apart on screen.
  */
@@ -244,15 +247,18 @@ export const accessCodes = pgTable(
   {
     id: primaryId(),
     workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
-    batchId: uuid()
-      .notNull()
-      .references(() => accessCodeBatches.id, { onDelete: 'restrict' }),
+    batchId: uuid().references(() => accessCodeBatches.id, { onDelete: 'restrict' }),
+    // What it opens, and for how long, is as the payment says.
+    giftPaymentId: uuid().references((): AnyPgColumn => paymentRequests.id, {
+      onDelete: 'restrict',
+    }),
     codeHash: text().notNull(),
     codeSealed: text().notNull(),
     tail: text().notNull(),
     state: accessCodeState().notNull().default('AVAILABLE'),
     redeemedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     redeemedAt: timestamptz(),
+    // Null for a bundle: its grants are with the payment's items.
     grantId: uuid().references(() => accessGrants.id, { onDelete: 'restrict' }),
     disabledAt: timestamptz(),
     disabledByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
@@ -261,11 +267,13 @@ export const accessCodes = pgTable(
   },
   (t) => [
     uniqueIndex('access_codes_hash').on(t.codeHash),
+    uniqueIndex('access_codes_one_per_gift').on(t.giftPaymentId),
     index('access_codes_by_batch').on(t.batchId, t.id),
     index().on(t.workspaceId),
     index().on(t.redeemedByUserId),
     index().on(t.grantId),
     index().on(t.disabledByUserId),
+    check('access_codes_origin', sql`num_nonnulls(${t.batchId}, ${t.giftPaymentId}) = 1`),
     check('access_codes_tail', sql`char_length(${t.tail}) = 4`),
     check(
       'access_codes_state',
@@ -509,6 +517,8 @@ export const paymentRequests = pgTable(
     installmentCount: integer(),
     installmentDays: integer(),
     installmentTotal: integer(),
+    // Paid for somebody else (M8.4): once accepted, its code is in `access_codes`.
+    gift: boolean().notNull().default(false),
     accessKind: accessKind().notNull(),
     accessUntil: date({ mode: 'string' }),
     accessDays: integer(),
@@ -531,7 +541,7 @@ export const paymentRequests = pgTable(
     reviewNote: text(),
     reviewedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     reviewedAt: timestamptz(),
-    // A bundle's grants are with its items.
+    // A bundle's grants are with its items; a gift's, with its code.
     grantId: uuid().references(() => accessGrants.id, { onDelete: 'restrict' }),
     version: integer().notNull().default(1),
     ...timestamps,
@@ -544,13 +554,13 @@ export const paymentRequests = pgTable(
       .on(t.workspaceId, t.reference)
       .where(sql`${t.state} = 'APPROVED'`),
     uniqueIndex('payment_requests_one_pending_course')
-      .on(t.studentUserId, t.courseId)
+      .on(t.studentUserId, t.courseId, t.gift)
       .where(sql`${t.state} = 'PENDING' and ${t.courseId} is not null`),
     uniqueIndex('payment_requests_one_pending_book')
-      .on(t.studentUserId, t.bookId)
+      .on(t.studentUserId, t.bookId, t.gift)
       .where(sql`${t.state} = 'PENDING' and ${t.bookId} is not null`),
     uniqueIndex('payment_requests_one_pending_bundle')
-      .on(t.studentUserId, t.bundleId)
+      .on(t.studentUserId, t.bundleId, t.gift)
       .where(sql`${t.state} = 'PENDING' and ${t.bundleId} is not null`),
     index().on(t.courseId),
     index().on(t.bookId),
@@ -586,12 +596,12 @@ export const paymentRequests = pgTable(
         and (${t.installmentPlanId} is null or ${t.installmentNo} is not null)
         and (${t.installmentNo} is null or ${t.installmentNo} between 1 and ${t.installmentCount})
         and (${t.installmentPlanId} is not null or coalesce(${t.installmentNo}, 1) = 1)
-        and (${t.installmentNo} is null or ${t.couponId} is null)`,
+        and (${t.installmentNo} is null or (${t.couponId} is null and not ${t.gift}))`,
     ),
     check(
       'payment_requests_state',
       sql`(${t.state} in ('APPROVED', 'REJECTED')) = (${t.reviewedAt} is not null and ${t.reviewedByUserId} is not null)
-        and (${t.state} = 'APPROVED' and ${t.bundleId} is null) = (${t.grantId} is not null)
+        and (${t.state} = 'APPROVED' and ${t.bundleId} is null and not ${t.gift}) = (${t.grantId} is not null)
         and (${t.state} = 'REJECTED') = (${t.rejectReason} is not null)`,
     ),
     check(

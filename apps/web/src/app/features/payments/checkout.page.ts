@@ -22,6 +22,7 @@ import {
 } from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
@@ -58,6 +59,7 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
     Segmented,
     InstallmentParts,
     InstallmentPlanCard,
+    Alert,
     Button,
     Icon,
     EmptyState,
@@ -80,7 +82,9 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
         </a>
         <header class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <div class="flex min-w-0 flex-col gap-0.5">
-            <h1 class="m-0 text-title font-semibold">{{ 'payments.title' | transloco }}</h1>
+            <h1 class="m-0 text-title font-semibold">
+              {{ (c.gift ? 'gifts.payTitle' : 'payments.title') | transloco }}
+            </h1>
             <p class="m-0 text-caption text-muted">
               <bdi>{{ c.target.title }}</bdi> · <bdi>{{ c.teacher.name }}</bdi>
             </p>
@@ -101,7 +105,7 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                 @if (c.plan?.next; as next) {
                   {{ { no: next.no, count: c.plan!.parts.length } | lxPart }}
                 } @else {
-                  {{ price.access | lxAccess: 'RECEIPT' }}
+                  {{ price.access | lxAccess: (c.gift ? 'CODE' : 'RECEIPT') }}
                 }
               </span>
             </div>
@@ -124,14 +128,20 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                 class="self-start"
                 (click)="more.set(true)"
               >
-                {{ (c.plan ? 'installments.payNow' : 'payments.renew') | transloco }}
+                {{
+                  (c.gift ? 'gifts.another' : c.plan ? 'installments.payNow' : 'payments.renew')
+                    | transloco
+                }}
               </button>
             } @else {
+              @if (c.gift) {
+                <app-alert tone="info">{{ 'gifts.how' | transloco }}</app-alert>
+              }
               @if (c.items.length) {
                 <!-- What the bundle opens (M8.2), and what the student has of it already -->
                 <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card sm:p-6">
                   <h2 class="m-0 text-heading font-semibold">
-                    {{ 'payments.bundle.title' | transloco }}
+                    {{ (c.gift ? 'gifts.bundleItems' : 'payments.bundle.title') | transloco }}
                   </h2>
                   <ul class="m-0 flex list-none flex-col gap-2 p-0">
                     @for (i of c.items; track i.id) {
@@ -194,8 +204,12 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
             <section class="rounded-card bg-card shadow-card">
               <app-empty-state
                 [icon]="c.state === 'HELD' ? 'unlock' : 'receipt'"
-                [title]="'payments.closed.' + c.state + '.title' | transloco"
-                [body]="'payments.closed.' + c.state + '.body' | transloco"
+                [title]="
+                  (c.gift ? 'gifts' : 'payments') + '.closed.' + c.state + '.title' | transloco
+                "
+                [body]="
+                  (c.gift ? 'gifts' : 'payments') + '.closed.' + c.state + '.body' | transloco
+                "
               >
                 <a appButton variant="ink" class="mt-2" [routerLink]="page()">{{
                   'payments.back.' + c.target.kind | transloco
@@ -225,6 +239,8 @@ export class CheckoutPage {
   readonly slug = input.required<string>();
   readonly kind = input.required<string>();
   readonly targetId = input.required<string>();
+  /** `?gift=true`: paying for somebody else (M8.4). */
+  readonly gift = input<string>();
 
   protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   protected readonly checkout = signal<TransferCheckout | null>(null);
@@ -291,6 +307,7 @@ export class CheckoutPage {
       this.slug();
       this.kind();
       this.targetId();
+      this.gift();
       untracked(() => void this.load());
     });
   }
@@ -315,10 +332,11 @@ export class CheckoutPage {
     this.loadError.set(null);
     try {
       this.checkout.set(
-        await this.api.checkout(this.slug(), {
-          kind: KINDS[this.kind()] ?? 'COURSE',
-          id: this.targetId(),
-        }),
+        await this.api.checkout(
+          this.slug(),
+          { kind: KINDS[this.kind()] ?? 'COURSE', id: this.targetId() },
+          this.gift() === 'true',
+        ),
       );
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);

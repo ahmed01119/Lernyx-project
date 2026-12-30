@@ -69,6 +69,11 @@ export class AccountDirectory {
     return this.repo.addParentProfile(tx, userId);
   }
 
+  /** Whether the account follows children, or was opened as a parent's (M6.1). */
+  isParent(tx: Tx, userId: string): Promise<boolean> {
+    return this.repo.hasParentProfile(tx, userId);
+  }
+
   /** Undefined when the account is not a student. */
   studentGrade(tx: Tx, userId: string): Promise<string | null | undefined> {
     return this.repo.studentGrade(tx, userId);

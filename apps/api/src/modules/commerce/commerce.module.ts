@@ -10,6 +10,8 @@ import { BundlesService } from './application/bundles.service.js';
 import { CodesService } from './application/codes.service.js';
 import { CouponCheck } from './application/coupon-check.js';
 import { CouponsService } from './application/coupons.service.js';
+import { GiftEngine } from './application/gift-engine.js';
+import { GiftsService } from './application/gifts.service.js';
 import { InstallmentEngine } from './application/installment-engine.js';
 import { InstallmentsService } from './application/installments.service.js';
 import { PaymentsService } from './application/payments.service.js';
@@ -19,6 +21,7 @@ import { RedeemService } from './application/redeem.service.js';
 import { StudentPlaces } from './application/student-places.js';
 import { TransferAccountsService } from './application/transfer-accounts.service.js';
 import { CouponRepository } from './infrastructure/coupon.repository.js';
+import { GiftRepository } from './infrastructure/gift.repository.js';
 import { ProductRepository } from './infrastructure/product.repository.js';
 import { AccessController } from './interface/access.controller.js';
 import {
@@ -34,6 +37,7 @@ import {
   ReceiptsController,
   TransferAccountsController,
 } from './interface/payments.controller.js';
+import { GiftsController } from './interface/gifts.controller.js';
 import {
   InstallmentsController,
   MyInstallmentsController,
@@ -42,7 +46,7 @@ import { PricingController } from './interface/pricing.controller.js';
 
 // Sales module (M2): prices and access terms, access given by hand (M2.1), prepaid codes (M2.2);
 // payments by transfer (M2.3), discount coupons (M8.1), bundles
-// (M8.2), prices paid in parts (M8.3). Access lookups for other modules live in the global AccessLookupModule.
+// (M8.2), prices paid in parts (M8.3), gifts (M8.4). Access lookups for other modules live in the global AccessLookupModule.
 @Module({
   imports: [
     AdminModule,
@@ -66,6 +70,7 @@ import { PricingController } from './interface/pricing.controller.js';
     BundlesController,
     InstallmentsController,
     MyInstallmentsController,
+    GiftsController,
   ],
   providers: [
     PricingService,
@@ -79,6 +84,9 @@ import { PricingController } from './interface/pricing.controller.js';
     BundlesService,
     InstallmentEngine,
     InstallmentsService,
+    GiftEngine,
+    GiftsService,
+    GiftRepository,
     CouponCheck,
     CouponRepository,
     StudentPlaces,

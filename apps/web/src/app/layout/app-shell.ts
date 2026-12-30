@@ -110,6 +110,12 @@ const NAV: NavItem[] = [
     path: 'installments',
     permission: 'commerce.receipt.view',
   },
+  {
+    key: 'nav.gifts',
+    icon: 'gift',
+    path: 'gifts',
+    permission: 'commerce.receipt.view',
+  },
   { key: 'nav.help', phone: 6, icon: 'chat', path: 'help', permission: 'support.ticket.view' },
   {
     key: 'nav.complaints',
@@ -133,6 +139,7 @@ const NAV: NavItem[] = [
   { key: 'nav.myHelp', phone: 4, icon: 'chat', path: 'help', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
+  { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/family' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];
 
@@ -194,19 +201,21 @@ const ADMIN_LINK: NavItem = { key: 'nav.admin', icon: 'shield', path: '', href: 
         <!-- A long menu needs a wide screen to stand beside the name; until then it has its own row. -->
         <nav
           [attr.aria-label]="'nav.sections' | transloco"
-          class="relative order-last grid w-full rounded-full bg-card p-1 shadow-card"
+          class="relative order-last grid w-full bg-card p-1 shadow-card"
           [class]="
-            compact()
+            (rows() > 1 ? 'rounded-card ' : 'rounded-full ') +
+            (compact()
               ? (long() ? 'max-xl:hidden' : 'max-md:hidden') +
                 ' min-[1360px]:order-none min-[1360px]:w-auto'
-              : 'md:order-none md:w-auto md:min-w-[320px]'
+              : 'md:order-none md:w-auto md:min-w-[320px]')
           "
-          [style.grid-template-columns]="'repeat(' + items().length + ', minmax(0, 1fr))'"
+          [style.grid-template-columns]="'repeat(' + columns() + ', minmax(0, 1fr))'"
         >
           <span
             aria-hidden="true"
-            class="absolute inset-y-1 start-1 rounded-full bg-ink transition-transform duration-[360ms] ease-lx"
-            [style.width]="'calc((100% - 8px) / ' + items().length + ')'"
+            class="absolute top-1 start-1 rounded-full bg-ink transition-transform duration-[360ms] ease-lx"
+            [style.width]="'calc((100% - 8px) / ' + columns() + ')'"
+            [style.height]="'calc((100% - 8px) / ' + rows() + ')'"
             [style.transform]="indicator()"
           ></span>
           @for (item of items(); track item.key; let i = $index) {
@@ -350,6 +359,9 @@ export class AppShell {
   protected readonly compact = computed(() => this.items().length > 5);
   /** Too many for a tablet too. */
   protected readonly long = computed(() => this.items().length > 10);
+  /** More names than one row can hold are set in two. */
+  protected readonly rows = computed(() => (this.items().length > 16 ? 2 : 1));
+  protected readonly columns = computed(() => Math.ceil(this.items().length / this.rows()));
   protected readonly stacked = computed(() => this.items().length === 5);
   protected readonly items = computed(() => {
     if (this.inAdmin()) return ADMIN_NAV;
@@ -462,7 +474,11 @@ export class AppShell {
   });
 
   /** The bar is always right-to-left (D73), so the indicator moves towards the left. */
-  protected readonly indicator = computed(() => `translateX(${this.activeIndex() * -100}%)`);
+  protected readonly indicator = computed(() => {
+    const column = this.activeIndex() % this.columns();
+    const row = Math.floor(this.activeIndex() / this.columns());
+    return `translate(${column * -100}%, ${row * 100}%)`;
+  });
 
   /** The number beside a menu item: what waits for an answer there. */
   /** How the number beside a menu item is read out. */

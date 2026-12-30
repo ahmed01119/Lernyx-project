@@ -31,6 +31,7 @@ export const createBundleSchema = z.object({
   /** One rule for everything in the bundle. */
   access: setPriceSchema.shape.access,
   installments: setPriceSchema.shape.installments,
+  giftable: setPriceSchema.shape.giftable,
 });
 
 export const updateBundleSchema = createBundleSchema.extend({
@@ -61,6 +62,7 @@ export interface Bundle {
   separatePiasters: number | null;
   access: AccessTerms;
   installments: InstallmentTerms | null;
+  giftable: boolean;
   onSale: boolean;
   state: BundleState;
   /** Receipts accepted for it. */

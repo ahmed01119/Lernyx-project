@@ -311,6 +311,18 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
       },
+      // Gifts a parent pays for (M8.4).
+      {
+        path: 'pay/:slug/:kind/:targetId',
+        loadComponent: () =>
+          import('./features/payments/checkout.page').then((m) => m.CheckoutPage),
+      },
+      {
+        path: 'payments',
+        data: { area: 'family' },
+        loadComponent: () =>
+          import('./features/payments/my-payments.page').then((m) => m.MyPaymentsPage),
+      },
       {
         path: ':id',
         loadComponent: () =>
@@ -533,6 +545,12 @@ export const routes: Routes = [
         canActivate: [permissionGuard('commerce.receipt.view')],
         loadComponent: () =>
           import('./features/installments/installments.page').then((m) => m.InstallmentsPage),
+      },
+      // Gifts paid by transfer (M8.4).
+      {
+        path: 'gifts',
+        canActivate: [permissionGuard('commerce.receipt.view')],
+        loadComponent: () => import('./features/gifts/gifts.page').then((m) => m.GiftsPage),
       },
       // Transfer receipts (M2.3). The accounts come first: `:receiptId` would otherwise claim them.
       {

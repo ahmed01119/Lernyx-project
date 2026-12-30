@@ -82,6 +82,7 @@ export class BundlesService {
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
         ...splitColumns(input.installments),
+        giftable: input.giftable,
         onSale: true,
       });
       await this.audit.record(tx, {
@@ -122,6 +123,7 @@ export class BundlesService {
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
         ...splitColumns(input.installments),
+        giftable: input.giftable,
         onSale: input.onSale,
         version: product.version + 1,
       });
@@ -135,6 +137,7 @@ export class BundlesService {
           pricePiasters: product.pricePiasters,
           access: termsOf(product),
           installments: splitOf(product) ?? undefined,
+          giftable: product.giftable,
           onSale: product.onSale,
         },
         after: input,
@@ -168,6 +171,7 @@ export class BundlesService {
         separatePiasters: separately(items),
         access: termsOf(product),
         installments: splitOf(product),
+        giftable: product.giftable,
         onSale: product.onSale,
         state: stateOf(product, items),
         sold: sold.get(bundle.id) ?? 0,

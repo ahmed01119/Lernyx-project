@@ -7,7 +7,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type { StudentPayment } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -16,6 +16,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { LxAccessPipe, LxMoneyPipe, LxPartPipe } from '../commerce/price-text';
+import { GiftCode } from '../gifts/gift-code';
 import { PaymentChip } from './payment-chip';
 import { PaymentsApi, TARGET_PART } from './payments.api';
 
@@ -34,6 +35,7 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
     Button,
     Icon,
     PaymentChip,
+    GiftCode,
   ],
   host: { class: 'flex flex-col gap-4 rounded-card bg-card p-5 shadow-card sm:p-6' },
   template: `
@@ -46,6 +48,11 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
         <span class="text-caption text-muted"
           ><bdi>{{ p.teacher.name }}</bdi></span
         >
+        @if (p.gift) {
+          <span class="flex items-center gap-1.5 text-caption"
+            ><app-icon name="gift" [size]="14" />{{ 'gifts.label' | transloco }}</span
+          >
+        }
       </div>
       <app-payment-chip [state]="p.state" />
     </div>
@@ -70,12 +77,26 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
 
     @switch (p.state) {
       @case ('PENDING') {
-        <p class="m-0 text-body">{{ 'payments.pendingBody' | transloco }}</p>
+        <p class="m-0 text-body">
+          {{ (p.gift ? 'gifts.pendingBody' : 'payments.pendingBody') | transloco }}
+        </p>
       }
       @case ('APPROVED') {
-        <p class="m-0 text-body">
-          {{ (p.installment ? 'installments.accepted' : 'payments.approvedBody') | transloco }}
-        </p>
+        @if (p.gift; as gift) {
+          @if (gift.code; as code) {
+            <app-gift-code [code]="code" [title]="p.target.title" [teacher]="p.teacher.name" />
+          } @else {
+            <p class="num m-0 text-body">
+              {{
+                'gifts.mine.' + gift.state | transloco: { date: (gift.usedAt | lxDate: usedDay) }
+              }}
+            </p>
+          }
+        } @else {
+          <p class="m-0 text-body">
+            {{ (p.installment ? 'installments.accepted' : 'payments.approvedBody') | transloco }}
+          </p>
+        }
       }
       @case ('REJECTED') {
         <app-alert>
@@ -127,7 +148,9 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
       </div>
       <div class="col-span-2 flex flex-col">
         <dt class="text-muted">{{ 'pricing.accessLabel' | transloco }}</dt>
-        <dd class="num m-0 font-medium">{{ p.access | lxAccess: 'RECEIPT' }}</dd>
+        <dd class="num m-0 font-medium">
+          {{ p.access | lxAccess: (p.gift ? 'CODE' : 'RECEIPT') }}
+        </dd>
       </div>
     </dl>
 
@@ -136,15 +159,20 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
     }
 
     <div class="flex flex-wrap items-center gap-2">
-      @if (p.state === 'APPROVED') {
+      @if (p.state === 'APPROVED' && !p.gift) {
         <a appButton variant="accent" size="sm" [routerLink]="page()">{{
           'redeem.open.' + p.target.kind | transloco
         }}</a>
       }
       @if (p.state === 'REJECTED' && retry()) {
-        <a appButton variant="accent" size="sm" [routerLink]="payPath()">{{
-          'payments.again' | transloco
-        }}</a>
+        <a
+          appButton
+          variant="accent"
+          size="sm"
+          [routerLink]="payPath()"
+          [queryParams]="p.gift ? { gift: 'true' } : null"
+          >{{ 'payments.again' | transloco }}</a
+        >
       }
       <button
         appButton
@@ -183,6 +211,8 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
 })
 export class PaymentCard {
   private readonly api = inject(PaymentsApi);
+  /** A parent sees their gifts in their own area (M8.4). */
+  private readonly area = inject(Router).url.startsWith('/family') ? '/family/pay' : '/learn/pay';
 
   readonly payment = input.required<StudentPayment>();
   /** Offer to send another receipt after a refusal; off where the form already shows. */
@@ -191,6 +221,7 @@ export class PaymentCard {
   readonly changed = output();
 
   protected readonly moment = { dateStyle: 'medium', timeStyle: 'short' } as const;
+  protected readonly usedDay = { dateStyle: 'medium' } as const;
   protected readonly opening = signal(false);
   protected readonly confirming = signal(false);
   protected readonly cancelling = signal(false);
@@ -204,7 +235,7 @@ export class PaymentCard {
   protected readonly page = computed(() =>
     this.payment().target.kind === 'BUNDLE' ? ['/learn/library'] : ['/t', ...this.address()],
   );
-  protected readonly payPath = computed(() => ['/learn/pay', ...this.address()]);
+  protected readonly payPath = computed(() => [this.area, ...this.address()]);
 
   protected async openPicture(): Promise<void> {
     // Opened first, inside the click: a window opened after an answer is blocked.

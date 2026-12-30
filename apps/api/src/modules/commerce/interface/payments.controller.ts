@@ -45,6 +45,9 @@ const slugSchema = z
   .min(1)
   .max(64)
   .regex(/^[a-z0-9-]+$/i, 'INVALID');
+/** `?gift=true`: paying for somebody else (M8.4). */
+const checkoutSchema = z.object({ gift: z.enum(['true', 'false']).default('false') });
+type CheckoutQuery = z.output<typeof checkoutSchema>;
 const listSchema = z.object({ state: z.enum(['waiting', 'answered']).default('waiting') });
 
 // Read to the end up to this size, so the browser gets a clear answer instead of a cut connection;
@@ -143,24 +146,27 @@ export class CheckoutController {
   async course(
     @Param('slug', { schema: slugSchema }) slug: string,
     @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: checkoutSchema }) { gift }: CheckoutQuery,
   ): Promise<{ data: TransferCheckout }> {
-    return { data: await this.payments.checkout(slug, { kind: 'COURSE', id }) };
+    return { data: await this.payments.checkout(slug, { kind: 'COURSE', id }, gift === 'true') };
   }
 
   @Get('books/:id/checkout')
   async book(
     @Param('slug', { schema: slugSchema }) slug: string,
     @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: checkoutSchema }) { gift }: CheckoutQuery,
   ): Promise<{ data: TransferCheckout }> {
-    return { data: await this.payments.checkout(slug, { kind: 'BOOK', id }) };
+    return { data: await this.payments.checkout(slug, { kind: 'BOOK', id }, gift === 'true') };
   }
 
   @Get('bundles/:id/checkout')
   async bundle(
     @Param('slug', { schema: slugSchema }) slug: string,
     @Param('id', { schema: idSchema }) id: string,
+    @Query({ schema: checkoutSchema }) { gift }: CheckoutQuery,
   ): Promise<{ data: TransferCheckout }> {
-    return { data: await this.payments.checkout(slug, { kind: 'BUNDLE', id }) };
+    return { data: await this.payments.checkout(slug, { kind: 'BUNDLE', id }, gift === 'true') };
   }
 
   /** What a coupon makes the price (M8.1); nothing is kept until the receipt is sent. */
@@ -170,7 +176,7 @@ export class CheckoutController {
     @Param('slug', { schema: slugSchema }) slug: string,
     @Body({ schema: tryCouponSchema }) body: z.output<typeof tryCouponSchema>,
   ): Promise<{ data: CouponQuote }> {
-    return { data: await this.payments.tryCoupon(slug, body.target, body.code) };
+    return { data: await this.payments.tryCoupon(slug, body.target, body.code, body.gift) };
   }
 
   /** `multipart/form-data`: the fields and the picture, as `receipt`. */

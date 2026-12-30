@@ -13,6 +13,10 @@ export const NOTIFICATION_KINDS = [
   // A part of a price is due in a few days, or was due and access stops soon (M8.3).
   'INSTALLMENT_DUE',
   'INSTALLMENT_LATE',
+  // To whoever paid for a gift (M8.4): its code is ready, was used, or the teacher stopped it.
+  'GIFT_READY',
+  'GIFT_USED',
+  'GIFT_STOPPED',
   'CONTENT_RELEASED',
   'HAND_IN_MARKED',
   'ATTEMPT_GRADED',

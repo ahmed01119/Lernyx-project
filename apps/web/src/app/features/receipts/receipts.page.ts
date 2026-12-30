@@ -107,6 +107,9 @@ type View = 'waiting' | 'answered';
                       @if (r.installment; as part) {
                         <span class="num"> · {{ part | lxPart }}</span>
                       }
+                      @if (r.gift) {
+                        <span> · {{ 'gifts.label' | transloco }}</span>
+                      }
                     </span>
                   </span>
                   <span class="flex flex-col items-end">

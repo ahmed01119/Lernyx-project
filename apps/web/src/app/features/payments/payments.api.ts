@@ -22,6 +22,8 @@ export interface ReceiptInput {
   coupon: string | null;
   /** Paying one part (M8.3); with the first, the terms the student saw. */
   installment: { no: number; count?: number; everyDays?: number } | null;
+  /** Paid for somebody else (M8.4). */
+  gift: boolean;
   picture: Blob;
 }
 
@@ -33,16 +35,23 @@ export const TARGET_PART = { COURSE: 'c', BOOK: 'b', BUNDLE: 'p' } as const;
 export class PaymentsApi {
   private readonly http = inject(HttpClient);
 
-  async checkout(slug: string, { kind, id }: SaleTarget): Promise<TransferCheckout> {
+  async checkout(slug: string, { kind, id }: SaleTarget, gift = false): Promise<TransferCheckout> {
     const part = { COURSE: 'courses', BOOK: 'books', BUNDLE: 'bundles' }[kind];
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/${part}/${encodeURIComponent(id)}/checkout`;
-    return (await firstValueFrom(this.http.get<{ data: TransferCheckout }>(url))).data;
+    const params = gift ? { gift: 'true' } : undefined;
+    const res = this.http.get<{ data: TransferCheckout }>(url, { params });
+    return (await firstValueFrom(res)).data;
   }
 
   /** What a coupon makes the price (M8.1). */
-  async tryCoupon(slug: string, { kind, id }: SaleTarget, code: string): Promise<CouponQuote> {
+  async tryCoupon(
+    slug: string,
+    { kind, id }: SaleTarget,
+    code: string,
+    gift: boolean,
+  ): Promise<CouponQuote> {
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/coupon`;
-    const body = { target: { kind, id }, code };
+    const body = { target: { kind, id }, code, gift };
     return (await firstValueFrom(this.http.post<{ data: CouponQuote }>(url, body))).data;
   }
 
@@ -62,6 +71,7 @@ export class PaymentsApi {
       if (count) body.set('installmentCount', String(count));
       if (everyDays) body.set('installmentDays', String(everyDays));
     }
+    if (input.gift) body.set('gift', 'true');
     body.set('receipt', input.picture, 'receipt');
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/payments`;
     return (await firstValueFrom(this.http.post<{ data: StudentPayment }>(url, body))).data;

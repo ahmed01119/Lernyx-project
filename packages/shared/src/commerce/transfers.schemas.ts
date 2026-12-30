@@ -4,6 +4,7 @@ import type { UsageItem } from '../billing/billing.schemas.js';
 import { type AccessTarget, type SaleTarget, saleTargetSchema } from './access.schemas.js';
 import type { BundleItem } from './bundles.schemas.js';
 import { couponCodeSchema, type CouponIssue } from './coupons.schemas.js';
+import type { PaymentGift } from './gifts.schemas.js';
 import {
   INSTALLMENTS_MAX,
   type PaymentInstallment,
@@ -130,6 +131,8 @@ export const submitReceiptSchema = z.object({
   installmentNo: z.coerce.number().int().min(1).max(INSTALLMENTS_MAX).optional(),
   installmentCount: z.coerce.number().int().optional(),
   installmentDays: z.coerce.number().int().optional(),
+  /** Paying for somebody else (M8.4): accepting it gives the payer a code to send. */
+  gift: z.literal('true').optional(),
 });
 
 export const PAYMENT_STATES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
@@ -168,6 +171,8 @@ export interface StudentPayment {
   pricePiasters: number;
   coupon: PaymentCoupon | null;
   installment: PaymentInstallment | null;
+  /** Null when the payer bought it for themselves. */
+  gift: PaymentGift | null;
   access: AccessTerms;
   method: TransferMethod;
   paidTo: string;
@@ -185,7 +190,7 @@ export interface StudentPayment {
  * - `NOT_OFFERED`: not for sale, or the teacher has no open account;
  * - `UNAVAILABLE`: the teacher's plan ended or is full for a new student (the reason is theirs);
  * - `HELD`: the access they have is already as long;
- * - `STUDENTS_ONLY`: a teacher's or assistant's account.
+ * - `STUDENTS_ONLY`: a teacher's or assistant's account; a gift may be paid for by a parent too.
  */
 export const CHECKOUT_STATES = [
   'OPEN',
@@ -208,6 +213,8 @@ export interface CheckoutItem extends AccessTarget {
 /** What the payment page shows a signed-in student. */
 export interface TransferCheckout {
   state: CheckoutState;
+  /** Paying for somebody else (M8.4): what the payer holds does not matter. */
+  gift: boolean;
   target: PaymentTarget;
   teacher: { slug: string; name: string };
   price: PublicPrice | null;
@@ -234,6 +241,8 @@ export interface ReceiptItem {
   target: PaymentTarget;
   pricePiasters: number;
   installment: PaymentInstallment | null;
+  /** Paid for somebody else (M8.4): accepting it gives a code. */
+  gift: boolean;
   method: TransferMethod;
   state: PaymentState;
   createdAt: string;

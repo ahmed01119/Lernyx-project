@@ -168,12 +168,13 @@ export class PaymentRepository {
       .where(eq(paymentRequests.id, payment.id));
   }
 
-  /** The student's last payment for a course or book, whatever became of it. */
+  /** The student's last payment for a course or book, for themselves or as a gift. */
   async latest(
     tx: Tx,
     workspaceId: string,
     studentUserId: string,
     target: SaleTarget,
+    gift: boolean,
   ): Promise<PaymentRow | undefined> {
     const [row] = await tx
       .select(columns)
@@ -183,6 +184,7 @@ export class PaymentRepository {
           eq(paymentRequests.workspaceId, workspaceId),
           eq(paymentRequests.studentUserId, studentUserId),
           of(target),
+          eq(paymentRequests.gift, gift),
         ),
       )
       .orderBy(desc(paymentRequests.id))

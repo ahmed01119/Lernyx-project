@@ -119,6 +119,9 @@ import { BundlesApi } from './bundles.api';
                     @if (b.installments; as terms) {
                       <span class="num text-caption">{{ terms | lxOffer: b.pricePiasters }}</span>
                     }
+                    @if (b.giftable) {
+                      <span class="text-caption">{{ 'gifts.allowed' | transloco }}</span>
+                    }
                   </div>
                   @if (
                     b.separatePiasters !== null &&

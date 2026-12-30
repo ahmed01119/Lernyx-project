@@ -386,6 +386,13 @@
       "when": 1798620781929,
       "tag": "0054_installments",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798633582195,
+      "tag": "0055_gifts",
+      "breakpoints": true
     }
   ]
 }

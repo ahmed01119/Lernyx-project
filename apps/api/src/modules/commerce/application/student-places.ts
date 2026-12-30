@@ -42,14 +42,20 @@ export class StudentPlaces {
     }
   }
 
-  async check(tx: Tx, workspaceId: string, studentUserId: string): Promise<PlaceCheck> {
+  /** For a gift (M8.4): whoever uses it may be a new student, so the payer's own place says nothing. */
+  async checkNew(tx: Tx, workspaceId: string): Promise<PlaceCheck> {
     const plan = await this.subscriptions.planInForce(tx, workspaceId);
     const limit = plan.limits.maxStudents;
     if (!subscriptionAllowsWrites(plan.state)) return { state: 'ENDED', used: 0, limit };
-    if (await this.access.isActiveStudent(tx, studentUserId)) {
-      return { state: 'OK', used: 0, limit };
-    }
     const used = await this.access.countActiveStudents(tx, workspaceId);
     return { state: used >= limit ? 'FULL' : 'OK', used, limit };
+  }
+
+  async check(tx: Tx, workspaceId: string, studentUserId: string): Promise<PlaceCheck> {
+    const place = await this.checkNew(tx, workspaceId);
+    if (place.state !== 'FULL') return place;
+    return (await this.access.isActiveStudent(tx, studentUserId))
+      ? { ...place, state: 'OK' }
+      : place;
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AccessTarget } from '@edu/shared';
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
@@ -9,6 +9,8 @@ import {
   type AccessCodeRow,
   accessCodeBatches,
   accessCodes,
+  paymentRequestItems,
+  paymentRequests,
 } from './commerce.schema.js';
 
 export type NewBatch = Omit<
@@ -136,7 +138,7 @@ export class CodeRepository {
     tx: Tx,
     code: AccessCodeRow,
     studentUserId: string,
-    grantId: string,
+    grantId: string | null,
   ): Promise<void> {
     await tx
       .update(accessCodes)
@@ -177,19 +179,29 @@ export class CodeRepository {
     return rows.length;
   }
 
-  /** Whether any code for the target can still be used (cards may be out there). */
+  /** Whether any code for the target can still be used: cards out there, or gifts (M8.4). */
   async hasOpenCodes(tx: Tx, target: AccessTarget): Promise<boolean> {
+    const [batches, gifts, items] =
+      target.kind === 'COURSE'
+        ? [accessCodeBatches.courseId, paymentRequests.courseId, paymentRequestItems.courseId]
+        : [accessCodeBatches.bookId, paymentRequests.bookId, paymentRequestItems.bookId];
+    const today = sql`(now() at time zone 'Africa/Cairo')::date`;
     const [row] = await tx
       .select({ value: count() })
       .from(accessCodes)
-      .innerJoin(accessCodeBatches, eq(accessCodeBatches.id, accessCodes.batchId))
+      .leftJoin(accessCodeBatches, eq(accessCodeBatches.id, accessCodes.batchId))
+      .leftJoin(paymentRequests, eq(paymentRequests.id, accessCodes.giftPaymentId))
       .where(
         and(
           eq(accessCodes.state, 'AVAILABLE'),
-          target.kind === 'COURSE'
-            ? eq(accessCodeBatches.courseId, target.id)
-            : eq(accessCodeBatches.bookId, target.id),
-          sql`coalesce(${accessCodeBatches.redeemBy} >= (now() at time zone 'Africa/Cairo')::date, true)`,
+          or(
+            eq(batches, target.id),
+            eq(gifts, target.id),
+            sql`exists (select 1 from ${paymentRequestItems}
+              where ${paymentRequestItems.paymentId} = ${paymentRequests.id} and ${items} = ${target.id})`,
+          ),
+          sql`coalesce(${accessCodeBatches.redeemBy} >= ${today}, true)`,
+          sql`coalesce(${paymentRequests.accessUntil} >= ${today}, true)`,
         ),
       );
     return (row?.value ?? 0) > 0;

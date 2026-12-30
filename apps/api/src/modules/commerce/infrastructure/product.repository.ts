@@ -19,6 +19,7 @@ export type ProductFields = Pick<
   | 'accessDays'
   | 'installmentCount'
   | 'installmentDays'
+  | 'giftable'
   | 'onSale'
 >;
 

@@ -27,6 +27,7 @@ import {
 } from '../infrastructure/payment.repository.js';
 import { targetOf } from '../infrastructure/sale-target.js';
 import { AccessService } from './access.service.js';
+import { GiftEngine } from './gift-engine.js';
 import { type Given, InstallmentEngine } from './installment-engine.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
@@ -37,7 +38,7 @@ type Reject = z.output<typeof rejectReceiptSchema>;
 /**
  * The team reviews receipts (M2.3). Accepting one opens its course or book, or makes the access
  * held longer; days count from the day it is accepted. The platform only warns about look-alikes:
- * whether the money arrived is for the reviewer to check in the teacher's own account.
+ * a gift (M8.4) opens nothing: its payer gets a code to send. Whether the money arrived is for the reviewer to check in the teacher's own account.
  */
 @Injectable()
 export class ReceiptsService {
@@ -54,6 +55,7 @@ export class ReceiptsService {
     private readonly notifier: Notifier,
     private readonly bundles: BundleRepository,
     private readonly installments: InstallmentEngine,
+    private readonly gifts: GiftEngine,
   ) {}
 
   async summary(): Promise<ReceiptSummary> {
@@ -79,6 +81,7 @@ export class ReceiptsService {
         target: { ...targetOf(payment), title },
         pricePiasters: payment.pricePiasters,
         installment: installmentOf(payment),
+        gift: payment.gift,
         method: payment.method,
         state: payment.state,
         createdAt: payment.createdAt.toISOString(),
@@ -106,6 +109,10 @@ export class ReceiptsService {
       const target = targetOf(payment);
       if (await this.payments.referenceUsed(tx, actor.workspaceId, payment.reference)) {
         throw new AppError('RECEIPT_REFERENCE_USED', HttpStatus.CONFLICT);
+      }
+      if (payment.gift) {
+        await this.acceptGift(tx, actor.userId, payment);
+        return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
       }
       await this.places.require(tx, actor.workspaceId, studentUserId);
       // A bundle opens what was in it when it was paid for; what already lasts as long is left.
@@ -183,9 +190,42 @@ export class ReceiptsService {
       await this.notifier.notify(tx, [payment.studentUserId], actor.workspaceId, {
         kind: 'RECEIPT_REJECTED',
         params: { title: titles.get(targetOf(payment).id) ?? '', reason: input.reason },
-        link: '/learn/payments',
+        link: await this.gifts.paymentsPage(tx, payment.studentUserId),
       });
       return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
+    });
+  }
+
+  /** A code for whoever the payer sends it to; days count from when it is used. */
+  private async acceptGift(tx: Tx, actorId: string, payment: PaymentRow): Promise<void> {
+    // Its last day has passed: the code would open nothing.
+    if (lastDayAfter(termsOf(payment), cairoToday()) === undefined) {
+      throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
+    }
+    await this.gifts.make(tx, payment);
+    await this.payments.answer(tx, payment, {
+      state: 'APPROVED',
+      reviewedByUserId: actorId,
+      reviewedAt: new Date(),
+    });
+    const target = targetOf(payment);
+    await this.audit.record(tx, {
+      action: 'commerce.payment.approve',
+      entityType: 'payment_request',
+      entityId: payment.id,
+      after: {
+        studentUserId: payment.studentUserId,
+        target,
+        pricePiasters: payment.pricePiasters,
+        reference: payment.reference,
+        gift: true,
+      },
+    });
+    const titles = await this.payments.titles(tx, [payment]);
+    await this.notifier.notify(tx, [payment.studentUserId], payment.workspaceId, {
+      kind: 'GIFT_READY',
+      params: { title: titles.get(target.id) ?? '' },
+      link: await this.gifts.paymentsPage(tx, payment.studentUserId),
     });
   }
 
@@ -247,6 +287,8 @@ export class ReceiptsService {
     ]);
     const student = people.get(payment.studentUserId);
     const holding = async (item: AccessTarget) => {
+      // What the payer of a gift holds says nothing about it.
+      if (payment.gift) return null;
       const held = await this.grants.currentFor(tx, payment.studentUserId, item);
       return held ? { endsOn: held.endsOn } : null;
     };
@@ -266,6 +308,7 @@ export class ReceiptsService {
       target: { ...target, title: titles.get(target.id) ?? '' },
       pricePiasters: payment.pricePiasters,
       installment: installmentOf(payment),
+      gift: payment.gift,
       access: termsOf(payment),
       coupon: payment.couponCode
         ? {

@@ -17,6 +17,7 @@ export interface BundleFields {
   pricePiasters: number;
   access: AccessTerms;
   installments: InstallmentTerms | null;
+  giftable: boolean;
 }
 
 /** The team's bundles (M8.2). Every change answers with the whole list. */
@@ -40,7 +41,8 @@ export class BundlesApi {
   }
 
   async save(b: Bundle, change: Partial<BundleFields & { onSale: boolean }>): Promise<Bundle[]> {
-    const { title, description, pricePiasters, access, installments, onSale, version } = b;
+    const { title, description, pricePiasters, access, installments, giftable, onSale, version } =
+      b;
     const items = b.items.map(({ kind, id }) => ({ kind, id }));
     const body = {
       title,
@@ -49,6 +51,7 @@ export class BundlesApi {
       pricePiasters,
       access,
       installments,
+      giftable,
       onSale,
       version,
       ...change,

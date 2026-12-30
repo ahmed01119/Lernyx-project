@@ -62,7 +62,8 @@
     "timetable": "Timetable",
     "bookings": "Bookings",
     "complaints": "Complaints",
-    "installments": "Installments"
+    "installments": "Installments",
+    "gifts": "Gifts"
   },
   "auth": {
     "login": {
@@ -948,7 +949,8 @@
         "commerce_bundle_create": "Added a bundle",
         "commerce_bundle_update": "Changed a bundle",
         "commerce_installment_postpone": "Postponed an installment",
-        "commerce_installment_cancel": "Stopped a student's installments"
+        "commerce_installment_cancel": "Stopped a student's installments",
+        "commerce_gift_stop": "Stopped a gift"
       }
     },
     "reviews": {
@@ -1194,8 +1196,8 @@
     "BOOK_HAS_BUYERS": "Students have access to this book, so it cannot go back to draft or be deleted. You can archive it.",
     "CODE_BATCH_NOT_FOUND": "This batch does not exist.",
     "ACCESS_CODE_NOT_FOUND": "This code is no longer available. Refresh the page.",
-    "COURSE_HAS_CODES": "This course has unused codes, so it cannot be deleted. Stop the codes first.",
-    "BOOK_HAS_CODES": "This book has unused codes, so it cannot be deleted. Stop the codes first.",
+    "COURSE_HAS_CODES": "This course has unused codes or gifts, so it cannot be deleted. Stop them first.",
+    "BOOK_HAS_CODES": "This book has unused codes or gifts, so it cannot be deleted. Stop them first.",
     "CODE_NOT_FOUND": "This code is not right. Check the letters and digits on the card.",
     "CODE_TRIES_EXCEEDED": "You entered wrong codes several times. Wait 15 minutes, then try again.",
     "CODE_USED": "This code was already used. If you have just bought it, go back to the teacher.",
@@ -1348,7 +1350,9 @@
     "BUNDLES_LIMIT": "You have reached the most bundles allowed. Change a stopped one instead of adding another.",
     "BUNDLE_CHANGED": "The teacher has just changed what is in the bundle. Check it above, then send the receipt again.",
     "INSTALLMENT_PLAN_NOT_FOUND": "We could not find these installments. They may have been stopped or finished.",
-    "INSTALLMENT_RECEIPT_WAITING": "A receipt for these installments is waiting for review. Answer it first."
+    "INSTALLMENT_RECEIPT_WAITING": "A receipt for these installments is waiting for review. Answer it first.",
+    "GIFT_NOT_FOUND": "We could not find this gift.",
+    "GIFT_ACCOUNT_REQUIRED": "Gifts are bought from a student or a parent account."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1669,6 +1673,10 @@
       "installments": {
         "title": "Paying in installments",
         "body": "Split the price of a course, book or bundle. Content opens with the first installment, students are reminded before the next, and access stops by itself when one is late and returns once it is paid."
+      },
+      "gifts": {
+        "title": "A course or book as a gift",
+        "body": "A student or a parent pays for a course, book or bundle for someone else, and gets a code to send that opens it for them. The teacher chooses what is sold as a gift."
       }
     },
     "steps": {
@@ -2188,7 +2196,7 @@
   },
   "redeem": {
     "title": "Use an access code",
-    "subtitle": "Type the code you bought from your teacher, and the course or book opens at once.",
+    "subtitle": "Type the code you bought from your teacher or were given, and it opens at once.",
     "code": "Code",
     "codeHint": "12 letters and digits; the dashes appear by themselves.",
     "submit": "Use the code",
@@ -2211,7 +2219,8 @@
     "limit": {
       "NEAR_LIMIT": "You are close to your plan's student limit: {{used}} of {{limit}}. At the limit, codes stop working for new students until you move to a larger plan.",
       "AT_LIMIT": "You reached your plan's student limit: {{used}} of {{limit}}. Codes do not work for new students now; they stay valid until you move to a larger plan."
-    }
+    },
+    "bundle": "This is open for you now"
   },
   "payments": {
     "pay": "Pay by transfer",
@@ -3706,6 +3715,18 @@
         "title": "An installment is late",
         "body": "Installment {{part}} of {{parts}} for “{{title}}” (EGP {{pounds}}) has not arrived.",
         "until": "Access stops after {{endsOn}}."
+      },
+      "GIFT_READY": {
+        "title": "Your gift code is ready",
+        "body": "The teacher accepted the receipt for “{{title}}”. Open your payments and send the code to the person it is for."
+      },
+      "GIFT_USED": {
+        "title": "Your gift was used",
+        "body": "Your gift “{{title}}” has been opened."
+      },
+      "GIFT_STOPPED": {
+        "title": "Your gift was stopped",
+        "body": "The teacher stopped the gift “{{title}}” before it was used. Contact them."
       }
     }
   },
@@ -4727,5 +4748,75 @@
       "opensByPart": "Each installment opens part of this period, and the last one all of it."
     },
     "accepted": "The teacher accepted your receipt for this installment."
+  },
+  "gifts": {
+    "title": "Gifts",
+    "subtitle": "What a student or a parent paid for as a present. You accept the receipt, the payer gets a code, and it works once.",
+    "allow": "Allow buying it as a gift",
+    "allowHint": "A student or a parent pays the same price and, once you accept the receipt, gets a code to send to someone else.",
+    "allowed": "Can be bought as a gift.",
+    "buy": "Buy it as a gift",
+    "payTitle": "A gift by transfer",
+    "label": "Gift",
+    "how": "You pay, and someone else gets the access. Once the teacher accepts the receipt you get a code to send them; it works once, from a student account.",
+    "another": "Buy another gift",
+    "bundleItems": "What is in the bundle",
+    "code": "Gift code",
+    "send": "Send on WhatsApp",
+    "copy": "Copy the message",
+    "codeHint": "Whoever uses the code first gets the content, so send it only to the person it is for.",
+    "message": "A gift for you: “{{title}}” with {{teacher}}.\nOpen the link and use the code {{code}} from your account:\n{{link}}",
+    "pendingBody": "The teacher has your receipt. The gift code shows here as soon as it is accepted.",
+    "mine": {
+      "USED": "Your gift was used on {{date}}.",
+      "STOPPED": "The teacher stopped this gift before it was used. Contact them.",
+      "EXPIRED": "The access period ended before this gift was used."
+    },
+    "familyHint": "The gifts you paid for, and the code of each.",
+    "familyEmpty": "When you buy a course, book or bundle as a gift, you follow the receipt and find the code here.",
+    "closed": {
+      "NOT_OFFERED": {
+        "title": "Not sold as a gift now",
+        "body": "The teacher does not offer this as a gift at the moment. Contact them if you would like it."
+      },
+      "UNAVAILABLE": {
+        "title": "Do not send any money now",
+        "body": "Gifts from this teacher cannot be bought at the moment. Contact them before paying."
+      },
+      "STUDENTS_ONLY": {
+        "title": "Gifts need a student or parent account",
+        "body": "Sign in with a student or a parent account to buy a gift."
+      }
+    },
+    "payer": "Paid by",
+    "gives": "Opens for whoever uses it",
+    "reviewHint": "This is a gift. Nothing opens for the payer: they get a code to send to someone else.",
+    "approve": "Money received, make the code",
+    "pastItsDay": "The access period of this price has ended, so the code would open nothing. Refuse the receipt and contact the payer.",
+    "tail": "Code ending in",
+    "usedBy": "Used by",
+    "madeOn": "Accepted on",
+    "stop": "Stop the gift",
+    "stopConfirm": "The code will stop working, and this cannot be undone. Returning the money is between you and the payer.",
+    "view": {
+      "open": "Not used yet",
+      "closed": "Used and ended"
+    },
+    "state": {
+      "READY": "Not used yet",
+      "USED": "Used",
+      "STOPPED": "Stopped",
+      "EXPIRED": "Ended"
+    },
+    "empty": {
+      "open": {
+        "title": "No gifts are waiting",
+        "body": "Allow gifts from the price of any course, book or bundle. A gift shows here once its receipt is accepted."
+      },
+      "closed": {
+        "title": "No gift has been used yet",
+        "body": "Used gifts move here, with those you stopped and those that ended."
+      }
+    }
   }
 }

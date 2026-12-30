@@ -299,6 +299,7 @@ export class ReceiptForm implements OnDestroy {
         pricePiasters,
         coupon,
         installment,
+        gift: checkout.gift,
         ...this.form.getRawValue(),
         picture,
       });

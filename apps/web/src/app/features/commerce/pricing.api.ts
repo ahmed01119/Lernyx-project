@@ -14,6 +14,7 @@ export interface PriceFields {
   pricePiasters: number;
   access: AccessTerms;
   installments: InstallmentTerms | null;
+  giftable: boolean;
   version?: number;
 }
 

@@ -31,6 +31,7 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { FormState, minLength, required } from '../auth/form-helpers';
+import { GiftField } from '../commerce/gift-field';
 import {
   InstallmentFields,
   installmentControls,
@@ -56,6 +57,7 @@ import { BundlesApi } from './bundles.api';
     FormField,
     Segmented,
     InstallmentFields,
+    GiftField,
   ],
   template: `
     <form
@@ -212,6 +214,7 @@ import { BundlesApi } from './bundles.api';
         }
       }
       <app-installment-fields name="bundle" [form]="form" [state]="state" />
+      <app-gift-field [form]="form" />
       @if (bundle()) {
         <p class="m-0 text-caption text-muted">{{ 'bundles.form.changeHint' | transloco }}</p>
       }
@@ -258,6 +261,7 @@ export class BundleForm implements OnInit {
     ],
     days: ['90', whenKind('DAYS', (v) => wholeBetween(v, 1, ACCESS_DAYS_MAX))],
     ...installmentControls(),
+    giftable: [false],
   });
   protected readonly state = new FormState(this.form);
   protected readonly kind = toSignal(this.form.controls.kind.valueChanges, {
@@ -305,6 +309,7 @@ export class BundleForm implements OnInit {
         until: b.access.kind === 'UNTIL_DATE' ? b.access.until : '',
         days: b.access.kind === 'DAYS' ? String(b.access.days) : '90',
         ...installmentValues(b.installments),
+        giftable: b.giftable,
       });
       return;
     }
@@ -349,6 +354,7 @@ export class BundleForm implements OnInit {
       pricePiasters: Math.round(Number(v.pounds) * 100),
       access,
       installments: installmentTerms(v),
+      giftable: v.giftable,
     };
     const bundle = this.bundle();
     let list: Bundle[] | undefined;

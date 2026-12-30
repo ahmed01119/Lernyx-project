@@ -35,6 +35,7 @@ import { Icon } from '../../shared/ui/icon';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { SkeletonRows } from '../../shared/ui/states';
 import { FormState } from '../auth/form-helpers';
+import { GiftField } from './gift-field';
 import {
   InstallmentFields,
   installmentControls,
@@ -86,6 +87,7 @@ export const pounds: ValidatorFn = (c) => {
     LxAccessPipe,
     LxOfferPipe,
     InstallmentFields,
+    GiftField,
   ],
   template: `
     <section
@@ -233,6 +235,7 @@ export const pounds: ValidatorFn = (c) => {
           }
 
           <app-installment-fields name="price" [form]="form" [state]="state" />
+          <app-gift-field [form]="form" />
 
           <div class="flex flex-wrap gap-2">
             <button appButton type="submit" variant="accent" [loading]="state.busy()">
@@ -251,6 +254,9 @@ export const pounds: ValidatorFn = (c) => {
           </div>
           @if (p.installments; as terms) {
             <p class="num m-0 text-caption">{{ terms | lxOffer: p.pricePiasters }}</p>
+          }
+          @if (p.giftable) {
+            <p class="m-0 text-caption">{{ 'gifts.allowed' | transloco }}</p>
           }
         } @else {
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-row bg-row p-3">
@@ -305,6 +311,7 @@ export class PriceCard {
     ],
     days: ['90', whenKind('DAYS', (v) => wholeBetween(v, 1, ACCESS_DAYS_MAX))],
     ...installmentControls(),
+    giftable: [false],
   });
   protected readonly state = new FormState(this.form);
   protected readonly kind = toSignal(this.form.controls.kind.valueChanges, {
@@ -341,6 +348,7 @@ export class PriceCard {
       until: terms.kind === 'UNTIL_DATE' ? terms.until : this.defaultUntil(),
       days: terms.kind === 'DAYS' ? String(terms.days) : '90',
       ...installmentValues(p?.installments ?? null),
+      giftable: p?.giftable ?? false,
     });
     this.confirmingRemove.set(false);
     this.editing.set(true);
@@ -361,6 +369,7 @@ export class PriceCard {
           pricePiasters: Math.round(Number(v.pounds) * 100),
           access,
           installments: installmentTerms(v),
+          giftable: v.giftable,
           version: current?.version,
         }),
       );

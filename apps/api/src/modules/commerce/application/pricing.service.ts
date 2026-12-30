@@ -43,6 +43,7 @@ export class PricingService {
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
         ...splitColumns(input.installments),
+        giftable: input.giftable,
         onSale: true,
       };
       const current = await this.repo.find(tx, target, true);
@@ -83,6 +84,7 @@ export class PricingService {
         accessDays: current.accessDays,
         installmentCount: current.installmentCount,
         installmentDays: current.installmentDays,
+        giftable: current.giftable,
         onSale: false,
         version: current.version + 1,
       });
@@ -119,6 +121,7 @@ function pricing(p: ProductRow): Pricing {
     pricePiasters: p.pricePiasters,
     access: termsOf(p),
     installments: splitOf(p),
+    giftable: p.giftable,
     onSale: p.onSale,
     version: p.version,
     updatedAt: p.updatedAt.toISOString(),
@@ -130,6 +133,7 @@ function described(p: ProductRow) {
     pricePiasters: p.pricePiasters,
     access: termsOf(p),
     installments: splitOf(p) ?? undefined,
+    giftable: p.giftable,
     onSale: p.onSale,
   };
 }

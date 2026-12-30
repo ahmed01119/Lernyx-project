@@ -121,6 +121,8 @@ export interface Coupon {
 export const tryCouponSchema = z.object({
   target: saleTargetSchema,
   code: couponCodeSchema,
+  /** Paying for somebody else (M8.4). */
+  gift: z.boolean().default(false),
 });
 
 export interface CouponQuote {

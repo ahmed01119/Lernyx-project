@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { accessTargetSchema } from './access.schemas.js';
+import { type AccessTarget, accessTargetSchema, type SaleTarget } from './access.schemas.js';
 import { type AccessTerms, accessTermsSchema } from './pricing.schemas.js';
 
 // Prepaid access codes (D8, M2.2). A teacher makes a batch of codes for a course or book and sells
@@ -56,10 +56,13 @@ export const redeemCodeSchema = z.object({
 
 /** What a code opened for the student (M2.2b). */
 export interface RedeemResult {
-  target: { kind: 'COURSE' | 'BOOK'; id: string; title: string };
+  /** A gift may be a bundle (M8.4). */
+  target: SaleTarget & { title: string };
   teacher: { slug: string; name: string };
-  /** Last day of access; null: it never ends. */
+  /** Last day of access; null: it never ends. For a bundle, see `items`. */
   endsOn: string | null;
+  /** What a bundle opened, each with its last day; empty for a course or a book. */
+  items: (AccessTarget & { title: string; endsOn: string | null })[];
   /** True when the student already had access and the code made it longer. */
   extended: boolean;
 }

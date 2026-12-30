@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { AccessTerms, Pricing } from '@edu/shared';
+import type { AccessTerms, InstallmentTerms, Pricing } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -13,6 +13,7 @@ export interface PriceOwner {
 export interface PriceFields {
   pricePiasters: number;
   access: AccessTerms;
+  installments: InstallmentTerms | null;
   version?: number;
 }
 

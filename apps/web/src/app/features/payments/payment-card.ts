@@ -15,7 +15,7 @@ import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LxAccessPipe, LxMoneyPipe, LxPartPipe } from '../commerce/price-text';
 import { PaymentChip } from './payment-chip';
 import { PaymentsApi, TARGET_PART } from './payments.api';
 
@@ -29,6 +29,7 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
     LxDatePipe,
     LxMoneyPipe,
     LxAccessPipe,
+    LxPartPipe,
     Alert,
     Button,
     Icon,
@@ -72,7 +73,9 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
         <p class="m-0 text-body">{{ 'payments.pendingBody' | transloco }}</p>
       }
       @case ('APPROVED') {
-        <p class="m-0 text-body">{{ 'payments.approvedBody' | transloco }}</p>
+        <p class="m-0 text-body">
+          {{ (p.installment ? 'installments.accepted' : 'payments.approvedBody') | transloco }}
+        </p>
       }
       @case ('REJECTED') {
         <app-alert>
@@ -93,6 +96,9 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
         <dt class="text-muted">{{ 'payments.amount' | transloco }}</dt>
         <dd class="num m-0 font-medium">
           {{ p.pricePiasters | lxMoney }}
+          @if (p.installment; as part) {
+            <span class="block font-normal text-muted">{{ part | lxPart }}</span>
+          }
           @if (p.coupon; as c) {
             <span class="block font-normal text-muted"
               ><bdi>{{ c.code }}</bdi> ·

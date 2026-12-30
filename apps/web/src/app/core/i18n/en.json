@@ -61,7 +61,8 @@
     "groups": "Groups",
     "timetable": "Timetable",
     "bookings": "Bookings",
-    "complaints": "Complaints"
+    "complaints": "Complaints",
+    "installments": "Installments"
   },
   "auth": {
     "login": {
@@ -945,7 +946,9 @@
         "commerce_coupon_create": "Added a discount coupon",
         "commerce_coupon_update": "Changed a discount coupon",
         "commerce_bundle_create": "Added a bundle",
-        "commerce_bundle_update": "Changed a bundle"
+        "commerce_bundle_update": "Changed a bundle",
+        "commerce_installment_postpone": "Postponed an installment",
+        "commerce_installment_cancel": "Stopped a student's installments"
       }
     },
     "reviews": {
@@ -1343,7 +1346,9 @@
     "COUPON_NOT_FOR_THIS": "This coupon does not work on this item.",
     "BUNDLE_NOT_FOUND": "This bundle does not exist.",
     "BUNDLES_LIMIT": "You have reached the most bundles allowed. Change a stopped one instead of adding another.",
-    "BUNDLE_CHANGED": "The teacher has just changed what is in the bundle. Check it above, then send the receipt again."
+    "BUNDLE_CHANGED": "The teacher has just changed what is in the bundle. Check it above, then send the receipt again.",
+    "INSTALLMENT_PLAN_NOT_FOUND": "We could not find these installments. They may have been stopped or finished.",
+    "INSTALLMENT_RECEIPT_WAITING": "A receipt for these installments is waiting for review. Answer it first."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1382,7 +1387,8 @@
     "BELOW_ENROLLED": "The capacity is below the students registered now.",
     "SAME_GROUP": "Choose a group other than the current one.",
     "INVALID_PARENT_CODE": "Enter the whole code: 8 letters and digits.",
-    "INVALID_COUPON": "3 to 20 English letters or digits."
+    "INVALID_COUPON": "3 to 20 English letters or digits.",
+    "AFTER_ACCESS": "The date is after the last day of access"
   },
   "landing": {
     "nav": {
@@ -1659,6 +1665,10 @@
       "bundles": {
         "title": "Bundles at one price",
         "body": "A teacher puts courses and books together at one price. Students pay with one transfer, and all of them open at once."
+      },
+      "installments": {
+        "title": "Paying in installments",
+        "body": "Split the price of a course, book or bundle. Content opens with the first installment, students are reminded before the next, and access stops by itself when one is late and returns once it is paid."
       }
     },
     "steps": {
@@ -3686,6 +3696,16 @@
       "LIVE_STARTED": {
         "title": "The live class has started",
         "body": "The teacher started “{{title}}” in “{{course}}”. Join now."
+      },
+      "INSTALLMENT_DUE": {
+        "title": "An installment is due soon",
+        "body": "Installment {{part}} of {{parts}} for “{{title}}”: EGP {{pounds}}.",
+        "until": "Due {{endsOn}}."
+      },
+      "INSTALLMENT_LATE": {
+        "title": "An installment is late",
+        "body": "Installment {{part}} of {{parts}} for “{{title}}” (EGP {{pounds}}) has not arrived.",
+        "until": "Access stops after {{endsOn}}."
       }
     }
   },
@@ -4638,5 +4658,74 @@
       "many": "{{n}} booking requests waiting",
       "other": "{{n}} booking requests waiting"
     }
+  },
+  "installments": {
+    "title": "Installments",
+    "subtitle": "Students paying a price in installments, longest overdue first. You review the receipts themselves on the receipts page.",
+    "count": {
+      "one": "{{n}} installment",
+      "other": "{{n}} installments"
+    },
+    "part": "Installment {{no}} of {{count}}",
+    "offer": "Or in {{count}}: {{first}} now, then {{rest}} every {{days}}.",
+    "allow": "Allow paying in installments",
+    "allowHint": "The first installment opens the content. When one is late, access stops after 3 days and returns as soon as it is accepted.",
+    "partsLabel": "Number of installments",
+    "partsHint": "From {{min}} to {{max}}.",
+    "everyLabel": "Days between installments",
+    "everyHint": "From {{min}} to {{max}} days.",
+    "doesNotFit": "The access period or the price is too small for these installments: the last one must be due before access ends, and each must be at least one pound.",
+    "how": "How do you want to pay?",
+    "way": {
+      "ONCE": "All at once",
+      "PARTS": "In installments"
+    },
+    "rule": "Dates count from the day the first installment is accepted. If one is {{days}} days late, access stops until it is accepted. Your progress and marks are kept.",
+    "now": "Now",
+    "dueOn": "Due {{date}}",
+    "paidOn": "Accepted {{date}}",
+    "yours": "Your installments",
+    "total": "Total {{amount}}",
+    "receiptWaiting": "The teacher has your receipt for this installment and is reviewing it.",
+    "paused": "Access has stopped because the installment was not paid. It returns as soon as your receipt is accepted, with your progress and marks.",
+    "lateUntil": "This installment is late. Access stops after {{date}} if it is not paid.",
+    "openUntil": "Open to you until {{date}}, and longer with each accepted installment.",
+    "pay": "Pay",
+    "payNow": "Pay the next installment now",
+    "mine": "My installments",
+    "receipts": "Receipts",
+    "view": {
+      "active": "In progress",
+      "closed": "Finished"
+    },
+    "state": {
+      "ACTIVE": "On time",
+      "WAITING": "Receipt waiting",
+      "LATE": "Late",
+      "PAUSED": "Access stopped",
+      "DONE": "Paid in full",
+      "CANCELLED": "Stopped"
+    },
+    "empty": {
+      "active": {
+        "title": "Nobody is paying in installments now",
+        "body": "Allow installments on the price of any course, book or bundle. They show here once the first one is accepted."
+      },
+      "closed": {
+        "title": "No finished installments yet",
+        "body": "Installments that were paid in full, or that you stopped, move here."
+      }
+    },
+    "team": {
+      "postpone": "Give more time",
+      "postponeSave": "Save the date",
+      "newDay": "New due date",
+      "postponeHint": "The installments after it move by the same number of days, and content stays open until 3 days after the date.",
+      "stop": "Stop installments",
+      "stopConfirm": "The student will not be asked for the rest, and the content stays open only until the last day already paid for. This cannot be undone.",
+      "stopsAfter": "Access stops after {{date}}",
+      "opensByPart": "Each installment opens part of this period, and the last one all of it."
+    },
+    "accepted": "The teacher accepted your receipt for this installment."
   }
 }

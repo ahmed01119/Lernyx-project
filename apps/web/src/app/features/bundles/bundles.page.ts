@@ -7,7 +7,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
 import { BundleForm } from './bundle-form';
 import { BundlesApi } from './bundles.api';
 
@@ -20,6 +20,7 @@ import { BundlesApi } from './bundles.api';
     LxNumberPipe,
     LxMoneyPipe,
     LxAccessPipe,
+    LxOfferPipe,
     Alert,
     Button,
     Icon,
@@ -115,6 +116,9 @@ import { BundlesApi } from './bundles.api';
                       }
                     </span>
                     <span class="num text-caption text-muted">{{ b.access | lxAccess }}</span>
+                    @if (b.installments; as terms) {
+                      <span class="num text-caption">{{ terms | lxOffer: b.pricePiasters }}</span>
+                    }
                   </div>
                   @if (
                     b.separatePiasters !== null &&
@@ -258,7 +262,11 @@ export class BundlesPage {
     } catch (e) {
       const error = toApiError(e);
       this.error.set(
-        error.fieldCode('access.until') === 'PAST' ? 'bundles.dayPassed' : error.messageKey,
+        error.fieldCode('access.until') === 'PAST'
+          ? 'bundles.dayPassed'
+          : error.fieldCode('installments.everyDays')
+            ? 'installments.doesNotFit'
+            : error.messageKey,
       );
       await this.load();
     }

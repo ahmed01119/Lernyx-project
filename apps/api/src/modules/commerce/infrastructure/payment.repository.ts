@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AccessTarget, SaleTarget } from '@edu/shared';
+import type { AccessTarget, PaymentInstallment, SaleTarget } from '@edu/shared';
 import {
   and,
   asc,
@@ -152,7 +152,13 @@ export class PaymentRepository {
     fields: Partial<
       Pick<
         PaymentRow,
-        'state' | 'rejectReason' | 'reviewNote' | 'reviewedByUserId' | 'reviewedAt' | 'grantId'
+        | 'state'
+        | 'rejectReason'
+        | 'reviewNote'
+        | 'reviewedByUserId'
+        | 'reviewedAt'
+        | 'grantId'
+        | 'installmentPlanId'
       >
     >,
   ): Promise<void> {
@@ -351,6 +357,13 @@ export class PaymentRepository {
   private title() {
     return sql<string>`coalesce(${courses.title}, ${books.title}, ${bundles.title}, '')`;
   }
+}
+
+/** Which part of a price the payment is (M8.3); null when it is all of it. */
+export function installmentOf(row: PaymentRow): PaymentInstallment | null {
+  return row.installmentNo && row.installmentCount
+    ? { no: row.installmentNo, count: row.installmentCount }
+    : null;
 }
 
 function of(target: SaleTarget) {

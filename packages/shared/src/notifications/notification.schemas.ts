@@ -10,6 +10,9 @@ export const NOTIFICATION_KINDS = [
   'RECEIPT_REJECTED',
   'ACCESS_GRANTED',
   'ACCESS_ENDING',
+  // A part of a price is due in a few days, or was due and access stops soon (M8.3).
+  'INSTALLMENT_DUE',
+  'INSTALLMENT_LATE',
   'CONTENT_RELEASED',
   'HAND_IN_MARKED',
   'ATTEMPT_GRADED',

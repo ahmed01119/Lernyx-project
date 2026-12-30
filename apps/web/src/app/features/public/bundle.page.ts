@@ -16,7 +16,7 @@ import { toApiError } from '../../core/api/api-error';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
 import { PayLink } from '../payments/pay-link';
 import { PageMeta } from './page-meta';
 import { pageLink, PublicApi } from './public.api';
@@ -36,6 +36,7 @@ import { whatsappWith } from './public-text';
     TranslocoPipe,
     LxMoneyPipe,
     LxAccessPipe,
+    LxOfferPipe,
     Icon,
     EmptyState,
     ErrorState,
@@ -156,6 +157,9 @@ import { whatsappWith } from './public-text';
                 }}</span>
               }
               <span class="num text-caption text-muted">{{ b.price.access | lxAccess }}</span>
+              @if (b.transfer && b.price.installments; as offer) {
+                <span class="num text-caption">{{ offer | lxOffer }}</span>
+              }
             </div>
             <app-pay-link
               [slug]="b.teacher.slug"

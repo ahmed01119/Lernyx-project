@@ -1,5 +1,11 @@
 import { inject, Pipe, type PipeTransform } from '@angular/core';
-import type { AccessTerms } from '@edu/shared';
+import {
+  type AccessTerms,
+  type InstallmentOffer,
+  type InstallmentTerms,
+  type PaymentInstallment,
+  splitPrice,
+} from '@edu/shared';
 import { TranslocoService } from '@jsverse/transloco';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -54,5 +60,41 @@ export class LxAccessPipe implements PipeTransform {
       default:
         return this.transloco.translate('pricing.access.FOREVER');
     }
+  }
+}
+
+/** The parts a price can be paid in (M8.3), e.g. «أو على 3 أقساط: 334 ج.م الآن، ثم 333 ج.م كل 30 يومًا». */
+@Pipe({ name: 'lxOffer', pure: false })
+export class LxOfferPipe implements PipeTransform {
+  private readonly transloco = inject(TranslocoService);
+  private readonly count = new LxCountPipe();
+  private readonly money = new LxMoneyPipe();
+
+  /** `pricePiasters` splits a price that comes without its amounts. */
+  transform(terms: InstallmentTerms | InstallmentOffer, pricePiasters = 0): string {
+    const { count, everyDays } = terms;
+    const amounts = 'amounts' in terms ? terms.amounts : splitPrice(pricePiasters, count);
+    return this.transloco.translate('installments.offer', {
+      count: this.count.transform(count, 'installments.count'),
+      first: this.money.transform(amounts[0]),
+      rest: this.money.transform(amounts[1]),
+      days: this.count.transform(everyDays, 'pricing.dayCount'),
+    });
+  }
+}
+
+/** Which part of a price a payment is (M8.3), e.g. «القسط 2 من 3». */
+@Pipe({ name: 'lxPart', pure: false })
+export class LxPartPipe implements PipeTransform {
+  private readonly language = inject(LanguageService);
+  private readonly transloco = inject(TranslocoService);
+
+  transform(part: PaymentInstallment | null | undefined): string {
+    if (!part) return '';
+    this.language.lang();
+    return this.transloco.translate('installments.part', {
+      no: this.language.formatNumber(part.no),
+      count: this.language.formatNumber(part.count),
+    });
   }
 }

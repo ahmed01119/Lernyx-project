@@ -25,7 +25,7 @@ import { FormField } from '../../shared/ui/form-field';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { FormState, required } from '../auth/form-helpers';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LxAccessPipe, LxMoneyPipe, LxPartPipe } from '../commerce/price-text';
 import { PaymentChip } from '../payments/payment-chip';
 import { ReceiptsApi } from './receipts.api';
 
@@ -51,6 +51,7 @@ const REVIEWER_MESSAGES = new Set([
     LxDatePipe,
     LxMoneyPipe,
     LxAccessPipe,
+    LxPartPipe,
     Alert,
     Button,
     FormField,
@@ -110,6 +111,9 @@ const REVIEWER_MESSAGES = new Set([
                   <strong class="num text-title font-semibold">{{
                     r.pricePiasters | lxMoney
                   }}</strong>
+                  @if (r.installment; as part) {
+                    <span class="num text-caption">{{ part | lxPart }}</span>
+                  }
                   @if (r.coupon; as c) {
                     <span class="num text-caption">{{
                       'receipts.coupon'
@@ -167,6 +171,11 @@ const REVIEWER_MESSAGES = new Set([
                   <dt class="text-muted">{{ 'receipts.gives' | transloco }}</dt>
                   <dd class="num m-0 font-medium">
                     {{ r.access | lxAccess: 'RECEIPT' }}
+                    @if (r.installment) {
+                      <span class="block font-normal text-muted">{{
+                        'installments.team.opensByPart' | transloco
+                      }}</span>
+                    }
                     @if (r.held && r.state === 'PENDING') {
                       <span class="block font-normal text-muted">
                         @if (r.held.endsOn) {

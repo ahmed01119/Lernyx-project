@@ -1,13 +1,15 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { cairoToday, type Pricing, type setPriceSchema } from '@edu/shared';
+import { type Pricing, type setPriceSchema } from '@edu/shared';
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { columnsOf, termsOf } from '../domain/access-terms.js';
+import { splitColumns, splitOf } from '../domain/installments.js';
 import type { ProductRow } from '../infrastructure/commerce.schema.js';
 import { type PriceTarget, ProductRepository } from '../infrastructure/product.repository.js';
+import { checkTerms } from './check-terms.js';
 
 type SetPrice = z.output<typeof setPriceSchema>;
 
@@ -33,17 +35,14 @@ export class PricingService {
   }
 
   async set(target: PriceTarget, input: SetPrice): Promise<Pricing> {
-    if (input.access.kind === 'UNTIL_DATE' && input.access.until < cairoToday()) {
-      throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
-        errors: [{ field: 'access.until', code: 'PAST' }],
-      });
-    }
+    checkTerms(input);
     const actor = actingMember();
     return this.database.transaction(async (tx) => {
       await this.checkTarget(tx, target);
       const fields = {
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
+        ...splitColumns(input.installments),
         onSale: true,
       };
       const current = await this.repo.find(tx, target, true);
@@ -82,6 +81,8 @@ export class PricingService {
         accessKind: current.accessKind,
         accessUntil: current.accessUntil,
         accessDays: current.accessDays,
+        installmentCount: current.installmentCount,
+        installmentDays: current.installmentDays,
         onSale: false,
         version: current.version + 1,
       });
@@ -117,6 +118,7 @@ function pricing(p: ProductRow): Pricing {
   return {
     pricePiasters: p.pricePiasters,
     access: termsOf(p),
+    installments: splitOf(p),
     onSale: p.onSale,
     version: p.version,
     updatedAt: p.updatedAt.toISOString(),
@@ -124,5 +126,10 @@ function pricing(p: ProductRow): Pricing {
 }
 
 function described(p: ProductRow) {
-  return { pricePiasters: p.pricePiasters, access: termsOf(p), onSale: p.onSale };
+  return {
+    pricePiasters: p.pricePiasters,
+    access: termsOf(p),
+    installments: splitOf(p) ?? undefined,
+    onSale: p.onSale,
+  };
 }

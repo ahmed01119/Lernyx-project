@@ -33,7 +33,7 @@ export function lastDayAfter(
 }
 
 /** A calendar day (YYYY-MM-DD) plus a number of days. */
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 

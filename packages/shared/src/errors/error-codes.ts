@@ -165,6 +165,9 @@ export const ERROR_CODES = [
   'BUNDLE_NOT_FOUND',
   'BUNDLES_LIMIT',
   'BUNDLE_CHANGED',
+  // Installments (M8.3): plans the team follows.
+  'INSTALLMENT_PLAN_NOT_FOUND',
+  'INSTALLMENT_RECEIPT_WAITING',
   // Coupons (M8.1): managing them, then trying one while paying.
   'COUPON_EXISTS',
   'COUPONS_LIMIT',

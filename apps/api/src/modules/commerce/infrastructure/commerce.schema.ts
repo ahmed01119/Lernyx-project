@@ -93,6 +93,9 @@ export const products = pgTable(
     accessKind: accessKind().notNull(),
     accessUntil: date({ mode: 'string' }),
     accessDays: integer(),
+    // Paid in parts (M8.3): how many, and the days between them. Both null: at once only.
+    installmentCount: integer(),
+    installmentDays: integer(),
     onSale: boolean().notNull().default(true),
     version: integer().notNull().default(1),
     createdByUserId: uuid()
@@ -117,6 +120,12 @@ export const products = pgTable(
       sql`num_nonnulls(${t.courseId}, ${t.bookId}, ${t.bundleId}) = 1
         and (${t.kind} = 'COURSE') = (${t.courseId} is not null)
         and (${t.kind} = 'BOOK') = (${t.bookId} is not null)`,
+    ),
+    check(
+      'products_installments',
+      sql`(${t.installmentCount} is null) = (${t.installmentDays} is null)
+        and (${t.installmentCount} is null or ${t.installmentCount} between 2 and 6)
+        and (${t.installmentDays} is null or ${t.installmentDays} between 7 and 90)`,
     ),
     check('products_price', sql`${t.pricePiasters} between 100 and 10000000`),
     check(
@@ -355,6 +364,114 @@ export const coupons = pgTable(
   ],
 );
 
+export const installmentPlanState = pgEnum('installment_plan_state', [
+  'ACTIVE',
+  'DONE',
+  'CANCELLED',
+]);
+
+/**
+ * A price a student pays in parts (M8.3), from the day the first one is accepted, with the terms in
+ * force when it was sent. At most one is active per student and target.
+ */
+export const installmentPlans = pgTable(
+  'installment_plans',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    kind: saleKind().notNull(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    bundleId: uuid().references(() => bundles.id, { onDelete: 'restrict' }),
+    productId: uuid()
+      .notNull()
+      .references(() => products.id, { onDelete: 'restrict' }),
+    totalPiasters: integer().notNull(),
+    accessKind: accessKind().notNull(),
+    accessUntil: date({ mode: 'string' }),
+    accessDays: integer(),
+    state: installmentPlanState().notNull().default('ACTIVE'),
+    closedAt: timestamptz(),
+    closedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index('installment_plans_by_state').on(t.workspaceId, t.state, t.id),
+    index('installment_plans_by_student').on(t.studentUserId, t.id),
+    uniqueIndex('installment_plans_one_course')
+      .on(t.studentUserId, t.courseId)
+      .where(sql`${t.state} = 'ACTIVE' and ${t.courseId} is not null`),
+    uniqueIndex('installment_plans_one_book')
+      .on(t.studentUserId, t.bookId)
+      .where(sql`${t.state} = 'ACTIVE' and ${t.bookId} is not null`),
+    uniqueIndex('installment_plans_one_bundle')
+      .on(t.studentUserId, t.bundleId)
+      .where(sql`${t.state} = 'ACTIVE' and ${t.bundleId} is not null`),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    index().on(t.bundleId),
+    index().on(t.productId),
+    index().on(t.closedByUserId),
+    check(
+      'installment_plans_target',
+      sql`num_nonnulls(${t.courseId}, ${t.bookId}, ${t.bundleId}) = 1
+        and (${t.kind} = 'COURSE') = (${t.courseId} is not null)
+        and (${t.kind} = 'BOOK') = (${t.bookId} is not null)`,
+    ),
+    check('installment_plans_state', sql`(${t.state} = 'ACTIVE') = (${t.closedAt} is null)`),
+  ],
+);
+
+/** What a plan opens, and the last day each has once every part is paid (null: it never ends). */
+export const installmentPlanItems = pgTable(
+  'installment_plan_items',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    planId: uuid()
+      .notNull()
+      .references(() => installmentPlans.id, { onDelete: 'restrict' }),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    endsOn: date({ mode: 'string' }),
+  },
+  (t) => [
+    index().on(t.workspaceId),
+    index().on(t.planId),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    check('installment_plan_items_target', sql`num_nonnulls(${t.courseId}, ${t.bookId}) = 1`),
+  ],
+);
+
+/** The parts of a plan. Paid once its receipt is accepted. */
+export const installments = pgTable(
+  'installments',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    planId: uuid()
+      .notNull()
+      .references(() => installmentPlans.id, { onDelete: 'restrict' }),
+    no: integer().notNull(),
+    amountPiasters: integer().notNull(),
+    dueOn: date({ mode: 'string' }).notNull(),
+    paidAt: timestamptz(),
+  },
+  (t) => [
+    uniqueIndex('installments_once').on(t.planId, t.no),
+    index().on(t.workspaceId),
+    index('installments_due')
+      .on(t.dueOn)
+      .where(sql`${t.paidAt} is null`),
+    check('installments_amount', sql`${t.amountPiasters} >= 100 and ${t.no} between 1 and 6`),
+  ],
+);
+
 /** Size of each half of a receipt picture's fingerprint; see `domain/receipt-image.ts`. */
 export const FINGERPRINT_BITS = 128 * 192;
 
@@ -386,6 +503,12 @@ export const paymentRequests = pgTable(
     discountPiasters: integer().notNull().default(0),
     // The coupon had stopped working when the receipt came; told to the reviewer.
     couponIssue: couponIssue(),
+    // One part of the price (M8.3). The first starts the plan once accepted, by the terms here.
+    installmentPlanId: uuid().references(() => installmentPlans.id, { onDelete: 'restrict' }),
+    installmentNo: integer(),
+    installmentCount: integer(),
+    installmentDays: integer(),
+    installmentTotal: integer(),
     accessKind: accessKind().notNull(),
     accessUntil: date({ mode: 'string' }),
     accessDays: integer(),
@@ -435,6 +558,7 @@ export const paymentRequests = pgTable(
     index().on(t.productId),
     index().on(t.transferAccountId),
     index().on(t.couponId),
+    index().on(t.installmentPlanId),
     index().on(t.reviewedByUserId),
     index().on(t.grantId),
     check(
@@ -455,6 +579,14 @@ export const paymentRequests = pgTable(
         and (${t.couponId} is null) = (${t.discountPiasters} = 0)
         and ${t.discountPiasters} >= 0
         and (${t.couponIssue} is null or ${t.couponId} is not null)`,
+    ),
+    check(
+      'payment_requests_installment',
+      sql`num_nonnulls(${t.installmentNo}, ${t.installmentCount}, ${t.installmentDays}, ${t.installmentTotal}) in (0, 4)
+        and (${t.installmentPlanId} is null or ${t.installmentNo} is not null)
+        and (${t.installmentNo} is null or ${t.installmentNo} between 1 and ${t.installmentCount})
+        and (${t.installmentPlanId} is not null or coalesce(${t.installmentNo}, 1) = 1)
+        and (${t.installmentNo} is null or ${t.couponId} is null)`,
     ),
     check(
       'payment_requests_state',
@@ -498,6 +630,8 @@ export const paymentRequestItems = pgTable(
 );
 
 export type BundleRow = typeof bundles.$inferSelect;
+export type InstallmentPlanRow = typeof installmentPlans.$inferSelect;
+export type InstallmentRow = typeof installments.$inferSelect;
 export type CouponRow = typeof coupons.$inferSelect;
 export type TransferAccountRow = typeof transferAccounts.$inferSelect;
 export type PaymentRequestRow = typeof paymentRequests.$inferSelect;

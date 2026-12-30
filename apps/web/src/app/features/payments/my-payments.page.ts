@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import type { StudentPayment } from '@edu/shared';
+import type { StudentInstallmentPlan, StudentPayment } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { InstallmentPlanCard } from '../installments/installment-plan-card';
+import { InstallmentsApi } from '../installments/installments.api';
 import { PaymentCard } from './payment-card';
 import { PaymentsApi } from './payments.api';
 
@@ -10,7 +12,7 @@ import { PaymentsApi } from './payments.api';
 @Component({
   selector: 'app-my-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, EmptyState, ErrorState, SkeletonRows, PaymentCard],
+  imports: [TranslocoPipe, EmptyState, ErrorState, SkeletonRows, PaymentCard, InstallmentPlanCard],
   template: `
     <div class="flex flex-col gap-5">
       <div class="flex flex-col gap-0.5">
@@ -22,6 +24,16 @@ import { PaymentsApi } from './payments.api';
           <app-error-state [messageKey]="e" (retry)="load()" />
         </section>
       } @else if (payments(); as list) {
+        @if (plans().length) {
+          <!-- Prices being paid in parts (M8.3) -->
+          <h2 class="m-0 text-heading font-semibold">{{ 'installments.mine' | transloco }}</h2>
+          <ul class="m-0 grid list-none items-start gap-4 p-0 lg:grid-cols-2">
+            @for (p of plans(); track p.id) {
+              <li><app-installment-plan-card [plan]="p" /></li>
+            }
+          </ul>
+          <h2 class="m-0 text-heading font-semibold">{{ 'installments.receipts' | transloco }}</h2>
+        }
         @if (list.length) {
           <ul class="m-0 grid list-none items-start gap-4 p-0 lg:grid-cols-2">
             @for (p of list; track p.id; let i = $index) {
@@ -49,7 +61,9 @@ import { PaymentsApi } from './payments.api';
 })
 export class MyPaymentsPage {
   private readonly api = inject(PaymentsApi);
+  private readonly installments = inject(InstallmentsApi);
   protected readonly payments = signal<StudentPayment[] | null>(null);
+  protected readonly plans = signal<StudentInstallmentPlan[]>([]);
   protected readonly loadError = signal<string | null>(null);
 
   constructor() {
@@ -59,7 +73,9 @@ export class MyPaymentsPage {
   protected async load(): Promise<void> {
     this.loadError.set(null);
     try {
-      this.payments.set(await this.api.mine());
+      const [payments, plans] = await Promise.all([this.api.mine(), this.installments.mine()]);
+      this.plans.set(plans);
+      this.payments.set(payments);
     } catch (e) {
       this.loadError.set(toApiError(e).messageKey);
     }

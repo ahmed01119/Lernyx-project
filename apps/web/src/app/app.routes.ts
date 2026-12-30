@@ -527,6 +527,13 @@ export const routes: Routes = [
         canActivate: [permissionGuard('commerce.product.manage')],
         loadComponent: () => import('./features/bundles/bundles.page').then((m) => m.BundlesPage),
       },
+      // Prices paid in installments (M8.3).
+      {
+        path: 'installments',
+        canActivate: [permissionGuard('commerce.receipt.view')],
+        loadComponent: () =>
+          import('./features/installments/installments.page').then((m) => m.InstallmentsPage),
+      },
       // Transfer receipts (M2.3). The accounts come first: `:receiptId` would otherwise claim them.
       {
         path: 'receipts',

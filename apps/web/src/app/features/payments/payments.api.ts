@@ -20,6 +20,8 @@ export interface ReceiptInput {
   reference: string;
   sender: string;
   coupon: string | null;
+  /** Paying one part (M8.3); with the first, the terms the student saw. */
+  installment: { no: number; count?: number; everyDays?: number } | null;
   picture: Blob;
 }
 
@@ -54,6 +56,12 @@ export class PaymentsApi {
     body.set('sender', input.sender);
     if (input.bundleVersion !== null) body.set('bundleVersion', String(input.bundleVersion));
     if (input.coupon) body.set('coupon', input.coupon);
+    if (input.installment) {
+      const { no, count, everyDays } = input.installment;
+      body.set('installmentNo', String(no));
+      if (count) body.set('installmentCount', String(count));
+      if (everyDays) body.set('installmentDays', String(everyDays));
+    }
     body.set('receipt', input.picture, 'receipt');
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/payments`;
     return (await firstValueFrom(this.http.post<{ data: StudentPayment }>(url, body))).data;

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type AccessTarget, type BundleItem, courseState } from '@edu/shared';
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses } from '../../content/infrastructure/content.schema.js';
@@ -142,6 +142,8 @@ export class BundleRepository {
           eq(paymentRequests.workspaceId, workspaceId),
           eq(paymentRequests.state, 'APPROVED'),
           eq(paymentRequests.kind, 'BUNDLE'),
+          // Paid in parts (M8.3): one sale, counted with its first.
+          or(isNull(paymentRequests.installmentNo), eq(paymentRequests.installmentNo, 1)),
         ),
       )
       .groupBy(paymentRequests.bundleId);

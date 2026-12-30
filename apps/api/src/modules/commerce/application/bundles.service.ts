@@ -14,6 +14,7 @@ import { DatabaseService, type Tx } from '../../../database/database.service.js'
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { actingMember } from '../../workspaces/application/acting-member.js';
 import { columnsOf, termsOf } from '../domain/access-terms.js';
+import { splitColumns, splitOf } from '../domain/installments.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import {
   type BundleContent,
@@ -23,6 +24,7 @@ import {
 import type { ProductRow } from '../infrastructure/commerce.schema.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
 import { targetNotFound } from '../infrastructure/sale-target.js';
+import { checkTerms } from './check-terms.js';
 
 type Create = z.output<typeof createBundleSchema>;
 type Update = z.output<typeof updateBundleSchema>;
@@ -57,7 +59,7 @@ export class BundlesService {
   }
 
   async create(input: Create): Promise<Bundle[]> {
-    refusePast(input);
+    checkTerms(input);
     const { workspaceId, userId } = actingMember();
     return this.database.transaction(async (tx) => {
       await this.checkItems(tx, input);
@@ -79,6 +81,7 @@ export class BundlesService {
         target: { kind: 'BUNDLE', id: bundle.id },
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
+        ...splitColumns(input.installments),
         onSale: true,
       });
       await this.audit.record(tx, {
@@ -105,7 +108,7 @@ export class BundlesService {
         });
       }
       // One whose day has passed can still be stopped as it is.
-      if (input.onSale) refusePast(input);
+      if (input.onSale) checkTerms(input);
       const before = (await this.repo.contents(tx, [id]))(id);
       const kept = new Set(before.map((i) => i.id));
       await this.checkItems(tx, { items: input.items.filter((i) => !kept.has(i.id)) });
@@ -118,6 +121,7 @@ export class BundlesService {
       await this.products.update(tx, product.id, {
         pricePiasters: input.pricePiasters,
         ...columnsOf(input.access),
+        ...splitColumns(input.installments),
         onSale: input.onSale,
         version: product.version + 1,
       });
@@ -130,6 +134,7 @@ export class BundlesService {
           items: before.map(({ kind, id: itemId }) => ({ kind, id: itemId })),
           pricePiasters: product.pricePiasters,
           access: termsOf(product),
+          installments: splitOf(product) ?? undefined,
           onSale: product.onSale,
         },
         after: input,
@@ -162,6 +167,7 @@ export class BundlesService {
         pricePiasters: product.pricePiasters,
         separatePiasters: separately(items),
         access: termsOf(product),
+        installments: splitOf(product),
         onSale: product.onSale,
         state: stateOf(product, items),
         sold: sold.get(bundle.id) ?? 0,
@@ -175,12 +181,4 @@ function stateOf(product: ProductRow, items: BundleContent[]): BundleState {
   if (!product.onSale) return 'STOPPED';
   if (product.accessUntil && product.accessUntil < cairoToday()) return 'ENDED';
   return items.every((i) => i.live) ? 'ON_SALE' : 'INCOMPLETE';
-}
-
-function refusePast({ access }: Pick<Create, 'access'>): void {
-  if (access.kind === 'UNTIL_DATE' && access.until < cairoToday()) {
-    throw new AppError('VALIDATION_FAILED', HttpStatus.BAD_REQUEST, {
-      errors: [{ field: 'access.until', code: 'PAST' }],
-    });
-  }
 }

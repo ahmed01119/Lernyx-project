@@ -18,7 +18,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { LxMoneyPipe } from '../commerce/price-text';
+import { LxMoneyPipe, LxPartPipe } from '../commerce/price-text';
 import { PaymentChip } from '../payments/payment-chip';
 import { ReceiptsApi } from './receipts.api';
 
@@ -36,6 +36,7 @@ type View = 'waiting' | 'answered';
     TranslocoPipe,
     LxDatePipe,
     LxMoneyPipe,
+    LxPartPipe,
     Alert,
     Button,
     Icon,
@@ -101,9 +102,12 @@ type View = 'waiting' | 'answered';
                     <strong class="font-medium"
                       ><bdi>{{ r.student.fullName }}</bdi></strong
                     >
-                    <span class="text-caption text-muted"
-                      ><bdi>{{ r.target.title }}</bdi></span
-                    >
+                    <span class="text-caption text-muted">
+                      <bdi>{{ r.target.title }}</bdi>
+                      @if (r.installment; as part) {
+                        <span class="num"> · {{ part | lxPart }}</span>
+                      }
+                    </span>
                   </span>
                   <span class="flex flex-col items-end">
                     <strong class="num font-semibold">{{ r.pricePiasters | lxMoney }}</strong>

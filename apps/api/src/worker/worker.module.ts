@@ -9,6 +9,7 @@ import { AssignmentRepository } from '../modules/assessment/infrastructure/assig
 import { ExamRepository } from '../modules/assessment/infrastructure/exam.repository.js';
 import { AuditLogWriter } from '../modules/admin/infrastructure/audit-log.writer.js';
 import { AccessLookupModule } from '../modules/commerce/access-lookup.module.js';
+import { InstallmentWatch } from '../modules/commerce/application/installment-watch.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { LiveRepository } from '../modules/live/infrastructure/live.repository.js';
@@ -111,6 +112,7 @@ export function redisConnection(url: string) {
     ReleaseRepository,
     ReleaseWatch,
     EndingWatch,
+    InstallmentWatch,
     // Live classes (M7.2): reminders, attendance, classes left open.
     LiveKitRooms,
     { provide: LIVE_ROOMS, useExisting: LiveKitRooms },

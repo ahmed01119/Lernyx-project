@@ -104,6 +104,12 @@ const NAV: NavItem[] = [
     path: 'receipts',
     permission: 'commerce.receipt.view',
   },
+  {
+    key: 'nav.installments',
+    icon: 'wallet',
+    path: 'installments',
+    permission: 'commerce.receipt.view',
+  },
   { key: 'nav.help', phone: 6, icon: 'chat', path: 'help', permission: 'support.ticket.view' },
   {
     key: 'nav.complaints',

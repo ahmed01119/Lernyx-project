@@ -5,6 +5,7 @@ import type {
   PublicTeacherSummary,
 } from '../public-page/public-page.schemas.js';
 import { type AccessTarget, accessTargetSchema } from './access.schemas.js';
+import type { InstallmentTerms } from './installments.schemas.js';
 import { type AccessTerms, type PublicPrice, setPriceSchema } from './pricing.schemas.js';
 
 // Bundles (M8.2, D112): several courses and books of one teacher sold together at one price. What
@@ -29,6 +30,7 @@ export const createBundleSchema = z.object({
   pricePiasters: setPriceSchema.shape.pricePiasters,
   /** One rule for everything in the bundle. */
   access: setPriceSchema.shape.access,
+  installments: setPriceSchema.shape.installments,
 });
 
 export const updateBundleSchema = createBundleSchema.extend({
@@ -58,6 +60,7 @@ export interface Bundle {
   /** What its items cost one by one; null when one of them has no price of its own. */
   separatePiasters: number | null;
   access: AccessTerms;
+  installments: InstallmentTerms | null;
   onSale: boolean;
   state: BundleState;
   /** Receipts accepted for it. */

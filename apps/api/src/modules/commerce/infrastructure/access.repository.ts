@@ -91,7 +91,10 @@ export class AccessRepository {
     return rows.map((r) => r.id);
   }
 
-  /** Live grants whose last day is within `days` days from today in Cairo, with their titles. */
+  /**
+   * Live grants whose last day is within `days` days from today in Cairo, with their titles. Ones
+   * that only wait for the next part of a price (M8.3) are left out: `InstallmentWatch` tells those.
+   */
   async endingWithin(tx: Tx, days: number) {
     return tx
       .select({
@@ -107,6 +110,12 @@ export class AccessRepository {
           isNull(accessGrants.revokedAt),
           gte(accessGrants.endsOn, cairoToday),
           lte(accessGrants.endsOn, sql`${cairoToday} + ${days}::int`),
+          sql`not exists (
+            select 1 from installment_plan_items i
+            join installment_plans p on p.id = i.plan_id
+            where p.state = 'ACTIVE' and p.student_user_id = ${accessGrants.studentUserId}
+              and (i.course_id = ${accessGrants.courseId} or i.book_id = ${accessGrants.bookId})
+              and (i.ends_on is null or i.ends_on > ${accessGrants.endsOn}))`,
         ),
       );
   }
@@ -213,6 +222,13 @@ export class AccessRepository {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`grants:${workspaceId}`}, 0))`,
     );
+  }
+
+  /** Gives the grant a new last day, or makes one when the student holds none. */
+  async put(tx: Tx, held: AccessGrantRow | undefined, values: NewGrant): Promise<AccessGrantRow> {
+    return held
+      ? this.update(tx, held.id, { endsOn: values.endsOn, version: held.version + 1 })
+      : this.insert(tx, values);
   }
 
   async insert(tx: Tx, values: NewGrant): Promise<AccessGrantRow> {

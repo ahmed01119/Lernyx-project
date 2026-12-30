@@ -1,6 +1,7 @@
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
+import { InstallmentWatch } from '../modules/commerce/application/installment-watch.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { WeekMessenger } from '../modules/family/application/week-messenger.js';
@@ -30,6 +31,8 @@ export const SCHEDULES = {
   'group-class-watch': { every: 60_000 },
   /** Access ending within a few days (M4.2). */
   'ending-watch': HOURLY,
+  /** Parts of a price due soon, or just missed (M8.3). */
+  'installment-watch': HOURLY,
   /** Help requests left unanswered by the student, waiting too long for the team, old pictures. */
   'help-watch': HOURLY,
   /** The follow-up rules, every morning at 7 (M4.4a). */
@@ -69,6 +72,7 @@ export class ScheduleProcessor extends WorkerHost {
   constructor(
     private readonly releases: ReleaseWatch,
     private readonly endings: EndingWatch,
+    private readonly installments: InstallmentWatch,
     private readonly live: LiveWatch,
     private readonly groupClasses: GroupClassWatch,
     private readonly help: HelpWatch,
@@ -89,6 +93,7 @@ export class ScheduleProcessor extends WorkerHost {
       'live-watch': () => this.live.run(),
       'group-class-watch': () => this.groupClasses.run(),
       'ending-watch': () => this.endings.run(),
+      'installment-watch': () => this.installments.run(),
       'help-watch': () => this.help.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),

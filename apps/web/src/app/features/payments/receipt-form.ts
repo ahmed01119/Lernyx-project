@@ -11,6 +11,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn } from '@angular/forms';
 import {
   type CouponQuote,
+  type InstallmentOffer,
   normalizeReference,
   RECEIPT_SENDER_MAX,
   type StudentPayment,
@@ -213,13 +214,19 @@ export class ReceiptForm implements OnDestroy {
   readonly checkout = input.required<TransferCheckout>();
   /** The coupon the student applied (M8.1). */
   readonly quote = input<CouponQuote | null>(null);
+  /** The parts chosen to pay in (M8.3), or null to pay at once. A plan already begun needs none. */
+  readonly offer = input<InstallmentOffer | null>(null);
   readonly sent = output<StudentPayment>();
   /** The price or the bundle changed, or a receipt already waits: the page should ask again. */
   readonly outdated = output();
 
   /** What to send, after the coupon. */
   protected readonly amount = computed(
-    () => this.quote()?.pricePiasters ?? this.checkout().price?.pricePiasters ?? 0,
+    () =>
+      this.offer()?.amounts[0] ??
+      this.quote()?.pricePiasters ??
+      this.checkout().price?.pricePiasters ??
+      0,
   );
   protected readonly senderMax = RECEIPT_SENDER_MAX;
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -279,6 +286,10 @@ export class ReceiptForm implements OnDestroy {
     }
     const pricePiasters = this.amount();
     const coupon = this.quote()?.code ?? null;
+    const [offer, next] = [this.offer(), checkout.plan?.next];
+    const installment = next
+      ? { no: next.no }
+      : offer && { no: 1, count: offer.count, everyDays: offer.everyDays };
     let payment: StudentPayment | undefined;
     const ok = await this.state.submit(async () => {
       payment = await this.api.submit(checkout.teacher.slug, {
@@ -287,6 +298,7 @@ export class ReceiptForm implements OnDestroy {
         accountId: account.id,
         pricePiasters,
         coupon,
+        installment,
         ...this.form.getRawValue(),
         picture,
       });

@@ -5,6 +5,11 @@ import { type AccessTarget, type SaleTarget, saleTargetSchema } from './access.s
 import type { BundleItem } from './bundles.schemas.js';
 import { couponCodeSchema, type CouponIssue } from './coupons.schemas.js';
 import {
+  INSTALLMENTS_MAX,
+  type PaymentInstallment,
+  type StudentInstallmentPlan,
+} from './installments.schemas.js';
+import {
   type AccessTerms,
   PRICE_MAX_PIASTERS,
   PRICE_MIN_PIASTERS,
@@ -121,6 +126,10 @@ export const submitReceiptSchema = z.object({
     }),
   sender: z.string().trim().min(3, 'REQUIRED').max(RECEIPT_SENDER_MAX, 'TOO_LONG'),
   coupon: couponCodeSchema.optional(),
+  /** Paying one part (M8.3), and for the first one the terms the student agreed to. */
+  installmentNo: z.coerce.number().int().min(1).max(INSTALLMENTS_MAX).optional(),
+  installmentCount: z.coerce.number().int().optional(),
+  installmentDays: z.coerce.number().int().optional(),
 });
 
 export const PAYMENT_STATES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
@@ -158,6 +167,7 @@ export interface StudentPayment {
   /** What was to be sent, after the coupon's discount. */
   pricePiasters: number;
   coupon: PaymentCoupon | null;
+  installment: PaymentInstallment | null;
   access: AccessTerms;
   method: TransferMethod;
   paidTo: string;
@@ -206,6 +216,11 @@ export interface TransferCheckout {
   bundleVersion: number | null;
   /** Whether some coupon works on it now, so the page offers a place to type one. */
   coupons: boolean;
+  /**
+   * The plan being paid (M8.3): then `price` is its next part, and nothing else of the target can be
+   * bought until it is done.
+   */
+  plan: StudentInstallmentPlan | null;
   /** Empty unless the state is `OPEN`. */
   accounts: TransferAccountOption[];
   /** The student's last payment for this course or book, if any. */
@@ -218,6 +233,7 @@ export interface ReceiptItem {
   student: { id: string; fullName: string };
   target: PaymentTarget;
   pricePiasters: number;
+  installment: PaymentInstallment | null;
   method: TransferMethod;
   state: PaymentState;
   createdAt: string;

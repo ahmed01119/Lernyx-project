@@ -10,6 +10,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   RECEIPT_REJECTED: 'alert',
   ACCESS_GRANTED: 'unlock',
   ACCESS_ENDING: 'clock',
+  INSTALLMENT_DUE: 'wallet',
+  INSTALLMENT_LATE: 'alert',
   CONTENT_RELEASED: 'layers',
   HAND_IN_MARKED: 'homework',
   ATTEMPT_GRADED: 'exam',

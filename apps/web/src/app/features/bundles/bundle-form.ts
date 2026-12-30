@@ -31,7 +31,14 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { FormState, minLength, required } from '../auth/form-helpers';
-import { pounds, whenKind, wholeBetween } from '../commerce/price-card';
+import {
+  InstallmentFields,
+  installmentControls,
+  installmentTerms,
+  installmentValues,
+} from '../commerce/installment-fields';
+import { wholeBetween } from '../commerce/number-check';
+import { pounds, whenKind } from '../commerce/price-card';
 import { BundlesApi } from './bundles.api';
 
 /**
@@ -41,7 +48,15 @@ import { BundlesApi } from './bundles.api';
 @Component({
   selector: 'app-bundle-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslocoPipe, Alert, Button, FormField, Segmented],
+  imports: [
+    ReactiveFormsModule,
+    TranslocoPipe,
+    Alert,
+    Button,
+    FormField,
+    Segmented,
+    InstallmentFields,
+  ],
   template: `
     <form
       [formGroup]="form"
@@ -196,6 +211,7 @@ import { BundlesApi } from './bundles.api';
           <p class="m-0 text-caption text-muted">{{ 'pricing.foreverHint' | transloco }}</p>
         }
       }
+      <app-installment-fields name="bundle" [form]="form" [state]="state" />
       @if (bundle()) {
         <p class="m-0 text-caption text-muted">{{ 'bundles.form.changeHint' | transloco }}</p>
       }
@@ -241,6 +257,7 @@ export class BundleForm implements OnInit {
       whenKind('UNTIL_DATE', (v) => (!v ? 'REQUIRED' : v < cairoToday() ? 'PAST' : null)),
     ],
     days: ['90', whenKind('DAYS', (v) => wholeBetween(v, 1, ACCESS_DAYS_MAX))],
+    ...installmentControls(),
   });
   protected readonly state = new FormState(this.form);
   protected readonly kind = toSignal(this.form.controls.kind.valueChanges, {
@@ -287,6 +304,7 @@ export class BundleForm implements OnInit {
         kind: b.access.kind,
         until: b.access.kind === 'UNTIL_DATE' ? b.access.until : '',
         days: b.access.kind === 'DAYS' ? String(b.access.days) : '90',
+        ...installmentValues(b.installments),
       });
       return;
     }
@@ -330,6 +348,7 @@ export class BundleForm implements OnInit {
       items: this.chosen(),
       pricePiasters: Math.round(Number(v.pounds) * 100),
       access,
+      installments: installmentTerms(v),
     };
     const bundle = this.bundle();
     let list: Bundle[] | undefined;

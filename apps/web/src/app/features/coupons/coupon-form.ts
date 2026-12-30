@@ -29,7 +29,7 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { FormState, required } from '../auth/form-helpers';
-import { wholeBetween } from '../commerce/price-card';
+import { wholeBetween } from '../commerce/number-check';
 import { CouponsApi } from './coupons.api';
 
 const couponCode: ValidatorFn = (c) =>

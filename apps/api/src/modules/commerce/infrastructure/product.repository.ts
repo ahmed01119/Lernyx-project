@@ -13,7 +13,13 @@ export type PriceTarget = SaleTarget;
 
 export type ProductFields = Pick<
   ProductRow,
-  'pricePiasters' | 'accessKind' | 'accessUntil' | 'accessDays' | 'onSale'
+  | 'pricePiasters'
+  | 'accessKind'
+  | 'accessUntil'
+  | 'accessDays'
+  | 'installmentCount'
+  | 'installmentDays'
+  | 'onSale'
 >;
 
 /** Products (M2.1). Every query runs in a transaction scoped to the workspace (RLS). */

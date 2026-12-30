@@ -27,6 +27,8 @@ import { PublicReadRepository } from '../infrastructure/public-read.repository.j
 import { PublicCenterRepository } from '../infrastructure/public-center.repository.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { PHOTO_STORAGE, type PhotoStorage } from './photo-storage.port.js';
+import { termsOf } from '../../commerce/domain/access-terms.js';
+import { offerOf, splitOf } from '../../commerce/domain/installments.js';
 import { BundleRepository, separately } from '../../commerce/infrastructure/bundle.repository.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { ReviewLookup } from '../../reviews/application/review-lookup.js';
@@ -429,6 +431,8 @@ interface PriceColumns {
   accessKind: AccessTerms['kind'] | null;
   accessUntil: string | null;
   accessDays: number | null;
+  installmentCount: number | null;
+  installmentDays: number | null;
 }
 
 /**
@@ -437,17 +441,12 @@ interface PriceColumns {
  */
 function publicPrice(row: PriceColumns): PublicPrice | null {
   if (row.pricePiasters === null || row.accessKind === null) return null;
-  if (row.accessKind === 'UNTIL_DATE') {
-    if (!row.accessUntil || row.accessUntil < cairoToday()) return null;
-    return {
-      pricePiasters: row.pricePiasters,
-      access: { kind: 'UNTIL_DATE', until: row.accessUntil },
-    };
-  }
-  if (row.accessKind === 'DAYS') {
-    return { pricePiasters: row.pricePiasters, access: { kind: 'DAYS', days: row.accessDays! } };
-  }
-  return { pricePiasters: row.pricePiasters, access: { kind: 'FOREVER' } };
+  const access = termsOf({ ...row, accessKind: row.accessKind });
+  const today = cairoToday();
+  if (access.kind === 'UNTIL_DATE' && access.until < today) return null;
+  const { pricePiasters } = row;
+  const installments = offerOf(pricePiasters, access, splitOf(row), today);
+  return { pricePiasters, access, ...(installments && { installments }) };
 }
 
 function localized(n: { ar: string; en: string }): LocalizedName {

@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { subscriptionAllowsWrites } from '@edu/shared';
+import { AppError } from '../../../common/errors/app-error.js';
 import type { Tx } from '../../../database/database.service.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
+import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 
 export interface PlaceCheck {
@@ -21,7 +23,24 @@ export class StudentPlaces {
   constructor(
     private readonly access: AccessRepository,
     private readonly subscriptions: SubscriptionsService,
+    private readonly students: WorkspaceStudents,
   ) {}
+
+  /** Refuses with the reason when the student is banned or has no place. */
+  async require(tx: Tx, workspaceId: string, studentUserId: string): Promise<void> {
+    if (await this.students.isBanned(tx, workspaceId, studentUserId)) {
+      throw new AppError('STUDENT_BANNED', HttpStatus.FORBIDDEN);
+    }
+    const place = await this.check(tx, workspaceId, studentUserId);
+    if (place.state === 'ENDED') {
+      throw new AppError('SUBSCRIPTION_INACTIVE', HttpStatus.FORBIDDEN);
+    }
+    if (place.state === 'FULL') {
+      throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
+        extensions: { resource: 'students', used: place.used, limit: place.limit },
+      });
+    }
+  }
 
   async check(tx: Tx, workspaceId: string, studentUserId: string): Promise<PlaceCheck> {
     const plan = await this.subscriptions.planInForce(tx, workspaceId);

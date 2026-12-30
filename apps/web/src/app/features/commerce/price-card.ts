@@ -35,7 +35,14 @@ import { Icon } from '../../shared/ui/icon';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { SkeletonRows } from '../../shared/ui/states';
 import { FormState } from '../auth/form-helpers';
-import { LxAccessPipe, LxMoneyPipe } from './price-text';
+import {
+  InstallmentFields,
+  installmentControls,
+  installmentTerms,
+  installmentValues,
+} from './installment-fields';
+import { wholeBetween } from './number-check';
+import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from './price-text';
 import { type PriceOwner, PricingApi } from './pricing.api';
 
 /** Checks a control only while the chosen access kind uses it. */
@@ -47,14 +54,6 @@ export const whenKind =
     const code = check(String(c.value ?? '').trim());
     return code ? { code } : null;
   };
-
-export const wholeBetween = (value: string, min: number, max: number): string | null => {
-  if (!value) return 'REQUIRED';
-  const n = Number(value);
-  if (!Number.isInteger(n)) return 'INVALID';
-  if (n < min) return 'TOO_LOW';
-  return n > max ? 'TOO_HIGH' : null;
-};
 
 /** A price in whole pounds. */
 export const pounds: ValidatorFn = (c) => {
@@ -85,6 +84,8 @@ export const pounds: ValidatorFn = (c) => {
     SkeletonRows,
     LxMoneyPipe,
     LxAccessPipe,
+    LxOfferPipe,
+    InstallmentFields,
   ],
   template: `
     <section
@@ -231,6 +232,8 @@ export const pounds: ValidatorFn = (c) => {
             }
           }
 
+          <app-installment-fields name="price" [form]="form" [state]="state" />
+
           <div class="flex flex-wrap gap-2">
             <button appButton type="submit" variant="accent" [loading]="state.busy()">
               {{ 'common.save' | transloco }}
@@ -246,6 +249,9 @@ export const pounds: ValidatorFn = (c) => {
             <strong class="num text-title font-semibold">{{ p.pricePiasters | lxMoney }}</strong>
             <span class="text-body text-muted">{{ p.access | lxAccess }}</span>
           </div>
+          @if (p.installments; as terms) {
+            <p class="num m-0 text-caption">{{ terms | lxOffer: p.pricePiasters }}</p>
+          }
         } @else {
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-row bg-row p-3">
             <span class="text-caption text-muted">{{
@@ -298,6 +304,7 @@ export class PriceCard {
       whenKind('UNTIL_DATE', (v) => (!v ? 'REQUIRED' : v < cairoToday() ? 'PAST' : null)),
     ],
     days: ['90', whenKind('DAYS', (v) => wholeBetween(v, 1, ACCESS_DAYS_MAX))],
+    ...installmentControls(),
   });
   protected readonly state = new FormState(this.form);
   protected readonly kind = toSignal(this.form.controls.kind.valueChanges, {
@@ -333,6 +340,7 @@ export class PriceCard {
       kind: terms.kind,
       until: terms.kind === 'UNTIL_DATE' ? terms.until : this.defaultUntil(),
       days: terms.kind === 'DAYS' ? String(terms.days) : '90',
+      ...installmentValues(p?.installments ?? null),
     });
     this.confirmingRemove.set(false);
     this.editing.set(true);
@@ -352,6 +360,7 @@ export class PriceCard {
         await this.api.set(this.owner(), {
           pricePiasters: Math.round(Number(v.pounds) * 100),
           access,
+          installments: installmentTerms(v),
           version: current?.version,
         }),
       );

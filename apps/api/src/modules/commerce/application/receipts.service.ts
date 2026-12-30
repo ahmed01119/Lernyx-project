@@ -20,9 +20,14 @@ import { WorkspaceStudents } from '../../workspaces/application/workspace-studen
 import { lastDayAfter, termsOf } from '../domain/access-terms.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { BundleRepository } from '../infrastructure/bundle.repository.js';
-import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
+import {
+  installmentOf,
+  PaymentRepository,
+  type PaymentRow,
+} from '../infrastructure/payment.repository.js';
 import { targetOf } from '../infrastructure/sale-target.js';
 import { AccessService } from './access.service.js';
+import { type Given, InstallmentEngine } from './installment-engine.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
 import { targetLink } from './target-link.js';
@@ -48,6 +53,7 @@ export class ReceiptsService {
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     private readonly notifier: Notifier,
     private readonly bundles: BundleRepository,
+    private readonly installments: InstallmentEngine,
   ) {}
 
   async summary(): Promise<ReceiptSummary> {
@@ -72,6 +78,7 @@ export class ReceiptsService {
         student: person(people, payment.studentUserId),
         target: { ...targetOf(payment), title },
         pricePiasters: payment.pricePiasters,
+        installment: installmentOf(payment),
         method: payment.method,
         state: payment.state,
         createdAt: payment.createdAt.toISOString(),
@@ -100,52 +107,19 @@ export class ReceiptsService {
       if (await this.payments.referenceUsed(tx, actor.workspaceId, payment.reference)) {
         throw new AppError('RECEIPT_REFERENCE_USED', HttpStatus.CONFLICT);
       }
-      if (await this.students.isBanned(tx, actor.workspaceId, studentUserId)) {
-        throw new AppError('STUDENT_BANNED', HttpStatus.FORBIDDEN);
-      }
-      const place = await this.places.check(tx, actor.workspaceId, studentUserId);
-      if (place.state === 'ENDED') {
-        throw new AppError('SUBSCRIPTION_INACTIVE', HttpStatus.FORBIDDEN);
-      }
-      if (place.state === 'FULL') {
-        throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
-          extensions: { resource: 'students', used: place.used, limit: place.limit },
-        });
-      }
+      await this.places.require(tx, actor.workspaceId, studentUserId);
       // A bundle opens what was in it when it was paid for; what already lasts as long is left.
       const paid = (await this.bundles.paidItems(tx, [id]))(id);
-      const opens: (AccessTarget & { rowId?: string })[] =
+      const opens: AccessTarget[] =
         target.kind === 'BUNDLE' ? paid : [{ kind: target.kind, id: target.id }];
-      const given: {
-        target: AccessTarget;
-        grantId: string;
-        before?: string | null;
-        endsOn: string | null;
-      }[] = [];
-      for (const { rowId, kind, id: itemId } of opens) {
-        const item: AccessTarget = { kind, id: itemId };
-        const held = await this.grants.currentFor(tx, studentUserId, item);
-        const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
-        if (endsOn === undefined) continue;
-        if (!given.length) await this.students.enrol(tx, actor.workspaceId, studentUserId);
-        const grant = held
-          ? await this.grants.update(tx, held.id, { endsOn, version: held.version + 1 })
-          : await this.grants.insert(tx, {
-              workspaceId: actor.workspaceId,
-              studentUserId,
-              target: item,
-              endsOn,
-              source: 'RECEIPT',
-              productId: payment.productId,
-              note: null,
-              grantedByUserId: actor.userId,
-            });
-        if (rowId) await this.bundles.setPaidGrant(tx, rowId, grant.id);
-        given.push({ target: item, grantId: grant.id, before: held?.endsOn, endsOn });
+      const { planId, given } = await this.open(tx, actor.userId, payment, opens);
+      for (const { rowId, id: itemId } of paid) {
+        const grant = given.find((g) => g.target.id === itemId);
+        if (grant) await this.bundles.setPaidGrant(tx, rowId, grant.grantId);
       }
-      if (!given.length) throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
       await this.payments.answer(tx, payment, {
         state: 'APPROVED',
+        installmentPlanId: planId,
         grantId: target.kind === 'BUNDLE' ? null : given[0].grantId,
         reviewedByUserId: actor.userId,
         reviewedAt: new Date(),
@@ -163,6 +137,7 @@ export class ReceiptsService {
           target,
           pricePiasters: payment.pricePiasters,
           reference: payment.reference,
+          installment: payment.installmentNo ?? undefined,
           ...(target.kind === 'BUNDLE'
             ? { opened: given.map(({ target: t, before, endsOn }) => ({ ...t, before, endsOn })) }
             : { grantId: given[0].grantId, endsOn: given[0].endsOn }),
@@ -214,6 +189,43 @@ export class ReceiptsService {
     });
   }
 
+  /** Gives what the payment is for: at once, or as its part of the price allows (M8.3). */
+  private async open(
+    tx: Tx,
+    actorId: string,
+    payment: PaymentRow,
+    items: AccessTarget[],
+  ): Promise<{ planId: string | null; given: Given[] }> {
+    if (payment.installmentPlanId) {
+      const given = await this.installments.pay(tx, actorId, payment);
+      return { planId: payment.installmentPlanId, given };
+    }
+    if (payment.installmentNo) return this.installments.start(tx, actorId, payment, items);
+
+    const { workspaceId, studentUserId, productId } = payment;
+    const given: Given[] = [];
+    for (const { kind, id } of items) {
+      const target: AccessTarget = { kind, id };
+      const held = await this.grants.currentFor(tx, studentUserId, target);
+      const endsOn = lastDayAfter(termsOf(payment), cairoToday(), held);
+      if (endsOn === undefined) continue;
+      if (!given.length) await this.students.enrol(tx, workspaceId, studentUserId);
+      const grant = await this.grants.put(tx, held, {
+        workspaceId,
+        studentUserId,
+        target,
+        endsOn,
+        source: 'RECEIPT',
+        productId,
+        note: null,
+        grantedByUserId: actorId,
+      });
+      given.push({ target, grantId: grant.id, before: held?.endsOn, endsOn });
+    }
+    if (!given.length) throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
+    return { planId: null, given };
+  }
+
   /** The receipt, locked, while it still waits; answered or withdrawn meanwhile is a conflict. */
   private async waiting(tx: Tx, id: string, version: number): Promise<PaymentRow> {
     const payment = await this.payments.find(tx, actingMember().workspaceId, id, true);
@@ -253,6 +265,7 @@ export class ReceiptsService {
       },
       target: { ...target, title: titles.get(target.id) ?? '' },
       pricePiasters: payment.pricePiasters,
+      installment: installmentOf(payment),
       access: termsOf(payment),
       coupon: payment.couponCode
         ? {

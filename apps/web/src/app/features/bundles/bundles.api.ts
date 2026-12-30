@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { AccessTarget, AccessTargetOption, AccessTerms, Bundle } from '@edu/shared';
+import type {
+  AccessTarget,
+  AccessTargetOption,
+  AccessTerms,
+  Bundle,
+  InstallmentTerms,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -10,6 +16,7 @@ export interface BundleFields {
   items: AccessTarget[];
   pricePiasters: number;
   access: AccessTerms;
+  installments: InstallmentTerms | null;
 }
 
 /** The team's bundles (M8.2). Every change answers with the whole list. */
@@ -33,9 +40,19 @@ export class BundlesApi {
   }
 
   async save(b: Bundle, change: Partial<BundleFields & { onSale: boolean }>): Promise<Bundle[]> {
-    const { title, description, pricePiasters, access, onSale, version } = b;
+    const { title, description, pricePiasters, access, installments, onSale, version } = b;
     const items = b.items.map(({ kind, id }) => ({ kind, id }));
-    const body = { title, description, items, pricePiasters, access, onSale, version, ...change };
+    const body = {
+      title,
+      description,
+      items,
+      pricePiasters,
+      access,
+      installments,
+      onSale,
+      version,
+      ...change,
+    };
     const url = `${this.base}/${encodeURIComponent(b.id)}`;
     return (await firstValueFrom(this.http.put<{ data: Bundle[] }>(url, body))).data;
   }

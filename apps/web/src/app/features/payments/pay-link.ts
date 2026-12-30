@@ -9,11 +9,18 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CourseAccess, PublicPrice, SaleTarget, StudentPayment } from '@edu/shared';
+import type {
+  CourseAccess,
+  PaymentInstallment,
+  PublicPrice,
+  SaleTarget,
+  StudentPayment,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { LxPartPipe } from '../commerce/price-text';
 import { PaymentChip } from './payment-chip';
 import { PaymentsApi, TARGET_PART } from './payments.api';
 
@@ -25,10 +32,10 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
 @Component({
   selector: 'app-pay-link',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, Button, Icon, PaymentChip],
-  host: { class: 'flex flex-col gap-2', '[class.hidden]': '!offered()' },
+  imports: [RouterLink, TranslocoPipe, Button, Icon, PaymentChip, LxPartPipe],
+  host: { class: 'flex flex-col gap-2', '[class.hidden]': '!offered() && !part()' },
   template: `
-    @if (offered()) {
+    @if (offered() || part()) {
       @if (receipt(); as p) {
         <a
           [routerLink]="path()"
@@ -38,10 +45,11 @@ import { PaymentsApi, TARGET_PART } from './payments.api';
           <app-payment-chip [state]="p.state" />
         </a>
       } @else {
-        <a appButton [variant]="held() ? 'outline' : 'accent'" [routerLink]="path()">
+        <a appButton [variant]="held() && !late() ? 'outline' : 'accent'" [routerLink]="path()">
           <app-icon name="receipt" [size]="16" />{{
-            (held() ? 'payments.renew' : 'payments.pay') | transloco
+            (part() ? 'installments.pay' : held() ? 'payments.renew' : 'payments.pay') | transloco
           }}
+          {{ part() | lxPart }}
         </a>
       }
     }
@@ -60,6 +68,9 @@ export class PayLink {
 
   /** The last receipt while it needs the student's eye: waiting, or refused. */
   protected readonly receipt = signal<StudentPayment | null>(null);
+  /** The next part of a price being paid (M8.3), whatever the teacher sells now. */
+  protected readonly part = signal<PaymentInstallment | null>(null);
+  protected readonly late = signal(false);
   protected readonly path = computed(() => [
     '/learn/pay',
     this.slug(),
@@ -79,19 +90,29 @@ export class PayLink {
     // In the browser only: the server renders the page for everyone.
     effect(() => {
       const [slug, kind, id] = [this.slug(), this.kind(), this.targetId()];
-      const ask = this.offered() && this.auth.status() === 'authenticated';
+      // Access with an end may be a price paid in parts, even one no longer offered.
+      const ask =
+        (this.offered() || !!this.held()?.endsOn) && this.auth.status() === 'authenticated';
       untracked(() => {
         if (!ask) {
           this.receipt.set(null);
+          this.part.set(null);
           return;
         }
         this.api.checkout(slug, { kind, id }).then(
-          ({ latest }) =>
+          ({ latest, plan, state }) => {
+            const next = state === 'OPEN' ? plan?.next : null;
+            this.part.set(next ? { no: next.no, count: plan!.parts.length } : null);
+            this.late.set(!!plan?.late);
             this.receipt.set(
               latest?.state === 'PENDING' || latest?.state === 'REJECTED' ? latest : null,
-            ),
+            );
+          },
           // Not knowing only means the plain link shows.
-          () => this.receipt.set(null),
+          () => {
+            this.receipt.set(null);
+            this.part.set(null);
+          },
         );
       });
     });

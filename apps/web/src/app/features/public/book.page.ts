@@ -21,7 +21,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { BookCover } from '../books/book-cover';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
 import { LearnApi } from '../learn/learn.api';
 import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
@@ -50,6 +50,7 @@ import { nameIn, whatsappWith } from './public-text';
     BookCover,
     LxMoneyPipe,
     LxAccessPipe,
+    LxOfferPipe,
     LxDatePipe,
     Button,
     RedeemForm,
@@ -220,6 +221,9 @@ import { nameIn, whatsappWith } from './public-text';
                   price.pricePiasters | lxMoney
                 }}</strong>
                 <span class="text-caption text-muted">{{ price.access | lxAccess }}</span>
+                @if (b.transfer && price.installments; as offer) {
+                  <span class="num text-caption">{{ offer | lxOffer }}</span>
+                }
               </div>
             }
             <!-- Paying by transfer, or for more time (M2.3) -->

@@ -24,7 +24,8 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { FormState, required } from '../auth/form-helpers';
-import { whenKind, wholeBetween } from '../commerce/price-card';
+import { wholeBetween } from '../commerce/number-check';
+import { whenKind } from '../commerce/price-card';
 import { LxAccessPipe } from '../commerce/price-text';
 import { CodesApi } from './codes.api';
 

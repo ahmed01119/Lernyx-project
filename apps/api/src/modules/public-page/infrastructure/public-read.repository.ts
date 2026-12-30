@@ -54,6 +54,8 @@ export class PublicReadRepository {
         accessKind: products.accessKind,
         accessUntil: products.accessUntil,
         accessDays: products.accessDays,
+        installmentCount: products.installmentCount,
+        installmentDays: products.installmentDays,
       })
       .from(courses)
       .innerJoin(gradeLevels, eq(gradeLevels.id, courses.gradeLevelId))
@@ -122,6 +124,8 @@ export class PublicReadRepository {
         accessKind: products.accessKind,
         accessUntil: products.accessUntil,
         accessDays: products.accessDays,
+        installmentCount: products.installmentCount,
+        installmentDays: products.installmentDays,
       })
       .from(books)
       .innerJoin(gradeLevels, eq(gradeLevels.id, books.gradeLevelId))

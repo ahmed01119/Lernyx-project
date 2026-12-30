@@ -5,6 +5,7 @@ import { CommerceFigures } from './application/commerce-figures.js';
 import { AccessRepository } from './infrastructure/access.repository.js';
 import { BundleRepository } from './infrastructure/bundle.repository.js';
 import { CodeRepository } from './infrastructure/code.repository.js';
+import { InstallmentRepository } from './infrastructure/installment.repository.js';
 import { PaymentRepository } from './infrastructure/payment.repository.js';
 
 /**
@@ -17,6 +18,7 @@ import { PaymentRepository } from './infrastructure/payment.repository.js';
     AccessRepository,
     BundleRepository,
     CodeRepository,
+    InstallmentRepository,
     PaymentRepository,
     AccessLookup,
     CommerceFigures,
@@ -26,6 +28,7 @@ import { PaymentRepository } from './infrastructure/payment.repository.js';
     AccessRepository,
     BundleRepository,
     CodeRepository,
+    InstallmentRepository,
     PaymentRepository,
     AccessLookup,
     CommerceFigures,

@@ -11,6 +11,7 @@ import {
   type CouponQuote,
   type FileLink,
   MY_PAYMENTS_MAX,
+  type PublicPrice,
   RECEIPT_MAX_BYTES,
   type SaleTarget,
   type StudentPayment,
@@ -28,13 +29,21 @@ import { AccountDirectory } from '../../identity/application/account-directory.j
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceStudents } from '../../workspaces/application/workspace-students.js';
 import { columnsOf, lastDayAfter, termsOf } from '../domain/access-terms.js';
+import { offerOf, splitOf } from '../domain/installments.js';
 import { readReceipt } from '../domain/receipt-image.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { BundleRepository } from '../infrastructure/bundle.repository.js';
-import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
+import type { ProductRow, TransferAccountRow } from '../infrastructure/commerce.schema.js';
+import {
+  installmentOf,
+  type NewPayment,
+  PaymentRepository,
+  type PaymentRow,
+} from '../infrastructure/payment.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
 import { targetNotFound, targetOf } from '../infrastructure/sale-target.js';
 import { CouponCheck } from './coupon-check.js';
+import { InstallmentEngine, nextOf, toPlan } from './installment-engine.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
 
@@ -79,6 +88,7 @@ export class PaymentsService {
     private readonly notifier: Notifier,
     private readonly coupons: CouponCheck,
     private readonly bundles: BundleRepository,
+    private readonly installments: InstallmentEngine,
   ) {}
 
   /** What the payment page shows: the price, the open accounts and the last payment. */
@@ -88,19 +98,22 @@ export class PaymentsService {
       const item = await this.products.shown(tx, target);
       if (!item) throw targetNotFound(target);
       const product = item.live ? await this.products.find(tx, target) : undefined;
-      const price =
-        product?.onSale && !past(product)
-          ? { pricePiasters: product.pricePiasters, access: termsOf(product) }
+      const plan = await this.installments.active(tx, teacher.id, userId, target);
+      const next = plan && nextOf(plan);
+      const price: PublicPrice | null = next
+        ? { pricePiasters: next.amountPiasters, access: termsOf(plan.plan) }
+        : product?.onSale && !past(product)
+          ? { pricePiasters: product.pricePiasters, access: termsOf(product), ...offered(product) }
           : null;
       const accounts = price ? await this.payments.accounts(tx, teacher.id, true) : [];
       const latest = await this.payments.latest(tx, teacher.id, userId, target);
       const { version: bundleVersion, contents } = await this.contents(tx, teacher.id, target);
-      const items = price ? await this.gains(tx, userId, contents, price.access) : [];
+      const items = price && !next ? await this.gains(tx, userId, contents, price.access) : [];
 
       const state = async (): Promise<CheckoutState> => {
         if ((await this.accounts.studentGrade(tx, userId)) === undefined) return 'STUDENTS_ONLY';
         if (!price || !accounts.length) return 'NOT_OFFERED';
-        if (!items.some((i) => i.adds)) return 'HELD';
+        if (!next && !items.some((i) => i.adds)) return 'HELD';
         if (await this.students.isBanned(tx, teacher.id, userId)) return 'UNAVAILABLE';
         const place = await this.places.check(tx, teacher.id, userId);
         return place.state === 'OK' ? 'OPEN' : 'UNAVAILABLE';
@@ -108,6 +121,7 @@ export class PaymentsService {
       const now = await state();
       const coupons =
         now === 'OPEN' &&
+        !next &&
         !!price &&
         (await this.coupons.anyFor(tx, teacher.id, userId, target, price.pricePiasters));
       return {
@@ -118,7 +132,13 @@ export class PaymentsService {
         items: target.kind === 'BUNDLE' ? items : [],
         bundleVersion,
         // Also when an earlier receipt's coupon is to be sent again (see `tryCoupon`).
-        coupons: coupons || (now === 'OPEN' && resends(latest)),
+        coupons: coupons || (now === 'OPEN' && !next && resends(latest)),
+        plan: next
+          ? {
+              ...toPlan(plan, item.title),
+              teacher: { slug: teacher.slug, name: teacher.name },
+            }
+          : null,
         accounts:
           now === 'OPEN'
             ? accounts.map(({ id, method, account, holderName }) => ({
@@ -195,6 +215,7 @@ export class PaymentsService {
 
     const target: SaleTarget = { kind: input.kind, id: input.targetId };
     let written: string | undefined;
+    const stored = (ref: string) => (written = ref);
     try {
       return await this.inTeacher(slug, userId, async (tx, teacher) => {
         if ((await this.accounts.studentGrade(tx, userId)) === undefined) {
@@ -219,6 +240,29 @@ export class PaymentsService {
         }
         // An account closed a moment ago is fine: the money already went there.
         const account = await this.payments.account(tx, input.accountId);
+        const plan = await this.installments.active(tx, teacher.id, userId, target);
+        if (plan && account) {
+          // The next part of a price already agreed to, whatever the teacher sells now.
+          const next = nextOf(plan)!;
+          if (input.installmentNo !== next.no || input.pricePiasters !== next.amountPiasters) {
+            throw new AppError('PRICE_CHANGED', HttpStatus.CONFLICT);
+          }
+          return this.keep(tx, teacher, userId, input, image, account, {
+            target,
+            title: item.title,
+            contents: target.kind === 'BUNDLE' ? plan.items : [],
+            productId: plan.plan.productId,
+            pricePiasters: next.amountPiasters,
+            terms: termsOf(plan.plan),
+            installmentPlanId: plan.plan.id,
+            installmentNo: next.no,
+            installmentCount: plan.parts.length,
+            // The days between parts matter only to the receipt that starts a plan.
+            installmentDays: 0,
+            installmentTotal: plan.plan.totalPiasters,
+            stored,
+          });
+        }
         const product = item.live ? await this.products.find(tx, target) : undefined;
         if (!product?.onSale || past(product) || !account) {
           throw new AppError('PAYMENT_NOT_OFFERED', HttpStatus.CONFLICT);
@@ -235,7 +279,18 @@ export class PaymentsService {
               product.pricePiasters,
             )
           : undefined;
-        const pricePiasters = coupon?.pricePiasters ?? product.pricePiasters;
+        // Paying the first part, by the terms the student saw (M8.3); coupons are for paying at once.
+        const offer = input.installmentNo ? offered(product).installments : undefined;
+        if (
+          input.installmentNo &&
+          (input.installmentNo !== 1 ||
+            input.coupon ||
+            offer?.count !== input.installmentCount ||
+            offer?.everyDays !== input.installmentDays)
+        ) {
+          throw new AppError('PRICE_CHANGED', HttpStatus.CONFLICT);
+        }
+        const pricePiasters = offer?.amounts[0] ?? coupon?.pricePiasters ?? product.pricePiasters;
         if (pricePiasters !== input.pricePiasters) {
           throw new AppError('PRICE_CHANGED', HttpStatus.CONFLICT);
         }
@@ -247,61 +302,87 @@ export class PaymentsService {
         if (!(await this.gains(tx, userId, contents, terms)).some((i) => i.adds)) {
           throw new AppError('PAYMENT_ADDS_NOTHING', HttpStatus.CONFLICT);
         }
-        if (await this.payments.referenceUsed(tx, teacher.id, input.reference)) {
-          throw new AppError('RECEIPT_REFERENCE_USED', HttpStatus.CONFLICT);
-        }
-
-        const imageRef = this.storage.newRef(teacher.id);
-        written = imageRef;
-        await this.storage.write(imageRef, image.bytes);
-        const row = await this.payments.insert(tx, {
-          workspaceId: teacher.id,
-          studentUserId: userId,
+        return this.keep(tx, teacher, userId, input, image, account, {
           target,
+          title: item.title,
+          contents: target.kind === 'BUNDLE' ? contents : [],
           productId: product.id,
           pricePiasters,
           couponId: coupon?.id,
           couponCode: coupon?.code,
           discountPiasters: coupon?.discountPiasters,
           couponIssue: coupon?.issue,
-          ...columnsOf(terms),
-          transferAccountId: account.id,
-          method: account.method,
-          paidTo: account.account,
-          sender: input.sender,
-          reference: input.reference,
-          imageRef,
-          imageBytes: image.bytes.length,
-          imageMarks: image.fingerprint.marks,
-          imageFaint: image.fingerprint.faint,
+          terms,
+          ...(offer && {
+            installmentNo: 1,
+            installmentCount: offer.count,
+            installmentDays: offer.everyDays,
+            installmentTotal: product.pricePiasters,
+          }),
+          stored,
         });
-        if (target.kind === 'BUNDLE') {
-          await this.bundles.addPaidItems(tx, teacher.id, row.id, contents);
-        }
-        await this.audit.record(tx, {
-          action: 'commerce.payment.submit',
-          entityType: 'payment_request',
-          entityId: row.id,
-          after: {
-            target,
-            pricePiasters: row.pricePiasters,
-            coupon: row.couponCode ?? undefined,
-            method: row.method,
-            paidTo: row.paidTo,
-            reference: row.reference,
-          },
-        });
-        await this.notifier.notifyTeam(tx, teacher.id, 'commerce.receipt.approve', {
-          kind: 'RECEIPTS_WAITING',
-          link: '/w/{slug}/receipts',
-          groupKey: 'receipts',
-        });
-        return toPayment(row, item.title, teacher, target.kind === 'BUNDLE' ? contents : []);
       });
     } catch (error) {
       if (written) await this.storage.remove(written).catch(() => undefined);
       throw error;
     }
+  }
+
+  /** Writes the receipt down, once everything about it was agreed. */
+  private async keep(
+    tx: Tx,
+    teacher: Teacher,
+    userId: string,
+    input: SubmitReceipt,
+    image: NonNullable<Awaited<ReturnType<typeof readReceipt>>>,
+    account: TransferAccountRow,
+    sale: Sale,
+  ): Promise<StudentPayment> {
+    const { target, title, contents, terms, stored, ...fields } = sale;
+    if (await this.payments.referenceUsed(tx, teacher.id, input.reference)) {
+      throw new AppError('RECEIPT_REFERENCE_USED', HttpStatus.CONFLICT);
+    }
+    const imageRef = this.storage.newRef(teacher.id);
+    stored(imageRef);
+    await this.storage.write(imageRef, image.bytes);
+    const row = await this.payments.insert(tx, {
+      workspaceId: teacher.id,
+      studentUserId: userId,
+      target,
+      ...fields,
+      ...columnsOf(terms),
+      transferAccountId: account.id,
+      method: account.method,
+      paidTo: account.account,
+      sender: input.sender,
+      reference: input.reference,
+      imageRef,
+      imageBytes: image.bytes.length,
+      imageMarks: image.fingerprint.marks,
+      imageFaint: image.fingerprint.faint,
+    });
+    if (contents.length) await this.bundles.addPaidItems(tx, teacher.id, row.id, contents);
+    await this.audit.record(tx, {
+      action: 'commerce.payment.submit',
+      entityType: 'payment_request',
+      entityId: row.id,
+      after: {
+        target,
+        pricePiasters: row.pricePiasters,
+        coupon: row.couponCode ?? undefined,
+        installment: row.installmentNo ?? undefined,
+        method: row.method,
+        paidTo: row.paidTo,
+        reference: row.reference,
+      },
+    });
+    await this.notifier.notifyTeam(tx, teacher.id, 'commerce.receipt.approve', {
+      kind: 'RECEIPTS_WAITING',
+      link: '/w/{slug}/receipts',
+      groupKey: 'receipts',
+    });
+    const items = await this.bundles.paidItems(tx, [row.id]);
+    return toPayment(row, title, teacher, items(row.id));
   }
 
   /** The student's payments with every teacher, newest first. */
@@ -420,6 +501,36 @@ export class PaymentsService {
   }
 }
 
+/** What a receipt is for, worked out before it is kept. */
+interface Sale extends Pick<
+  NewPayment,
+  | 'target'
+  | 'productId'
+  | 'pricePiasters'
+  | 'couponId'
+  | 'couponCode'
+  | 'discountPiasters'
+  | 'couponIssue'
+  | 'installmentPlanId'
+  | 'installmentNo'
+  | 'installmentCount'
+  | 'installmentDays'
+  | 'installmentTotal'
+> {
+  title: string;
+  /** What the bundle opens; empty for a course or a book. */
+  contents: AccessTarget[];
+  terms: AccessTerms;
+  /** Told where the picture is about to be written, to remove it if anything fails after. */
+  stored: (ref: string) => void;
+}
+
+/** The parts the price can be paid in today (M8.3), if any. */
+function offered(product: ProductRow): Pick<PublicPrice, 'installments'> {
+  const offer = offerOf(product.pricePiasters, termsOf(product), splitOf(product), cairoToday());
+  return offer ? { installments: offer } : {};
+}
+
 /** A price whose last day has passed sells nothing. */
 function past(product: { accessUntil: string | null }): boolean {
   return !!product.accessUntil && product.accessUntil < cairoToday();
@@ -445,6 +556,7 @@ function toPayment(
     coupon: row.couponCode
       ? { code: row.couponCode, discountPiasters: row.discountPiasters }
       : null,
+    installment: installmentOf(row),
     access: termsOf(row),
     method: row.method,
     paidTo: row.paidTo,

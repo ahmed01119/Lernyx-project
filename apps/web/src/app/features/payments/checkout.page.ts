@@ -10,18 +10,33 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CouponQuote, SaleTarget, StudentPayment, TransferCheckout } from '@edu/shared';
-import { TranslocoPipe } from '@jsverse/transloco';
+import {
+  cairoToday,
+  type CouponQuote,
+  INSTALLMENT_GRACE_DAYS,
+  INSTALLMENT_NOTICE_DAYS,
+  type InstallmentPart,
+  type SaleTarget,
+  type StudentPayment,
+  type TransferCheckout,
+} from '@edu/shared';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
-import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { LanguageService } from '../../core/i18n/language.service';
+import { LxAccessPipe, LxMoneyPipe, LxPartPipe } from '../commerce/price-text';
+import { InstallmentParts } from '../installments/installment-parts';
+import { InstallmentPlanCard } from '../installments/installment-plan-card';
 import { CouponBox } from './coupon-box';
 import { PaymentCard } from './payment-card';
 import { PaymentsApi } from './payments.api';
 import { ReceiptForm } from './receipt-form';
+
+type Way = 'ONCE' | 'PARTS';
 
 /** Address letters, as TARGET_PART. */
 const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: 'BUNDLE' };
@@ -39,6 +54,10 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
     LxMoneyPipe,
     LxAccessPipe,
     LxDatePipe,
+    LxPartPipe,
+    Segmented,
+    InstallmentParts,
+    InstallmentPlanCard,
     Button,
     Icon,
     EmptyState,
@@ -78,19 +97,26 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                   }}</strong>
                 }
               </span>
-              <span class="num text-caption text-muted">{{
-                price.access | lxAccess: 'RECEIPT'
-              }}</span>
+              <span class="num text-caption text-muted">
+                @if (c.plan?.next; as next) {
+                  {{ { no: next.no, count: c.plan!.parts.length } | lxPart }}
+                } @else {
+                  {{ price.access | lxAccess: 'RECEIPT' }}
+                }
+              </span>
             </div>
           }
         </header>
 
+        @if (c.plan; as plan) {
+          <app-installment-plan-card [plan]="plan" [link]="false" />
+        }
         @if (shown(); as p) {
           <app-payment-card [payment]="p" [retry]="false" (changed)="load()" />
         }
         @if (c.latest?.state !== 'PENDING') {
           @if (c.state === 'OPEN') {
-            @if (c.latest?.state === 'APPROVED' && !more()) {
+            @if (!ready()) {
               <button
                 appButton
                 type="button"
@@ -98,7 +124,7 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                 class="self-start"
                 (click)="more.set(true)"
               >
-                {{ 'payments.renew' | transloco }}
+                {{ (c.plan ? 'installments.payNow' : 'payments.renew') | transloco }}
               </button>
             } @else {
               @if (c.items.length) {
@@ -133,12 +159,33 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
                   </ul>
                 </section>
               }
-              @if (c.coupons || quote()) {
+              @if (c.price?.installments) {
+                <!-- All at once, or in parts (M8.3) -->
+                <section class="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card sm:p-6">
+                  <h2 class="m-0 text-heading font-semibold">
+                    {{ 'installments.how' | transloco }}
+                  </h2>
+                  <app-segmented
+                    [options]="ways()"
+                    [value]="split() ? 'PARTS' : 'ONCE'"
+                    [label]="'installments.how' | transloco"
+                    (valueChange)="choose($event)"
+                  />
+                  @if (split()) {
+                    <app-installment-parts [parts]="schedule()" [planned]="true" />
+                    <p class="m-0 text-caption text-muted">
+                      {{ 'installments.rule' | transloco: { days: graceDays } }}
+                    </p>
+                  }
+                </section>
+              }
+              @if ((c.coupons && !split()) || quote()) {
                 <app-coupon-box [checkout]="c" (quoted)="quote.set($event)" />
               }
               <app-receipt-form
                 [checkout]="c"
                 [quote]="quote()"
+                [offer]="split()"
                 (sent)="sent($event)"
                 (outdated)="outdated()"
               />
@@ -171,6 +218,8 @@ const KINDS: Record<string, SaleTarget['kind']> = { c: 'COURSE', b: 'BOOK', p: '
 })
 export class CheckoutPage {
   private readonly api = inject(PaymentsApi);
+  private readonly transloco = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
 
   /** Route parameters; `kind` is `c`, `b` or `p`, as in public addresses. */
   readonly slug = input.required<string>();
@@ -193,12 +242,48 @@ export class CheckoutPage {
   /** The student asked to buy more time after an accepted payment. */
   protected readonly more = signal(false);
 
+  /** Whether the student chose to pay in parts; starts from what a refused receipt was for. */
+  protected readonly wanted = signal(false);
+  protected readonly split = computed(
+    () => (this.wanted() && this.checkout()?.price?.installments) || null,
+  );
+  /** The parts and their days, if the first were accepted today. */
+  protected readonly schedule = computed<InstallmentPart[]>(() => {
+    const offer = this.split();
+    const start = Date.parse(cairoToday());
+    return (offer?.amounts ?? []).map((amountPiasters, i) => ({
+      no: i + 1,
+      amountPiasters,
+      dueOn: new Date(start + i * offer!.everyDays * 86_400_000).toISOString().slice(0, 10),
+      paidAt: null,
+    }));
+  });
+  protected readonly graceDays = INSTALLMENT_GRACE_DAYS;
+  protected readonly ways = computed<SegmentOption<Way>[]>(() => {
+    this.language.lang();
+    return (['ONCE', 'PARTS'] as const).map((value) => ({
+      value,
+      label: this.transloco.translate(`installments.way.${value}`),
+    }));
+  });
+  /**
+   * Whether the form shows at once. After an accepted payment the student asks for it, unless the
+   * next part's day is near.
+   */
+  protected readonly ready = computed(() => {
+    const c = this.checkout();
+    if (c?.latest?.state !== 'APPROVED' || this.more()) return true;
+    const due = c.plan?.next?.dueOn;
+    const days = due ? (Date.parse(due) - Date.parse(cairoToday())) / 86_400_000 : Infinity;
+    return days <= INSTALLMENT_NOTICE_DAYS;
+  });
+
   protected readonly page = computed(() => ['/t', this.slug(), this.kind(), this.targetId()]);
   /** The last payment, unless the student withdrew it or has moved on to a new one. */
   protected readonly shown = computed(() => {
     const latest = this.checkout()?.latest;
     if (!latest || latest.state === 'CANCELLED') return null;
-    return latest.state === 'APPROVED' && this.more() ? null : latest;
+    return latest.state === 'APPROVED' && this.ready() ? null : latest;
   });
 
   constructor() {
@@ -215,6 +300,14 @@ export class CheckoutPage {
     this.more.set(false);
     this.quote.set(null);
     await this.refresh();
+    const latest = this.checkout()?.latest;
+    this.wanted.set(latest?.state === 'REJECTED' && latest.installment?.no === 1);
+  }
+
+  protected choose(way: Way): void {
+    this.wanted.set(way === 'PARTS');
+    // Coupons are for paying at once.
+    if (way === 'PARTS') this.quote.set(null);
   }
 
   /** Asks again without taking the form away, so what was typed stays. */
@@ -241,7 +334,9 @@ export class CheckoutPage {
 
   protected sent(payment: StudentPayment): void {
     this.quote.set(null);
-    this.checkout.update((c) => c && { ...c, latest: payment });
+    this.checkout.update(
+      (c) => c && { ...c, latest: payment, plan: c.plan && { ...c.plan, waiting: true } },
+    );
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }

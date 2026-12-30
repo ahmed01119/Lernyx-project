@@ -96,6 +96,24 @@ services:
       timeout: 3s
       retries: 5
 
+  # The clock jobs (D46): reminders, live class attendance and closing, waitlists, weekly summaries.
+  # No HTTP. One is enough; a second would share the same queue.
+  worker:
+    image: ${API_IMAGE:-lernova-api:local}
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      # The API's folder: the jobs finish live class recordings and delete old pictures in it.
+      MEDIA_STORAGE_DIR: /app/storage
+    volumes:
+      - media-data:/app/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped

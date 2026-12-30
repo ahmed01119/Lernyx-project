@@ -1,7 +1,7 @@
 # Staging stack
 
 One server running Docker Compose (`compose.yml`): Caddy in front, the web server (Angular SSR),
-the API, a migration step, PostgreSQL and Redis. Decisions: D59, D76; section 15 of
+the API, the worker, a migration step, PostgreSQL and Redis. Decisions: D59, D76; section 15 of
 `docs/requirements.md`.
 
 ```
@@ -23,7 +23,10 @@ CI builds them on every green run on `develop` and pushes them to GHCR as
 `ghcr.io/<owner>/lernova-api:staging` and `…/lernova-web:staging`, plus a tag per commit
 (the `images` job in `.github/workflows/ci.yml`).
 
-The API image also runs migrations: `node dist/database/migrate.js` (the `migrate` service).
+The API image also runs migrations (`node dist/database/migrate.js`, the `migrate` service) and the
+clock jobs (`node dist/worker.js`, the `worker` service). Without the worker nothing fails, but there
+are no reminders, live class attendance, waitlist offers passing on or weekly summaries, so check it
+is up after a deploy: `docker compose … ps worker`, `docker compose … logs worker`.
 
 ## Run the stack locally
 

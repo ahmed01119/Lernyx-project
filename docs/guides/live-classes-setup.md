@@ -27,9 +27,9 @@ the same network cannot join a local class.
 
 1. Create an account and a project at <https://cloud.livekit.io>.
 2. In the project's settings, create an API key. Copy the project's `wss://` address, the key and the
-   secret to the server's environment (`infra/deploy/compose.yml` passes them to the API; the worker
-   needs them too), never to chat or to a commit.
-3. Restart the API and give a short class with two devices.
+   secret to the server's environment (`infra/deploy/compose.yml` passes them to the API and the
+   worker), never to chat or to a commit.
+3. Restart the API and the worker, and give a short class with two devices.
 
 Recording needs nothing here: it is made in the teacher's browser (Chrome or Edge on a computer) and
 kept with the lesson videos.

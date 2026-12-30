@@ -50,6 +50,8 @@ import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
+import { GroupClassWatch } from '../modules/centers/application/group-class-watch.js';
+import { GroupClassRepository } from '../modules/centers/infrastructure/group-class.repository.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
 import { BookingRepository } from '../modules/centers/infrastructure/booking.repository.js';
@@ -133,6 +135,9 @@ export function redisConnection(url: string) {
     // Booking requests (M5.5d): unanswered ones end after 7 days.
     BookingRepository,
     BookingSweeper,
+    // Center groups' online sessions (M7.4).
+    GroupClassRepository,
+    GroupClassWatch,
     // Parents' weekly summaries (M6.2).
     FamilyRepository,
     WeeklyWatch,

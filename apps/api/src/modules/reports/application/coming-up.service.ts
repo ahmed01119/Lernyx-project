@@ -12,6 +12,7 @@ import { MarkSignals } from '../../assessment/application/mark-signals.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { StudySignals } from '../../content/application/study-signals.js';
+import { GroupClassRepository } from '../../centers/infrastructure/group-class.repository.js';
 import { LiveRepository } from '../../live/infrastructure/live.repository.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { itemComing } from '../domain/coming-up.js';
@@ -22,7 +23,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * The student's "coming up" card (M4.5b-2, D95): exams closing or opening, assignments due,
- * live classes (M7.2) and extra attempts given, in the courses they hold now, and access ending, within
+ * live classes (M7.2), their center groups' online sessions (M7.4) and extra attempts given, in the courses they hold now, and access ending, within
  * COMING_UP_LIMITS.days, across every teacher (on a teacher's own platform, only that
  * teacher's). Soonest first. Each teacher's items are read in that teacher's scope.
  */
@@ -35,6 +36,7 @@ export class ComingUpService {
     private readonly study: StudySignals,
     private readonly marks: MarkSignals,
     private readonly live: LiveRepository,
+    private readonly groups: GroupClassRepository,
   ) {}
 
   mine(): Promise<ComingUpItem[]> {
@@ -51,6 +53,8 @@ export class ComingUpService {
         const held = (await this.holdings.everythingOf(tx, userId, HOLDINGS_MAX)).filter(
           (h) => h.current && shownOnPlatform(h.workspaceId),
         );
+        // Read before any workspace's scope is set: the records are the student's own.
+        const records = await this.groups.studentRecords(tx, userId);
         const out: { item: ComingUpItem; key: number }[] = [];
         for (const workspaceId of new Set(held.map((h) => h.workspaceId))) {
           const teacher = await this.items.workspaceById(tx, workspaceId);
@@ -113,6 +117,29 @@ export class ComingUpService {
               },
               // The end of its last day, near enough for ordering.
               key: Date.parse(`${h.endsOn}T23:59:59+02:00`),
+            });
+          }
+        }
+
+        // The next online session of each group they have a place in, in any center.
+        const until = new Date(now.getTime() + COMING_UP_LIMITS.days * DAY_MS);
+        for (const record of records) {
+          if (!shownOnPlatform(record.workspaceId)) continue;
+          const center = await this.items.workspaceById(tx, record.workspaceId);
+          if (!center || center.status !== 'ACTIVE') continue;
+          await setWorkspaceScope(tx, record.workspaceId);
+          for (const s of await this.groups.coming(tx, record.id, now, until)) {
+            out.push({
+              item: {
+                kind: s.live ? 'LIVE_NOW' : 'LIVE_STARTS',
+                teacher: { slug: center.slug, name: center.name },
+                target: { kind: 'GROUP', id: s.groupId, title: s.groupName },
+                item: null,
+                at: s.startsAt.toISOString(),
+                endsOn: null,
+                attempts: null,
+              },
+              key: s.live ? 0 : s.startsAt.getTime(),
             });
           }
         }

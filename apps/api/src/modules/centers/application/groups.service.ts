@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   GROUP_LIMITS,
+  GROUP_LIVE_LIMITS,
   type GroupDetail,
   type GroupList,
   type GroupOptions,
@@ -20,6 +21,7 @@ import { isExclusionViolation } from '../../../database/errors.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
+import { sessionState } from '../domain/session-live.js';
 import type { ActingMember } from '../../workspaces/application/acting-member.js';
 import { center, seesAll } from './center-member.js';
 import { WaitlistEngine } from './waitlist-engine.js';
@@ -253,7 +255,7 @@ export class GroupsService {
 
   // ---- Helpers ----
 
-  /** Drops the sessions to come and makes them again from the slots, refusing any clash. */
+  /** Makes the sessions to come follow the slots, refusing any clash. */
   private async remake(tx: Tx, groupId: string): Promise<void> {
     await this.repo.dropFutureSessions(tx, groupId);
     const clash = await this.repo.firstClash(tx, groupId);
@@ -329,6 +331,11 @@ export class GroupsService {
         startsAt: s.startsAt.toISOString(),
         endsAt: s.endsAt.toISOString(),
         room: s.roomId ? { id: s.roomId, name: rooms.get(s.roomId)?.name ?? '' } : null,
+        live: sessionState(s) === 'LIVE',
+      })),
+      recentOnline: (await this.repo.recentOnline(tx, id, GROUP_LIVE_LIMITS.recent)).map((s) => ({
+        id: s.id,
+        startsAt: s.startsAt.toISOString(),
       })),
       remainingSessions: await this.repo.remaining(tx, id),
       seatWarnings: [...usedRooms.values()].filter(

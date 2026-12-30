@@ -23,6 +23,7 @@ import {
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
+import { GroupClassRepository } from '../infrastructure/group-class.repository.js';
 import { GroupRepository } from '../infrastructure/group.repository.js';
 import { WaitlistRepository } from '../infrastructure/waitlist.repository.js';
 import type { CenterStudentRow, StudyGroupRow } from '../infrastructure/centers.schema.js';
@@ -50,6 +51,7 @@ export class EnrollmentService {
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
     private readonly waitlist: WaitlistRepository,
+    private readonly classes: GroupClassRepository,
   ) {}
 
   /** What is known about a phone, so the desk sees the name before registering. */
@@ -219,6 +221,7 @@ export class EnrollmentService {
         const ids = places.map((p) => p.groupId);
         const slots = await this.repo.slots(tx, ids);
         const next = await this.groups.nextSessions(tx, ids);
+        const live = await this.classes.liveGroups(tx, ids);
         const teachers = await this.accounts.findMany(
           tx,
           places.map((p) => p.teacherUserId),
@@ -247,6 +250,7 @@ export class EnrollmentService {
               }))
               .sort((a, b) => order(a.weekday) - order(b.weekday) || a.startMinute - b.startMinute),
             nextSessionAt: next.get(p.groupId)?.toISOString() ?? null,
+            liveNow: live.has(p.groupId),
             startedAt: p.startedAt.toISOString(),
           });
         }

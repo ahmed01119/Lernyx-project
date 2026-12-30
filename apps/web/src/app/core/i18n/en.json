@@ -934,7 +934,12 @@
         "centers_booking_request": "Booking request from the center page",
         "centers_booking_cancel": "A student cancelled a booking request",
         "centers_booking_confirm": "Confirmed a booking request",
-        "centers_booking_decline": "Declined a booking request"
+        "centers_booking_decline": "Declined a booking request",
+        "live_class_settings": "Edited a live class",
+        "live_class_start": "Started a live class",
+        "live_class_end": "Ended a live class",
+        "centers_session_start": "Started a group's online session",
+        "centers_session_end": "Ended a group's online session"
       }
     },
     "reviews": {
@@ -1321,7 +1326,8 @@
     "BOOKING_NOT_FOUND": "We could not find this request.",
     "BOOKING_ENDED": "This request has ended or was answered already.",
     "LIVE_RECORDING_ON": "A colleague is recording this class now.",
-    "LIVE_RECORDING_NOT_FOUND": "This recording no longer exists."
+    "LIVE_RECORDING_NOT_FOUND": "This recording no longer exists.",
+    "LIVE_TOO_LATE": "The time to start this session has passed."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -3050,8 +3056,11 @@
       "more": "Show more",
       "none": {
         "present": "No students have come yet.",
-        "absent": "No one in the course was absent."
-      }
+        "absent": "No one in the course was absent.",
+        "absentGroup": "No student of the group was absent."
+      },
+      "visitorGroup": "Has no place in the group now",
+      "noAccount": "Has no account on the platform yet"
     },
     "recording": {
       "on": "Recording",
@@ -3072,6 +3081,18 @@
         "one": "{{n}} video",
         "other": "{{n}} videos"
       }
+    },
+    "group": {
+      "back": "Back to the group",
+      "with": "With {{name}}",
+      "bothHint": "This group meets at the branch and online. If you start the session here, its students are notified so they can join.",
+      "tooLate": "The time to start this session has passed.",
+      "cannotHost": "The group's teacher starts the session, or a member who may manage live classes.",
+      "gone": "The group's timetable may have changed. Go back to the group and open the session from its times.",
+      "takeMissing": "You may no longer have a place in this group, or it now meets at the branch only.",
+      "none": "This group has no session coming up.",
+      "atBranch": "The session is held at the branch. If the teacher opens it online, the join button appears here.",
+      "home": "Home"
     }
   },
   "team": {
@@ -4136,7 +4157,9 @@
       "note": "Changes apply to coming sessions only; past sessions stay as they were. Times are Cairo time.",
       "rowError": "Time {{row}}: {{message}}"
     },
-    "unlistedTag": "Hidden from the public page"
+    "unlistedTag": "Hidden from the public page",
+    "openSession": "Open session",
+    "recentOnline": "Past online sessions"
   },
   "timetable": {
     "title": "Weekly timetable",
@@ -4373,7 +4396,8 @@
   },
   "myGroups": {
     "title": "My groups",
-    "call": "Call the branch"
+    "call": "Call the branch",
+    "room": "Session page"
   },
   "groupOffers": {
     "title": "Places offered to you",

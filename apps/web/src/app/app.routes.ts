@@ -167,6 +167,13 @@ export const routes: Routes = [
     canActivate: [platformTeacher, signedInGuard],
     loadComponent: () => import('./features/live/student-live.page').then((m) => m.StudentLivePage),
   },
+  // A center group's online room (M7.4): the session open now, or the next one.
+  {
+    path: 't/:slug/g/:groupId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () =>
+      import('./features/live/student-group-live.page').then((m) => m.StudentGroupLivePage),
+  },
   // The address on printed cards (M2.2b); `?code=` goes along.
   { path: 'redeem', pathMatch: 'full', redirectTo: 'learn/redeem' },
   // Student area.
@@ -429,6 +436,12 @@ export const routes: Routes = [
           {
             path: ':groupId',
             loadComponent: () => import('./features/centers/group.page').then((m) => m.GroupPage),
+          },
+          // A session given online (M7.4).
+          {
+            path: ':groupId/sessions/:sessionId',
+            loadComponent: () =>
+              import('./features/live/group-class.page').then((m) => m.GroupClassPage),
           },
         ],
       },

@@ -3,6 +3,7 @@ import type { LocalizedName, MyBooking, MyGroup, MyOffer } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
+import { RouterLink } from '@angular/router';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Alert } from '../../shared/ui/alert';
@@ -21,7 +22,7 @@ import { nameIn } from '../public/public-text';
 @Component({
   selector: 'app-my-groups',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Alert, Button, Icon, SlotPipe],
+  imports: [RouterLink, TranslocoPipe, LxDatePipe, Alert, Button, Icon, SlotPipe],
   template: `
     @if (offers().length) {
       <section class="flex flex-col gap-4" data-group-offers>
@@ -193,6 +194,19 @@ import { nameIn } from '../public/public-text';
                   }
                 </span>
                 <span class="flex items-center gap-3">
+                  @if (g.liveNow || g.group.mode === 'ONLINE') {
+                    <a
+                      appButton
+                      size="sm"
+                      [variant]="g.liveNow ? 'accent' : 'outline'"
+                      [routerLink]="['/t', g.center.slug, 'g', g.group.id]"
+                      data-group-room
+                    >
+                      <app-icon name="live" [size]="15" />{{
+                        (g.liveNow ? 'live.take.join' : 'myGroups.room') | transloco
+                      }}
+                    </a>
+                  }
                   @if (g.branch.phone) {
                     <a
                       class="text-fg"

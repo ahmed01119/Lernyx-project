@@ -14,7 +14,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
-import { type RateLimit, RateLimiter } from '../../../redis/rate-limiter.js';
+import { RateLimiter } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { type ExamItem, OutlineItems } from '../../content/application/outline-items.service.js';
@@ -24,16 +24,13 @@ import { actingMember, currentUserId } from '../../workspaces/application/acting
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import { LiveRepository } from '../infrastructure/live.repository.js';
 import type { LiveRow } from '../infrastructure/live.schema.js';
+import { HANDS, IN_ROOM_MS, JOINS } from './live-limits.js';
 import { LiveRegister } from './live-register.js';
 import { LIVE_ROOMS, type LiveRooms, previewIdentity, roomOf } from './live-rooms.port.js';
 import { RecordingKeeper } from './recording-keeper.js';
 
 type LiveSettings = z.output<typeof liveSettingsSchema>;
 
-const JOINS: RateLimit = { name: 'live-join-user', limit: 20, windowSeconds: 60 };
-const HANDS: RateLimit = { name: 'live-hand-user', limit: 20, windowSeconds: 60 };
-/** Seen this recently is still in the room: the worker looks every minute. */
-const IN_ROOM_MS = 150_000;
 /** A class may be set for a moment ago: the form was open while the clock moved. */
 const PAST_SLACK_MS = 5 * 60_000;
 

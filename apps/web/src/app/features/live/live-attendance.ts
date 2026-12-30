@@ -16,7 +16,7 @@ import { LanguageService } from '../../core/i18n/language.service';
 import { Button } from '../../shared/ui/button';
 import { Segmented, type SegmentOption } from '../../shared/ui/segmented';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
-import { LiveApi } from './live.api';
+import { GroupLiveApi, LiveApi } from './live.api';
 
 type Tab = 'present' | 'absent';
 
@@ -80,7 +80,13 @@ const REFRESH_MS = 60_000;
                 }
                 @if (!s.holds) {
                   <span class="text-caption text-muted">{{
-                    'live.attendance.visitor' | transloco
+                    (group() ? 'live.attendance.visitorGroup' : 'live.attendance.visitor')
+                      | transloco
+                  }}</span>
+                }
+                @if (s.noAccount) {
+                  <span class="text-caption text-muted">{{
+                    'live.attendance.noAccount' | transloco
                   }}</span>
                 }
               </span>
@@ -108,7 +114,10 @@ const REFRESH_MS = 60_000;
         }
       } @else {
         <p class="m-0 text-caption text-muted">
-          {{ 'live.attendance.none.' + tab() | transloco }}
+          {{
+            'live.attendance.none.' + tab() + (group() && tab() === 'absent' ? 'Group' : '')
+              | transloco
+          }}
         </p>
       }
     } @else if (loadError(); as e) {
@@ -120,10 +129,13 @@ const REFRESH_MS = 60_000;
 })
 export class LiveAttendanceList {
   private readonly api = inject(LiveApi);
+  private readonly groups = inject(GroupLiveApi);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
   readonly liveId = input.required<string>();
+  /** `liveId` is a center group's session (M7.4), not a course's class. */
+  readonly group = input(false);
   /** The class is going on: the list keeps itself up to date. */
   readonly open = input(false);
 
@@ -166,7 +178,7 @@ export class LiveAttendanceList {
   protected async load(id: string): Promise<void> {
     this.loadError.set(null);
     try {
-      const list = await this.api.attendance(id);
+      const list = await (this.group() ? this.groups : this.api).attendance(id);
       if (id === this.liveId()) this.list.set(list);
     } catch (e) {
       // A list already shown stays; it is read again in a minute.

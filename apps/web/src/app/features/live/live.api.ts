@@ -1,10 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+  GroupLiveDetail,
   LiveAttendance,
   LiveDetail,
   LiveRecordingTicket,
   LiveTicket,
+  StudentGroupLive,
   StudentLive,
 } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
@@ -92,5 +94,69 @@ export class StudentLiveApi {
 
   async setHand(slug: string, id: string, up: boolean): Promise<void> {
     await firstValueFrom(this.http.put(`${this.url(slug, id)}/hand`, { up }));
+  }
+}
+
+/** A center group's sessions given online (M7.4). */
+@Injectable({ providedIn: 'root' })
+export class GroupLiveApi {
+  private readonly http = inject(HttpClient);
+
+  private url(id: string): string {
+    return `${API}/workspace/group-sessions/${encodeURIComponent(id)}`;
+  }
+
+  async get(id: string): Promise<GroupLiveDetail> {
+    return (await firstValueFrom(this.http.get<{ data: GroupLiveDetail }>(this.url(id)))).data;
+  }
+
+  async start(id: string): Promise<GroupLiveDetail> {
+    const url = `${this.url(id)}/start`;
+    return (await firstValueFrom(this.http.post<{ data: GroupLiveDetail }>(url, {}))).data;
+  }
+
+  async end(id: string): Promise<GroupLiveDetail> {
+    const url = `${this.url(id)}/end`;
+    return (await firstValueFrom(this.http.post<{ data: GroupLiveDetail }>(url, {}))).data;
+  }
+
+  async join(id: string): Promise<LiveTicket> {
+    const url = `${this.url(id)}/join`;
+    return (await firstValueFrom(this.http.post<{ data: LiveTicket }>(url, {}))).data;
+  }
+
+  async attendance(id: string): Promise<LiveAttendance> {
+    const url = `${this.url(id)}/attendance`;
+    return (await firstValueFrom(this.http.get<{ data: LiveAttendance }>(url))).data;
+  }
+
+  async setSpeaker(id: string, studentId: string, allowed: boolean): Promise<void> {
+    const url = `${this.url(id)}/students/${encodeURIComponent(studentId)}/mic`;
+    await firstValueFrom(this.http.put(url, { allowed }));
+  }
+}
+
+/** The online room of a student's group (M7.4), under the center's address. */
+@Injectable({ providedIn: 'root' })
+export class StudentGroupLiveApi {
+  private readonly http = inject(HttpClient);
+
+  private url(slug: string, groupId: string): string {
+    return `${API}/learn/t/${encodeURIComponent(slug)}/groups/${encodeURIComponent(groupId)}/live`;
+  }
+
+  async get(slug: string, groupId: string): Promise<StudentGroupLive> {
+    const url = this.url(slug, groupId);
+    return (await firstValueFrom(this.http.get<{ data: StudentGroupLive }>(url))).data;
+  }
+
+  async join(slug: string, groupId: string, sessionId: string): Promise<LiveTicket> {
+    const url = `${this.url(slug, groupId)}/${encodeURIComponent(sessionId)}/join`;
+    return (await firstValueFrom(this.http.post<{ data: LiveTicket }>(url, {}))).data;
+  }
+
+  async setHand(slug: string, groupId: string, sessionId: string, up: boolean): Promise<void> {
+    const url = `${this.url(slug, groupId)}/${encodeURIComponent(sessionId)}/hand`;
+    await firstValueFrom(this.http.put(url, { up }));
   }
 }

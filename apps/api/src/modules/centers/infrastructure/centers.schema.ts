@@ -7,6 +7,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   unique,
@@ -204,9 +205,17 @@ export const groupSessions = pgTable(
     roomId: uuid(),
     startsAt: timestamptz().notNull(),
     endsAt: timestamptz().notNull(),
+    // The session in the online room (M7.4), as in `live_classes`: first and last opening, its
+    // end, and the worker's marks.
+    liveStartedAt: timestamptz(),
+    liveOpenedAt: timestamptz(),
+    liveEndedAt: timestamptz(),
+    remindedAt: timestamptz(),
+    hostSeenAt: timestamptz(),
     ...timestamps,
   },
   (t) => [
+    unique('group_sessions_id_workspace').on(t.id, t.workspaceId),
     foreignKey({
       name: 'group_sessions_group_fk',
       columns: [t.groupId, t.workspaceId],
@@ -219,7 +228,46 @@ export const groupSessions = pgTable(
     }).onDelete('restrict'),
     index().on(t.groupId, t.startsAt),
     index().on(t.workspaceId, t.startsAt),
+    // What the worker looks for every minute, in all centers.
+    index('group_sessions_to_remind')
+      .on(t.startsAt)
+      .where(sql`${t.remindedAt} is null`),
+    index('group_sessions_live')
+      .on(t.liveOpenedAt)
+      .where(sql`${t.liveOpenedAt} is not null and ${t.liveEndedAt} is null`),
     check('group_sessions_time', sql`${t.endsAt} > ${t.startsAt}`),
+    check(
+      'group_sessions_live_times',
+      sql`(${t.liveStartedAt} is null) = (${t.liveOpenedAt} is null)
+        and (${t.liveEndedAt} is null or ${t.liveOpenedAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A student's visit to a session's online room (M7.4), one row per connection, as `live_visits`.
+ */
+export const groupSessionVisits = pgTable(
+  'group_session_visits',
+  {
+    sessionId: uuid().notNull(),
+    connection: text().notNull(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    joinedAt: timestamptz().notNull(),
+    lastSeenAt: timestamptz().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.connection] }),
+    foreignKey({
+      name: 'group_session_visits_session_fk',
+      columns: [t.sessionId, t.workspaceId],
+      foreignColumns: [groupSessions.id, groupSessions.workspaceId],
+    }).onDelete('cascade'),
+    index().on(t.workspaceId),
+    index().on(t.userId),
   ],
 );
 

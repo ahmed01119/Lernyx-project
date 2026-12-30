@@ -188,10 +188,15 @@ export interface GroupSession {
   startsAt: string;
   endsAt: string;
   room: { id: string; name: string } | null;
+  /** Open in the online room now (M7.4). */
+  live: boolean;
 }
 
 export interface GroupDetail extends GroupSummary {
+  /** The session going on, if any, and the next ones. */
   upcoming: GroupSession[];
+  /** Past sessions that were given online, latest first (M7.4). */
+  recentOnline: { id: string; startsAt: string }[];
   /** Sessions still to come until the end of the academic year. */
   remainingSessions: number;
   /** Rooms of this group with fewer seats than its capacity: a warning, not a refusal. */

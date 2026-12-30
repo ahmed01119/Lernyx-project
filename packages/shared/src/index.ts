@@ -42,6 +42,7 @@ export * from './assessment/results.schemas.js';
 export * from './assessment/assignment.schemas.js';
 export * from './assessment/extra-attempt.schemas.js';
 export * from './live/live.schemas.js';
+export * from './live/group-live.schemas.js';
 export * from './notifications/notification.schemas.js';
 export * from './support/complaint.schemas.js';
 export * from './support/help.schemas.js';

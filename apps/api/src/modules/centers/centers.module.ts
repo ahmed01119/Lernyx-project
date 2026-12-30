@@ -6,6 +6,13 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { BranchesService } from './application/branches.service.js';
+import { GroupClassesService } from './application/group-classes.service.js';
+import { GroupClassRepository } from './infrastructure/group-class.repository.js';
+import {
+  GroupClassesController,
+  StudentGroupClassesController,
+} from './interface/group-classes.controller.js';
+import { LiveModule } from '../live/live.module.js';
 import { GroupsService } from './application/groups.service.js';
 import { GroupRepository } from './infrastructure/group.repository.js';
 import { BranchesController } from './interface/branches.controller.js';
@@ -37,6 +44,8 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     IdentityModule,
     TaxonomyModule,
     PublicPageModule,
+    // Its meeting rooms carry online sessions (M7.4).
+    LiveModule,
   ],
   controllers: [
     BranchesController,
@@ -46,8 +55,12 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     PublicPlacesController,
     MyBookingsController,
     DeskBookingsController,
+    GroupClassesController,
+    StudentGroupClassesController,
   ],
   providers: [
+    GroupClassesService,
+    GroupClassRepository,
     BranchesService,
     GroupsService,
     GroupRepository,
@@ -61,5 +74,7 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     WaitlistEngine,
     WaitlistRepository,
   ],
+  // The student's "coming up" card shows online sessions (M7.4).
+  exports: [GroupClassRepository],
 })
 export class CentersModule {}

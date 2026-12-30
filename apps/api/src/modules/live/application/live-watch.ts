@@ -11,6 +11,30 @@ import { LiveRegister } from './live-register.js';
 import { RecordingKeeper } from './recording-keeper.js';
 import { LIVE_ROOMS, type LiveRooms, roomOf, type RoomPerson } from './live-rooms.port.js';
 
+/**
+ * Looks at open rooms, a few at a time, and counts those `look` ended. One room's trouble does not
+ * hold up the others; it is looked at again in a minute.
+ */
+export async function lookAtEach<T>(
+  open: T[],
+  look: (one: T) => Promise<boolean>,
+  failed: (one: T, error: unknown) => void,
+): Promise<number> {
+  let ended = 0;
+  for (let i = 0; i < open.length; i += AT_ONCE) {
+    const done = await Promise.all(
+      open.slice(i, i + AT_ONCE).map((one) =>
+        look(one).catch((error: unknown) => {
+          failed(one, error);
+          return false;
+        }),
+      ),
+    );
+    ended += done.filter(Boolean).length;
+  }
+  return ended;
+}
+
 /** Classes looked at per run; far more than run at once. */
 const PER_RUN = 500;
 /** Rooms asked at the same time. */
@@ -72,20 +96,12 @@ export class LiveWatch {
     const open = await this.database.transaction((tx) => this.repo.open(tx, PER_RUN), {
       platformAdmin: true,
     });
-    let ended = 0;
-    for (let i = 0; i < open.length; i += AT_ONCE) {
-      const done = await Promise.all(
-        open.slice(i, i + AT_ONCE).map((live) =>
-          this.lookAt(live, now).catch((error: unknown) => {
-            // One room's trouble does not hold up the others; it is looked at again in a minute.
-            this.logger.warn(`Could not look at class ${live.lessonId}: ${String(error)}`);
-            return false;
-          }),
-        ),
-      );
-      ended += done.filter(Boolean).length;
-    }
-    return ended;
+    return lookAtEach(
+      open,
+      (live) => this.lookAt(live, now),
+      (live, error) =>
+        this.logger.warn(`Could not look at class ${live.lessonId}: ${String(error)}`),
+    );
   }
 
   /** Notes who is in the room; true when the class was left open and is now ended. */

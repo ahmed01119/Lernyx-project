@@ -25,5 +25,7 @@ import { LiveController, StudentLiveController } from './interface/live.controll
     LiveKitRooms,
     { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
   ],
+  // Center groups meet in the same rooms (M7.4).
+  exports: [LIVE_ROOMS],
 })
 export class LiveModule {}

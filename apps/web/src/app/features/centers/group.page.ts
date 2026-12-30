@@ -259,14 +259,31 @@ import { SlotsEditor } from './slots-editor';
                       class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-2.5"
                       data-session
                     >
-                      <span class="num font-medium">{{ s.startsAt | lxDate: dateTime }}</span>
+                      <span class="num flex-1 font-medium">{{
+                        s.startsAt | lxDate: dateTime
+                      }}</span>
                       <span class="text-caption text-muted">
                         @if (s.room) {
                           <bdi>{{ s.room.name }}</bdi>
-                        } @else {
+                        } @else if (!s.live) {
                           {{ 'groups.mode.ONLINE' | transloco }}
                         }
                       </span>
+                      @if (
+                        s.live || (g.mode !== 'IN_PERSON' && !g.archivedAt && isNear(s.startsAt))
+                      ) {
+                        <a
+                          appButton
+                          size="sm"
+                          [variant]="s.live ? 'accent' : 'outline'"
+                          [routerLink]="['sessions', s.id]"
+                          data-open-session
+                        >
+                          <app-icon name="live" [size]="15" />{{
+                            (s.live ? 'live.state.LIVE' : 'groups.openSession') | transloco
+                          }}
+                        </a>
+                      }
                     </li>
                   }
                 </ul>
@@ -276,6 +293,30 @@ import { SlotsEditor } from './slots-editor';
                 </p>
               }
             </section>
+
+            @if (g.recentOnline.length) {
+              <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+                <h2 class="m-0 text-heading font-semibold">
+                  {{ 'groups.recentOnline' | transloco }}
+                </h2>
+                <ul class="m-0 flex list-none flex-col gap-2 p-0">
+                  @for (s of g.recentOnline; track s.id) {
+                    <li>
+                      <a
+                        [routerLink]="['sessions', s.id]"
+                        class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3 text-fg no-underline transition-colors hover:bg-track"
+                        data-past-session
+                      >
+                        <span class="num font-medium">{{ s.startsAt | lxDate: dateTime }}</span>
+                        <span class="text-caption text-muted">{{
+                          'live.attendance.title' | transloco
+                        }}</span>
+                      </a>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
           </div>
         </div>
       } @else {
@@ -331,6 +372,11 @@ export class GroupPage {
 
   protected enrolled(count: number): void {
     this.group.update((g) => (g ? { ...g, enrolledCount: count } : g));
+  }
+
+  /** Within a day: a session months away has nothing to open yet. */
+  protected isNear(startsAt: string): boolean {
+    return Date.parse(startsAt) - Date.now() < 86_400_000;
   }
 
   protected seatRooms(g: GroupDetail): string {

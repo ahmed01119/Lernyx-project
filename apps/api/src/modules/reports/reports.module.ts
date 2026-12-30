@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { CentersModule } from '../centers/centers.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { LearningModule } from '../learning/learning.module.js';
@@ -29,6 +30,7 @@ import { ReportsController } from './interface/reports.controller.js';
     SupportModule,
     LearningModule,
     BillingModule,
+    CentersModule,
   ],
   controllers: [
     ReportsController,

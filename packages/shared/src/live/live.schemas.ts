@@ -163,6 +163,8 @@ export interface LiveAttendee {
   inRoom: boolean;
   /** Holds the course now; false for a visitor of a free class or one whose access ended. */
   holds: boolean;
+  /** A center's student who has no account yet, so could not join (M7.4). */
+  noAccount?: true;
 }
 
 /**

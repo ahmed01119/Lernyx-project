@@ -1,5 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, min, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  min,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { LIVE_LIMITS } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import {
   branches,
@@ -24,6 +39,17 @@ export interface GroupFilter {
   subjectId?: string;
   gradeLevelId?: string;
 }
+
+/** Opened, not ended, and not left open past the longest a class goes on. */
+export const isLive = () =>
+  and(
+    isNotNull(groupSessions.liveOpenedAt),
+    isNull(groupSessions.liveEndedAt),
+    gt(
+      groupSessions.liveOpenedAt,
+      sql`now() - make_interval(hours => ${LIVE_LIMITS.maxOpenHours})`,
+    ),
+  );
 
 export type GroupFields = Omit<NewStudyGroupRow, 'id' | 'createdAt' | 'updatedAt' | 'archivedAt'>;
 
@@ -152,11 +178,21 @@ export class GroupRepository {
 
   // ---- Sessions ----
 
-  /** Removes the group's sessions still to come; past ones stay as they were (D98). */
+  /**
+   * Removes the group's sessions still to come that its slots no longer make (all of them for an
+   * archived group); past ones stay as they were (D98). One that stays the same keeps its id and
+   * its reminder, and one already opened online early is left to go on (M7.4).
+   */
   async dropFutureSessions(tx: Tx, groupId: string): Promise<void> {
-    await tx
-      .delete(groupSessions)
-      .where(and(eq(groupSessions.groupId, groupId), gt(groupSessions.startsAt, sql`now()`)));
+    await tx.execute(sql`
+      delete from group_sessions s
+      where s.group_id = ${groupId} and s.starts_at > now() and s.live_opened_at is null
+        and not exists (
+          select 1 from (${planned(groupId)}) p
+          where p.starts_at = s.starts_at and p.ends_at = s.ends_at
+            and p.teacher_user_id = s.teacher_user_id
+            and p.room_id is not distinct from s.room_id
+        )`);
   }
 
   /**
@@ -185,22 +221,58 @@ export class GroupRepository {
       : null;
   }
 
-  /** Makes the group's sessions from its slots, from now until the end of its academic year. */
+  /**
+   * Makes the sessions of the group's slots that are not there yet, from now until the end of its
+   * academic year. Run after `dropFutureSessions`.
+   */
   async makeSessions(tx: Tx, groupId: string): Promise<number> {
+    // Kept sessions follow the slot that makes them now: slots are replaced, not changed.
+    await tx.execute(sql`
+      update group_sessions s set slot_id = p.slot_id
+      from (${planned(groupId)}) p
+      where s.group_id = ${groupId} and s.starts_at = p.starts_at
+        and s.slot_id is distinct from p.slot_id`);
     const result = await tx.execute(sql`
       insert into group_sessions
         (workspace_id, group_id, slot_id, teacher_user_id, room_id, starts_at, ends_at)
       select workspace_id, group_id, slot_id, teacher_user_id, room_id, starts_at, ends_at
-      from (${planned(groupId)}) p`);
+      from (${planned(groupId)}) p
+      where not exists (
+        select 1 from group_sessions s
+        where s.group_id = p.group_id and s.starts_at > now()
+          and (s.starts_at = p.starts_at
+            or (s.live_opened_at is not null
+              and tstzrange(s.starts_at, s.ends_at) && tstzrange(p.starts_at, p.ends_at)))
+      )`);
     return result.rowCount ?? 0;
   }
 
+  /** The session going on and the next ones, and any still open in the online room (M7.4). */
   async upcoming(tx: Tx, groupId: string, limit: number): Promise<GroupSessionRow[]> {
     return tx
       .select()
       .from(groupSessions)
-      .where(and(eq(groupSessions.groupId, groupId), gt(groupSessions.startsAt, sql`now()`)))
+      .where(
+        and(eq(groupSessions.groupId, groupId), or(gt(groupSessions.endsAt, sql`now()`), isLive())),
+      )
       .orderBy(asc(groupSessions.startsAt))
+      .limit(limit);
+  }
+
+  /** Past sessions that were given online, latest first (M7.4). */
+  async recentOnline(tx: Tx, groupId: string, limit: number) {
+    return tx
+      .select({ id: groupSessions.id, startsAt: groupSessions.startsAt })
+      .from(groupSessions)
+      .where(
+        and(
+          eq(groupSessions.groupId, groupId),
+          isNotNull(groupSessions.liveOpenedAt),
+          sql`not ${isLive()}`,
+          lte(groupSessions.endsAt, sql`now()`),
+        ),
+      )
+      .orderBy(desc(groupSessions.startsAt))
       .limit(limit);
   }
 

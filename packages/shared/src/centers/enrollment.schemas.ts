@@ -138,6 +138,8 @@ export interface MyGroup {
   };
   slots: { weekday: number; startMinute: number; durationMinutes: number }[];
   nextSessionAt: string | null;
+  /** A session is open in the online room now (M7.4). */
+  liveNow: boolean;
   startedAt: string;
 }
 

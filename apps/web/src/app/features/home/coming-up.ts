@@ -79,14 +79,14 @@ export class ComingUp {
   protected link(c: ComingUpItem): unknown[] {
     const base = ['/t', c.teacher.slug];
     if (!c.item) {
-      return [...base, c.target.kind === 'COURSE' ? 'c' : 'b', c.target.id];
+      return [...base, { COURSE: 'c', BOOK: 'b', GROUP: 'g' }[c.target.kind], c.target.id];
     }
     return [...base, 'c', c.target.id, itemSegment(c.item.kind), c.item.id];
   }
 
   protected icon(c: ComingUpItem): IconName {
     if (c.kind === 'ACCESS_ENDS') return 'calendar';
-    if (c.item?.kind === 'LIVE') return 'live';
+    if (c.kind === 'LIVE_NOW' || c.kind === 'LIVE_STARTS') return 'live';
     return c.item?.kind === 'ASSIGNMENT' ? 'homework' : 'exam';
   }
 

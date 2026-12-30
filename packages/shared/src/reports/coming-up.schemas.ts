@@ -21,7 +21,7 @@ export const COMING_UP_KINDS = [
 export type ComingUpKind = (typeof COMING_UP_KINDS)[number];
 
 /**
- * One thing coming up. `item` is the exam, assignment or live class (null for access ending); `at` the
+ * One thing coming up. A center group's online session has the group as its `target` and no `item` (M7.4). `item` is the exam, assignment or live class (null for access ending); `at` the
  * instant it closes, opens, starts or is due (null for an extra attempt with no closing time, and for
  * access ending); `endsOn` the access's last day (ACCESS_ENDS only); `attempts` the extra
  * attempts left (EXTRA_ATTEMPT only).
@@ -29,7 +29,7 @@ export type ComingUpKind = (typeof COMING_UP_KINDS)[number];
 export interface ComingUpItem {
   kind: ComingUpKind;
   teacher: { slug: string; name: string };
-  target: { kind: 'COURSE' | 'BOOK'; id: string; title: string };
+  target: { kind: 'COURSE' | 'BOOK' | 'GROUP'; id: string; title: string };
   item: { id: string; kind: 'EXAM' | 'ASSIGNMENT' | 'LIVE'; title: string } | null;
   at: string | null;
   endsOn: string | null;

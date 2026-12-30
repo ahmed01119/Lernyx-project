@@ -5,6 +5,7 @@ import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { WeekMessenger } from '../modules/family/application/week-messenger.js';
 import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
+import { LiveWatch } from '../modules/live/application/live-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
@@ -22,6 +23,8 @@ const HOURLY = { every: 3_600_000 };
 export const SCHEDULES = {
   /** New lessons, exams and assignments visible to students (M4.2). */
   'release-watch': { every: 60_000 },
+  /** Live classes: reminders, who is in each open room, and classes left open (M7.2). */
+  'live-watch': { every: 60_000 },
   /** Access ending within a few days (M4.2). */
   'ending-watch': HOURLY,
   /** Help requests left unanswered by the student, waiting too long for the team, old pictures. */
@@ -63,6 +66,7 @@ export class ScheduleProcessor extends WorkerHost {
   constructor(
     private readonly releases: ReleaseWatch,
     private readonly endings: EndingWatch,
+    private readonly live: LiveWatch,
     private readonly help: HelpWatch,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
@@ -78,6 +82,7 @@ export class ScheduleProcessor extends WorkerHost {
     const name = job.name as ScheduleName;
     const run = {
       'release-watch': () => this.releases.run(),
+      'live-watch': () => this.live.run(),
       'ending-watch': () => this.endings.run(),
       'help-watch': () => this.help.run(),
       'alert-watch': () => this.alerts.run(),

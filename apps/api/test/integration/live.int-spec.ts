@@ -1,6 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { CourseDetail, LearnLesson, LiveDetail, PublicCourse, StudentLive } from '@edu/shared';
+import type {
+  ComingUpItem,
+  CourseDetail,
+  LearnLesson,
+  LiveAttendance,
+  LiveDetail,
+  NotificationPage,
+  PublicCourse,
+  StudentLive,
+} from '@edu/shared';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { inject } from 'vitest';
@@ -16,8 +25,16 @@ import {
 import {
   LIVE_ROOMS,
   type LiveRooms,
+  type RoomPerson,
   type Seat,
 } from '../../src/modules/live/application/live-rooms.port.js';
+import { LiveRegister } from '../../src/modules/live/application/live-register.js';
+import { LiveWatch } from '../../src/modules/live/application/live-watch.js';
+import { LiveRepository } from '../../src/modules/live/infrastructure/live.repository.js';
+import { DatabaseService } from '../../src/database/database.service.js';
+import { AuditLogWriter } from '../../src/modules/admin/infrastructure/audit-log.writer.js';
+import { AccessLookup } from '../../src/modules/commerce/application/access-lookup.js';
+import { Notifier } from '../../src/modules/notifications/application/notifier.js';
 import { connect, type TestDatabase } from './database-helpers.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,14 +42,16 @@ import { join } from 'node:path';
 
 const mediaDir = mkdtempSync(join(tmpdir(), 'lx-live-'));
 
-// Live classes over HTTP (M7.1, D108): settings, opening and ending, who may join and speak, and
+// Live classes over HTTP (M7.1, M7.2, D108): settings, opening and ending, who may join and speak, and
 // the class in the outline. The meeting server is a stand-in that remembers who is in each room.
+
+type Entered = Seat & { hand: boolean; speaker: boolean; session: string; joinedAt: Date };
 
 /** People "enter" a room as soon as they get a ticket. */
 class FakeRooms implements LiveRooms {
   readonly ready = true;
   down = false;
-  readonly rooms = new Map<string, Map<string, Seat & { hand: boolean; speaker: boolean }>>();
+  readonly rooms = new Map<string, Map<string, Entered>>();
   private room(name: string) {
     return this.down
       ? Promise.reject(new AppError('LIVE_UNAVAILABLE', 503))
@@ -45,8 +64,18 @@ class FakeRooms implements LiveRooms {
     await this.room(name);
     this.rooms.delete(name);
   }
+  async people(name: string): Promise<RoomPerson[]> {
+    const people = [...((await this.room(name))?.values() ?? [])];
+    return people.map((p) => ({ ...p }));
+  }
   ticket(name: string, seat: Seat) {
-    this.rooms.get(name)?.set(seat.identity, { ...seat, hand: false, speaker: seat.host });
+    this.rooms.get(name)?.set(seat.identity, {
+      ...seat,
+      hand: false,
+      speaker: seat.host,
+      session: `visit-${next()}`,
+      joinedAt: new Date(),
+    });
     return Promise.resolve({ url: 'wss://live.test', token: `${name}/${seat.identity}` });
   }
   async setSpeaker(name: string, identity: string, allowed: boolean) {
@@ -408,6 +437,168 @@ describe('live classes', () => {
         .expect(200)
     ).body.data as LearnLesson;
     expect(lesson.outline[0].lessons.map((l) => l.orderLocked)).toEqual([false, false]);
+  });
+
+  // ---- M7.2: the worker's watch, attendance, reminders ----
+
+  const watch = () => {
+    const repo = app.get(LiveRepository, { strict: false });
+    return new LiveWatch(
+      app.get(DatabaseService),
+      repo,
+      new LiveRegister(repo),
+      app.get(AccessLookup, { strict: false }),
+      app.get(Notifier, { strict: false }),
+      app.get(AuditLogWriter, { strict: false }),
+      rooms,
+    );
+  };
+  const MINUTE = 60_000;
+  const later = (minutes: number) => new Date(Date.now() + minutes * MINUTE);
+  const told = async (token: string, kind: string) =>
+    (
+      (await http.get('/api/v1/me/notifications').set(as(token)).expect(200))
+        .body as NotificationPage
+    ).data.filter((n) => n.kind === kind);
+  const enter = (c: Class, s: { headers: Record<string, string> }) =>
+    http
+      .post(`${seat(c)}/join`)
+      .set(s.headers)
+      .expect(200);
+
+  it('keeps who came and for how long, over several visits, and who did not', async () => {
+    const c = await liveClass();
+    const [came, twice, absent] = [await student(c), await student(c), await student(c)];
+    const list = async () =>
+      (await http.get(`${c.url}/attendance`).set(c.teacher.headers).expect(200)).body
+        .data as LiveAttendance;
+    expect(await list()).toEqual({ startedAt: null, endedAt: null, present: [], absent: [] });
+
+    await host(c, 'start').expect(200);
+    await host(c, 'join').expect(200);
+    // The teacher listening in as a student does is not a student.
+    await http
+      .post(`${seat(c)}/join`)
+      .set(as(c.teacher.token))
+      .expect(200);
+    await enter(c, came);
+    await enter(c, twice);
+    const room = rooms.rooms.get(`live-${c.id}`)!;
+    await watch().run(later(10));
+    room.delete(twice.userId);
+    await watch().run(later(20));
+    await enter(c, twice);
+    room.get(twice.userId)!.joinedAt = later(25);
+    await watch().run(later(30));
+
+    const { present, absent: missing } = await list();
+    expect(present.map((p) => [p.id, p.minutes, p.holds])).toEqual([
+      [came.userId, 30, true],
+      [twice.userId, 15, true],
+    ]);
+    expect(missing.map((p) => [p.id, p.minutes])).toEqual([[absent.userId, 0]]);
+
+    // Another teacher sees nothing of it.
+    const other = await teacherWorkspace();
+    await http.get(`${c.url}/attendance`).set(other.headers).expect(404);
+  });
+
+  it('notes who is there when the teacher ends it, before any look of the worker', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    await host(c, 'start').expect(200);
+    await enter(c, pupil);
+    await host(c, 'end').expect(200);
+    const { body } = await http.get(`${c.url}/attendance`).set(c.teacher.headers).expect(200);
+    expect(body.data.present).toEqual([
+      expect.objectContaining({ id: pupil.userId, minutes: 1, inRoom: false }),
+    ]);
+  });
+
+  it('ends a class half an hour after its last host left, and closes the room', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    await host(c, 'start').expect(200);
+    await host(c, 'join').expect(200);
+    await enter(c, pupil);
+    const state = async () =>
+      ((await http.get(c.url).set(c.teacher.headers)).body.data as LiveDetail).state;
+    await watch().run(later(40));
+    rooms.rooms
+      .get(`live-${c.id}`)!
+      .delete([...rooms.rooms.get(`live-${c.id}`)!.values()].find((p) => p.host)!.identity);
+    await watch().run(later(65));
+    expect(await state()).toBe('LIVE');
+    // A server that does not answer says nothing about who is there.
+    rooms.down = true;
+    await watch().run(later(75));
+    rooms.down = false;
+    expect(await state()).toBe('LIVE');
+    await watch().run(later(75));
+    expect(await state()).toBe('ENDED');
+    expect(rooms.rooms.has(`live-${c.id}`)).toBe(false);
+    const { rows } = await owner.pool.query(
+      `select actor_type, after from audit_logs where entity_id = $1 and action = 'live.class.end'`,
+      [c.id],
+    );
+    expect(rows).toEqual([{ actor_type: 'SYSTEM', after: { byItself: true } }]);
+  });
+
+  it('reminds the course students once for each time set, and once when it starts', async () => {
+    const c = await liveClass(fromNow(3 * HOUR));
+    const pupil = await student(c);
+    const visitor = await student();
+    await watch().run();
+    expect(await told(pupil.token, 'LIVE_SOON')).toHaveLength(0);
+    await watch().run(later(155));
+    await watch().run(later(156));
+    const [reminder, ...rest] = await told(pupil.token, 'LIVE_SOON');
+    expect(rest).toHaveLength(0);
+    expect(reminder).toMatchObject({
+      link: `/t/${c.teacher.slug}/c/${c.course.id}/live/${c.id}`,
+      params: { title: 'Revision', course: 'Physics, term one' },
+    });
+    expect(await told(visitor.token, 'LIVE_SOON')).toHaveLength(0);
+
+    // Saving the words alone does not remind again; a new time does.
+    await set(c, { version: 2, startsAt: await startOf(c), description: 'Page 12.' }).expect(200);
+    await watch().run(later(157));
+    expect(await told(pupil.token, 'LIVE_SOON')).toHaveLength(1);
+    await set(c, { version: 3, startsAt: fromNow(HOUR / 2 - MINUTE) }).expect(200);
+    await watch().run();
+    expect(await told(pupil.token, 'LIVE_SOON')).toHaveLength(2);
+
+    await host(c, 'start').expect(200);
+    await host(c, 'end').expect(200);
+    await host(c, 'start').expect(200);
+    expect(await told(pupil.token, 'LIVE_STARTED')).toHaveLength(1);
+  });
+  const startOf = async (c: Class) =>
+    (await http.get(c.url).set(c.teacher.headers)).body.data.startsAt as string;
+
+  it('says nothing of a hidden class', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    await owner.pool.query(`update lessons set visibility = 'HIDDEN' where id = $1`, [c.id]);
+    await watch().run();
+    await host(c, 'start').expect(200);
+    expect(await told(pupil.token, 'LIVE_SOON')).toHaveLength(0);
+    expect(await told(pupil.token, 'LIVE_STARTED')).toHaveLength(0);
+  });
+
+  it('is on the student’s coming-up card until it ends', async () => {
+    const c = await liveClass();
+    const pupil = await student(c);
+    const card = async () =>
+      (
+        (await http.get('/api/v1/learn/coming-up').set(pupil.headers).expect(200)).body
+          .data as ComingUpItem[]
+      ).map((i) => [i.kind, i.item?.id]);
+    expect(await card()).toEqual([['LIVE_STARTS', c.id]]);
+    await host(c, 'start').expect(200);
+    expect(await card()).toEqual([['LIVE_NOW', c.id]]);
+    await host(c, 'end').expect(200);
+    expect(await card()).toEqual([]);
   });
 
   it('goes with its course item when deleted', async () => {

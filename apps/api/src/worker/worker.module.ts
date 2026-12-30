@@ -7,10 +7,15 @@ import { RedisModule } from '../redis/redis.module.js';
 import { ExamItemsAdapter } from '../modules/assessment/application/exam-items.adapter.js';
 import { AssignmentRepository } from '../modules/assessment/infrastructure/assignment.repository.js';
 import { ExamRepository } from '../modules/assessment/infrastructure/exam.repository.js';
+import { AuditLogWriter } from '../modules/admin/infrastructure/audit-log.writer.js';
 import { AccessLookupModule } from '../modules/commerce/access-lookup.module.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { LiveRepository } from '../modules/live/infrastructure/live.repository.js';
+import { LIVE_ROOMS } from '../modules/live/application/live-rooms.port.js';
+import { LiveRegister } from '../modules/live/application/live-register.js';
+import { LiveWatch } from '../modules/live/application/live-watch.js';
+import { LiveKitRooms } from '../modules/live/infrastructure/livekit-rooms.js';
 import { EXAM_ITEMS } from '../modules/content/application/exam-items.port.js';
 import { ReleaseRepository } from '../modules/content/infrastructure/release.repository.js';
 import { PHOTO_STORAGE } from '../modules/public-page/application/photo-storage.port.js';
@@ -103,6 +108,12 @@ export function redisConnection(url: string) {
     ReleaseRepository,
     ReleaseWatch,
     EndingWatch,
+    // Live classes (M7.2): reminders, attendance, classes left open.
+    LiveKitRooms,
+    { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
+    AuditLogWriter,
+    LiveRegister,
+    LiveWatch,
     // Follow-up (M4.4a): the rules, the signals they read, and names for due calls.
     IdentityRepository,
     AccountDirectory,

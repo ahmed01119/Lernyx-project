@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { LiveDetail, LiveTicket, StudentLive } from '@edu/shared';
+import type { LiveAttendance, LiveDetail, LiveTicket, StudentLive } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -42,6 +42,11 @@ export class LiveApi {
   async join(id: string): Promise<LiveTicket> {
     const url = `${this.url(id)}/join`;
     return (await firstValueFrom(this.http.post<{ data: LiveTicket }>(url, {}))).data;
+  }
+
+  async attendance(id: string): Promise<LiveAttendance> {
+    const url = `${this.url(id)}/attendance`;
+    return (await firstValueFrom(this.http.get<{ data: LiveAttendance }>(url))).data;
   }
 
   async setSpeaker(id: string, studentId: string, allowed: boolean): Promise<void> {

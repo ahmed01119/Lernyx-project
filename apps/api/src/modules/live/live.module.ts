@@ -5,6 +5,7 @@ import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { LIVE_ROOMS } from './application/live-rooms.port.js';
+import { LiveRegister } from './application/live-register.js';
 import { LiveService } from './application/live.service.js';
 import { LiveKitRooms } from './infrastructure/livekit-rooms.js';
 import { LiveController, StudentLiveController } from './interface/live.controller.js';
@@ -14,6 +15,11 @@ import { LiveController, StudentLiveController } from './interface/live.controll
 @Module({
   imports: [AdminModule, WorkspacesModule, ContentModule, PublicPageModule, IdentityModule],
   controllers: [LiveController, StudentLiveController],
-  providers: [LiveService, LiveKitRooms, { provide: LIVE_ROOMS, useExisting: LiveKitRooms }],
+  providers: [
+    LiveService,
+    LiveRegister,
+    LiveKitRooms,
+    { provide: LIVE_ROOMS, useExisting: LiveKitRooms },
+  ],
 })
 export class LiveModule {}

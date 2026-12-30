@@ -14,6 +14,10 @@ export const LIVE_LIMITS = {
   openBeforeMinutes: 60,
   /** A class left open is over this long after its last opening. */
   maxOpenHours: 6,
+  /** With no host in the room for this long, the class ends by itself (M7.2). */
+  hostAwayMinutes: 30,
+  /** Students are reminded this long before (M7.2). */
+  remindMinutes: 30,
   /** How far ahead a class may be set. */
   maxDaysAhead: 365,
 } as const;
@@ -106,6 +110,32 @@ export interface LiveTicket {
   /** `wss://` address of the meeting server. */
   url: string;
   token: string;
+}
+
+/** One student in a class's attendance (M7.2). */
+export interface LiveAttendee {
+  id: string;
+  name: string;
+  /** Time spent in the room, all visits together; 0 for a student who never came. */
+  minutes: number;
+  firstJoinedAt: string | null;
+  /** Last seen in the room. */
+  lastSeenAt: string | null;
+  /** In the room now, as of the last look a minute ago or less. */
+  inRoom: boolean;
+  /** Holds the course now; false for a visitor of a free class or one whose access ended. */
+  holds: boolean;
+}
+
+/**
+ * Who came to a class, most time first, then the course's students who did not. The room is looked
+ * at every minute, so a visit shorter than that may be missed.
+ */
+export interface LiveAttendance {
+  startedAt: string | null;
+  endedAt: string | null;
+  present: LiveAttendee[];
+  absent: LiveAttendee[];
 }
 
 // ---- Rules shared by the API and the apps ----

@@ -16,7 +16,8 @@ picture. Until the three `LIVEKIT_*` variables are set, teachers cannot add a li
    LIVEKIT_API_SECRET=secret
    ```
 
-4. Restart the API. In a course, press **Add live class**, set a time within the next hour, start it,
+4. Restart the API, and the worker (`pnpm dev:worker`), which takes attendance, reminds students and
+   ends classes left open. In a course, press **Add live class**, set a time within the next hour, start it,
    then join from another browser as a student who holds the course.
 
 Browsers give the camera and microphone only to `https://` pages and to `localhost`, so a phone on
@@ -26,8 +27,8 @@ the same network cannot join a local class.
 
 1. Create an account and a project at <https://cloud.livekit.io>.
 2. In the project's settings, create an API key. Copy the project's `wss://` address, the key and the
-   secret to the server's environment (`infra/deploy/compose.yml` passes them to the API), never to
-   chat or to a commit.
+   secret to the server's environment (`infra/deploy/compose.yml` passes them to the API; the worker
+   needs them too), never to chat or to a commit.
 3. Restart the API and give a short class with two devices.
 
 Use a separate project for staging, so a test does not use up the real one's minutes. Every person in

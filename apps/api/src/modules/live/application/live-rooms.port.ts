@@ -11,6 +11,15 @@ export interface Seat {
   host: boolean;
 }
 
+/** Someone in a room now. */
+export interface RoomPerson {
+  identity: string;
+  /** This connection; a new one each time they come in. */
+  session: string;
+  joinedAt: Date;
+  host: boolean;
+}
+
 /**
  * Methods throw `LIVE_NOT_READY` when no server is set up, and `LIVE_UNAVAILABLE` when it does not
  * answer. What a person may do is set here only: nobody changes it from the browser.
@@ -21,6 +30,8 @@ export interface LiveRooms {
   open(room: string): Promise<void>;
   /** Closes the room and sends everyone out; does nothing if it is closed. */
   close(room: string): Promise<void>;
+  /** Who is in the room; nobody when it is closed. */
+  people(room: string): Promise<RoomPerson[]>;
   ticket(room: string, seat: Seat): Promise<LiveTicket>;
   /**
    * Lets a listener speak, or stops them, and lowers their hand. False when they are not in the
@@ -30,3 +41,13 @@ export interface LiveRooms {
   /** Raises or lowers a listener's hand. False when they are not in the room. */
   setHand(room: string, identity: string, up: boolean): Promise<boolean>;
 }
+
+/** The room of a class. */
+export const roomOf = (lessonId: string): string => `live-${lessonId}`;
+
+/** A seat of the team listening in as students do, beside the same person's host seat. */
+export const previewIdentity = (userId: string): string => `${userId}:preview`;
+
+/** Students among the people in a room: neither hosts nor the team listening in. */
+export const isStudentSeat = (person: RoomPerson): boolean =>
+  !person.host && !person.identity.includes(':');

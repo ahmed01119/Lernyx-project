@@ -21,7 +21,7 @@ export interface ItemState {
 
 /** What one exam or assignment asks of the student now, if anything. */
 export interface ItemComing {
-  kind: Exclude<ComingUpKind, 'ACCESS_ENDS'>;
+  kind: Exclude<ComingUpKind, 'ACCESS_ENDS' | 'LIVE_STARTS' | 'LIVE_NOW'>;
   at: Date | null;
   attempts: number | null;
 }

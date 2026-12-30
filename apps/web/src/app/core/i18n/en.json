@@ -216,7 +216,9 @@
       "ASSIGNMENT_DUE": "Assignment due {{when}}",
       "EXTRA_ATTEMPT": "Extra attempts for you: {{n}}",
       "until": "until {{when}}",
-      "ACCESS_ENDS": "Your access ends on {{date}}"
+      "ACCESS_ENDS": "Your access ends on {{date}}",
+      "LIVE_STARTS": "Live class starts {{when}}",
+      "LIVE_NOW": "Live class is open now"
     }
   },
   "account": {
@@ -3032,6 +3034,21 @@
         "camera": "The camera didn't start. Check that it is connected and the browser may use it. The class works without it.",
         "screen": "The screen couldn't be shared. Try another browser on a computer."
       }
+    },
+    "attendance": {
+      "title": "Attendance",
+      "hint": "Who came and how long they stayed. A visit under a minute may not show.",
+      "hintOpen": "Updates every minute while the class is open.",
+      "present": "Came ({{n}})",
+      "absent": "Absent ({{n}})",
+      "since": "In the class since {{from}}",
+      "fromTo": "{{from}} to {{to}}",
+      "visitor": "Not in the course now",
+      "more": "Show more",
+      "none": {
+        "present": "No students have come yet.",
+        "absent": "No one in the course was absent."
+      }
     }
   },
   "team": {
@@ -3467,6 +3484,14 @@
       "BOOKING_EXPIRED": {
         "title": "Booking request ended",
         "body": "The center did not answer your request for “{{group}}” within 7 days. You can ask again or contact the branch."
+      },
+      "LIVE_SOON": {
+        "title": "Live class soon",
+        "body": "“{{title}}” in “{{course}}” starts within half an hour."
+      },
+      "LIVE_STARTED": {
+        "title": "The live class has started",
+        "body": "The teacher started “{{title}}” in “{{course}}”. Join now."
       }
     }
   },
@@ -4199,7 +4224,9 @@
         "EXAM_OPENS": "Exam opens:",
         "ASSIGNMENT_DUE": "Assignment due:",
         "EXTRA_ATTEMPT": "An extra attempt at the exam",
-        "ACCESS_ENDS": "Last day of access:"
+        "ACCESS_ENDS": "Last day of access:",
+        "LIVE_STARTS": "Live class starts:",
+        "LIVE_NOW": "Live class open now, set for:"
       },
       "lessons": "{{done}} of {{all}} lessons finished",
       "lastWatched": "Last watched {{date}}",

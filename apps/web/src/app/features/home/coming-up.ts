@@ -5,13 +5,14 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
 import { relativeTime } from '../../core/i18n/relative-time';
+import { itemSegment } from '../learn/item-path';
 import { Icon, type IconName } from '../../shared/ui/icon';
 
 const DAY_MS = 86_400_000;
 
 /**
- * The student's "coming up" card (M4.5b-2): exams closing or opening, assignments due, extra
- * attempts given and access ending in the next 14 days, across teachers, soonest first. Each row
+ * The student's "coming up" card (M4.5b-2): exams closing or opening, assignments due, live
+ * classes, extra attempts given and access ending in the next 14 days, across teachers, soonest first. Each row
  * opens where the student acts; what is due within a day reads in the accent.
  */
 @Component({
@@ -80,11 +81,12 @@ export class ComingUp {
     if (!c.item) {
       return [...base, c.target.kind === 'COURSE' ? 'c' : 'b', c.target.id];
     }
-    return [...base, 'c', c.target.id, c.item.kind === 'EXAM' ? 'e' : 'h', c.item.id];
+    return [...base, 'c', c.target.id, itemSegment(c.item.kind), c.item.id];
   }
 
   protected icon(c: ComingUpItem): IconName {
     if (c.kind === 'ACCESS_ENDS') return 'calendar';
+    if (c.item?.kind === 'LIVE') return 'live';
     return c.item?.kind === 'ASSIGNMENT' ? 'homework' : 'exam';
   }
 

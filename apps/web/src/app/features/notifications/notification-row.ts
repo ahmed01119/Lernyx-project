@@ -14,6 +14,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   HAND_IN_MARKED: 'homework',
   ATTEMPT_GRADED: 'exam',
   HELP_REPLIED: 'chat',
+  LIVE_SOON: 'clock',
+  LIVE_STARTED: 'live',
   RECEIPTS_WAITING: 'receipt',
   GRADING_WAITING: 'exam',
   HELP_WAITING: 'chat',

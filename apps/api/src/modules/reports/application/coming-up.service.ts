@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { cairoToday, COMING_UP_LIMITS, type ComingUpItem } from '@edu/shared';
+import {
+  cairoToday,
+  COMING_UP_LIMITS,
+  type ComingUpItem,
+  isLessonReleased,
+  liveState,
+} from '@edu/shared';
 import { shownOnPlatform } from '../../../common/request-context/request-context.js';
 import { DatabaseService, setWorkspaceScope } from '../../../database/database.service.js';
 import { MarkSignals } from '../../assessment/application/mark-signals.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { StudySignals } from '../../content/application/study-signals.js';
+import { LiveRepository } from '../../live/infrastructure/live.repository.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { itemComing } from '../domain/coming-up.js';
 
@@ -14,8 +21,8 @@ const HOLDINGS_MAX = 500;
 const DAY_MS = 86_400_000;
 
 /**
- * The student's "coming up" card (M4.5b-2, D95): exams closing or opening, assignments due and
- * extra attempts given, in the courses they hold now, and access ending, within
+ * The student's "coming up" card (M4.5b-2, D95): exams closing or opening, assignments due,
+ * live classes (M7.2) and extra attempts given, in the courses they hold now, and access ending, within
  * COMING_UP_LIMITS.days, across every teacher (on a teacher's own platform, only that
  * teacher's). Soonest first. Each teacher's items are read in that teacher's scope.
  */
@@ -27,6 +34,7 @@ export class ComingUpService {
     private readonly items: OutlineItems,
     private readonly study: StudySignals,
     private readonly marks: MarkSignals,
+    private readonly live: LiveRepository,
   ) {}
 
   mine(): Promise<ComingUpItem[]> {
@@ -69,6 +77,26 @@ export class ComingUpService {
               },
               // An extra attempt with no closing time goes last.
               key: coming.at?.getTime() ?? Number.MAX_SAFE_INTEGER,
+            });
+          }
+          const until = new Date(now.getTime() + COMING_UP_LIMITS.days * DAY_MS);
+          for (const c of await this.live.coming(tx, ids('COURSE'), until)) {
+            const state = liveState(c.live, now);
+            if (state !== 'LIVE' && state !== 'SCHEDULED') continue;
+            // Shown once students can open its page.
+            if (!isLessonReleased(c, c, now)) continue;
+            out.push({
+              item: {
+                kind: state === 'LIVE' ? 'LIVE_NOW' : 'LIVE_STARTS',
+                teacher: who,
+                target: { kind: 'COURSE', id: c.courseId, title: c.courseTitle },
+                item: { id: c.live.lessonId, kind: 'LIVE', title: c.title },
+                at: c.live.startsAt!.toISOString(),
+                endsOn: null,
+                attempts: null,
+              },
+              // One going on now comes before everything.
+              key: state === 'LIVE' ? 0 : c.live.startsAt!.getTime(),
             });
           }
           for (const h of own) {

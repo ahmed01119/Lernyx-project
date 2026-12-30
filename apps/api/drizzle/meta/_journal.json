@@ -344,6 +344,13 @@
       "when": 1798603512217,
       "tag": "0048_live_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798605366616,
+      "tag": "0049_live_visits",
+      "breakpoints": true
     }
   ]
 }

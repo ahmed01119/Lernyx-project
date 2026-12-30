@@ -22,6 +22,7 @@ import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LessonRelease } from '../courses/lesson-release';
 import { type LiveLeft, LiveRoom } from './live-room';
+import { LiveAttendanceList } from './live-attendance';
 import { LiveApi } from './live.api';
 
 /**
@@ -43,6 +44,7 @@ import { LiveApi } from './live.api';
     SkeletonRows,
     LessonRelease,
     LiveRoom,
+    LiveAttendanceList,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -153,6 +155,10 @@ import { LiveApi } from './live.api';
                 </button>
               }
             </section>
+          }
+
+          @if (canSeeStudents && x.startedAt) {
+            <app-live-attendance [liveId]="x.id" [open]="x.state === 'LIVE'" />
           }
 
           <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
@@ -278,6 +284,7 @@ export class LiveClassPage implements OnInit {
 
   protected readonly canEdit = this.workspace.can('content.course.edit');
   protected readonly canPublish = this.workspace.can('content.lesson.publish');
+  protected readonly canSeeStudents = this.workspace.can('students.progress.view');
   protected readonly limits = LIVE_LIMITS;
   protected readonly when = { dateStyle: 'full', timeStyle: 'short' } as const;
 

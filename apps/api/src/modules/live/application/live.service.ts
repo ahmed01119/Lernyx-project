@@ -2,6 +2,8 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   isLessonReleased,
   LIVE_LIMITS,
+  type LiveAttendance,
+  type LiveAttendee,
   type LiveDetail,
   liveOpensAt,
   type liveSettingsSchema,
@@ -16,17 +18,21 @@ import { type RateLimit, RateLimiter } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { type ExamItem, OutlineItems } from '../../content/application/outline-items.service.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { actingMember, currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceAccessService } from '../../workspaces/application/workspace-access.service.js';
 import { LiveRepository } from '../infrastructure/live.repository.js';
 import type { LiveRow } from '../infrastructure/live.schema.js';
-import { LIVE_ROOMS, type LiveRooms } from './live-rooms.port.js';
+import { LiveRegister } from './live-register.js';
+import { LIVE_ROOMS, type LiveRooms, previewIdentity, roomOf } from './live-rooms.port.js';
 
 type LiveSettings = z.output<typeof liveSettingsSchema>;
 
 const JOINS: RateLimit = { name: 'live-join-user', limit: 20, windowSeconds: 60 };
 const HANDS: RateLimit = { name: 'live-hand-user', limit: 20, windowSeconds: 60 };
+/** Seen this recently is still in the room: the worker looks every minute. */
+const IN_ROOM_MS = 150_000;
 /** A class may be set for a moment ago: the form was open while the clock moved. */
 const PAST_SLACK_MS = 5 * 60_000;
 
@@ -40,8 +46,6 @@ interface Scope {
   userId: string;
   staff: boolean;
 }
-
-const roomOf = (id: string) => `live-${id}`;
 
 /**
  * Live classes in courses (M7.1, D108). The teacher's team sets the time, opens the class in the
@@ -63,6 +67,8 @@ export class LiveService {
     private readonly accounts: AccountDirectory,
     private readonly audit: AuditLogWriter,
     private readonly limiter: RateLimiter,
+    private readonly notifier: Notifier,
+    private readonly register: LiveRegister,
     @Inject(LIVE_ROOMS) private readonly rooms: LiveRooms,
   ) {}
 
@@ -92,6 +98,8 @@ export class LiveService {
       const updated = await this.repo.update(tx, id, {
         startsAt,
         durationMinutes: input.durationMinutes,
+        // A new time is reminded of again (M7.2).
+        ...(startsAt?.getTime() !== live.startsAt?.getTime() ? { remindedAt: null } : {}),
         version: live.version + 1,
       });
       await this.items.touch(tx, found.course.id);
@@ -131,12 +139,24 @@ export class LiveService {
         entityId: id,
         after: { again: !!live.startedAt },
       });
+      // Told once: a class opened again after a mistake does not call everyone back.
+      if (!live.startedAt && isLessonReleased(found.course, found.item)) {
+        const courseId = found.course.id;
+        const holders = await this.holdings.courseHolders(tx, [courseId]);
+        await this.notifier.notify(tx, holders.get(courseId) ?? [], live.workspaceId, {
+          kind: 'LIVE_STARTED',
+          params: { title: found.item.title, course: found.course.title },
+          link: `/t/{slug}/c/${courseId}/live/${id}`,
+        });
+      }
       return this.detail({ found, live: updated });
     });
   }
 
   /** Ends the class for everyone. */
   async end(id: string): Promise<LiveDetail> {
+    // Who is there at the last moment (M7.2), before the room closes.
+    await this.lastLook(id);
     const ended = await this.database.transaction(async (tx) => {
       const { found, live } = await this.load(tx, id, true);
       if (!live.openedAt || live.endedAt) return this.detail({ found, live });
@@ -175,6 +195,49 @@ export class LiveService {
     if (!(await this.rooms.setSpeaker(roomOf(id), studentId, allowed))) throw notInRoom();
   }
 
+  /** Who came and for how long, and the course's students who did not (M7.2). */
+  async attendance(id: string): Promise<LiveAttendance> {
+    return this.database.transaction(async (tx) => {
+      const { found, live } = await this.load(tx, id);
+      const times = {
+        startedAt: live.startedAt?.toISOString() ?? null,
+        endedAt: live.endedAt?.toISOString() ?? null,
+      };
+      if (!live.startedAt) return { ...times, present: [], absent: [] };
+      const visits = await this.repo.attendance(tx, id);
+      const courseId = found.course.id;
+      const holders = new Set((await this.holdings.courseHolders(tx, [courseId])).get(courseId));
+      const came = new Set(visits.map((v) => v.userId));
+      const missing = [...holders].filter((h) => !came.has(h));
+      const people = await this.accounts.findMany(tx, [...came, ...missing]);
+      const name = (userId: string) => people.get(userId)?.fullName ?? '';
+      const open = liveState(live) === 'LIVE';
+      const present = visits
+        .map((v) => ({
+          id: v.userId,
+          name: name(v.userId),
+          minutes: Math.max(1, Math.round(v.seconds / 60)),
+          firstJoinedAt: v.firstJoinedAt?.toISOString() ?? null,
+          lastSeenAt: v.lastSeenAt?.toISOString() ?? null,
+          inRoom: open && !!v.lastSeenAt && Date.now() - v.lastSeenAt.getTime() < IN_ROOM_MS,
+          holds: holders.has(v.userId),
+        }))
+        .sort((a, b) => b.minutes - a.minutes || byName(a, b));
+      const absent = missing
+        .map((userId) => ({
+          id: userId,
+          name: name(userId),
+          minutes: 0,
+          firstJoinedAt: null,
+          lastSeenAt: null,
+          inRoom: false,
+          holds: true,
+        }))
+        .sort(byName);
+      return { ...times, present, absent };
+    });
+  }
+
   // ---- The student ----
 
   async page(slug: string, id: string): Promise<StudentLive> {
@@ -209,7 +272,7 @@ export class LiveService {
       await this.checkMayJoin(tx, scope, id);
       return this.nameOf(tx, scope.userId);
     });
-    const identity = scope.staff ? `${scope.userId}:preview` : scope.userId;
+    const identity = scope.staff ? previewIdentity(scope.userId) : scope.userId;
     return this.rooms.ticket(roomOf(id), { identity, name, host: false });
   }
 
@@ -223,6 +286,18 @@ export class LiveService {
   }
 
   // ---- Helpers ----
+
+  /** Notes who is in an open class's room; the class ends whether or not this works. */
+  private async lastLook(id: string): Promise<void> {
+    const live = await this.database.transaction(async (tx) => (await this.load(tx, id)).live);
+    if (!live.openedAt || live.endedAt) return;
+    try {
+      const people = await this.rooms.people(roomOf(id));
+      await this.database.transaction((tx) => this.register.note(tx, live, people, new Date()));
+    } catch (error) {
+      this.logger.warn(`Could not note who is in class ${id}: ${String(error)}`);
+    }
+  }
 
   private async load(tx: Tx, id: string, lock = false): Promise<Loaded> {
     const found = await this.items.live(tx, id, lock);
@@ -295,6 +370,8 @@ export class LiveService {
     };
   }
 }
+
+const byName = (a: LiveAttendee, b: LiveAttendee) => a.name.localeCompare(b.name, 'ar');
 
 function checkTime(startsAt: Date | null): void {
   if (!startsAt) return;

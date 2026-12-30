@@ -431,7 +431,8 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 
 **Live (M7)**
 - `live_classes` (M7.1): a course's class, keyed by its outline item: start time, length, opened and ended times.
-- Later steps: `live_attendance_events` (join/leave, M7.2), recordings → `media_assets` (M7.3), center groups' online sessions on `group_sessions` (M7.4).
+- `live_visits` (M7.2): a student's visit to a class's room, from the server's join time to the last minute they were seen.
+- Later steps: recordings → `media_assets` (M7.3), center groups' online sessions on `group_sessions` (M7.4).
 
 **Marketplace & reviews (M9)**
 - `reviews` → `review_replies`. Discovery uses workspace public fields + search index.
@@ -1588,7 +1589,18 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The web room (`features/live/live-room.ts`) loads `livekit-client` on joining, not with the page. The student's page asks again every 20 seconds around the class's time and every minute inside the room, so the way in appears by itself and a class that is over takes everyone out.
 - The reverse proxy now allows camera, microphone and screen sharing for the site itself (`Permissions-Policy`).
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` switch it on (`docs/guides/live-classes-setup.md`); without them "Add live class" is hidden. The landing page announces it once the LiveKit account is set up (D75).
-- Not yet: who attended and for how long, reminders before a class, and closing at the server a room that a teacher left open (M7.2). Until then an empty room closes itself after 10 minutes, and open pages leave a class that is over.
+- Attendance, reminders and closing a class left open came with M7.2 (10.64).
+
+### 10.64 Implementation Notes (M7.2: attendance, reminders and classes left open)
+
+- The worker's `live-watch` job runs every minute. It asks the meeting server who is in each open room instead of waiting for the server's messages (webhooks): nothing to open to the internet or set up in LiveKit, the same on a developer's machine, and a missed look costs a minute. A visit shorter than a minute may not be noted.
+- `live_visits` (migration 0049) has a row per connection: the server's join time and when it was last seen. A student's time is the sum of their visits, one minute at least. Ending a class takes a last look first. Hosts and the team listening in are not noted.
+- `GET workspace/live/:id/attendance` needs `students.progress.view`, not the right to edit the course. "Absent" is who holds the course now and has no visit, so a student who bought it after the class shows as absent; a visitor of a free class, or a student whose access has ended, shows among those who came, marked so.
+- Reminders: `LIVE_SOON` once for each time set, up to 30 minutes before; `LIVE_STARTED` the first time the class is opened, not when it is opened again. Both go to the course's students, only when the class is visible to them. They are notifications inside the platform; nothing is sent by phone or email.
+- "Coming up" on the student's home, and on the parent's page of the child, shows classes of the next 14 days and one open now, first.
+- A class with no host in its room for 30 minutes ends by itself, or 6 hours after its last opening (D108-8); its room is closed at the server and the audit log says it ended by itself (`byItself`). If the meeting server does not answer, nothing is concluded and it is asked again a minute later.
+- The worker needs the same `LIVEKIT_*` variables as the API. Without a worker there is no attendance (except the last look), no reminder and no closing.
+- To confirm: the 30 minutes before a class and the 30 minutes without a host are proposals (`LIVE_LIMITS`). Also open: the team permission `live.session.manage` exists but does nothing yet; giving a class still needs `content.course.edit` (D108-7).
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2007,7 +2019,7 @@ work it reuses.
 | M6.4a | Complaints from students and parents to a teacher or center (D107, see 10.59) | Done 2026-12-30 |
 | M6.4b | A complaint that was not settled goes to Lernova (D107, see 10.60) | Done 2026-12-30 |
 | M7.1 | Live classes in courses, given in the platform's own room (D108, see 10.63) | Built 2026-12-30, tried with a local LiveKit server; real use needs the LiveKit account (16.3) |
-| M7.2 | Join and leave tracking, the attendance list, reminders (D108) | Pending |
+| M7.2 | Join and leave tracking, the attendance list, reminders, ending a class left open (D108, see 10.64) | Built 2026-12-30, tried with a local LiveKit server |
 | M7.3 | Recordings that become a lesson's video (D108) | Pending |
 | M7.4 | Center groups' online sessions (D108; with M5.6) | Pending |
 

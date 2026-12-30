@@ -25,6 +25,9 @@ export const NOTIFICATION_KINDS = [
   'BOOKING_WAITLISTED',
   'BOOKING_DECLINED',
   'BOOKING_EXPIRED',
+  // A live class starts within half an hour, or the teacher opened it (M7.2).
+  'LIVE_SOON',
+  'LIVE_STARTED',
   // To the team
   'RECEIPTS_WAITING',
   'GRADING_WAITING',

@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import {
+  type LiveAttendance,
   type LiveDetail,
   liveHandSchema,
   liveMicSchema,
@@ -72,6 +73,15 @@ export class LiveController {
   @RequirePermission('content.course.edit')
   async join(@Param('id', { schema: idSchema }) id: string): Promise<{ data: LiveTicket }> {
     return { data: await this.live.hostTicket(id) };
+  }
+
+  /** Who came (M7.2): names and time spent, for those who follow the students' progress. */
+  @Get(':id/attendance')
+  @RequirePermission('students.progress.view')
+  async attendance(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: LiveAttendance }> {
+    return { data: await this.live.attendance(id) };
   }
 
   @Put(':id/students/:userId/mic')

@@ -1,10 +1,15 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { LIVE_HOST_ROLE, type LiveTicket } from '@edu/shared';
-import { AccessToken, RoomServiceClient, TrackSource } from 'livekit-server-sdk';
+import {
+  AccessToken,
+  ParticipantInfo_State,
+  RoomServiceClient,
+  TrackSource,
+} from 'livekit-server-sdk';
 import { AppError } from '../../../common/errors/app-error.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
-import type { LiveRooms, Seat } from '../application/live-rooms.port.js';
+import type { LiveRooms, RoomPerson, Seat } from '../application/live-rooms.port.js';
 
 /** A ticket is used right away; the server renews it for people already in the room. */
 const TICKET_SECONDS = 5 * 60;
@@ -43,6 +48,18 @@ export class LiveKitRooms implements LiveRooms {
 
   async close(room: string): Promise<void> {
     await this.call((c) => c.deleteRoom(room));
+  }
+
+  async people(room: string): Promise<RoomPerson[]> {
+    const found = (await this.call((c) => c.listParticipants(room))) ?? [];
+    return found
+      .filter((p) => p.state !== ParticipantInfo_State.DISCONNECTED)
+      .map((p) => ({
+        identity: p.identity,
+        session: p.sid,
+        joinedAt: new Date(Number(p.joinedAtMs) || Number(p.joinedAt) * 1000),
+        host: p.attributes['role'] === LIVE_HOST_ROLE,
+      }));
   }
 
   async ticket(room: string, seat: Seat): Promise<LiveTicket> {

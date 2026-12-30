@@ -1,6 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { ChildPage, ChildWeek, FamilyPerson, MyParents, ParentCode } from '@edu/shared';
+import type {
+  ChildPage,
+  ChildWeek,
+  CurrentUser,
+  FamilyPerson,
+  MyParents,
+  OtpChallenge,
+  ParentCode,
+  WeekMessageSettings,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -40,6 +49,33 @@ export class FamilyApi {
   async week(id: string, from: string): Promise<ChildWeek> {
     const url = `${API}/family/children/${encodeURIComponent(id)}/weeks/${encodeURIComponent(from)}`;
     return (await firstValueFrom(this.http.get<{ data: ChildWeek }>(url))).data;
+  }
+
+  async weekMessages(): Promise<WeekMessageSettings> {
+    const url = `${API}/family/week-messages`;
+    return (await firstValueFrom(this.http.get<{ data: WeekMessageSettings }>(url))).data;
+  }
+
+  async setWeekMessages(on: boolean): Promise<WeekMessageSettings> {
+    const url = `${API}/family/week-messages`;
+    return (await firstValueFrom(this.http.put<{ data: WeekMessageSettings }>(url, { on }))).data;
+  }
+
+  /** Sends a code to a phone the account does not have yet; returns what confirms it. */
+  async addPhone(identifier: string): Promise<string> {
+    const url = `${API}/me/identifiers`;
+    const { data } = await firstValueFrom(
+      this.http.post<{ data: OtpChallenge }>(url, { identifier }),
+    );
+    return data.verificationId;
+  }
+
+  async confirmPhone(verificationId: string, code: string): Promise<string | null> {
+    const url = `${API}/me/identifiers/confirm`;
+    const { data } = await firstValueFrom(
+      this.http.post<{ data: CurrentUser }>(url, { verificationId, code }),
+    );
+    return data.phone;
   }
 
   async removeChild(id: string): Promise<void> {

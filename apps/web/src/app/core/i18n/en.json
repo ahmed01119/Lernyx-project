@@ -30,6 +30,7 @@
     "admin": "Admin",
     "adminHome": "Home",
     "adminWorkspaces": "Teachers and centres",
+    "adminWorkspacesShort": "Accounts",
     "adminPlans": "Plans",
     "adminTaxonomy": "Curriculum",
     "adminAudit": "Audit log",
@@ -1289,6 +1290,8 @@
     "CHILD_ALREADY_ADDED": "You already follow this student.",
     "CHILD_LIMIT": "You follow the most children one account can.",
     "CHILD_NOT_FOUND": "You do not follow this student now.",
+    "WHATSAPP_NOT_READY": "The weekly summary cannot be sent on WhatsApp right now.",
+    "PHONE_REQUIRED": "Add and confirm your phone number first.",
     "COMPLAINT_NOT_FOUND": "Complaint not found.",
     "COMPLAINT_CLOSED": "This complaint is closed and takes no reply.",
     "COMPLAINT_OPEN_LIMIT": "You have {{n}} open complaints here. Close a settled one to send a new one.",
@@ -4027,6 +4030,21 @@
       "code": "Parent code",
       "codeHint": "8 letters and digits, from the student’s Account page.",
       "submit": "Add"
+    },
+    "whatsapp": {
+      "title": "Weekly summary on WhatsApp",
+      "body": "A message every Saturday about each child: what they watched, what they handed in with its marks, and what they missed.",
+      "on": "Messages go to",
+      "stop": "Stop messages",
+      "to": "It will go to",
+      "start": "Turn on messages",
+      "phone": "WhatsApp number",
+      "phoneHint": "We will send it a code to confirm it, and add it to your account.",
+      "sendCode": "Send code",
+      "codeSent": "We sent a code on WhatsApp to",
+      "code": "Confirmation code",
+      "confirm": "Confirm and turn on",
+      "otherPhone": "Change number"
     },
     "child": {
       "back": "All children",

@@ -14,6 +14,7 @@ import { HandInsService } from './application/hand-ins.service.js';
 import { ExamsService } from './application/exams.service.js';
 import { GradingService } from './application/grading.service.js';
 import { ResultsService } from './application/results.service.js';
+import { StudentMarks } from './application/student-marks.js';
 import { ResultsRepository } from './infrastructure/results.repository.js';
 import { MyResultsController, ResultsController } from './interface/results.controller.js';
 import { GradingRepository } from './infrastructure/grading.repository.js';
@@ -52,12 +53,13 @@ import {
     GradingService,
     GradingRepository,
     ResultsService,
+    StudentMarks,
     ResultsRepository,
     AssignmentsService,
     HandInsService,
   ],
   // Help requests (M4.3) read a finished attempt as its student sees it.
   // Parents (M6.1) read their child's marks.
-  exports: [AttemptsService, MarkSignals, ResultsService],
+  exports: [AttemptsService, MarkSignals, StudentMarks],
 })
 export class AssessmentModule {}

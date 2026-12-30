@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Job, Queue } from 'bullmq';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
+import { WeekMessenger } from '../modules/family/application/week-messenger.js';
 import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
@@ -35,6 +36,8 @@ export const SCHEDULES = {
   'booking-watch': HOURLY,
   /** Parents' weekly summaries, Saturday at 9; Sunday again in case the worker was down (M6.2). */
   'family-week': { pattern: '0 9 * * 6,0', tz: 'Africa/Cairo' },
+  /** The same on WhatsApp for those who asked, a part at a time in daytime (M6.3). */
+  'family-week-messages': { pattern: '*/5 9-20 * * 6,0', tz: 'Africa/Cairo' },
 } as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
 type ScheduleName = keyof typeof SCHEDULES;
 
@@ -66,6 +69,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly waitlists: WaitlistEngine,
     private readonly bookings: BookingSweeper,
     private readonly weeks: WeeklyWatch,
+    private readonly weekMessages: WeekMessenger,
   ) {
     super();
   }
@@ -81,6 +85,7 @@ export class ScheduleProcessor extends WorkerHost {
       'waitlist-watch': () => this.waitlists.sweep(),
       'booking-watch': () => this.bookings.sweep(),
       'family-week': () => this.weeks.run(),
+      'family-week-messages': () => this.weekMessages.run(),
     }[name];
     const done = await run();
     if (done > 0) this.logger.log(`${name}: ${done}`);

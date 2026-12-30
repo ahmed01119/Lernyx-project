@@ -20,6 +20,8 @@ export interface PhoneNavItem {
   icon: IconName;
   link: string;
   active: boolean;
+  /** A shorter name for the bar, where the section's own does not fit. */
+  shortKey?: string;
   count: number;
   /** The plural forms that read the count out. */
   countKey: string;
@@ -65,7 +67,7 @@ export interface PhoneNavItem {
           >
             <app-icon [name]="item.icon" [size]="17" />
             <span class="max-w-full truncate text-[10.5px] leading-tight">{{
-              item.key | transloco
+              item.shortKey ?? item.key | transloco
             }}</span>
             @if (item.count) {
               <span

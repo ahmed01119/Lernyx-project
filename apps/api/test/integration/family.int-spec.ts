@@ -7,6 +7,7 @@ import type {
   FamilyPerson,
   MyParents,
   ParentCode,
+  WeekMessageSettings,
 } from '@edu/shared';
 import { addDays, lastFullWeek } from '@edu/shared';
 import request from 'supertest';
@@ -23,8 +24,12 @@ import { createPlatformAdmin } from '../../src/cli/admin-create.js';
 import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { DatabaseService } from '../../src/database/database.service.js';
 import { AccessLookup } from '../../src/modules/commerce/application/access-lookup.js';
+import type { WeekMessage } from '../../src/modules/family/application/week-sender.port.js';
+import { WeekMessenger } from '../../src/modules/family/application/week-messenger.js';
+import { WeekSummary } from '../../src/modules/family/application/week-summary.js';
 import { WeeklyWatch } from '../../src/modules/family/application/weekly-watch.js';
 import { FamilyRepository } from '../../src/modules/family/infrastructure/family.repository.js';
+import { WeekMessageRepository } from '../../src/modules/family/infrastructure/week-message.repository.js';
 import { AccountDirectory } from '../../src/modules/identity/application/account-directory.js';
 import { Notifier } from '../../src/modules/notifications/application/notifier.js';
 import { HelpWatch } from '../../src/modules/support/application/help-watch.js';
@@ -396,6 +401,82 @@ describe('family: parents and children', () => {
     expect(await watch.run()).toBeGreaterThanOrEqual(1);
     await watch.run();
     expect((await kindsOf(parent.token)).filter((k) => k === 'FAMILY_WEEK')).toHaveLength(1);
+  });
+
+  it('sends the week on WhatsApp once, to a parent who asked and confirmed a phone', async () => {
+    const c = await course();
+    const child = await holder(c, { daysAgo: 30 });
+    const parent = await signUp('PARENT');
+    const quiet = await signUp('PARENT');
+    for (const p of [parent, quiet]) {
+      await addChild(p.token, await makeCode(child.token)).expect(201);
+    }
+    const url = `${family}/week-messages`;
+    const settings = async () =>
+      (await http.get(url).set(as(parent.token)).expect(200)).body.data as WeekMessageSettings;
+    const turn = (on: boolean) => http.put(url).set(as(parent.token)).send({ on });
+    expect(await settings()).toEqual({ available: true, phone: null, on: false });
+    expect((await turn(true).expect(409)).body.code).toBe('PHONE_REQUIRED');
+
+    const phone = '+201099887766';
+    const added = await http
+      .post('/api/v1/me/identifiers')
+      .set(as(parent.token))
+      .send({ identifier: phone })
+      .expect(200);
+    await http
+      .post('/api/v1/me/identifiers/confirm')
+      .set(as(parent.token))
+      .send({
+        verificationId: added.body.data.verificationId,
+        code: otp.sent.findLast((m) => m.destination === phone)!.code,
+      })
+      .expect(200);
+    expect((await turn(true).expect(200)).body.data).toEqual({ available: true, phone, on: true });
+
+    const sent: WeekMessage[] = [];
+    let refuse = true;
+    const get = <T>(type: new (...args: never[]) => T) => app.get(type, { strict: false });
+    const messenger = new WeekMessenger(
+      get(DatabaseService),
+      get(WeekMessageRepository),
+      get(AccessLookup),
+      get(AccountDirectory),
+      get(WeekSummary),
+      {
+        ready: true,
+        send: (m) => (refuse ? Promise.reject(new Error('refused')) : void sent.push(m)) as never,
+      },
+    );
+    // Refused: tried again an hour later, not before.
+    expect(await messenger.run()).toBe(0);
+    refuse = false;
+    expect(await messenger.run()).toBe(0);
+    const later = async () => {
+      await owner.pool.query('alter table week_messages disable trigger user');
+      await owner.pool.query(`update week_messages set updated_at = now() - interval '2 hours'`);
+      await owner.pool.query('alter table week_messages enable trigger user');
+    };
+    await later();
+    // Two workers at once send it once.
+    const runs = await Promise.all([messenger.run(), messenger.run()]);
+    expect(runs[0] + runs[1]).toBe(1);
+    const from = lastFullWeek(cairoDay());
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      to: phone,
+      locale: 'ar',
+      page: `${child.userId}/week/${from}`,
+    });
+    expect(sent[0].values).toHaveLength(6);
+    await later();
+    expect(await messenger.run()).toBe(0);
+
+    // Off: the next week is not sent.
+    await turn(false).expect(200);
+    expect(await settings()).toMatchObject({ phone, on: false });
+    expect(await messenger.run(new Date(Date.now() + 7 * 86_400_000))).toBe(0);
+    expect(sent).toHaveLength(1);
   });
 
   it('takes a complaint from a parent, and keeps one about the team for the owner', async () => {

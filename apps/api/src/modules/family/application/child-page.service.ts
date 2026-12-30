@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ChildHolding, ChildPage } from '@edu/shared';
 import { DatabaseService, setWorkspaceScope } from '../../../database/database.service.js';
-import { ResultsService } from '../../assessment/application/results.service.js';
+import { StudentMarks } from '../../assessment/application/student-marks.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { StudySignals } from '../../content/application/study-signals.js';
@@ -24,7 +24,7 @@ export class ChildPageService {
     private readonly holdings: AccessLookup,
     private readonly items: OutlineItems,
     private readonly study: StudySignals,
-    private readonly results: ResultsService,
+    private readonly marks: StudentMarks,
     private readonly comingUp: ComingUpService,
   ) {}
 
@@ -32,7 +32,7 @@ export class ChildPageService {
     const child = await this.family.child(studentId);
     const teachers = await this.teachers(child.id);
     const comingUp = await this.comingUp.of(child.id);
-    const marks = await this.results.ofStudentEverywhere(child.id);
+    const marks = await this.marks.everywhere(child.id);
     return {
       child,
       teachers,

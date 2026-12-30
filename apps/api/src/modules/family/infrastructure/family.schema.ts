@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  index,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz } from '../../../database/columns.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 
@@ -45,6 +55,45 @@ export const studentGuardians = pgTable(
       .where(sql`${t.endedByUserId} is not null`),
     check('student_guardians_two_people', sql`${t.studentUserId} <> ${t.guardianUserId}`),
     check('student_guardians_ended', sql`(${t.endedAt} is null) = (${t.endedByUserId} is null)`),
+  ],
+);
+
+/**
+ * Parents who asked for the weekly summary on WhatsApp (M6.3). A row is their agreement; turning
+ * it off deletes the row, and the audit log keeps both. Seen by its owner only.
+ */
+export const weekMessageOptins = pgTable('week_message_optins', {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  ...timestamps,
+});
+
+export const WEEK_MESSAGE_STATUSES = ['SENDING', 'SENT', 'FAILED', 'SKIPPED'] as const;
+
+/**
+ * One WhatsApp summary per parent, child and week (M6.3), claimed before it is sent, so two
+ * workers or a restart never send it twice. Only the worker sees these rows.
+ */
+export const weekMessages = pgTable(
+  'week_messages',
+  {
+    guardianUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The week's Saturday. */
+    week: date().notNull(),
+    status: text({ enum: WEEK_MESSAGE_STATUSES }).notNull(),
+    attempts: smallint().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.guardianUserId, t.studentUserId, t.week] }),
+    index().on(t.studentUserId),
+    check('week_messages_status', sql`${t.status} in ('SENDING', 'SENT', 'FAILED', 'SKIPPED')`),
   ],
 );
 

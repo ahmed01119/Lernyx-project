@@ -48,6 +48,8 @@ const envSchema = z
     WHATSAPP_ACCESS_TOKEN: z.string().optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
     WHATSAPP_OTP_TEMPLATE: z.string().default('lernova_otp'),
+    // Template of the weekly summary for parents (M6.3). Unset or empty: parents are not offered it.
+    WHATSAPP_WEEK_TEMPLATE: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
     WHATSAPP_GRAPH_VERSION: z
       .string()
       .regex(/^v\d+\.\d+$/)

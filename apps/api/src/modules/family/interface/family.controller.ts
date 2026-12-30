@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
 } from '@nestjs/common';
 import {
   type ChildPage,
@@ -16,11 +17,14 @@ import {
   type MyParents,
   type ParentCode,
   parentCodeSchema,
+  type WeekMessageSettings,
+  weekMessageSettingsSchema,
 } from '@edu/shared';
 import { z } from 'zod';
 import { ChildPageService } from '../application/child-page.service.js';
 import { ChildWeekService } from '../application/child-week.service.js';
 import { FamilyService } from '../application/family.service.js';
+import { WeekMessageSettingsService } from '../application/week-message-settings.js';
 
 const idSchema = z.uuid('INVALID');
 const daySchema = z.iso.date({ error: 'INVALID' });
@@ -32,6 +36,7 @@ export class FamilyController {
     private readonly family: FamilyService,
     private readonly pages: ChildPageService,
     private readonly weeks: ChildWeekService,
+    private readonly messages: WeekMessageSettingsService,
   ) {}
 
   @Get('parents')
@@ -79,6 +84,20 @@ export class FamilyController {
     @Param('from', { schema: daySchema }) from: string,
   ): Promise<{ data: ChildWeek }> {
     return { data: await this.weeks.week(id, from) };
+  }
+
+  /** The weekly summary on WhatsApp (M6.3). */
+  @Get('week-messages')
+  @Header('Cache-Control', 'no-store')
+  async weekMessages(): Promise<{ data: WeekMessageSettings }> {
+    return { data: await this.messages.read() };
+  }
+
+  @Put('week-messages')
+  async setWeekMessages(
+    @Body({ schema: weekMessageSettingsSchema }) body: z.output<typeof weekMessageSettingsSchema>,
+  ): Promise<{ data: WeekMessageSettings }> {
+    return { data: await this.messages.set(body.on) };
   }
 
   @Delete('children/:id')

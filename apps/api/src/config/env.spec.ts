@@ -38,6 +38,12 @@ describe('parseEnv', () => {
     );
   });
 
+  it('reads an empty weekly-summary template as none', () => {
+    expect(
+      parseEnv({ ...base, WHATSAPP_WEEK_TEMPLATE: '' }).WHATSAPP_WEEK_TEMPLATE,
+    ).toBeUndefined();
+  });
+
   it('refuses console OTP delivery in production', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'production' })).toThrow(
       /not allowed in production/,

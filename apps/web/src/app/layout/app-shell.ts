@@ -47,6 +47,8 @@ interface NavItem {
   centerOnly?: boolean;
   /** Its place among the four kept in the phone bar; the others are under "More". */
   phone?: number;
+  /** A shorter name for the phone bar. */
+  shortKey?: string;
 }
 
 /**
@@ -119,7 +121,13 @@ const NAV: NavItem[] = [
 /** The Super Admin area (section 10.7); sections are added as their screens are built. */
 const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminHome', phone: 1, icon: 'home', path: '' },
-  { key: 'nav.adminWorkspaces', phone: 2, icon: 'shield', path: 'workspaces' },
+  {
+    key: 'nav.adminWorkspaces',
+    shortKey: 'nav.adminWorkspacesShort',
+    phone: 2,
+    icon: 'shield',
+    path: 'workspaces',
+  },
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
@@ -467,6 +475,7 @@ export class AppShell {
         key: item.key,
         icon: item.icon,
         phone: item.phone,
+        shortKey: item.shortKey,
         link: this.link(item),
         active: i === this.activeIndex(),
         count,

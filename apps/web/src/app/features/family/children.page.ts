@@ -12,6 +12,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { FormState, required } from '../auth/form-helpers';
 import { FamilyApi } from './family.api';
+import { WeekMessages } from './week-messages';
 
 const parentCode: ValidatorFn = (c) =>
   !c.value || normalizeCode(String(c.value), FAMILY_LIMITS.codeLength)
@@ -34,6 +35,7 @@ const parentCode: ValidatorFn = (c) =>
     EmptyState,
     ErrorState,
     SkeletonRows,
+    WeekMessages,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -89,40 +91,51 @@ const parentCode: ValidatorFn = (c) =>
           }
         </section>
 
-        <form
-          [formGroup]="form"
-          (ngSubmit)="add()"
-          class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card"
-          [class.lx-shake]="state.shake()"
-          novalidate
-        >
-          <h2 class="m-0 text-heading font-semibold">{{ 'family.children.add' | transloco }}</h2>
-          @if (state.error(); as e) {
-            <app-alert>{{ e.messageKey | transloco }}</app-alert>
-          }
-          <app-field
-            for="parent-code"
-            [label]="'family.children.code' | transloco"
-            [hint]="'family.children.codeHint' | transloco"
-            [error]="state.field('code')"
+        <div class="flex flex-col gap-5">
+          <form
+            [formGroup]="form"
+            (ngSubmit)="add()"
+            class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card"
+            [class.lx-shake]="state.shake()"
+            novalidate
           >
-            <input
-              id="parent-code"
-              class="lx-input num text-center font-semibold tracking-[0.12em]"
-              formControlName="code"
-              dir="ltr"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              placeholder="XXXX-XXXX"
-              maxlength="24"
-              [attr.aria-invalid]="!!state.field('code')"
-            />
-          </app-field>
-          <button appButton type="submit" variant="accent" [block]="true" [loading]="state.busy()">
-            {{ 'family.children.submit' | transloco }}
-          </button>
-        </form>
+            <h2 class="m-0 text-heading font-semibold">{{ 'family.children.add' | transloco }}</h2>
+            @if (state.error(); as e) {
+              <app-alert>{{ e.messageKey | transloco }}</app-alert>
+            }
+            <app-field
+              for="parent-code"
+              [label]="'family.children.code' | transloco"
+              [hint]="'family.children.codeHint' | transloco"
+              [error]="state.field('code')"
+            >
+              <input
+                id="parent-code"
+                class="lx-input num text-center font-semibold tracking-[0.12em]"
+                formControlName="code"
+                dir="ltr"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="XXXX-XXXX"
+                maxlength="24"
+                [attr.aria-invalid]="!!state.field('code')"
+              />
+            </app-field>
+            <button
+              appButton
+              type="submit"
+              variant="accent"
+              [block]="true"
+              [loading]="state.busy()"
+            >
+              {{ 'family.children.submit' | transloco }}
+            </button>
+          </form>
+          @if (children()?.length) {
+            <app-week-messages />
+          }
+        </div>
       </div>
     </div>
   `,

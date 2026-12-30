@@ -56,6 +56,38 @@ example an expired token, or a template not approved yet) in the API terminal.
 5. **Production variables:** `OTP_WHATSAPP_MODE=cloud_api`, the permanent token and the real
    number's Phone number ID. The API refuses to start in production with console delivery.
 
+## Part 3: the parents' weekly summary (M6.3)
+
+1. In WhatsApp Manager → *Message templates* → *Create template*: category **Utility**, name
+   `lernova_week`, languages **Arabic** (`ar`) and **English** (`en`).
+2. Body. Keep the six values in this order:
+
+   ```text
+   ملخص أسبوع {{1}}، {{2}}.
+   دقائق المشاهدة: {{3}}
+   دروس أنهاها: {{4}}
+   ما سلّمه ودرجاته: {{5}}
+   لم يُسلَّم: {{6}}
+   لإيقاف هذه الرسائل افتح صفحة «أبنائي» في ليرنُفا.
+   ```
+
+   ```text
+   {{1}}'s week, {{2}}.
+   Minutes watched: {{3}}
+   Lessons finished: {{4}}
+   Handed in, with marks: {{5}}
+   Missed: {{6}}
+   To stop these messages, open "My children" on Lernova.
+   ```
+
+3. One button, *Visit website*, type **Dynamic**: `https://<domain>/family/{{1}}`. Text: «عرض الملخص» /
+   "View the week".
+4. Once Meta approves both languages, set `WHATSAPP_WEEK_TEMPLATE=lernova_week` for the API and the
+   worker, and add the feature to the landing page. Until then parents are not offered it.
+
+Utility messages are paid like codes: one per child and week for each parent who turned them on.
+Check Meta's rate card for the price.
+
 ## Cost control already built in
 
 - A code is sent only at sign-up, on a new device, and for a password reset. Signing in again on a

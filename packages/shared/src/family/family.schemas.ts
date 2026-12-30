@@ -79,6 +79,17 @@ export interface ChildPage {
   marks: ChildMark[];
 }
 
+/** The weekly summary on WhatsApp (M6.3), as the parent set it. */
+export interface WeekMessageSettings {
+  /** False while Lernova cannot send it yet. */
+  available: boolean;
+  /** The account's confirmed phone, where it goes; null when there is none. */
+  phone: string | null;
+  on: boolean;
+}
+
+export const weekMessageSettingsSchema = z.object({ on: z.boolean('INVALID') });
+
 /** An exam that closed, or an assignment that was due, with nothing sent. */
 export interface MissedItem {
   id: string;

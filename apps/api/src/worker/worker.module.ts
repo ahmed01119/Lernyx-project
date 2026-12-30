@@ -25,7 +25,19 @@ import { MarkSignals } from '../modules/assessment/application/mark-signals.js';
 import { StudySignals } from '../modules/content/application/study-signals.js';
 import { AccountDirectory } from '../modules/identity/application/account-directory.js';
 import { IdentityRepository } from '../modules/identity/infrastructure/identity.repository.js';
+import { StudentMarks } from '../modules/assessment/application/student-marks.js';
+import { ResultsRepository } from '../modules/assessment/infrastructure/results.repository.js';
+import { CourseOrder } from '../modules/content/application/course-order.service.js';
+import { OutlineItems } from '../modules/content/application/outline-items.service.js';
+import { ContentRepository } from '../modules/content/infrastructure/content.repository.js';
+import { LearningRepository } from '../modules/content/infrastructure/learning.repository.js';
+import { MediaRepository } from '../modules/content/infrastructure/media.repository.js';
+import { WeekMessenger } from '../modules/family/application/week-messenger.js';
+import { WEEK_SENDER } from '../modules/family/application/week-sender.port.js';
+import { WeekSummary } from '../modules/family/application/week-summary.js';
 import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
+import { WeekMessageRepository } from '../modules/family/infrastructure/week-message.repository.js';
+import { weekSenderFromEnv } from '../modules/family/infrastructure/week.senders.js';
 import { FamilyRepository } from '../modules/family/infrastructure/family.repository.js';
 import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
@@ -109,6 +121,18 @@ export function redisConnection(url: string) {
     // Parents' weekly summaries (M6.2).
     FamilyRepository,
     WeeklyWatch,
+    // The same on WhatsApp (M6.3), with what the week is worked out from.
+    ContentRepository,
+    LearningRepository,
+    MediaRepository,
+    CourseOrder,
+    OutlineItems,
+    ResultsRepository,
+    StudentMarks,
+    WeekSummary,
+    WeekMessageRepository,
+    { provide: WEEK_SENDER, inject: [ENV], useFactory: weekSenderFromEnv },
+    WeekMessenger,
     ScheduleRegistrar,
     ScheduleProcessor,
   ],

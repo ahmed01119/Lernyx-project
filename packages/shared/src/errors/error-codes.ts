@@ -259,6 +259,10 @@ export const ERROR_CODES = [
   'HELP_ASSIGNEE_INVALID',
   'SAVED_REPLY_LIMIT',
   'SAVED_REPLY_NOT_FOUND',
+  // Common questions (M10.1)
+  'FAQ_LIMIT',
+  'FAQ_NOT_FOUND',
+  'AI_UNAVAILABLE',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

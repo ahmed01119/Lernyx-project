@@ -47,6 +47,14 @@ const envSchema = z
     LIVEKIT_API_KEY: z.string().optional(),
     LIVEKIT_API_SECRET: z.string().optional(),
 
+    // Drafting with AI (M10.1). `off`: not offered. `sample`: a stand-in that sends nothing
+    // anywhere (never in production). `claude`: the Claude API, with its key.
+    AI_MODE: z.enum(['off', 'sample', 'claude']).default('off'),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    // What AI may cost in a calendar month, for all workspaces together. At the limit, drafting
+    // waits for the next month.
+    AI_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(100_000).default(20),
+
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
     // Error reports (Sentry, D55). Unset or empty: reporting is off.
@@ -81,11 +89,19 @@ const envSchema = z
       require('LIVEKIT_API_KEY', 'LIVEKIT_URL is set');
       require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
     }
+    if (env.AI_MODE === 'claude') require('ANTHROPIC_API_KEY', 'AI_MODE=claude');
     if (env.OTP_EMAIL_MODE === 'resend') {
       require('RESEND_API_KEY', 'OTP_EMAIL_MODE=resend');
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
     }
     if (env.APP_ENV === 'production') {
+      if (env.AI_MODE === 'sample') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['AI_MODE'],
+          message: 'The stand-in for AI is not allowed in production',
+        });
+      }
       if (env.OTP_WHATSAPP_MODE === 'console' || env.OTP_EMAIL_MODE === 'console') {
         ctx.addIssue({
           code: 'custom',

@@ -21,6 +21,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { Stars } from '../../shared/ui/stars';
+import { FaqList } from '../help/faq-list';
 import { CourseReviews } from '../reviews/course-reviews';
 import { RateCourse } from '../reviews/rate-course';
 import { BookCover } from '../books/book-cover';
@@ -64,6 +65,7 @@ import { nameIn, whatsappWith } from './public-text';
     Stars,
     CourseReviews,
     RateCourse,
+    FaqList,
   ],
   host: { ngSkipHydration: 'true', class: 'block' },
   template: `
@@ -262,6 +264,16 @@ import { nameIn, whatsappWith } from './public-text';
               </ol>
             </section>
 
+            <!-- Common questions (M10.1), for those who hold the course. -->
+            @if (holding()) {
+              <app-faq-list
+                class="rounded-card bg-card p-6 shadow-card sm:p-8"
+                [slug]="c.teacher.slug"
+                [where]="faqWhere()"
+                heading
+              />
+            }
+
             <!-- Ratings (M2.4c): the student's own, then everyone's once there are enough. -->
             @if (signedIn()) {
               <app-rate-course
@@ -451,6 +463,7 @@ export class PublicCoursePage {
   /** What the signed-in student holds for this course (M2.1b); fetched in the browser only. */
   protected readonly icon = itemIcon;
   protected readonly liveWhen = { dateStyle: 'full', timeStyle: 'short' } as const;
+  protected readonly faqWhere = computed(() => ({ courseId: this.courseId() }));
   protected readonly holding = signal<CourseAccess | null>(null);
   protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   protected readonly firstLessonId = computed(

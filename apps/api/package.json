@@ -30,6 +30,7 @@
     "admin:create": "tsc -p tsconfig.build.json --outDir dist-cli && node dist-cli/cli/admin-create.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@edu/shared": "workspace:*",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",

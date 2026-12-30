@@ -41,6 +41,14 @@ import { HelpStatusTag } from './help-thread';
           <p class="m-0 text-caption text-muted">{{ 'help.desk.subtitle' | transloco }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          @if (canManage()) {
+            <a
+              routerLink="faqs"
+              class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
+            >
+              <app-icon name="chat" [size]="16" />{{ 'faqs.title' | transloco }}
+            </a>
+          }
           <a
             routerLink="replies"
             class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
@@ -172,6 +180,7 @@ import { HelpStatusTag } from './help-thread';
 export class HelpDeskPage {
   private readonly api = inject(HelpDeskApi);
   protected readonly workspace = inject(WorkspaceContext);
+  protected readonly canManage = computed(() => this.workspace.can('support.ticket.assign'));
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 

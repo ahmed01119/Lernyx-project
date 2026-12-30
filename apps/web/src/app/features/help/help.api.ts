@@ -1,6 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import type {
+  CreateFaq,
+  Faq,
+  FaqAi,
+  FaqPage,
+  FaqPlace,
+  FaqRequests,
+  StudentFaq,
+  UpdateFaq,
   FileLink,
   HelpQueuePage,
   HelpRequestDetail,
@@ -211,3 +219,66 @@ export class SavedRepliesApi {
     await firstValueFrom(this.http.delete(`${this.base}/${encodeURIComponent(id)}`));
   }
 }
+
+/** Common questions (M10.1): the team's, and a student's where they stand. */
+@Injectable({ providedIn: 'root' })
+export class FaqsApi {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${API}/workspace/faqs`;
+
+  async list(status: 'DRAFT' | 'PUBLISHED', page: number, courseId?: string): Promise<FaqPage> {
+    const params: Record<string, string> = { status, page: String(page) };
+    if (courseId) params['courseId'] = courseId;
+    return firstValueFrom(this.http.get<FaqPage>(this.base, { params }));
+  }
+
+  async courses(): Promise<{ id: string; title: string }[]> {
+    const url = `${this.base}/courses`;
+    return (await firstValueFrom(this.http.get<{ data: { id: string; title: string }[] }>(url)))
+      .data;
+  }
+
+  /** The lessons and exams of a course a question may be put on. */
+  async places(courseId: string): Promise<FaqPlace[]> {
+    const url = `${this.base}/places/${encodeURIComponent(courseId)}`;
+    return (await firstValueFrom(this.http.get<{ data: FaqPlace[] }>(url))).data;
+  }
+
+  async create(input: CreateFaq): Promise<Faq> {
+    return (await firstValueFrom(this.http.post<{ data: Faq }>(this.base, input))).data;
+  }
+
+  async update(id: string, input: UpdateFaq): Promise<Faq> {
+    const url = `${this.base}/${encodeURIComponent(id)}`;
+    return (await firstValueFrom(this.http.patch<{ data: Faq }>(url, input))).data;
+  }
+
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.base}/${encodeURIComponent(id)}`));
+  }
+
+  /** The help requests a draft came from. */
+  async requests(id: string): Promise<FaqRequests> {
+    const url = `${this.base}/${encodeURIComponent(id)}/requests`;
+    return (await firstValueFrom(this.http.get<{ data: FaqRequests }>(url))).data;
+  }
+
+  async ai(): Promise<FaqAi> {
+    return (await firstValueFrom(this.http.get<{ data: FaqAi }>(`${this.base}/ai`))).data;
+  }
+
+  async setAi(enabled: boolean): Promise<FaqAi> {
+    return (await firstValueFrom(this.http.put<{ data: FaqAi }>(`${this.base}/ai`, { enabled })))
+      .data;
+  }
+
+  /** Published ones for a student: on a course, a lesson, or beside a result. */
+  async mine(slug: string, where: FaqWhere): Promise<StudentFaq[]> {
+    const url = `${API}/learn/t/${encodeURIComponent(slug)}/faqs`;
+    return (
+      await firstValueFrom(this.http.get<{ data: StudentFaq[] }>(url, { params: { ...where } }))
+    ).data;
+  }
+}
+
+export type FaqWhere = { courseId: string } | { lessonId: string } | { attemptId: string };

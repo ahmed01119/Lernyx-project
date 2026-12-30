@@ -1,4 +1,4 @@
-import { COMPLAINT_TOPICS, type HelpAbout } from '@edu/shared';
+import { COMPLAINT_TOPICS, FAQ_GAPS, FAQ_STATUSES, type HelpAbout } from '@edu/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -8,11 +8,15 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
+  smallint,
   text,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
+import { courses, lessons } from '../../content/infrastructure/content.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 // Support (section 8.2, M4.3, D91, D92). Help requests and complaints (M6.4) share one table (C1):
@@ -63,6 +67,8 @@ export const tickets = pgTable(
     closedByTimer: boolean().notNull().default(false),
     // When the pictures of a closed request were deleted (D92).
     picturesRemovedAt: timestamptz(),
+    // Times AI read it to draft common questions (M10.1): twice at most.
+    faqReads: smallint().notNull().default(0),
     version: integer().notNull().default(1),
     ...timestamps,
   },
@@ -199,6 +205,120 @@ export const cannedResponses = pgTable(
   ],
 );
 
+export const faqStatus = pgEnum('faq_status', FAQ_STATUSES);
+export const faqGap = pgEnum('faq_gap', FAQ_GAPS);
+export const aiFeature = pgEnum('ai_feature', ['FAQ']);
+export const aiRunState = pgEnum('ai_run_state', ['SENDING', 'SENT', 'DONE', 'FAILED']);
+
+/**
+ * Common questions of a course (M10.1, D119), or of one of its items with `lesson_id`. Written by
+ * the team, or drafted by AI from help requests (`by_ai`, then in `faq_requests`).
+ */
+export const faqs = pgTable(
+  'faqs',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    courseId: uuid()
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    // Goes with its item: moved to the whole course, an exam's answers would show to everybody.
+    lessonId: uuid().references(() => lessons.id, { onDelete: 'cascade' }),
+    status: faqStatus().notNull().default('DRAFT'),
+    question: text().notNull(),
+    answer: text().notNull(),
+    byAi: boolean().notNull().default(false),
+    gap: faqGap(),
+    // Null while nobody touched what AI drafted.
+    updatedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    index('faqs_by_workspace').on(t.workspaceId, t.status, t.id.desc()),
+    index('faqs_by_course').on(t.courseId, t.status),
+    index().on(t.lessonId),
+    index().on(t.updatedByUserId),
+    check('faqs_published_answered', sql`${t.status} <> 'PUBLISHED' or ${t.answer} <> ''`),
+  ],
+);
+
+/** The help requests behind a common question AI drafted. */
+export const faqRequests = pgTable(
+  'faq_requests',
+  {
+    faqId: uuid()
+      .notNull()
+      .references(() => faqs.id, { onDelete: 'cascade' }),
+    ticketId: uuid()
+      .notNull()
+      .references(() => tickets.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.faqId, t.ticketId] }),
+    index().on(t.ticketId),
+    index().on(t.workspaceId),
+  ],
+);
+
+/** The owner's switch for AI (D119): no row, or `faq_drafts` false, sends nothing. */
+export const aiSettings = pgTable(
+  'ai_settings',
+  {
+    workspaceId: workspaceId()
+      .primaryKey()
+      .references(() => workspaces.id, { onDelete: 'restrict' }),
+    faqDrafts: boolean().notNull(),
+    changedByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.changedByUserId)],
+);
+
+/**
+ * Every request made to an AI provider and what it cost (M10). While it is open the cost is the
+ * most it can come to, so the monthly limit also counts what is under way.
+ */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    feature: aiFeature().notNull(),
+    state: aiRunState().notNull().default('SENDING'),
+    model: text().notNull(),
+    // The provider's name for it, to collect the answer with.
+    providerRef: text(),
+    // What was sent, in the order the model knows it by.
+    ticketIds: uuid().array().notNull(),
+    results: integer().notNull().default(0),
+    inputTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    // Millionths of a dollar.
+    costMicros: integer().notNull(),
+    // A short reason for the log, never what was sent.
+    error: text(),
+    finishedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    index('ai_usage_by_workspace').on(t.workspaceId, t.feature, t.createdAt.desc()),
+    index('ai_usage_by_time').on(t.createdAt),
+    uniqueIndex('ai_usage_one_open')
+      .on(t.workspaceId, t.feature)
+      .where(sql`${t.state} in ('SENDING', 'SENT')`),
+    check(
+      'ai_usage_finished',
+      sql`(${t.state} in ('DONE', 'FAILED')) = (${t.finishedAt} is not null)`,
+    ),
+  ],
+);
+
+export type FaqRow = typeof faqs.$inferSelect;
+export type AiUsageRow = typeof aiUsage.$inferSelect;
 export type TicketRow = typeof tickets.$inferSelect;
 export type NewTicketRow = typeof tickets.$inferInsert;
 export type TicketMessageRow = typeof ticketMessages.$inferSelect;

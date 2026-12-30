@@ -10,6 +10,7 @@ import { LiveWatch } from '../modules/live/application/live-watch.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { FaqWatch } from '../modules/support/application/faq-watch.js';
 import { GroupClassWatch } from '../modules/centers/application/group-class-watch.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
@@ -35,6 +36,8 @@ export const SCHEDULES = {
   'installment-watch': HOURLY,
   /** Help requests left unanswered by the student, waiting too long for the team, old pictures. */
   'help-watch': HOURLY,
+  /** Common questions drafted with AI: what came back, then what is due this week (M10.1). */
+  'faq-watch': HOURLY,
   /** The follow-up rules, every morning at 7 (M4.4a). */
   'alert-watch': { pattern: '0 7 * * *', tz: 'Africa/Cairo' },
   /** Follow-up calls now due (M4.4a). */
@@ -76,6 +79,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly live: LiveWatch,
     private readonly groupClasses: GroupClassWatch,
     private readonly help: HelpWatch,
+    private readonly faqs: FaqWatch,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
@@ -95,6 +99,7 @@ export class ScheduleProcessor extends WorkerHost {
       'ending-watch': () => this.endings.run(),
       'installment-watch': () => this.installments.run(),
       'help-watch': () => this.help.run(),
+      'faq-watch': () => this.faqs.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),

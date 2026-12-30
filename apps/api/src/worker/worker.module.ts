@@ -25,6 +25,10 @@ import { LocalPhotoStorage } from '../modules/public-page/infrastructure/local-p
 import { NotificationsModule } from '../modules/notifications/notifications.module.js';
 import { StaffRolesModule } from '../modules/workspaces/staff-roles.module.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
+import { FaqWatch } from '../modules/support/application/faq-watch.js';
+import { FAQ_DRAFTER } from '../modules/support/application/faq-drafter.port.js';
+import { faqDrafterFromEnv } from '../modules/support/infrastructure/faq.drafters.js';
+import { FaqRepository } from '../modules/support/infrastructure/faq.repository.js';
 import { HelpPictureStore } from '../modules/support/infrastructure/help-picture.store.js';
 import { TicketRepository } from '../modules/support/infrastructure/ticket.repository.js';
 import { MEDIA_STORAGE } from '../modules/content/application/media-storage.port.js';
@@ -109,6 +113,10 @@ export function redisConnection(url: string) {
     TicketRepository,
     HelpPictureStore,
     HelpWatch,
+    // Common questions drafted with AI (M10.1).
+    FaqRepository,
+    { provide: FAQ_DRAFTER, inject: [ENV], useFactory: faqDrafterFromEnv },
+    FaqWatch,
     ReleaseRepository,
     ReleaseWatch,
     EndingWatch,

@@ -893,6 +893,12 @@
         "support_ticket_escalate": "Handed a help request over to the teacher",
         "support_saved_reply_save": "Saved a reply template",
         "support_saved_reply_delete": "Deleted a reply template",
+        "support_faq_save": "Saved a common question",
+        "support_faq_publish": "Published a common question",
+        "support_faq_unpublish": "Unpublished a common question",
+        "support_faq_delete": "Deleted a common question",
+        "support_faq_ai_on": "Turned on AI question suggestions",
+        "support_faq_ai_off": "Turned off AI question suggestions",
         "learning_followup_take": "Took a student to follow up",
         "learning_followup_release": "Let go of a student",
         "learning_followup_contact": "Wrote down a contact with a student",
@@ -1363,7 +1369,10 @@
     "GIFT_NOT_FOUND": "We could not find this gift.",
     "GIFT_ACCOUNT_REQUIRED": "Gifts are bought from a student or a parent account.",
     "REFERRAL_NOT_FOUND": "We could not find this invitation, or it has no coupon.",
-    "BOOK_EDITION_GIVEN": "Everyone who has the book has this edition already."
+    "BOOK_EDITION_GIVEN": "Everyone who has the book has this edition already.",
+    "FAQ_LIMIT": "You reached the limit of {{limit}} questions. Delete one to add another.",
+    "FAQ_NOT_FOUND": "This question is no longer there.",
+    "AI_UNAVAILABLE": "AI is not available now."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1705,6 +1714,10 @@
       "explore": {
         "title": "Browse courses and books",
         "body": "Any visitor searches the courses and books of all teachers and centers by subject, grade and name, and sees the price, the rating and what is free, without signing in."
+      },
+      "commonQuestions": {
+        "title": "Common questions, answered",
+        "body": "Students find the answer to a question others asked, on the course and lesson, before they ask. The teacher writes them and publishes when ready."
       }
     },
     "steps": {
@@ -3726,6 +3739,13 @@
           "other": "{{n}} requests have waited more than {{hours}} hours, the latest about “{{title}}”."
         }
       },
+      "FAQ_DRAFTS": {
+        "title": "Common question drafts",
+        "body": {
+          "one": "A new draft in {{workspace}} is waiting for you to check.",
+          "other": "{{n}} new drafts in {{workspace}} are waiting for you to check."
+        }
+      },
       "FOLLOWUP_ALERTS": {
         "title": "Students to follow up",
         "body": {
@@ -3999,6 +4019,67 @@
     "others": {
       "button": "Past requests ({{n}})"
     }
+  },
+  "faqs": {
+    "title": "Common questions",
+    "subtitle": "Questions with answers that students read on the course and lesson, before they send a help request.",
+    "add": "New question",
+    "edit": "Edit question",
+    "course": "Course",
+    "pickCourse": "Choose the course",
+    "place": "Where it shows",
+    "wholeCourse": "The whole course",
+    "examHint": "Students see it only with their result, once the right answers show.",
+    "question": "Question",
+    "questionPlaceholder": "For example: when do I use Newton's second law?",
+    "answer": "Answer",
+    "answerPlaceholder": "Write the answer as you explain it to your students",
+    "publish": "Publish",
+    "saveChanges": "Save changes",
+    "saveDraft": "Save as draft",
+    "unpublish": "Unpublish",
+    "editShort": "Edit",
+    "delete": "Delete",
+    "dismiss": "Dismiss",
+    "deleteConfirm": "Delete this question?",
+    "dismissConfirm": "Dismiss this question? It will not be suggested again.",
+    "tabs": {
+      "PUBLISHED": "Published",
+      "DRAFT": "Drafts"
+    },
+    "empty": {
+      "PUBLISHED": "No published questions",
+      "DRAFT": "No drafts"
+    },
+    "emptyHint": "Add the questions your students keep asking, so they find the answer at once.",
+    "byAi": "Suggested by AI",
+    "noAnswer": "No answer yet",
+    "gap": {
+      "CONFLICT": "Your team's answers to this question differ. Check the requests, then write the right answer.",
+      "UNSETTLED": "Your team's replies did not settle this question. Write its answer yourself."
+    },
+    "requests": {
+      "one": "one help request",
+      "other": "{{n}} help requests"
+    },
+    "from": "From",
+    "ai": {
+      "title": "Suggest questions with AI",
+      "body": "Once a week, AI gathers the questions that repeat in the help requests your team answered, and drafts each one from your replies. Nothing reaches students until you check it and publish it yourself.",
+      "privacy": "The words of requests and replies go to Anthropic after the names of students and your team, phone numbers, emails and links are removed. A name somebody typed differently may remain. Pictures, marks and team notes are never sent.",
+      "on": "On",
+      "off": "Off",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "ownerOnly": "Only the account owner can turn it on.",
+      "waiting": "New answered requests not read yet: {{n}}. Suggestions start at {{min}}.",
+      "last": {
+        "RUNNING": "Reading {{requests}} help requests now. Drafts arrive within a day.",
+        "DONE": "Last read {{date}}: {{drafts}} new drafts from {{requests}} requests.",
+        "FAILED": "The last read ({{date}}) did not finish. It will be tried again by itself."
+      }
+    },
+    "student": "Common questions"
   },
   "followup": {
     "title": "Follow-up",

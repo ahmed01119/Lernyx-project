@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AskHelp } from '../help/ask-help';
+import { FaqList } from '../help/faq-list';
 import { type AttemptResult, passMark, type ResultQuestion } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -32,6 +33,7 @@ import { TakeApi } from './take.api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AskHelp,
+    FaqList,
     RouterLink,
     TranslocoPipe,
     LxCountPipe,
@@ -349,7 +351,13 @@ import { TakeApi } from './take.api';
           }
 
           <!-- Help requests (M4.3): about the exam as a whole, review shown or not. -->
-          <section class="rounded-card bg-card p-5 shadow-card">
+          <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
+            <app-faq-list
+              class="border-b border-line pb-3"
+              [slug]="slug()"
+              [where]="faqWhere()"
+              [version]="r.revealed ? 1 : 0"
+            />
             <app-ask-help [slug]="slug()" [target]="examTarget()" label="help.askExam" />
           </section>
 
@@ -375,6 +383,7 @@ export class ResultPage {
   readonly examId = input.required<string>();
   readonly attemptId = input.required<string>();
   /** Made once per attempt and question, so a form keeps what was typed while the page updates. */
+  protected readonly faqWhere = computed(() => ({ attemptId: this.attemptId() }));
   protected readonly examTarget = computed(() => ({
     kind: 'EXAM' as const,
     attemptId: this.attemptId(),

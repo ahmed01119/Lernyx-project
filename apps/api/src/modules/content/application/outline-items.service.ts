@@ -192,6 +192,28 @@ export class OutlineItems {
     return updated;
   }
 
+  /** The courses the acting member works with, newest first. */
+  async courses(tx: Tx): Promise<{ id: string; title: string }[]> {
+    const teacherUserId = actingTeacherId() ?? undefined;
+    const rows = await this.repo.listCourses(tx, { limit: 500, teacherUserId });
+    return rows.map(({ id, title }) => ({ id, title }));
+  }
+
+  /** A course and what it holds, in order, for putting common questions on (M10.1). */
+  async courseItems(
+    tx: Tx,
+    courseId: string,
+  ): Promise<{ course: CourseRow; items: LessonRow[] } | undefined> {
+    const course = await this.repo.findCourse(tx, courseId);
+    const teacher = actingTeacherId();
+    if (!course || (teacher && !(await this.repo.isCourseTeacher(tx, courseId, teacher)))) {
+      return undefined;
+    }
+    const units = await this.repo.listUnits(tx, courseId);
+    const all = await this.repo.listLessons(tx, courseId);
+    return { course, items: units.flatMap((u) => all.filter((l) => l.unitId === u.id)) };
+  }
+
   /** Marks the course as changed after an edit of one of its exams. */
   async touch(tx: Tx, courseId: string): Promise<void> {
     await this.repo.touchCourse(tx, courseId);

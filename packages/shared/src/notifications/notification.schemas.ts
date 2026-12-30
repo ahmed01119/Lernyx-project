@@ -46,6 +46,8 @@ export const NOTIFICATION_KINDS = [
   'HELP_ASSIGNED',
   'HELP_ESCALATED',
   'HELP_LATE',
+  // AI drafted common questions from help requests (M10.1).
+  'FAQ_DRAFTS',
   'FOLLOWUP_ALERTS',
   'FOLLOWUP_DUE',
   // A place offered to a waiting student with no account: the desk calls them (M5.5b).

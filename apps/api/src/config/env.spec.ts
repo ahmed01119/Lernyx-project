@@ -55,6 +55,17 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...local, NODE_ENV: 'production', APP_ENV: 'staging' })).toThrow(/wss/);
   });
 
+  it('keeps AI off until it is set up, and never uses the stand-in in production', () => {
+    expect(parseEnv(base)).toMatchObject({ AI_MODE: 'off', AI_MONTHLY_LIMIT_USD: 20 });
+    expect(() => parseEnv({ ...base, AI_MODE: 'claude' })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(parseEnv({ ...base, AI_MODE: 'claude', ANTHROPIC_API_KEY: 'key' }).AI_MODE).toBe(
+      'claude',
+    );
+    expect(() =>
+      parseEnv({ ...base, AI_MODE: 'sample', NODE_ENV: 'production', APP_ENV: 'production' }),
+    ).toThrow(/stand-in/);
+  });
+
   it('refuses console OTP delivery in production', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'production' })).toThrow(
       /not allowed in production/,

@@ -12,6 +12,12 @@ import {
   ComplaintDeskController,
   MyComplaintsController,
 } from './interface/complaints.controller.js';
+import { FAQ_DRAFTING, FaqService } from './application/faq.service.js';
+import { StudentFaqs } from './application/student-faqs.js';
+import { FaqRepository } from './infrastructure/faq.repository.js';
+import { FaqController, StudentFaqController } from './interface/faq.controller.js';
+import { ENV } from '../../config/config.module.js';
+import type { Env } from '../../config/env.js';
 import { HelpDeskService } from './application/help-desk.service.js';
 import { HelpView } from './application/help-view.js';
 import { HelpWatch } from './application/help-watch.js';
@@ -45,6 +51,8 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     MyHelpController,
     HelpDeskController,
     SavedRepliesController,
+    FaqController,
+    StudentFaqController,
     MyComplaintsController,
     ComplaintDeskController,
     AdminComplaintsController,
@@ -58,6 +66,10 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     HelpWatch,
     SavedReplyRepository,
     SavedRepliesService,
+    FaqRepository,
+    FaqService,
+    StudentFaqs,
+    { provide: FAQ_DRAFTING, inject: [ENV], useFactory: (env: Env) => env.AI_MODE !== 'off' },
     HelpWork,
     ComplaintsService,
   ],

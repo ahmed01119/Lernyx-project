@@ -635,6 +635,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/help/saved-replies.page').then((m) => m.SavedRepliesPage),
       },
+      // Common questions (M10.1).
+      {
+        path: 'help/faqs',
+        canActivate: [permissionGuard('support.ticket.assign')],
+        loadComponent: () => import('./features/help/faqs.page').then((m) => m.FaqsPage),
+      },
       {
         path: 'help/:id',
         canActivate: [permissionGuard('support.ticket.view')],

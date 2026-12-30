@@ -4,6 +4,8 @@ import {
   type AccessTarget,
   cairoToday,
   type CheckoutState,
+  type CouponIssue,
+  type CouponQuote,
   type FileLink,
   MY_PAYMENTS_MAX,
   RECEIPT_MAX_BYTES,
@@ -26,6 +28,7 @@ import { readReceipt } from '../domain/receipt-image.js';
 import { AccessRepository } from '../infrastructure/access.repository.js';
 import { PaymentRepository, type PaymentRow } from '../infrastructure/payment.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { CouponCheck } from './coupon-check.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
 
@@ -38,6 +41,16 @@ interface Teacher {
 
 /** Receipts one student may send in an hour, refused tries included: each is a picture to read. */
 const SENDING: RateLimit = { name: 'receipt-user', limit: 10, windowSeconds: 3600 };
+
+/** Coupons one student may try in an hour, so codes are not guessed. */
+const TRYING: RateLimit = { name: 'coupon-user', limit: 30, windowSeconds: 3600 };
+
+const COUPON_ERRORS = {
+  CLOSED: 'COUPON_NOT_FOUND',
+  EXPIRED: 'COUPON_EXPIRED',
+  USED_UP: 'COUPON_USED_UP',
+  ALREADY_USED: 'COUPON_ALREADY_USED',
+} as const satisfies Record<CouponIssue, string>;
 
 /**
  * A student pays by transfer (M2.3): sees where to send the money, uploads the receipt, follows
@@ -58,6 +71,7 @@ export class PaymentsService {
     private readonly audit: AuditLogWriter,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     private readonly notifier: Notifier,
+    private readonly coupons: CouponCheck,
   ) {}
 
   /** What the payment page shows: the price, the open accounts and the last payment. */
@@ -84,11 +98,17 @@ export class PaymentsService {
         return place.state === 'OK' ? 'OPEN' : 'UNAVAILABLE';
       };
       const now = await state();
+      const coupons =
+        now === 'OPEN' &&
+        !!price &&
+        (await this.coupons.anyFor(tx, teacher.id, userId, target, price.pricePiasters));
       return {
         state: now,
         target: { ...target, title: item.title },
         teacher: { slug: teacher.slug, name: teacher.name },
         price,
+        // Also when an earlier receipt's coupon is to be sent again (see `tryCoupon`).
+        coupons: coupons || (now === 'OPEN' && resends(latest)),
         accounts:
           now === 'OPEN'
             ? accounts.map(({ id, method, account, holderName }) => ({
@@ -100,6 +120,38 @@ export class PaymentsService {
             : [],
         latest: latest ? toPayment(latest, item.title, teacher) : null,
       };
+    });
+  }
+
+  /**
+   * What a coupon makes the price. A student whose receipt was refused may send it again with the
+   * same coupon even after it stopped working: they already sent the lowered amount.
+   */
+  async tryCoupon(slug: string, target: AccessTarget, code: string): Promise<CouponQuote> {
+    const userId = currentUserId();
+    await this.limiter.hit(TRYING, userId);
+    return this.inTeacher(slug, userId, async (tx, teacher) => {
+      const item = await this.products.shown(tx, target);
+      if (!item) throw notFound(target);
+      const product = item.live ? await this.products.find(tx, target) : undefined;
+      if (!product?.onSale || past(product)) {
+        throw new AppError('PAYMENT_NOT_OFFERED', HttpStatus.CONFLICT);
+      }
+      const { issue, pricePiasters, discountPiasters } = await this.coupons.check(
+        tx,
+        teacher.id,
+        userId,
+        code,
+        target,
+        product.pricePiasters,
+      );
+      if (issue) {
+        const latest = await this.payments.latest(tx, teacher.id, userId, target);
+        if (!resends(latest) || latest?.couponCode !== code) {
+          throw new AppError(COUPON_ERRORS[issue], HttpStatus.CONFLICT);
+        }
+      }
+      return { code, pricePiasters, discountPiasters };
     });
   }
 
@@ -151,7 +203,20 @@ export class PaymentsService {
         if (!product?.onSale || past(product) || !account) {
           throw new AppError('PAYMENT_NOT_OFFERED', HttpStatus.CONFLICT);
         }
-        if (product.pricePiasters !== input.pricePiasters) {
+        // The money may have gone out while the coupon still worked, so one that has just stopped
+        // working is noted for the reviewer rather than refused.
+        const coupon = input.coupon
+          ? await this.coupons.check(
+              tx,
+              teacher.id,
+              userId,
+              input.coupon,
+              target,
+              product.pricePiasters,
+            )
+          : undefined;
+        const pricePiasters = coupon?.pricePiasters ?? product.pricePiasters;
+        if (pricePiasters !== input.pricePiasters) {
           throw new AppError('PRICE_CHANGED', HttpStatus.CONFLICT);
         }
         const terms = termsOf(product);
@@ -171,7 +236,11 @@ export class PaymentsService {
           studentUserId: userId,
           target,
           productId: product.id,
-          pricePiasters: product.pricePiasters,
+          pricePiasters,
+          couponId: coupon?.id,
+          couponCode: coupon?.code,
+          discountPiasters: coupon?.discountPiasters,
+          couponIssue: coupon?.issue,
           ...columnsOf(terms),
           transferAccountId: account.id,
           method: account.method,
@@ -190,6 +259,7 @@ export class PaymentsService {
           after: {
             target,
             pricePiasters: row.pricePiasters,
+            coupon: row.couponCode ?? undefined,
             method: row.method,
             paidTo: row.paidTo,
             reference: row.reference,
@@ -291,6 +361,11 @@ function past(product: { accessUntil: string | null }): boolean {
   return !!product.accessUntil && product.accessUntil < cairoToday();
 }
 
+/** The last receipt was refused and had a coupon: it may be sent again. */
+function resends(latest: PaymentRow | undefined): boolean {
+  return latest?.state === 'REJECTED' && !!latest.couponCode;
+}
+
 function notFound(target: AccessTarget): AppError {
   const code = target.kind === 'COURSE' ? 'COURSE_NOT_FOUND' : 'BOOK_NOT_FOUND';
   return new AppError(code, HttpStatus.NOT_FOUND);
@@ -310,6 +385,9 @@ function toPayment(
     target: { ...targetOf(row), title },
     teacher: { slug: teacher.slug, name: teacher.name },
     pricePiasters: row.pricePiasters,
+    coupon: row.couponCode
+      ? { code: row.couponCode, discountPiasters: row.discountPiasters }
+      : null,
     access: termsOf(row),
     method: row.method,
     paidTo: row.paidTo,

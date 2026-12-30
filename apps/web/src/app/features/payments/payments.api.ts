@@ -1,6 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { AccessTarget, FileLink, StudentPayment, TransferCheckout } from '@edu/shared';
+import type {
+  AccessTarget,
+  CouponQuote,
+  FileLink,
+  StudentPayment,
+  TransferCheckout,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -11,6 +17,7 @@ export interface ReceiptInput {
   pricePiasters: number;
   reference: string;
   sender: string;
+  coupon: string | null;
   picture: Blob;
 }
 
@@ -25,6 +32,13 @@ export class PaymentsApi {
     return (await firstValueFrom(this.http.get<{ data: TransferCheckout }>(url))).data;
   }
 
+  /** What a coupon makes the price (M8.1). */
+  async tryCoupon(slug: string, { kind, id }: AccessTarget, code: string): Promise<CouponQuote> {
+    const url = `${API}/learn/t/${encodeURIComponent(slug)}/coupon`;
+    const body = { target: { kind, id }, code };
+    return (await firstValueFrom(this.http.post<{ data: CouponQuote }>(url, body))).data;
+  }
+
   async submit(slug: string, input: ReceiptInput): Promise<StudentPayment> {
     const body = new FormData();
     body.set('kind', input.target.kind);
@@ -33,6 +47,7 @@ export class PaymentsApi {
     body.set('pricePiasters', String(input.pricePiasters));
     body.set('reference', input.reference);
     body.set('sender', input.sender);
+    if (input.coupon) body.set('coupon', input.coupon);
     body.set('receipt', input.picture, 'receipt');
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/payments`;
     return (await firstValueFrom(this.http.post<{ data: StudentPayment }>(url, body))).data;

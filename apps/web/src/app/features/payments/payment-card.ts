@@ -73,7 +73,17 @@ import { PaymentsApi } from './payments.api';
     <dl class="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-caption sm:grid-cols-3">
       <div class="flex flex-col">
         <dt class="text-muted">{{ 'payments.amount' | transloco }}</dt>
-        <dd class="num m-0 font-medium">{{ p.pricePiasters | lxMoney }}</dd>
+        <dd class="num m-0 font-medium">
+          {{ p.pricePiasters | lxMoney }}
+          @if (p.coupon; as c) {
+            <span class="block font-normal text-muted"
+              ><bdi>{{ c.code }}</bdi> ·
+              {{
+                'payments.coupon.saved' | transloco: { amount: (c.discountPiasters | lxMoney) }
+              }}</span
+            >
+          }
+        </dd>
       </div>
       <div class="flex flex-col">
         <dt class="text-muted">{{ 'payments.method.' + p.method | transloco }}</dt>

@@ -110,6 +110,17 @@ const REVIEWER_MESSAGES = new Set([
                   <strong class="num text-title font-semibold">{{
                     r.pricePiasters | lxMoney
                   }}</strong>
+                  @if (r.coupon; as c) {
+                    <span class="num text-caption">{{
+                      'receipts.coupon'
+                        | transloco
+                          : {
+                              code: c.code,
+                              discount: (c.discountPiasters | lxMoney),
+                              full: (r.pricePiasters + c.discountPiasters | lxMoney),
+                            }
+                    }}</span>
+                  }
                   <span class="text-caption"
                     ><bdi>{{ r.target.title }}</bdi></span
                   >
@@ -172,6 +183,10 @@ const REVIEWER_MESSAGES = new Set([
                 </div>
               </dl>
             </section>
+
+            @if (r.coupon?.issue; as issue) {
+              <app-alert tone="info">{{ 'receipts.couponIssue.' + issue | transloco }}</app-alert>
+            }
 
             @if (r.matches.length) {
               <!-- Look-alikes: a warning, never a verdict. -->

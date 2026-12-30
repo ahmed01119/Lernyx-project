@@ -13,7 +13,6 @@ export const COMING_PERMISSIONS: ReadonlySet<string> = new Set([
   'commerce.product.manage',
   'commerce.order.view',
   'commerce.refund',
-  'commerce.coupon.manage',
   'assessment.exam.view',
   'assessment.exam.manage',
   'assessment.question.manage',

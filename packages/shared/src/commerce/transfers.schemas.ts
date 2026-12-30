@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { normalizeEgyptianMobile, toAsciiDigits } from '../auth/identifier.js';
 import type { UsageItem } from '../billing/billing.schemas.js';
 import { accessTargetSchema } from './access.schemas.js';
+import { couponCodeSchema, type CouponIssue } from './coupons.schemas.js';
 import {
   type AccessTerms,
   PRICE_MAX_PIASTERS,
@@ -101,7 +102,10 @@ export const submitReceiptSchema = z.object({
   kind: accessTargetSchema.shape.kind,
   targetId: accessTargetSchema.shape.id,
   accountId: z.uuid('REQUIRED'),
-  /** The price the student saw: a changed one is refused, so nobody agrees to it unseen. */
+  /**
+   * What the student was told to send, after any coupon: a changed price is refused, so nobody
+   * agrees to it unseen.
+   */
   pricePiasters: z.coerce.number().int().min(PRICE_MIN_PIASTERS).max(PRICE_MAX_PIASTERS),
   reference: z
     .string()
@@ -113,6 +117,7 @@ export const submitReceiptSchema = z.object({
       return z.NEVER;
     }),
   sender: z.string().trim().min(3, 'REQUIRED').max(RECEIPT_SENDER_MAX, 'TOO_LONG'),
+  coupon: couponCodeSchema.optional(),
 });
 
 export const PAYMENT_STATES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
@@ -136,12 +141,20 @@ interface PaymentTarget {
   title: string;
 }
 
+/** The coupon a payment was made with (M8.1). */
+export interface PaymentCoupon {
+  code: string;
+  discountPiasters: number;
+}
+
 /** A student's own payment. The price and access are those in force when it was sent. */
 export interface StudentPayment {
   id: string;
   target: PaymentTarget;
   teacher: { slug: string; name: string };
+  /** What was to be sent, after the coupon's discount. */
   pricePiasters: number;
+  coupon: PaymentCoupon | null;
   access: AccessTerms;
   method: TransferMethod;
   paidTo: string;
@@ -176,6 +189,8 @@ export interface TransferCheckout {
   target: PaymentTarget;
   teacher: { slug: string; name: string };
   price: PublicPrice | null;
+  /** Whether some coupon works on it now, so the page offers a place to type one. */
+  coupons: boolean;
   /** Empty unless the state is `OPEN`. */
   accounts: TransferAccountOption[];
   /** The student's last payment for this course or book, if any. */
@@ -209,6 +224,8 @@ export interface ReceiptMatch {
 export interface ReceiptDetail extends Omit<ReceiptItem, 'student'> {
   student: { id: string; fullName: string; phone: string | null; email: string | null };
   access: AccessTerms;
+  /** `issue`: the coupon no longer worked when the receipt came (M8.1); the reviewer decides. */
+  coupon: (PaymentCoupon & { issue: CouponIssue | null }) | null;
   paidTo: string;
   sender: string;
   reference: string;

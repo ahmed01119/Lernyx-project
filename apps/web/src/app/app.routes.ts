@@ -509,6 +509,12 @@ export const routes: Routes = [
           },
         ],
       },
+      // Discount coupons (M8.1).
+      {
+        path: 'coupons',
+        canActivate: [permissionGuard('commerce.coupon.manage')],
+        loadComponent: () => import('./features/coupons/coupons.page').then((m) => m.CouponsPage),
+      },
       // Transfer receipts (M2.3). The accounts come first: `:receiptId` would otherwise claim them.
       {
         path: 'receipts',

@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, type ValidatorFn } from '@angular/forms';
 import {
+  type CouponQuote,
   normalizeReference,
   RECEIPT_SENDER_MAX,
   type StudentPayment,
@@ -47,10 +48,7 @@ const reference: ValidatorFn = (c) =>
         >
         <div class="flex flex-col gap-0.5">
           <h2 class="num m-0 text-heading font-semibold">
-            {{
-              'payments.step.send'
-                | transloco: { amount: (checkout().price!.pricePiasters | lxMoney) }
-            }}
+            {{ 'payments.step.send' | transloco: { amount: (amount() | lxMoney) } }}
           </h2>
           <p class="m-0 text-caption text-muted">{{ 'payments.step.sendHint' | transloco }}</p>
         </div>
@@ -210,10 +208,16 @@ export class ReceiptForm implements OnDestroy {
   private readonly api = inject(PaymentsApi);
 
   readonly checkout = input.required<TransferCheckout>();
+  /** The coupon the student applied (M8.1). */
+  readonly quote = input<CouponQuote | null>(null);
   readonly sent = output<StudentPayment>();
   /** The price changed, or a receipt already waits: the page should ask again. */
   readonly outdated = output();
 
+  /** What to send, after the coupon. */
+  protected readonly amount = computed(
+    () => this.quote()?.pricePiasters ?? this.checkout().price?.pricePiasters ?? 0,
+  );
   protected readonly senderMax = RECEIPT_SENDER_MAX;
   protected readonly form = inject(NonNullableFormBuilder).group({
     reference: ['', [required, reference]],
@@ -270,13 +274,15 @@ export class ReceiptForm implements OnDestroy {
       this.form.markAllAsTouched();
       return;
     }
-    const { pricePiasters } = checkout.price;
+    const pricePiasters = this.amount();
+    const coupon = this.quote()?.code ?? null;
     let payment: StudentPayment | undefined;
     const ok = await this.state.submit(async () => {
       payment = await this.api.submit(checkout.teacher.slug, {
         target: checkout.target,
         accountId: account.id,
         pricePiasters,
+        coupon,
         ...this.form.getRawValue(),
         picture,
       });

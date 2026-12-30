@@ -132,6 +132,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D108 | Live classes (M7) | (1) teachers' classes inside courses come first; center groups use the same room in a later step. (2) LiveKit Cloud carries sound and picture at launch, `livekit-server` on a developer's machine until then. (3) Recording is a later step of M7. (4) M7 has four steps: M7.1 the class and its room; M7.2 join and leave tracking, the attendance list and reminders; M7.3 recordings that become a lesson's video; M7.4 center groups' online sessions. (5) A class is an outline item inside a unit, like an exam: it shares the release rules and the free switch, so a free class is open to any signed-in student. (6) Students see it once it has a time. (7) Whoever may edit the course may give the class. They open it from an hour before its time, end it for everyone, and may open it again if it was ended by mistake; its time is fixed once opened. (8) A class left open counts as over 6 hours after it was last opened. (9) Students watch and listen; they raise a hand and may open their microphone only after the teacher lets them, never a camera. (10) One seat per student: joining from a second page closes the first. (11) In a course with a fixed order a class waits for nothing and holds no one back: it has its time, not its turn. (12) No written chat in M7.1. | 2026-12-30 |
 | D109 | Recording live classes (M7.3) | (1) A class is recorded in the teacher's own browser, not on LiveKit's servers: no recording fee, but it uses the teacher's computer and upload, and works in Chrome and Edge on a computer only. (2) The teacher chooses for each class: with "Record the class" on, recording starts when they enter; a button in the room starts and stops it either way. Everyone in the room sees that it is on. (3) The recording becomes a hidden lesson right after the class; the teacher checks it, then shows it. (4) The team permission "manage live classes" (`live.session.manage`) is enough to give, end and record a class; who may edit the course still can (changes D108-7). | 2026-12-30 |
 | D110 | Center groups online (M7.4) | (1) A session of an online group is given in the platform's own room, at the time its weekly slots set; nothing is added by hand. (2) A group that meets both ways stays at the branch until its teacher opens the session online; only then are its students told and let in. A group in person only has no online room. (3) The group's teacher gives its sessions without any extra permission; another member needs to see every group and hold "manage live classes" (`live.session.manage`). (4) A session opens from an hour before its time until an hour after its end; later it counts as missed. Reminders, attendance and closing a session left open work as for classes (D108). (5) Whoever sees the group sees who came. (6) Group sessions are not recorded yet: a recording becomes a course's lesson (D109), and most groups have no course. (7) Cancelling a session and make-ups wait for M5.6; the official attendance with its QR card too, and what is noted here will feed it. | 2026-12-30 |
+| D111 | Discount coupons (M8.1) | (1) A coupon is one code many students may type while paying by transfer; it takes off a percent (1 to 99) or an amount, for one course or book or for everything the teacher sells. It never makes anything free: that is access given by hand (M2.1b). (2) Optional limits: a number of uses and a last day; once per student by default. (3) What is left to pay is rounded down to a whole pound. (4) A receipt waiting or accepted is a use; a refused or withdrawn one gives its place back. (5) A coupon that stopped working after the student saw its price does not stop the receipt, since the money may already have moved: the reviewer is told and decides. (6) The code, discount and target cannot change once made; limits can, and a coupon is stopped, never deleted. (7) Making coupons needs `commerce.coupon.manage`, which no preset role of a teacher holds. | 2026-12-30 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -400,7 +401,7 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - **`access_grants`** — single source of truth: student × target (typed FKs) × `starts_at`/`ends_at`, source (order, code, subscription, manual, group).
 - `student_subscriptions` — monthly student subscription periods.
 - `workspace_payment_accounts` — gateway sub-merchant info for split payments (M8).
-- `coupons` → `coupon_redemptions`; `installment_plans` → `installments`; `referral_codes` → `referrals` → `referral_rewards` (M8).
+- `coupons` (M8.1): their uses are the `payment_requests` made with them, so there is no table of redemptions; `installment_plans` → `installments`; `referral_codes` → `referrals` → `referral_rewards` (M8).
 - `session_credit_ledger` (prepaid session packs) and `student_ledger_entries` (post-paid dues) (M5).
 
 **Assessment (M3, M9)**
@@ -1624,6 +1625,30 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The worker's `group-class-watch` runs every minute: `LIVE_SOON` for online groups, who is in each room, and sessions left open. A group that meets both ways gets no reminder and is not in "coming up" until it is open.
 - Attendance compares visits with the students who had a place at the session's time. One registered at the desk without an account is listed as absent, marked so.
 
+### 10.67 Implementation Notes (M8.1: discount coupons)
+
+- `coupons` (migration 0052). A payment keeps the coupon's id, its code and `discount_piasters`; `price_piasters` is still what the student was to send, so sales figures and reports show the money actually paid without any change.
+- `domain/coupon-terms.ts` works out the price and why a coupon does not work; `CouponCheck` joins it to the uses. A coupon that would leave less than 1 pound does not apply (`COUPON_NOT_FOR_THIS`).
+- The student: `POST learn/t/:slug/coupon` (30 tries an hour) answers the lowered price and keeps nothing. The receipt is sent with the code and the amount the student saw; another amount gives `PRICE_CHANGED`. The box shows only when some coupon works for this student on this item (`TransferCheckout.coupons`), above the accounts, so it is used before any money is sent.
+- When the receipt arrives after the coupon was stopped, expired or used up, or the same student used it twice, `coupon_issue` says which, and the review page shows it. Uses are counted under the workspace's grants lock, one receipt at a time.
+- A refused receipt can be sent again with its coupon even after the coupon stopped working; the page fills it in by itself.
+- The team: `GET|POST workspace/coupons`, `PUT workspace/coupons/:id`, `GET workspace/coupons/targets`; the page is "Coupons" in the menu. Making one needs an active plan (D26); stopping one does not. Up to 300 for each workspace. Audited: `commerce.coupon.create|update`.
+- Coupons do not touch prepaid codes, cash at a center or access given by hand.
+
+### 10.68 Payment Gateways Compared (M8, before online payment)
+
+From the gateways' own public pages, read 2026-12-30. "Not stated" means the page does not say, not that it is not offered.
+
+| | Paymob | Kashier | PayTabs Egypt | FawryPay |
+|---|---|---|---|---|
+| Taking a commission out of a student's payment to a teacher (D3) | "Split Amount", for "platforms taking commissions": `split_amounts` (a merchant id and an amount each) when the payment is made; Paymob switches it on | "Connected accounts" pay another Kashier merchant as a whole; no commission stated | "Split Payout" to bank accounts, but only for merchants signed up through their bank | Documentation could not be opened |
+| What a teacher needs | A Paymob merchant id by the look of it; papers not stated | Own Kashier account: commercial register and tax card, or a freelancer's licence | Bank account details; papers not stated | — |
+| Card fee | Not seen (the page refuses automated reading) | 2.75% + EGP 2 | 2.5% to 2.7% + EGP 2 to 3; EGP 1,000 a month on one plan | — |
+| Money arrives | Not stated for split payments | 3 working days | Not stated | — |
+| Methods in Egypt | Cards, wallets, bank instalments, kiosks, pay later | Cards, Meeza, wallets, InstaPay, instalments | Cards, Meeza, instalments | — |
+
+**Suggested: Paymob**, the only one whose pages describe D3 as it is. To ask its sales team before signing: (1) what papers a teacher without a commercial register needs, (2) fees for cards and wallets, and who pays them on a split, (3) whether splitting works with wallets and kiosks too, (4) when each side receives its money, (5) how a refund of a split payment is divided. If (1) rules most teachers out, transfers stay their way of being paid.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2044,6 +2069,7 @@ work it reuses.
 | M7.2 | Join and leave tracking, the attendance list, reminders, ending a class left open (D108, see 10.64) | Built 2026-12-30, tried with a local LiveKit server |
 | M7.3 | Recordings that become a lesson's video (D109, see 10.65) | Built 2026-12-30, tried in Edge with a local LiveKit server |
 | M7.4 | Center groups' online sessions (D110, see 10.66); cancelling and make-ups come with M5.6 | Built 2026-12-30, tried in Edge with a local LiveKit server |
+| M8.1 | Discount coupons on transfer payments (D111, see 10.67) | Built 2026-12-30 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 
@@ -2059,11 +2085,11 @@ Nothing here blocks development: every external service sits behind an adapter w
 | 5 | DigitalOcean (Frankfurt): app platform / droplets, managed PostgreSQL + Redis, Spaces (S3 storage) | M0.7 staging | Docker Compose, local disk storage | D59 | Pending |
 | 6 | Cloudflare (DNS, CDN, firewall) | M0.7 | — | Needs item 1 | Pending |
 | 7 | Bunny Stream (video) | M1 | Local disk storage behind `MediaStorage` (M1.2, see 10.9) | D18 | Pending |
-| 8 | Payment gateway with split payments | M8 | — | D3 | Pending |
+| 8 | Payment gateway with split payments | M8 | — | D3. Compared 2026-12-30 (10.68); suggested: Paymob, once its sales team confirms the points listed there | Pending |
 | 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
 | 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |
 | 11 | Platform transfer accounts (InstaPay / Vodafone Cash) for teacher subscriptions | Before charging teachers | Admin records payments manually | D28 | Pending |
-| 12 | LiveKit Cloud (live classes) | Real live classes (M7.1) | `livekit-server --dev` on the developer's machine | `docs/guides/live-classes-setup.md` | Pending |
+| 12 | LiveKit Cloud (live classes) | Real live classes (M7.1) | `livekit-server --dev` on the developer's machine | `docs/guides/live-classes-setup.md` | Account made 2026-12-30; the keys are still to be set on the server |
 
 ---
 

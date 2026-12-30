@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  type CouponQuote,
   createTransferAccountSchema,
   type FileLink,
   type ReceiptDetail,
@@ -23,6 +24,7 @@ import {
   submitReceiptSchema,
   type TransferAccount,
   type TransferCheckout,
+  tryCouponSchema,
   updateTransferAccountSchema,
   versionOnlySchema,
 } from '@edu/shared';
@@ -151,6 +153,16 @@ export class CheckoutController {
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<{ data: TransferCheckout }> {
     return { data: await this.payments.checkout(slug, { kind: 'BOOK', id }) };
+  }
+
+  /** What a coupon makes the price (M8.1); nothing is kept until the receipt is sent. */
+  @Post('coupon')
+  @HttpCode(HttpStatus.OK)
+  async coupon(
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Body({ schema: tryCouponSchema }) body: z.output<typeof tryCouponSchema>,
+  ): Promise<{ data: CouponQuote }> {
+    return { data: await this.payments.tryCoupon(slug, body.target, body.code) };
   }
 
   /** `multipart/form-data`: the fields and the picture, as `receipt`. */

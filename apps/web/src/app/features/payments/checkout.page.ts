@@ -7,15 +7,17 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { StudentPayment, TransferCheckout } from '@edu/shared';
+import type { CouponQuote, StudentPayment, TransferCheckout } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LxAccessPipe, LxMoneyPipe } from '../commerce/price-text';
+import { CouponBox } from './coupon-box';
 import { PaymentCard } from './payment-card';
 import { PaymentsApi } from './payments.api';
 import { ReceiptForm } from './receipt-form';
@@ -37,6 +39,7 @@ import { ReceiptForm } from './receipt-form';
     EmptyState,
     ErrorState,
     SkeletonRows,
+    CouponBox,
     PaymentCard,
     ReceiptForm,
   ],
@@ -60,9 +63,16 @@ import { ReceiptForm } from './receipt-form';
           </div>
           @if (c.price; as price) {
             <div class="flex flex-col sm:items-end">
-              <strong class="num text-title font-semibold">{{
-                price.pricePiasters | lxMoney
-              }}</strong>
+              <span class="num flex items-baseline gap-2">
+                @if (lowered(); as amount) {
+                  <s class="text-body text-muted">{{ price.pricePiasters | lxMoney }}</s>
+                  <strong class="text-title font-semibold">{{ amount | lxMoney }}</strong>
+                } @else {
+                  <strong class="text-title font-semibold">{{
+                    price.pricePiasters | lxMoney
+                  }}</strong>
+                }
+              </span>
               <span class="num text-caption text-muted">{{
                 price.access | lxAccess: 'RECEIPT'
               }}</span>
@@ -86,7 +96,15 @@ import { ReceiptForm } from './receipt-form';
                 {{ 'payments.renew' | transloco }}
               </button>
             } @else {
-              <app-receipt-form [checkout]="c" (sent)="sent($event)" (outdated)="refresh()" />
+              @if (c.coupons || quote()) {
+                <app-coupon-box [checkout]="c" (quoted)="quote.set($event)" />
+              }
+              <app-receipt-form
+                [checkout]="c"
+                [quote]="quote()"
+                (sent)="sent($event)"
+                (outdated)="outdated()"
+              />
             }
           } @else if (!(c.state === 'HELD' && c.latest?.state === 'APPROVED')) {
             <section class="rounded-card bg-card shadow-card">
@@ -124,6 +142,16 @@ export class CheckoutPage {
 
   protected readonly checkout = signal<TransferCheckout | null>(null);
   protected readonly loadError = signal<string | null>(null);
+  /** The coupon applied (M8.1): what to send instead of the price. */
+  protected readonly quote = signal<CouponQuote | null>(null);
+  /** What the coupon makes the price: the one applied, or that of the receipt under review. */
+  protected readonly lowered = computed(() => {
+    const quote = this.quote();
+    if (quote) return quote.pricePiasters;
+    const latest = this.checkout()?.latest;
+    return latest?.state === 'PENDING' && latest.coupon ? latest.pricePiasters : null;
+  });
+  private readonly couponBox = viewChild(CouponBox);
   /** The student asked to buy more time after an accepted payment. */
   protected readonly more = signal(false);
 
@@ -147,6 +175,7 @@ export class CheckoutPage {
   protected async load(): Promise<void> {
     this.checkout.set(null);
     this.more.set(false);
+    this.quote.set(null);
     await this.refresh();
   }
 
@@ -166,7 +195,14 @@ export class CheckoutPage {
     }
   }
 
+  /** The price moved while the page was open: asks again, for the coupon's price too. */
+  protected async outdated(): Promise<void> {
+    await this.refresh();
+    await this.couponBox()?.again();
+  }
+
   protected sent(payment: StudentPayment): void {
+    this.quote.set(null);
     this.checkout.update((c) => c && { ...c, latest: payment });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

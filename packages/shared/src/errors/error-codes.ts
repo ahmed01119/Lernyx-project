@@ -161,6 +161,14 @@ export const ERROR_CODES = [
   'PAYMENT_REVIEWED',
   'PAYMENT_ADDS_NOTHING',
   'COURSE_HAS_RECEIPTS',
+  // Coupons (M8.1): managing them, then trying one while paying.
+  'COUPON_EXISTS',
+  'COUPONS_LIMIT',
+  'COUPON_NOT_FOUND',
+  'COUPON_EXPIRED',
+  'COUPON_USED_UP',
+  'COUPON_ALREADY_USED',
+  'COUPON_NOT_FOR_THIS',
   'BOOK_HAS_RECEIPTS',
   // Course ratings (M2.4c)
   'REVIEW_NOT_FOUND',
@@ -301,6 +309,8 @@ export const FIELD_ERROR_CODES = [
   // Not a mobile number or InstaPay address; not an operation number (M2.3).
   'INVALID_ACCOUNT',
   'INVALID_REFERENCE',
+  // Not 3 to 20 English letters and digits (a coupon, M8.1).
+  'INVALID_COUPON',
   // Exams (M3.1): a close time before the open time; too few options; the right answers.
   'BEFORE_OPEN',
   'TOO_FEW',

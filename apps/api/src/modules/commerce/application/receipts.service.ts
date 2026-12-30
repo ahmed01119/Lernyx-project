@@ -218,6 +218,13 @@ export class ReceiptsService {
       target: { ...target, title: titles.get(target.id) ?? '' },
       pricePiasters: payment.pricePiasters,
       access: termsOf(payment),
+      coupon: payment.couponCode
+        ? {
+            code: payment.couponCode,
+            discountPiasters: payment.discountPiasters,
+            issue: payment.couponIssue,
+          }
+        : null,
       method: payment.method,
       paidTo: payment.paidTo,
       sender: payment.sender,

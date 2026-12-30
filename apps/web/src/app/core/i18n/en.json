@@ -39,6 +39,7 @@
     "books": "Books",
     "students": "Students",
     "codes": "Codes",
+    "coupons": "Coupons",
     "redeem": "Use a code",
     "receipts": "Receipts",
     "payments": "My payments",
@@ -939,7 +940,9 @@
         "live_class_start": "Started a live class",
         "live_class_end": "Ended a live class",
         "centers_session_start": "Started a group's online session",
-        "centers_session_end": "Ended a group's online session"
+        "centers_session_end": "Ended a group's online session",
+        "commerce_coupon_create": "Added a discount coupon",
+        "commerce_coupon_update": "Changed a discount coupon"
       }
     },
     "reviews": {
@@ -1327,7 +1330,14 @@
     "BOOKING_ENDED": "This request has ended or was answered already.",
     "LIVE_RECORDING_ON": "A colleague is recording this class now.",
     "LIVE_RECORDING_NOT_FOUND": "This recording no longer exists.",
-    "LIVE_TOO_LATE": "The time to start this session has passed."
+    "LIVE_TOO_LATE": "The time to start this session has passed.",
+    "COUPON_EXISTS": "You already have a coupon with this code. Choose another one.",
+    "COUPONS_LIMIT": "You have reached the most coupons allowed.",
+    "COUPON_NOT_FOUND": "This coupon is not right. Check it with the teacher.",
+    "COUPON_EXPIRED": "This coupon has expired.",
+    "COUPON_USED_UP": "This coupon has been used up.",
+    "COUPON_ALREADY_USED": "You have already used this coupon.",
+    "COUPON_NOT_FOR_THIS": "This coupon does not work on this item."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1365,7 +1375,8 @@
     "OVERLAP": "Overlaps another time of this group",
     "BELOW_ENROLLED": "The capacity is below the students registered now.",
     "SAME_GROUP": "Choose a group other than the current one.",
-    "INVALID_PARENT_CODE": "Enter the whole code: 8 letters and digits."
+    "INVALID_PARENT_CODE": "Enter the whole code: 8 letters and digits.",
+    "INVALID_COUPON": "3 to 20 English letters or digits."
   },
   "landing": {
     "nav": {
@@ -1634,6 +1645,10 @@
       "groupBooking": {
         "title": "Booking from the center page",
         "body": "Students see how full each group is and ask for a place or its waitlist; the desk confirms or declines, and the student is told the answer."
+      },
+      "coupons": {
+        "title": "Discount coupons",
+        "body": "The teacher makes a discount code, by percent or amount, with a number of uses and a last day. Students type it before sending the money and see the lower amount."
       }
     },
     "steps": {
@@ -2049,6 +2064,60 @@
       "submit": "Make the codes"
     }
   },
+  "coupons": {
+    "title": "Discount coupons",
+    "subtitle": "A code students type while paying, so they send you less.",
+    "add": "Add a coupon",
+    "emptyTitle": "No coupons yet",
+    "emptyBody": "Make a discount code, by percent or amount, and send it to your students. They type it on the transfer payment page.",
+    "everything": "All courses and books",
+    "kind": {
+      "PERCENT": "Percent",
+      "AMOUNT": "Amount"
+    },
+    "off": {
+      "PERCENT": "{{percent}}% off",
+      "AMOUNT": "{{amount}} off"
+    },
+    "state": {
+      "OPEN": "Working",
+      "CLOSED": "Stopped",
+      "EXPIRED": "Expired",
+      "USED_UP": "Used up"
+    },
+    "uses": "Uses",
+    "usesOf": "{{used}} of {{max}}",
+    "waitingCount": {
+      "one": "1 receipt awaiting your review",
+      "other": "{{n}} receipts awaiting your review"
+    },
+    "lastDay": "Last day",
+    "noLastDay": "No last day",
+    "once": "Once per student.",
+    "many": "A student may use it more than once.",
+    "copy": "Copy code",
+    "edit": "Change limits",
+    "close": "Stop",
+    "open": "Start again",
+    "form": {
+      "code": "Code",
+      "codeHint": "3 to 20 English letters or digits, like RAMADAN20.",
+      "target": "Works on",
+      "kind": "Discount type",
+      "percent": "Discount %",
+      "percentHint": "Up to {{max}}%. The amount is rounded down to a whole pound.",
+      "pounds": "Discount in pounds",
+      "poundsHint": "It does not work on anything priced at or below the discount.",
+      "once": "Once per student",
+      "limited": "Limit the number of uses",
+      "maxUses": "Most uses",
+      "maxUsesHint": "Accepted receipts and those awaiting review count. Refused ones do not.",
+      "dated": "Set a last day",
+      "expiresOn": "Last day",
+      "expiresOnHint": "The coupon works until the end of this day.",
+      "submit": "Add the coupon"
+    }
+  },
   "redeem": {
     "title": "Use an access code",
     "subtitle": "Type the code you bought from your teacher, and the course or book opens at once.",
@@ -2151,7 +2220,14 @@
     "mine": "My payments",
     "mineHint": "The receipts you sent, and the teacher's answer to each.",
     "emptyTitle": "No payments yet",
-    "emptyBody": "When you pay for a course or book by transfer, you follow the receipt from here."
+    "emptyBody": "When you pay for a course or book by transfer, you follow the receipt from here.",
+    "coupon": {
+      "label": "Discount coupon",
+      "hint": "Type it before you send the money, to see the lower amount.",
+      "apply": "Apply",
+      "saved": "{{amount}} off",
+      "remove": "Remove"
+    }
   },
   "receipts": {
     "title": "Receipts",
@@ -2237,6 +2313,13 @@
       "note": "Students do not see a closed account; its earlier receipts are kept.",
       "emptyTitle": "No accounts yet",
       "emptyBody": "Add an InstaPay address or a Vodafone Cash number, and paying by transfer shows on every course and book with a price."
+    },
+    "coupon": "With coupon {{code}}: {{discount}} off {{full}}",
+    "couponIssue": {
+      "CLOSED": "The coupon was stopped when this receipt arrived. Accept or refuse it as you see fit.",
+      "EXPIRED": "The coupon had expired when this receipt arrived. Accept or refuse it as you see fit.",
+      "USED_UP": "The coupon was used up when this receipt arrived. Accept or refuse it as you see fit.",
+      "ALREADY_USED": "This student used the coupon before, and it is once per student. Accept or refuse the receipt as you see fit."
     }
   },
   "library": {

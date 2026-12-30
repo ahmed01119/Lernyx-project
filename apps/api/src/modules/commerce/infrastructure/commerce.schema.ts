@@ -251,6 +251,51 @@ export const rejectReason = pgEnum('payment_reject_reason', [
   'OTHER',
 ]);
 
+export const couponKind = pgEnum('coupon_kind', ['PERCENT', 'AMOUNT']);
+export const couponIssue = pgEnum('coupon_issue', ['CLOSED', 'EXPIRED', 'USED_UP', 'ALREADY_USED']);
+
+/**
+ * A discount many students may use while paying (M8.1). For one course or book, or for everything
+ * when neither is set. Closed, never deleted: payments made with it point at it. Its uses are the
+ * payments waiting or accepted with it, so a refused one frees its place by itself.
+ */
+export const coupons = pgTable(
+  'coupons',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    code: text().notNull(),
+    kind: couponKind().notNull(),
+    percent: integer(),
+    amountPiasters: integer(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    bookId: uuid().references(() => books.id, { onDelete: 'restrict' }),
+    oncePerStudent: boolean().notNull(),
+    maxUses: integer(),
+    expiresOn: date({ mode: 'string' }),
+    active: boolean().notNull().default(true),
+    version: integer().notNull().default(1),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('coupons_code').on(t.workspaceId, t.code),
+    index().on(t.courseId),
+    index().on(t.bookId),
+    index().on(t.createdByUserId),
+    check('coupons_code_form', sql`${t.code} ~ '^[A-Z0-9]{3,20}$'`),
+    check(
+      'coupons_discount',
+      sql`(${t.kind} = 'PERCENT' and ${t.percent} is not null and ${t.percent} between 1 and 99 and ${t.amountPiasters} is null)
+        or (${t.kind} = 'AMOUNT' and ${t.amountPiasters} is not null and ${t.amountPiasters} between 100 and 10000000 and ${t.percent} is null)`,
+    ),
+    check('coupons_target', sql`${t.courseId} is null or ${t.bookId} is null`),
+    check('coupons_max_uses', sql`${t.maxUses} between 1 and 100000`),
+  ],
+);
+
 /** Size of each half of a receipt picture's fingerprint; see `domain/receipt-image.ts`. */
 export const FINGERPRINT_BITS = 128 * 192;
 
@@ -273,7 +318,13 @@ export const paymentRequests = pgTable(
     productId: uuid()
       .notNull()
       .references(() => products.id, { onDelete: 'restrict' }),
+    // What the student was to send: the price, less the coupon's discount (M8.1).
     pricePiasters: integer().notNull(),
+    couponId: uuid().references(() => coupons.id, { onDelete: 'restrict' }),
+    couponCode: text(),
+    discountPiasters: integer().notNull().default(0),
+    // The coupon had stopped working when the receipt came; told to the reviewer.
+    couponIssue: couponIssue(),
     accessKind: accessKind().notNull(),
     accessUntil: date({ mode: 'string' }),
     accessDays: integer(),
@@ -317,6 +368,7 @@ export const paymentRequests = pgTable(
     index().on(t.bookId),
     index().on(t.productId),
     index().on(t.transferAccountId),
+    index().on(t.couponId),
     index().on(t.reviewedByUserId),
     index().on(t.grantId),
     check(
@@ -329,6 +381,13 @@ export const paymentRequests = pgTable(
       sql`(${t.accessKind} = 'UNTIL_DATE' and ${t.accessUntil} is not null and ${t.accessDays} is null)
         or (${t.accessKind} = 'DAYS' and ${t.accessDays} between 1 and 1095 and ${t.accessUntil} is null)
         or (${t.accessKind} = 'FOREVER' and ${t.accessUntil} is null and ${t.accessDays} is null)`,
+    ),
+    check(
+      'payment_requests_coupon',
+      sql`(${t.couponId} is null) = (${t.couponCode} is null)
+        and (${t.couponId} is null) = (${t.discountPiasters} = 0)
+        and ${t.discountPiasters} >= 0
+        and (${t.couponIssue} is null or ${t.couponId} is not null)`,
     ),
     check(
       'payment_requests_state',
@@ -345,6 +404,7 @@ export const paymentRequests = pgTable(
   ],
 );
 
+export type CouponRow = typeof coupons.$inferSelect;
 export type TransferAccountRow = typeof transferAccounts.$inferSelect;
 export type PaymentRequestRow = typeof paymentRequests.$inferSelect;
 export type ProductRow = typeof products.$inferSelect;

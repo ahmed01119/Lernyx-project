@@ -14,6 +14,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 't/:slug/c/:courseId/e/**', renderMode: RenderMode.Client },
   // Assignments (M3.5a): the hand-in is the student's own.
   { path: 't/:slug/c/:courseId/h/:assignmentId', renderMode: RenderMode.Client },
+  // Live classes (M7.1) use the camera and microphone of the browser.
+  { path: 't/:slug/c/:courseId/live/:liveId', renderMode: RenderMode.Client },
   // The book reader (M2.4b) draws pages in the browser.
   { path: 't/:slug/b/:bookId/read', renderMode: RenderMode.Client },
   { path: 't/:slug/b/:bookId/sample', renderMode: RenderMode.Client },

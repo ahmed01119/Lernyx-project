@@ -337,6 +337,13 @@
       "when": 1798600572613,
       "tag": "0047_week_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798603512217,
+      "tag": "0048_live_classes",
+      "breakpoints": true
     }
   ]
 }

@@ -1,15 +1,25 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { type AssignmentOutlineInfo, type ExamOutlineInfo, passState } from '@edu/shared';
+import {
+  type AssignmentOutlineInfo,
+  type ExamOutlineInfo,
+  type LessonKind,
+  type LiveOutlineInfo,
+  liveState,
+  passState,
+} from '@edu/shared';
+import { ENV } from '../../../config/config.module.js';
+import type { Env } from '../../../config/env.js';
 import type { Tx } from '../../../database/database.service.js';
 import type { ExamItems } from '../../content/application/exam-items.port.js';
 import {
   PHOTO_STORAGE,
   type PhotoStorage,
 } from '../../public-page/application/photo-storage.port.js';
+import { LiveRepository } from '../../live/infrastructure/live.repository.js';
 import { AssignmentRepository } from '../infrastructure/assignment.repository.js';
 import { ExamRepository } from '../infrastructure/exam.repository.js';
 
-/** The course outline's view of exams and assignments (the content module's EXAM_ITEMS port). */
+/** The course outline's view of exams, assignments and live classes (M7.1) (the content module's EXAM_ITEMS port). */
 @Injectable()
 export class ExamItemsAdapter implements ExamItems {
   private readonly logger = new Logger(ExamItemsAdapter.name);
@@ -17,16 +27,36 @@ export class ExamItemsAdapter implements ExamItems {
   constructor(
     private readonly repo: ExamRepository,
     private readonly assignments: AssignmentRepository,
+    private readonly live: LiveRepository,
+    @Inject(ENV) private readonly env: Env,
     @Inject(PHOTO_STORAGE) private readonly photos: PhotoStorage,
   ) {}
 
+  get liveReady(): boolean {
+    return !!this.env.LIVEKIT_URL;
+  }
+
   async create(
     tx: Tx,
-    item: { lessonId: string; workspaceId: string; kind: 'EXAM' | 'ASSIGNMENT' },
+    item: { lessonId: string; workspaceId: string; kind: Exclude<LessonKind, 'LESSON'> },
   ): Promise<void> {
     const row = { lessonId: item.lessonId, workspaceId: item.workspaceId };
     if (item.kind === 'EXAM') await this.repo.insertExam(tx, row);
+    else if (item.kind === 'LIVE') await this.live.insert(tx, row);
     else await this.assignments.insertAssignment(tx, row);
+  }
+
+  async liveSummaries(tx: Tx, lessonIds: string[]): Promise<Map<string, LiveOutlineInfo>> {
+    return new Map(
+      (await this.live.findMany(tx, lessonIds)).map((l) => [
+        l.lessonId,
+        {
+          startsAt: l.startsAt?.toISOString() ?? null,
+          durationMinutes: l.durationMinutes,
+          state: liveState(l),
+        },
+      ]),
+    );
   }
 
   async assignmentSummaries(
@@ -76,6 +106,9 @@ export class ExamItemsAdapter implements ExamItems {
     }
     const withExam = new Set(exams.map((e) => e.lessonId));
     for (const [id, type] of types) if (type === 'QUESTIONS' && !withExam.has(id)) empty.add(id);
+    for (const l of await this.live.findMany(tx, lessonIds)) {
+      if (!l.startsAt) empty.add(l.lessonId);
+    }
     return empty;
   }
 

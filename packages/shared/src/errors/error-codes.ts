@@ -210,6 +210,16 @@ export const ERROR_CODES = [
   // M3.5b and D90: an assignment's type once something is handed in; starting an exam again after
   // asking for its right answers; asking for them while an attempt is going on.
   'ASSIGNMENT_TYPE_LOCKED',
+  // Live classes (M7.1).
+  'LIVE_NOT_FOUND',
+  'LIVE_NOT_READY',
+  'LIVE_UNAVAILABLE',
+  'LIVE_NO_TIME',
+  'LIVE_TOO_EARLY',
+  'LIVE_TIME_LOCKED',
+  'LIVE_NOT_OPEN',
+  'LIVE_LOCKED',
+  'LIVE_NOT_IN_ROOM',
   'EXAM_ANSWERS_SEEN',
   'ATTEMPT_IN_PROGRESS',
   // Help requests (M4.3): not found, too many open ones with one teacher, a closed one, a

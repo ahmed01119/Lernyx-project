@@ -86,7 +86,7 @@ export class LearningService {
         (await this.order.place(tx, course, { userId: scope.userId, staff: scope.staff, holds }));
       const units = await this.content.listUnits(tx, course.id);
       // Exams and assignments are listed too and open on their own page (M3.2, M3.5); an exam
-      // without questions is left out.
+      // without questions and a live class without a time (M7.1) are left out.
       const allItems = await this.content.listLessons(tx, course.id);
       const empty = await this.exams.empty(
         tx,

@@ -129,6 +129,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D105 | Moving students and ending places (M5.5c) | The desk (`centers.student.register`) moves a student to another open group of the center, or ends their place with a required reason (schedule, money, moved away, other) and an optional note. A move takes the new place and ends the old one in one step, so the student is never in both groups or in neither; it follows the new group's capacity and clash warnings like registering (D103). A full group refuses the move; the desk can put the student on its waitlist instead, and they keep their current place until offered one. Groups of the same subject and grade are offered first; another subject or grade is allowed with a warning. An ended place stays as history (dates, reason, note, the group moved to), shown on the group's page as former students to whoever sees the group. The freed place goes to the waitlist at once (D104). A student with an account is notified of a move and of an ended place. A student who left can be registered again. | 2026-12-29 |
 | D106 | Booking from the center page (M5.5d) | Each group listed on a center's page shows how full it is as a badge only: places available, few places (3 or fewer) or full; never the number. A signed-in student asks for a place in a listed group, or for its waitlist when it is full; a guest signs in first and returns to the page. A request holds no place: the desk (`centers.student.register`) sees the requests oldest first, calls the student, then confirms a place under the usual rules (capacity, plan, clash warning; D103), puts them on the waitlist (D104) when the group is full, or declines with an optional reason sent to the student. The student sees their open requests on their home and may cancel one; a request nobody answers ends after 7 days. One open request per student and group, at most 3 per center. The center works by phone: the account's confirmed phone, else the phone typed with the request; on confirmation the center's record for that phone joins the account. The desk is notified of each request and the student of each answer. A center can stop taking requests in its page settings (on by default). | 2026-12-29 |
 | D107 | Parents (M6) | (1) M6 has four steps: M6.1 parent accounts, linking and the child's page; M6.2 the weekly summary, in the app; M6.3 the summary on WhatsApp; M6.4 complaints. (2) M6 starts before M5 is finished: attendance joins the child's page and the summary once M5.6 is built. (3) A student links a parent by a code from their account page: 8 characters, works once, for 48 hours, and a new code replaces it. The teacher does not link parents. (4) A parent sees the child's courses and books with progress, coming dates and marks, with every teacher, read only; not help requests, payments, team notes or alerts. (5) Either side may end the link at any time, and the other is told. (6) At most 4 parents per student and 10 children per parent. (7) A parent signs up with a phone or an email, as a student does; any existing account may follow a child too. (8) The parent's area is on Lernova only, not on a teacher's or center's own platform. (9) Complaints (M6.4) have two steps: M6.4a a student, or a parent about their child, complains to a teacher or center that gave them a course or book; M6.4b one that was not settled goes to Lernova. (10) The owner reads all complaints; a member needs the new permission `support.complaint.manage`, which no teacher preset has and a center's Manager has. (11) A complaint about someone on the team is read by the owner alone. (12) The child is not shown what a parent sent about them. (13) At most 3 open complaints with one teacher or center; an answered one closes after 7 days without a reply. (14) The sender may take a complaint to Lernova once: after 3 days without an answer, or within 30 days of the team or the timer closing it. The Super Admin then reads the whole conversation, answers both sides and closes it for good; the team may still answer but not close it. Lernova sees no other complaint. (15) The summary on WhatsApp is off until the parent turns it on, needs a phone confirmed by a code, and is sent once per child and week, also when the child did nothing that week. | 2026-12-30 |
+| D108 | Live classes (M7) | (1) teachers' classes inside courses come first; center groups use the same room in a later step. (2) LiveKit Cloud carries sound and picture at launch, `livekit-server` on a developer's machine until then. (3) Recording is a later step of M7. (4) M7 has four steps: M7.1 the class and its room; M7.2 join and leave tracking, the attendance list and reminders; M7.3 recordings that become a lesson's video; M7.4 center groups' online sessions. (5) A class is an outline item inside a unit, like an exam: it shares the release rules and the free switch, so a free class is open to any signed-in student. (6) Students see it once it has a time. (7) Whoever may edit the course may give the class. They open it from an hour before its time, end it for everyone, and may open it again if it was ended by mistake; its time is fixed once opened. (8) A class left open counts as over 6 hours after it was last opened. (9) Students watch and listen; they raise a hand and may open their microphone only after the teacher lets them, never a camera. (10) One seat per student: joining from a second page closes the first. (11) In a course with a fixed order a class waits for nothing and holds no one back: it has its time, not its turn. (12) No written chat in M7.1. | 2026-12-30 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -429,7 +430,8 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - `import_jobs` → `import_rows` (Excel import).
 
 **Live (M7)**
-- Live sessions are `class_sessions` with delivery mode `LIVE` + `live_session_details` (provider, meeting id, recording → `media_assets`) + `live_attendance_events` (join/leave).
+- `live_classes` (M7.1): a course's class, keyed by its outline item: start time, length, opened and ended times.
+- Later steps: `live_attendance_events` (join/leave, M7.2), recordings → `media_assets` (M7.3), center groups' online sessions on `group_sessions` (M7.4).
 
 **Marketplace & reviews (M9)**
 - `reviews` → `review_replies`. Discovery uses workspace public fields + search index.
@@ -1577,6 +1579,17 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 - The landing page does not announce it until real sending works (D75).
 - `StudentMarks` was taken out of `ResultsService`, so the worker reads marks without the attempts service.
 
+### 10.63 Implementation Notes (M7.1: live classes in courses)
+
+- A class is an outline item (`lessons.kind = 'LIVE'`) with its times in `live_classes` (keyed by the item, migration 0048). Its state (no time, scheduled, live, ended, missed) is not stored: `liveState` in the shared package works it out from the times.
+- The outline reads classes through the same `EXAM_ITEMS` port as exams and assignments. A class without a time counts as "empty" there, so the course page, the lesson outline and the release notifications all leave it out.
+- The teacher: `workspace/live/:id` (read, settings), `/start`, `/end`, `/join` (a host's ticket) and `/students/:userId/mic`. The student: `learn/t/:slug/live/:id`, `/join` and `/hand`. The room is opened at the meeting server before the class is marked open; ending marks it over first, so it ends even when that server does not answer.
+- `LIVE_ROOMS` is the port, `LiveKitRooms` its adapter (`livekit-server-sdk`). A ticket is a signed token for one room, one person and 5 minutes. Who is a host, whose hand is up and who may speak are set by the API only: a browser cannot change them, and people send each other no data. The team may listen in from the student's page, on a seat beside the host's.
+- The web room (`features/live/live-room.ts`) loads `livekit-client` on joining, not with the page. The student's page asks again every 20 seconds around the class's time and every minute inside the room, so the way in appears by itself and a class that is over takes everyone out.
+- The reverse proxy now allows camera, microphone and screen sharing for the site itself (`Permissions-Policy`).
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` switch it on (`docs/guides/live-classes-setup.md`); without them "Add live class" is hidden. The landing page announces it once the LiveKit account is set up (D75).
+- Not yet: who attended and for how long, reminders before a class, and closing at the server a room that a teacher left open (M7.2). Until then an empty room closes itself after 10 minutes, and open pages leave a class that is over.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -1993,6 +2006,10 @@ work it reuses.
 | M6.3 | The weekly summary on WhatsApp (D107, see 10.62) | Built 2026-12-30; real sending needs the Meta account and its template (16.3) |
 | M6.4a | Complaints from students and parents to a teacher or center (D107, see 10.59) | Done 2026-12-30 |
 | M6.4b | A complaint that was not settled goes to Lernova (D107, see 10.60) | Done 2026-12-30 |
+| M7.1 | Live classes in courses, given in the platform's own room (D108, see 10.63) | Built 2026-12-30, tried with a local LiveKit server; real use needs the LiveKit account (16.3) |
+| M7.2 | Join and leave tracking, the attendance list, reminders (D108) | Pending |
+| M7.3 | Recordings that become a lesson's video (D108) | Pending |
+| M7.4 | Center groups' online sessions (D108; with M5.6) | Pending |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 
@@ -2012,6 +2029,7 @@ Nothing here blocks development: every external service sits behind an adapter w
 | 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
 | 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |
 | 11 | Platform transfer accounts (InstaPay / Vodafone Cash) for teacher subscriptions | Before charging teachers | Admin records payments manually | D28 | Pending |
+| 12 | LiveKit Cloud (live classes) | Real live classes (M7.1) | `livekit-server --dev` on the developer's machine | `docs/guides/live-classes-setup.md` | Pending |
 
 ---
 

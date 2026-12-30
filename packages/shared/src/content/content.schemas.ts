@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AssignmentOutlineInfo } from '../assessment/assignment.schemas.js';
 import type { ExamOutlineInfo } from '../assessment/exam.schemas.js';
+import type { LiveOutlineInfo } from '../live/live.schemas.js';
 import type { MediaSummary } from './media.schemas.js';
 
 // Content contracts (M1): courses, units and lessons (D77). M1.1 structure, M1.2 media,
@@ -18,9 +19,8 @@ export type CourseState = 'DRAFT' | 'SCHEDULED' | 'PUBLISHED' | 'ARCHIVED';
 export const LESSON_VISIBILITIES = ['WITH_COURSE', 'SCHEDULED', 'HIDDEN'] as const;
 export type LessonVisibility = (typeof LESSON_VISIBILITIES)[number];
 
-/** An outline item is a lesson or an exam (M3.1). */
-/** An outline item: a lesson, an exam (M3.1) or an assignment (M3.5). */
-export const LESSON_KINDS = ['LESSON', 'EXAM', 'ASSIGNMENT'] as const;
+/** An outline item: a lesson, an exam (M3.1), an assignment (M3.5) or a live class (M7.1). */
+export const LESSON_KINDS = ['LESSON', 'EXAM', 'ASSIGNMENT', 'LIVE'] as const;
 export type LessonKind = (typeof LESSON_KINDS)[number];
 
 /** How far ahead a course or lesson may be scheduled. */
@@ -134,6 +134,7 @@ export interface CourseSummary {
   lessonCount: number;
   examCount: number;
   assignmentCount: number;
+  liveCount: number;
   /** Lessons and exams open one after another (M3.4, D88). */
   fixedOrder: boolean;
   /** A center's course (M5.2, R3): the center's teachers linked to it; empty elsewhere. */
@@ -160,6 +161,8 @@ export interface LessonOutline {
   exam: ExamOutlineInfo | null;
   /** Set for an assignment (M3.5). */
   assignment: AssignmentOutlineInfo | null;
+  /** Set for a live class (M7.1). */
+  live: LiveOutlineInfo | null;
 }
 
 export interface UnitOutline {
@@ -170,6 +173,8 @@ export interface UnitOutline {
 
 export interface CourseDetail extends CourseSummary {
   description: string | null;
+  /** The platform's meeting room is set up, so live classes may be added (M7.1). */
+  liveReady: boolean;
   units: UnitOutline[];
 }
 

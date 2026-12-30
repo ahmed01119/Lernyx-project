@@ -4,7 +4,7 @@ Multi-tenant education platform for independent teachers, tutoring centers and s
 
 Requirements, decisions and design: [`docs/requirements.md`](docs/requirements.md).
 
-Guides: [manual testing](docs/guides/manual-testing.md) · [WhatsApp OTP setup](docs/guides/whatsapp-setup.md).
+Guides: [manual testing](docs/guides/manual-testing.md) · [WhatsApp OTP setup](docs/guides/whatsapp-setup.md) · [live classes setup](docs/guides/live-classes-setup.md).
 
 ## Repository layout
 

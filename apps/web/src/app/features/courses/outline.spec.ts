@@ -14,6 +14,7 @@ const lesson = (id: string, unitId: string) => ({
   kind: 'LESSON' as const,
   exam: null,
   assignment: null,
+  live: null,
 });
 
 const units: UnitOutline[] = [

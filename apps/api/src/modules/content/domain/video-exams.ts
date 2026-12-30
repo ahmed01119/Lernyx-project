@@ -1,14 +1,16 @@
+import type { LessonKind } from '@edu/shared';
+
 // Exams placed after a video of a lesson (M3.4b, D88), as pure rules.
 
 interface Item {
   id: string;
-  kind: 'LESSON' | 'EXAM' | 'ASSIGNMENT';
+  kind: LessonKind;
   unitId: string;
 }
 
 /**
  * The lesson an exam may follow a video of: the nearest lesson before it in its unit with only
- * exams or assignments between them. Null when there is none (the exam opens the unit, or follows nothing).
+ * other kinds of items between them. Null when there is none (the exam opens the unit, or follows nothing).
  */
 export function lessonBefore<T extends Item>(outline: T[], examId: string): T | null {
   const at = outline.findIndex((i) => i.id === examId);

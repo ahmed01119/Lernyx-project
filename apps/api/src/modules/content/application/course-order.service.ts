@@ -99,15 +99,18 @@ export class CourseOrder {
       ).map((p) => [p.mediaAssetId, p.watchedSeconds]),
     );
     const { entries, partOf } = splitAtVideos(
-      items.map((l) => ({
-        id: l.id,
-        kind: l.kind,
-        title: l.title,
-        openable: student.holds || l.isFreePreview,
-        // An assignment holds no one back (D89).
-        counts: l.kind === 'EXAM' || (l.kind === 'LESSON' && withFiles.has(l.id)),
-        finished: finished.has(l.id),
-      })),
+      // A live class has its time, not its turn (D108): it waits for nothing and holds no one back.
+      items
+        .flatMap((l) => (l.kind === 'LIVE' ? [] : [{ ...l, kind: l.kind }]))
+        .map((l) => ({
+          id: l.id,
+          kind: l.kind,
+          title: l.title,
+          openable: student.holds || l.isFreePreview,
+          // An assignment holds no one back (D89).
+          counts: l.kind === 'EXAM' || (l.kind === 'LESSON' && withFiles.has(l.id)),
+          finished: finished.has(l.id),
+        })),
       ties,
       new Map(
         [...videosOf].map(([id, videos]) => [

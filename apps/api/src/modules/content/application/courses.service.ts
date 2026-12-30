@@ -2,6 +2,7 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   COURSE_LIMITS,
   courseState,
+  LIVE_LIMITS,
   MAX_SCHEDULE_DAYS,
   type courseVersionSchema,
   type lessonReleaseSchema,
@@ -15,6 +16,7 @@ import {
   type createCourseSchema,
   type createLessonSchema,
   type LessonOutline,
+  type LiveOutlineInfo,
   type MediaSummary,
   type outlineOrderSchema,
   type UnitOutline,
@@ -374,6 +376,9 @@ export class CoursesService {
 
   async addLesson(courseId: string, input: CreateLesson): Promise<CourseDetail> {
     const actor = actingMember();
+    if (input.kind === 'LIVE' && !this.exams.liveReady) {
+      throw new AppError('LIVE_NOT_READY', HttpStatus.CONFLICT);
+    }
     return this.database.transaction(async (tx) => {
       const course = await this.lockedCourse(tx, courseId);
       const unit = await this.repo.findUnit(tx, input.unitId);
@@ -470,8 +475,19 @@ export class CoursesService {
     const media = await this.media.forLessons(tx, ids);
     const exams = await this.exams.summaries(tx, ids);
     const assignments = await this.exams.assignmentSummaries(tx, ids);
+    const live = await this.exams.liveSummaries(tx, ids);
     const teachers = await this.teachersOf(tx, [course.id]);
-    return toDetail(fresh, units, lessonRows, media, exams, assignments, teachers.get(course.id));
+    return {
+      ...toDetail(
+        fresh,
+        units,
+        lessonRows,
+        media,
+        { exams, assignments, live },
+        teachers.get(course.id),
+      ),
+      liveReady: this.exams.liveReady,
+    };
   }
 
   /** Names of the teachers linked to each course (M5.2); none outside centers. */
@@ -499,12 +515,12 @@ export class CoursesService {
     const media = await this.media.forLessons(tx, [lesson.id]);
     const exams = await this.exams.summaries(tx, [lesson.id]);
     const assignments = await this.exams.assignmentSummaries(tx, [lesson.id]);
-    return toLesson(
-      lesson,
-      media.get(lesson.id) ?? [],
-      exams.get(lesson.id) ?? null,
-      assignments.get(lesson.id) ?? null,
-    );
+    const live = await this.exams.liveSummaries(tx, [lesson.id]);
+    return toLesson(lesson, media.get(lesson.id) ?? [], {
+      exam: exams.get(lesson.id),
+      assignment: assignments.get(lesson.id),
+      live: live.get(lesson.id),
+    });
   }
 
   /**
@@ -637,6 +653,7 @@ function toSummary(
     lessonCount: counts.lessons,
     examCount: counts.exams,
     assignmentCount: counts.assignments,
+    liveCount: counts.live,
     fixedOrder: c.fixedOrder,
     teachers,
     version: c.version,
@@ -649,13 +666,20 @@ const DELETE_ACTIONS: Record<LessonRow['kind'], string> = {
   LESSON: 'content.lesson.delete',
   EXAM: 'content.exam.delete',
   ASSIGNMENT: 'content.assignment.delete',
+  LIVE: 'content.live.delete',
 };
+
+/** What an item's own kind adds to it. */
+interface ItemInfo {
+  exam?: ExamOutlineInfo | null;
+  assignment?: AssignmentOutlineInfo;
+  live?: LiveOutlineInfo;
+}
 
 export function toLesson(
   l: LessonRow,
   media: MediaSummary[],
-  exam: ExamOutlineInfo | null,
-  assignment: AssignmentOutlineInfo | null = null,
+  { exam, assignment, live }: ItemInfo,
 ): LessonOutline {
   return {
     id: l.id,
@@ -682,6 +706,14 @@ export function toLesson(
             waiting: 0,
           })
         : null,
+    live:
+      l.kind === 'LIVE'
+        ? (live ?? {
+            startsAt: null,
+            durationMinutes: LIVE_LIMITS.defaultMinutes,
+            state: 'NOT_SET',
+          })
+        : null,
   };
 }
 
@@ -690,17 +722,24 @@ function toDetail(
   units: UnitRow[],
   lessonRows: LessonRow[],
   media: Map<string, MediaSummary[]>,
-  exams: Map<string, ExamOutlineInfo>,
-  assignments: Map<string, AssignmentOutlineInfo>,
+  info: {
+    exams: Map<string, ExamOutlineInfo>;
+    assignments: Map<string, AssignmentOutlineInfo>;
+    live: Map<string, LiveOutlineInfo>;
+  },
   teachers: CourseSummary['teachers'] = [],
-): CourseDetail {
+): Omit<CourseDetail, 'liveReady'> {
   const outline: UnitOutline[] = units.map((u) => ({
     id: u.id,
     title: u.title,
     lessons: lessonRows
       .filter((l) => l.unitId === u.id)
       .map((l) =>
-        toLesson(l, media.get(l.id) ?? [], exams.get(l.id) ?? null, assignments.get(l.id) ?? null),
+        toLesson(l, media.get(l.id) ?? [], {
+          exam: info.exams.get(l.id),
+          assignment: info.assignments.get(l.id),
+          live: info.live.get(l.id),
+        }),
       ),
   }));
   const of = (kind: LessonRow['kind']) => lessonRows.filter((l) => l.kind === kind).length;
@@ -712,6 +751,7 @@ function toDetail(
         lessons: of('LESSON'),
         exams: of('EXAM'),
         assignments: of('ASSIGNMENT'),
+        live: of('LIVE'),
       },
       teachers,
     ),

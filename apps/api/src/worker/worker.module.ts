@@ -10,6 +10,7 @@ import { ExamRepository } from '../modules/assessment/infrastructure/exam.reposi
 import { AccessLookupModule } from '../modules/commerce/access-lookup.module.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
+import { LiveRepository } from '../modules/live/infrastructure/live.repository.js';
 import { EXAM_ITEMS } from '../modules/content/application/exam-items.port.js';
 import { ReleaseRepository } from '../modules/content/infrastructure/release.repository.js';
 import { PHOTO_STORAGE } from '../modules/public-page/application/photo-storage.port.js';
@@ -88,6 +89,7 @@ export function redisConnection(url: string) {
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,
+    LiveRepository,
     LocalPhotoStorage,
     { provide: PHOTO_STORAGE, useExisting: LocalPhotoStorage },
     ExamItemsAdapter,

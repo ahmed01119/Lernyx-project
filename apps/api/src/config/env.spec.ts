@@ -44,6 +44,17 @@ describe('parseEnv', () => {
     ).toBeUndefined();
   });
 
+  it('needs the whole LiveKit setup or none, over wss on servers', () => {
+    const live = { LIVEKIT_API_KEY: 'key', LIVEKIT_API_SECRET: 'secret' };
+    expect(parseEnv({ ...base, LIVEKIT_URL: '' }).LIVEKIT_URL).toBeUndefined();
+    expect(() => parseEnv({ ...base, LIVEKIT_URL: 'wss://x.livekit.cloud' })).toThrow(
+      /LIVEKIT_API_KEY/,
+    );
+    const local = { ...base, ...live, LIVEKIT_URL: 'ws://localhost:7880' };
+    expect(parseEnv(local).LIVEKIT_URL).toBe('ws://localhost:7880');
+    expect(() => parseEnv({ ...local, NODE_ENV: 'production', APP_ENV: 'staging' })).toThrow(/wss/);
+  });
+
   it('refuses console OTP delivery in production', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'production' })).toThrow(
       /not allowed in production/,

@@ -38,6 +38,15 @@ const envSchema = z
     // start from the API's working folder.
     MEDIA_STORAGE_DIR: z.string().min(1).default('./storage'),
 
+    // Live classes (M7.1): the LiveKit server's `wss://` address and its API key. All unset or
+    // empty: classes are not offered. docs/guides/live-classes-setup.md.
+    LIVEKIT_URL: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.url({ protocol: /^wss?$/ }).optional(),
+    ),
+    LIVEKIT_API_KEY: z.string().optional(),
+    LIVEKIT_API_SECRET: z.string().optional(),
+
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
     // Error reports (Sentry, D55). Unset or empty: reporting is off.
@@ -68,6 +77,10 @@ const envSchema = z
       require('WHATSAPP_ACCESS_TOKEN', 'OTP_WHATSAPP_MODE=cloud_api');
       require('WHATSAPP_PHONE_NUMBER_ID', 'OTP_WHATSAPP_MODE=cloud_api');
     }
+    if (env.LIVEKIT_URL) {
+      require('LIVEKIT_API_KEY', 'LIVEKIT_URL is set');
+      require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
+    }
     if (env.OTP_EMAIL_MODE === 'resend') {
       require('RESEND_API_KEY', 'OTP_EMAIL_MODE=resend');
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
@@ -89,6 +102,13 @@ const envSchema = z
       });
     }
     if (env.NODE_ENV === 'production') {
+      if (env.LIVEKIT_URL?.startsWith('ws:')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['LIVEKIT_URL'],
+          message: 'Must be wss:// in production',
+        });
+      }
       if (!env.COOKIE_SECURE) {
         ctx.addIssue({
           code: 'custom',

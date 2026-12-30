@@ -20,7 +20,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { PublicFrame } from '../public/public-frame';
 import { LearnApi } from './learn.api';
-import { itemSegment } from './item-path';
+import { itemIcon, itemSegment } from './item-path';
 import { VideoPlayer } from './video-player';
 
 /**
@@ -406,7 +406,7 @@ import { VideoPlayer } from './video-player';
                           @if (l.kind !== 'LESSON') {
                             <!-- An exam or an assignment opens on its own page (M3.2, M3.5). -->
                             <app-icon
-                              [name]="l.kind === 'EXAM' ? 'exam' : 'homework'"
+                              [name]="icon(l.kind)"
                               [size]="18"
                               class="flex-none"
                               [class]="l.completed ? 'text-positive' : 'text-muted'"
@@ -487,12 +487,14 @@ export class LessonPage {
 
   /** The item after this lesson in the outline that the viewer may open: a lesson or an exam. */
   protected readonly seg = itemSegment;
+  protected readonly icon = itemIcon;
   protected readonly nextLabel = (kind: LessonKind) =>
-    kind === 'EXAM'
-      ? 'learn.nextExam'
-      : kind === 'ASSIGNMENT'
-        ? 'learn.nextAssignment'
-        : 'learn.next';
+    ({
+      LESSON: 'learn.next',
+      EXAM: 'learn.nextExam',
+      ASSIGNMENT: 'learn.nextAssignment',
+      LIVE: 'learn.nextLive',
+    })[kind];
 
   protected readonly nextItem = computed(() => {
     const p = this.page();

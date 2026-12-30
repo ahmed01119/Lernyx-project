@@ -3,7 +3,9 @@ import type {
   AssignmentOutlineInfo,
   ExamOutlineInfo,
   ExamVideoChoice,
+  LessonKind,
   LessonOutline,
+  LiveOutlineInfo,
   OrderStep,
 } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
@@ -104,6 +106,11 @@ export class OutlineItems {
     return this.item(tx, lessonId, 'ASSIGNMENT', lock);
   }
 
+  /** A live class with its course and unit (M7.1), locked like `exam`. */
+  live(tx: Tx, lessonId: string, lock = false): Promise<ExamItem | undefined> {
+    return this.item(tx, lessonId, 'LIVE', lock);
+  }
+
   /**
    * An item that holds questions: an exam, or an assignment (M3.5b, whose questions the caller
    * checks), locked like `exam`.
@@ -120,13 +127,13 @@ export class OutlineItems {
   private async item(
     tx: Tx,
     lessonId: string,
-    kind: 'LESSON' | 'EXAM' | 'ASSIGNMENT' | ('EXAM' | 'ASSIGNMENT')[],
+    kind: LessonKind | LessonKind[],
     lock: boolean,
   ): Promise<ExamItem | undefined> {
     const kinds = Array.isArray(kind) ? kind : [kind];
     const read = async () => {
       const row = await this.repo.findLesson(tx, lessonId);
-      return row && (kinds as string[]).includes(row.kind) ? row : undefined;
+      return row && kinds.includes(row.kind) ? row : undefined;
     };
     const found = await read();
     if (!found) return undefined;
@@ -152,7 +159,7 @@ export class OutlineItems {
     const titles = new Map<string, ItemTitle>();
     for (const id of new Set(lessonIds)) {
       const item = await this.repo.findLesson(tx, id);
-      if (!item || item.kind === 'LESSON') continue;
+      if (!item || item.kind === 'LESSON' || item.kind === 'LIVE') continue;
       if (!courses.has(item.courseId)) {
         courses.set(item.courseId, await this.repo.findCourse(tx, item.courseId));
       }
@@ -194,7 +201,8 @@ export class OutlineItems {
     item: LessonRow,
     exam: ExamOutlineInfo | null,
     assignment?: AssignmentOutlineInfo,
+    live?: LiveOutlineInfo,
   ): LessonOutline {
-    return toLesson(item, [], exam, assignment ?? null);
+    return toLesson(item, [], { exam, assignment, live });
   }
 }

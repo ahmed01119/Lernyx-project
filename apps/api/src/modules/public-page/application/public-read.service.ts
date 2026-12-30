@@ -55,8 +55,8 @@ export class PublicReadService {
   ) {}
 
   /**
-   * Leaves out exams and questions assignments that have no questions yet: students could not
-   * take them. Answer-sheet assignments stay.
+   * Leaves out exams and questions assignments that have no questions yet, and live classes with
+   * no time yet: students could not take them. Answer-sheet assignments stay.
    */
   private async withQuestions(tx: Tx, items: LessonRow[]): Promise<LessonRow[]> {
     const empty = await this.exams.empty(
@@ -207,6 +207,10 @@ export class PublicReadService {
         tx,
         (await this.read.lessons(tx, [course.id])).filter((l) => released(course, l, now)),
       );
+      const live = await this.exams.liveSummaries(
+        tx,
+        lessons.filter((l) => l.kind === 'LIVE').map((l) => l.id),
+      );
       const units = (await this.read.units(tx, [course.id]))
         .map((u) => ({
           id: u.id,
@@ -218,6 +222,7 @@ export class PublicReadService {
               kind: l.kind,
               title: l.title,
               isFreePreview: l.isFreePreview,
+              startsAt: live.get(l.id)?.startsAt ?? null,
             })),
         }))
         // A unit with nothing to show yet is left out, as students would find it empty.

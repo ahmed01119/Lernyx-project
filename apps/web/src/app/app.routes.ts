@@ -161,6 +161,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/take/assignment.page').then((m) => m.StudentAssignmentPage),
   },
+  // A live class (M7.1): its time, the way in, and the room.
+  {
+    path: 't/:slug/c/:courseId/live/:liveId',
+    canActivate: [platformTeacher, signedInGuard],
+    loadComponent: () => import('./features/live/student-live.page').then((m) => m.StudentLivePage),
+  },
   // The address on printed cards (M2.2b); `?code=` goes along.
   { path: 'redeem', pathMatch: 'full', redirectTo: 'learn/redeem' },
   // Student area.
@@ -365,6 +371,11 @@ export const routes: Routes = [
               import('./features/assignments/assignment-editor.page').then(
                 (m) => m.AssignmentEditorPage,
               ),
+          },
+          {
+            path: ':courseId/live/:liveId',
+            loadComponent: () =>
+              import('./features/live/live-class.page').then((m) => m.LiveClassPage),
           },
         ],
       },

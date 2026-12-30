@@ -340,6 +340,9 @@ const STALE = new Set([
                       @if (assignmentsIn(unit); as n) {
                         · {{ n | lxCount: 'assignments.count' }}
                       }
+                      @if (liveIn(unit); as n) {
+                        · {{ n | lxCount: 'live.count' }}
+                      }
                     </span>
                     @if (canEdit) {
                       <span class="flex flex-none items-center">
@@ -605,6 +608,27 @@ const STALE = new Set([
                               >
                             </span>
                           }
+                          @if (lesson.live; as x) {
+                            <!-- A class without a time is not shown to students (M7.1). -->
+                            <span
+                              class="num flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-tag font-medium"
+                              [class]="
+                                x.state === 'LIVE'
+                                  ? 'bg-positive-soft text-positive'
+                                  : x.startsAt
+                                    ? 'bg-row text-muted'
+                                    : 'bg-accent-soft text-accent-text'
+                              "
+                            >
+                              <app-icon name="live" [size]="12" />{{
+                                x.state === 'LIVE'
+                                  ? ('live.state.LIVE' | transloco)
+                                  : x.startsAt
+                                    ? (x.startsAt | lxDate: shortWhen)
+                                    : ('live.noTime' | transloco)
+                              }}
+                            </span>
+                          }
                           @if (lesson.assignment?.waiting; as n) {
                             <span
                               class="num flex flex-none items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
@@ -679,6 +703,16 @@ const STALE = new Set([
                             >
                               <app-icon name="pencil" [size]="16" />
                             </a>
+                          } @else if (lesson.kind === 'LIVE') {
+                            <!-- Its time, settings and room are on the class's page (M7.1). -->
+                            <a
+                              class="lx-icon-btn flex-none"
+                              [routerLink]="['..', courseId(), 'live', lesson.id]"
+                              [attr.aria-label]="'live.openPage' | transloco"
+                              [title]="'live.openPage' | transloco"
+                            >
+                              <app-icon name="pencil" [size]="16" />
+                            </a>
                           } @else {
                             <!-- Preview as students see it; the team's watching is not counted (M1.5a). -->
                             <a
@@ -746,7 +780,9 @@ const STALE = new Set([
                                   ? 'exams.deleteConfirm'
                                   : lesson.kind === 'ASSIGNMENT'
                                     ? 'assignments.deleteConfirm'
-                                    : 'courses.deleteLessonConfirm'
+                                    : lesson.kind === 'LIVE'
+                                      ? 'live.deleteConfirm'
+                                      : 'courses.deleteLessonConfirm'
                                 ) | transloco
                               }}</span>
                               @if (watched(lesson.id); as w) {
@@ -843,6 +879,17 @@ const STALE = new Set([
                           'assignments.add' | transloco
                         }}
                       </button>
+                      @if (c.liveReady) {
+                        <button
+                          type="button"
+                          class="flex items-center gap-1.5 rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-card hover:text-fg"
+                          (click)="startAdding(unit.id, 'LIVE')"
+                        >
+                          <app-icon name="live" [size]="14" [stroke]="2.2" />{{
+                            'live.add' | transloco
+                          }}
+                        </button>
+                      }
                     </span>
                   }
                 }
@@ -1155,11 +1202,18 @@ export class CourseEditorPage implements OnInit {
     return unit.lessons.filter((l) => l.kind === 'ASSIGNMENT').length;
   }
 
+  protected liveIn(unit: UnitOutline): number {
+    return unit.lessons.filter((l) => l.kind === 'LIVE').length;
+  }
+
   protected readonly addingPlaceholder = computed(
     () =>
-      ({ LESSON: 'courses.lessonTitle', EXAM: 'exams.title', ASSIGNMENT: 'assignments.title' })[
-        this.addingKind()
-      ],
+      ({
+        LESSON: 'courses.lessonTitle',
+        EXAM: 'exams.title',
+        ASSIGNMENT: 'assignments.title',
+        LIVE: 'live.title',
+      })[this.addingKind()],
   );
 
   protected async addLesson(unit: UnitOutline, field: HTMLInputElement): Promise<void> {
@@ -1171,15 +1225,20 @@ export class CourseEditorPage implements OnInit {
       const course = await this.api.addLesson(this.course()!.id, unit.id, title, kind);
       this.course.set(course);
       if (kind !== 'LESSON') {
-        // Straight to the new exam's page, to write its questions, or the assignment's settings.
+        // Straight to the new exam's page, to write its questions, or the settings of an
+        // assignment or a live class (M7.1).
         const made = course.units
           .find((u) => u.id === unit.id)
           ?.lessons.find((l) => !before.has(l.id));
-        // Both pages sit next to this one under "courses" (':courseId/exams/:examId' and
-        // ':courseId/assignments/:assignmentId').
+        // Their pages sit next to this one under "courses" (':courseId/exams/:examId' and so on).
         if (made) {
           await this.router.navigate(
-            ['..', course.id, kind === 'EXAM' ? 'exams' : 'assignments', made.id],
+            [
+              '..',
+              course.id,
+              { EXAM: 'exams', ASSIGNMENT: 'assignments', LIVE: 'live' }[kind],
+              made.id,
+            ],
             {
               relativeTo: this.route,
             },

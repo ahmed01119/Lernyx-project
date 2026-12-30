@@ -1241,6 +1241,15 @@
     "EXAM_ANSWERS_SEEN": "You asked to see the right answers, so you can't sit this exam again.",
     "ATTEMPT_IN_PROGRESS": "Finish the attempt in progress first.",
     "ASSIGNMENT_TYPE_LOCKED": "Students have handed this assignment in, so its type can't change.",
+    "LIVE_NOT_FOUND": "The class is not available.",
+    "LIVE_NOT_READY": "Live classes aren't set up on the platform yet.",
+    "LIVE_UNAVAILABLE": "The live class service is not answering now. Try again shortly.",
+    "LIVE_NO_TIME": "Set the class time first.",
+    "LIVE_TOO_EARLY": "You can start the class up to an hour early.",
+    "LIVE_TIME_LOCKED": "This class has started, so its time can't change.",
+    "LIVE_NOT_OPEN": "The class is not open now.",
+    "LIVE_LOCKED": "This class is part of the course. Join the course to attend it.",
+    "LIVE_NOT_IN_ROOM": "No longer in the class. They may have left or lost the connection.",
     "ALREADY_MEMBER": "This account is already in the team.",
     "CANNOT_GRANT_UNHELD_PERMISSION": "You can’t give a permission you don’t hold.",
     "OWNER_IMMUTABLE": "The owner’s access can’t be changed.",
@@ -1796,7 +1805,8 @@
     "examAfterPart": "Exam after this part",
     "examOpen": "Open the exam",
     "examDone": "Review the exam",
-    "nextAssignment": "Next assignment"
+    "nextAssignment": "Next assignment",
+    "nextLive": "Next live class"
   },
   "settings": {
     "title": "Workspace settings",
@@ -2889,6 +2899,139 @@
       "confirm": "Send your answers now?",
       "confirmChange": "You can still change them until the due time.",
       "confirmFinal": "You can't change them after sending."
+    }
+  },
+  "live": {
+    "add": "Add live class",
+    "title": "Class title",
+    "openPage": "Open the class",
+    "noTime": "No time yet",
+    "count": {
+      "one": "{{n}} live class",
+      "other": "{{n}} live classes"
+    },
+    "minutes": {
+      "one": "{{n}} minute",
+      "other": "{{n}} minutes"
+    },
+    "days": {
+      "one": "{{n}} day",
+      "other": "{{n}} days"
+    },
+    "deleteConfirm": "The class will be deleted from the course. If it is open now, students leave it.",
+    "state": {
+      "NOT_SET": "No time yet",
+      "SCHEDULED": "Not started yet",
+      "LIVE": "Live now",
+      "ENDED": "Ended",
+      "MISSED": "Its time passed"
+    },
+    "open": {
+      "title": {
+        "NOT_SET": "Set the class time",
+        "SCHEDULED": "Start the class",
+        "LIVE": "The class is open now",
+        "ENDED": "The class has ended",
+        "MISSED": "The class's time passed and it did not start"
+      },
+      "action": {
+        "NOT_SET": "Start the class",
+        "SCHEDULED": "Start the class",
+        "LIVE": "Enter the class",
+        "ENDED": "Open it again",
+        "MISSED": "Start it now"
+      },
+      "setTime": "Students don't see the class until you set its time.",
+      "devices": "Your microphone and camera turn on as you enter. You can turn them off inside the class.",
+      "from": "You can start the class from {{when}}."
+    },
+    "settings": {
+      "time": "Class time",
+      "minutes": "Length in minutes",
+      "timeHint": "Egypt's time. You can start the class up to an hour early.",
+      "timeLocked": "This class has started, so its time is fixed. For another class, add a new one to the course.",
+      "timeError": "Choose a coming time within a year from now.",
+      "minutesError": "The length is {{min}} to {{max}} minutes.",
+      "about": "About the class",
+      "aboutHint": "For example: revising chapter one. Have the book and some paper ready.",
+      "save": "Save"
+    },
+    "release": {
+      "title": "When students see the class",
+      "when": "When the class shows",
+      "hint": {
+        "WITH_COURSE": "Shows once the course is published and the class has a time.",
+        "HIDDEN": "Students don't see it until you change this."
+      },
+      "free": "Free class",
+      "freeHint": "Anyone with an account can join it, even before buying the course."
+    },
+    "leftHost": {
+      "left": "You left the class and it is still open for students. Enter it again or end it.",
+      "ended": "The class has ended.",
+      "elsewhere": "You entered the class from another device or page, so it closed here.",
+      "lost": "The connection to the class was lost. Enter it again."
+    },
+    "left": {
+      "endedByYou": "You ended the class and everyone has left.",
+      "elsewhere": "You entered the class from another device or page, so it closed here.",
+      "lost": "The connection to the class was lost. Check your internet and join again."
+    },
+    "take": {
+      "open": "Class",
+      "openFree": "Free class",
+      "missing": "The teacher may have hidden or deleted it.",
+      "previewNote": "You see the class as a student does. Start it from its page in the course.",
+      "join": "Join the class",
+      "openNow": "The teacher has started the class.",
+      "startsIn": "The class starts in",
+      "opensByItself": "Keep this page open. The join button appears when the teacher starts.",
+      "state": {
+        "NOT_SET": "The class has no time yet.",
+        "SCHEDULED": "It's time. Waiting for the teacher to start the class.",
+        "LIVE": "The teacher has started the class.",
+        "ENDED": "The class has ended.",
+        "MISSED": "The class's time passed and the teacher did not start it."
+      }
+    },
+    "room": {
+      "stage": "The live class",
+      "connecting": "Joining the class…",
+      "reconnecting": "The connection dropped, trying again…",
+      "noPicture": "The camera is off",
+      "waitTeacher": "Waiting for the teacher",
+      "count": {
+        "one": "{{n}} person",
+        "other": "{{n}} people"
+      },
+      "playSound": "Play the sound",
+      "micOn": "Microphone is on",
+      "micOff": "Microphone is off",
+      "openMic": "Open the microphone",
+      "cameraOn": "Camera is on",
+      "cameraOff": "Camera is off",
+      "shareScreen": "Share your screen",
+      "stopScreen": "Stop sharing",
+      "raiseHand": "Raise your hand",
+      "lowerHand": "Lower your hand",
+      "handUp": "Your hand is raised. When the teacher lets you, you can open the microphone.",
+      "maySpeak": "The teacher lets you speak. Open the microphone when you're ready.",
+      "fullscreen": "Full screen",
+      "leave": "Leave",
+      "end": "End the class",
+      "endConfirm": "Everyone in the class will leave.",
+      "endYes": "End it",
+      "people": "Students in the class",
+      "nobody": "No students have joined yet.",
+      "letSpeak": "Let speak",
+      "letSpeakName": "Let {{name}} speak",
+      "stopSpeaking": "Stop",
+      "more": "And {{n}} more",
+      "problem": {
+        "mic": "The microphone didn't start. Check that it is connected and the browser may use it.",
+        "camera": "The camera didn't start. Check that it is connected and the browser may use it. The class works without it.",
+        "screen": "The screen couldn't be shared. Try another browser on a computer."
+      }
     }
   },
   "team": {

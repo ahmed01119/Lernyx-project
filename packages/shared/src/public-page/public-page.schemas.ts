@@ -184,10 +184,12 @@ export interface PublicTeacher extends PublicTeacherSummary {
 
 export interface PublicLesson {
   id: string;
-  /** Exams (M3.2) and assignments (M3.5) are listed with the lessons. */
+  /** Exams (M3.2), assignments (M3.5) and live classes (M7.1) are listed with the lessons. */
   kind: LessonKind;
   title: string;
   isFreePreview: boolean;
+  /** A live class's time; null for the rest. */
+  startsAt: string | null;
 }
 
 export interface PublicUnit {

@@ -30,6 +30,7 @@ import { PayLink } from '../payments/pay-link';
 import { RedeemForm } from '../redeem/redeem-form';
 import { PageMeta } from './page-meta';
 import { pageLink, PublicApi } from './public.api';
+import { itemIcon } from '../learn/item-path';
 import { PublicFrame } from './public-frame';
 import { nameIn, whatsappWith } from './public-text';
 
@@ -164,9 +165,7 @@ import { nameIn, whatsappWith } from './public-text';
                         <li class="flex items-center gap-2 rounded-row bg-card px-3 py-2.5">
                           @if (lesson.kind !== 'LESSON') {
                             <span class="flex w-9 flex-none text-muted"
-                              ><app-icon
-                                [name]="lesson.kind === 'EXAM' ? 'exam' : 'homework'"
-                                [size]="18"
+                              ><app-icon [name]="icon(lesson.kind)" [size]="18"
                             /></span>
                           } @else {
                             <span class="num w-9 flex-none text-caption text-muted"
@@ -174,8 +173,13 @@ import { nameIn, whatsappWith } from './public-text';
                             >
                           }
                           <span class="min-w-0 flex-1 text-body"
-                            ><bdi>{{ lesson.title }}</bdi></span
-                          >
+                            ><bdi>{{ lesson.title }}</bdi>
+                            @if (lesson.startsAt) {
+                              <span class="num block text-tag text-muted">{{
+                                lesson.startsAt | lxDate: liveWhen
+                              }}</span>
+                            }
+                          </span>
                           @if (lesson.kind === 'EXAM' && (holding() || lesson.isFreePreview)) {
                             <!-- Exams open on their own page (M3.2). -->
                             <a
@@ -202,6 +206,21 @@ import { nameIn, whatsappWith } from './public-text';
                             >
                               <app-icon name="homework" [size]="12" />{{
                                 'assignments.take.open' | transloco
+                              }}
+                            </a>
+                          } @else if (
+                            lesson.kind === 'LIVE' && (holding() || lesson.isFreePreview)
+                          ) {
+                            <!-- Live classes open on their own page (M7.1). -->
+                            <a
+                              [routerLink]="['/t', c.teacher.slug, 'c', c.id, 'live', lesson.id]"
+                              class="flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-tag font-medium no-underline hover:brightness-110"
+                              [class]="
+                                holding() ? 'bg-ink text-on-ink' : 'bg-positive-soft text-positive'
+                              "
+                            >
+                              <app-icon name="live" [size]="12" />{{
+                                (holding() ? 'live.take.open' : 'live.take.openFree') | transloco
                               }}
                             </a>
                           } @else if (holding() && lesson.kind === 'LESSON') {
@@ -417,6 +436,8 @@ export class PublicCoursePage {
 
   protected readonly course = signal<PublicCourse | null>(null);
   /** What the signed-in student holds for this course (M2.1b); fetched in the browser only. */
+  protected readonly icon = itemIcon;
+  protected readonly liveWhen = { dateStyle: 'full', timeStyle: 'short' } as const;
   protected readonly holding = signal<CourseAccess | null>(null);
   protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
   protected readonly firstLessonId = computed(

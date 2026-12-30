@@ -128,7 +128,7 @@ export class ContentRepository {
   async outlineCounts(tx: Tx, courseIds: string[]): Promise<Map<string, OutlineCounts>> {
     const result = new Map<string, OutlineCounts>();
     if (courseIds.length === 0) return result;
-    for (const id of courseIds) result.set(id, { units: 0, lessons: 0, exams: 0, assignments: 0 });
+    for (const id of courseIds) result.set(id, { ...NO_ITEMS });
     const units = await tx
       .select({ courseId: courseUnits.courseId, n: count() })
       .from(courseUnits)
@@ -141,8 +141,7 @@ export class ContentRepository {
       .groupBy(lessons.courseId, lessons.kind);
     for (const u of units) result.get(u.courseId)!.units = u.n;
     for (const l of lessonRows) {
-      const key = l.kind === 'EXAM' ? 'exams' : l.kind === 'ASSIGNMENT' ? 'assignments' : 'lessons';
-      result.get(l.courseId)![key] = l.n;
+      result.get(l.courseId)![COUNT_OF[l.kind]] = l.n;
     }
     return result;
   }
@@ -382,7 +381,17 @@ export interface OutlineCounts {
   lessons: number;
   exams: number;
   assignments: number;
+  live: number;
 }
+
+const NO_ITEMS: OutlineCounts = { units: 0, lessons: 0, exams: 0, assignments: 0, live: 0 };
+
+const COUNT_OF: Record<LessonKind, Exclude<keyof OutlineCounts, 'units'>> = {
+  LESSON: 'lessons',
+  EXAM: 'exams',
+  ASSIGNMENT: 'assignments',
+  LIVE: 'live',
+};
 
 /**
  * A PostgreSQL array literal sent as one parameter (Drizzle would spread a JS array into a list).

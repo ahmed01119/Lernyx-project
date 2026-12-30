@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { AnswerReveal, ExamDetail, QuestionKind } from '@edu/shared';
+import type { AnswerReveal, ExamDetail, QuestionDifficulty, QuestionKind } from '@edu/shared';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../../core/api/api-error';
 
@@ -46,6 +46,29 @@ export class ExamsApi {
 
   addQuestion(id: string, fields: QuestionFields): Promise<ExamDetail> {
     return this.data(this.http.post<{ data: ExamDetail }>(`${this.base}/${id}/questions`, fields));
+  }
+
+  /** Copies questions of the bank to the end of the exam (M9.1). */
+  addFromBank(id: string, questionIds: string[]): Promise<ExamDetail> {
+    return this.data(
+      this.http.post<{ data: ExamDetail }>(`${this.base}/${id}/questions/from-bank`, {
+        questionIds,
+      }),
+    );
+  }
+
+  /** Keeps a copy of the exam's question in the bank (M9.1). */
+  saveToBank(
+    id: string,
+    questionId: string,
+    place: { topic: string; difficulty: QuestionDifficulty | null },
+  ): Promise<ExamDetail> {
+    return this.data(
+      this.http.post<{ data: ExamDetail }>(
+        `${this.base}/${id}/questions/${questionId}/bank`,
+        place,
+      ),
+    );
   }
 
   updateQuestion(id: string, questionId: string, fields: QuestionFields): Promise<ExamDetail> {

@@ -37,6 +37,8 @@ type ExamSettings = Partial<
 >;
 
 type QuestionFields = Pick<QuestionRow, 'kind' | 'body' | 'explanation' | 'answer'>;
+/** Only a copy has these from the start: its own picture, and the bank question it came from. */
+type CopyFields = Partial<Pick<QuestionRow, 'imageRef' | 'bankQuestionId'>>;
 
 /**
  * Data access for exams and their questions. All tables are row-level secured: every method
@@ -113,22 +115,24 @@ export class ExamRepository {
       .innerJoin(questions, eq(questions.id, examQuestions.questionId))
       .where(eq(examQuestions.examId, examId))
       .orderBy(asc(examQuestions.position), asc(examQuestions.id));
-    const options = rows.length
-      ? await tx
-          .select()
-          .from(questionOptions)
-          .where(
-            inArray(
-              questionOptions.questionId,
-              rows.map((r) => r.question.id),
-            ),
-          )
-          .orderBy(asc(questionOptions.position), asc(questionOptions.id))
-      : [];
-    return rows.map((r) => ({
-      ...r,
-      options: options.filter((o) => o.questionId === r.question.id),
-    }));
+    const options = await this.optionsOf(
+      tx,
+      rows.map((r) => r.question.id),
+    );
+    return rows.map((r) => ({ ...r, options: options.get(r.question.id) ?? [] }));
+  }
+
+  /** The options of these questions, in order. */
+  async optionsOf(tx: Tx, questionIds: string[]): Promise<Map<string, QuestionOptionRow[]>> {
+    const result = new Map<string, QuestionOptionRow[]>();
+    if (!questionIds.length) return result;
+    const rows = await tx
+      .select()
+      .from(questionOptions)
+      .where(inArray(questionOptions.questionId, questionIds))
+      .orderBy(asc(questionOptions.position), asc(questionOptions.id));
+    for (const o of rows) result.set(o.questionId, [...(result.get(o.questionId) ?? []), o]);
+    return result;
   }
 
   async placement(
@@ -154,7 +158,7 @@ export class ExamRepository {
 
   async insertQuestion(
     tx: Tx,
-    data: QuestionFields & { workspaceId: string; createdByUserId: string },
+    data: QuestionFields & CopyFields & { workspaceId: string; createdByUserId: string },
   ): Promise<QuestionRow> {
     const [row] = await tx.insert(questions).values(data).returning();
     return row;
@@ -163,7 +167,7 @@ export class ExamRepository {
   async updateQuestion(
     tx: Tx,
     id: string,
-    data: Partial<QuestionFields & { imageRef: string | null }>,
+    data: Partial<QuestionFields> & CopyFields,
   ): Promise<QuestionRow> {
     const [row] = await tx.update(questions).set(data).where(eq(questions.id, id)).returning();
     return row;

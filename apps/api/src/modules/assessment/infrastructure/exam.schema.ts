@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -15,13 +16,15 @@ import { primaryId, timestamps, timestamptz, workspaceId } from '../../../databa
 import { lessons } from '../../content/infrastructure/content.schema.js';
 import { mediaAssets } from '../../content/infrastructure/media.schema.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
+import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 // Assessment (section 8.2, M3, D87). An exam is an outline item (`lessons.kind = 'EXAM'`): its
 // title, place, release rules and free preview live there; its settings and questions live here.
-// Questions are workspace-owned and joined to exams, ready for a question bank (M9).
+// Questions are workspace-owned and joined to an exam, or to the question bank (M9.1).
 
 export const questionKind = pgEnum('question_kind', ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'ESSAY']);
+export const questionDifficulty = pgEnum('question_difficulty', ['EASY', 'MEDIUM', 'HARD']);
 // ON_REQUEST took the place of AFTER_SUBMIT (D90).
 export const answerReveal = pgEnum('answer_reveal', ['ON_REQUEST', 'AFTER_CLOSE', 'NEVER']);
 
@@ -72,6 +75,8 @@ export const questions = pgTable(
     explanation: text(),
     // The right answer of a TRUE_FALSE question.
     answer: boolean(),
+    // On an exam's question: the bank question it was copied from or saved as (M9.1).
+    bankQuestionId: uuid().references((): AnyPgColumn => questions.id, { onDelete: 'set null' }),
     createdByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -80,7 +85,38 @@ export const questions = pgTable(
   (t) => [
     index().on(t.workspaceId),
     index().on(t.createdByUserId),
+    index().on(t.bankQuestionId),
     check('questions_answer', sql`(${t.kind} = 'TRUE_FALSE') = (${t.answer} is not null)`),
+  ],
+);
+
+/**
+ * A question kept in the bank (M9.1, D116). It is in no exam: an exam gets a copy, whose
+ * `questions.bank_question_id` points back here. The points are what a copy starts with.
+ */
+export const bankQuestions = pgTable(
+  'bank_questions',
+  {
+    questionId: uuid()
+      .primaryKey()
+      .references(() => questions.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    gradeLevelId: uuid()
+      .notNull()
+      .references(() => gradeLevels.id, { onDelete: 'restrict' }),
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'restrict' }),
+    topic: text(),
+    difficulty: questionDifficulty(),
+    points: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.workspaceId, t.questionId.desc()),
+    index().on(t.gradeLevelId),
+    index().on(t.subjectId),
+    check('bank_questions_points', sql`${t.points} between 1 and 100`),
   ],
 );
 

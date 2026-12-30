@@ -249,6 +249,9 @@ interface Choice {
         </label>
       </div>
 
+      <!-- Where it sits in the bank (M9.1). -->
+      <ng-content />
+
       @if (serverError(); as key) {
         <app-alert>{{ key | transloco }}</app-alert>
       }
@@ -265,7 +268,7 @@ interface Choice {
 })
 export class QuestionForm implements OnInit, OnDestroy {
   /** The question to edit; null for a new one. */
-  readonly question = input<ExamQuestion | null>(null);
+  readonly question = input<Omit<ExamQuestion, 'bankQuestionId'> | null>(null);
   readonly busy = input(false);
   /** Field errors from the server, by field. */
   readonly serverErrors = input<Record<string, string>>({});

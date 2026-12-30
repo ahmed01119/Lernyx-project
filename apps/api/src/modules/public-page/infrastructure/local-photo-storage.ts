@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import type { PhotoType } from '@edu/shared';
 import { API_PREFIX } from '../../../app.setup.js';
@@ -35,6 +35,14 @@ export class LocalPhotoStorage implements PhotoStorage {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, bytes);
     return ref;
+  }
+
+  async copy(workspaceId: string, ref: string): Promise<string> {
+    const copy = `${workspaceId}/${randomUUID()}${extname(ref)}`;
+    const path = this.pathOf(copy);
+    await mkdir(dirname(path), { recursive: true });
+    await copyFile(this.pathOf(ref), path);
+    return copy;
   }
 
   url(ref: string): string {

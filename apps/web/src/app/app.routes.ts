@@ -518,6 +518,12 @@ export const routes: Routes = [
         canActivate: [permissionGuard('assessment.grade')],
         loadComponent: () => import('./features/grading/grading.page').then((m) => m.MarkingPage),
       },
+      // The question bank (M9.1).
+      {
+        path: 'questions',
+        canActivate: [permissionGuard('assessment.question.manage')],
+        loadComponent: () => import('./features/bank/bank.page').then((m) => m.QuestionBankPage),
+      },
       {
         path: 'codes',
         canActivate: [permissionGuard('commerce.code.view')],

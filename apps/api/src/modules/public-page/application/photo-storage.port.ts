@@ -10,6 +10,8 @@ export const PHOTO_STORAGE = Symbol('PHOTO_STORAGE');
 export interface PhotoStorage {
   /** Stores the bytes under a new key of this workspace and returns the key. */
   save(workspaceId: string, bytes: Uint8Array, type: PhotoType): Promise<string>;
+  /** Stores a copy of a picture under a new key of this workspace and returns the key. */
+  copy(workspaceId: string, ref: string): Promise<string>;
   /** Public address of a stored picture. */
   url(ref: string): string;
   /** Deletes the picture; nothing happens if it is already gone. */

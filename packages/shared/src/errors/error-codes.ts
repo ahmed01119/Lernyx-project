@@ -198,6 +198,7 @@ export const ERROR_CODES = [
   // Exams (M3).
   'EXAM_NOT_FOUND',
   'QUESTION_NOT_FOUND',
+  'QUESTION_IN_BANK',
   'EXAM_LIMIT_REACHED',
   // Someone added or removed a question meanwhile.
   'QUESTIONS_CHANGED',

@@ -49,6 +49,7 @@
     "adminReviews": "Reports",
     "adminPlatforms": "Platforms",
     "grading": "Marking",
+    "questions": "Question bank",
     "results": "My results",
     "team": "Team",
     "help": "Help",
@@ -885,6 +886,7 @@
         "assessment_exam_settings": "Changed an exam’s settings",
         "assessment_hand_in_mark": "Marked an assignment",
         "assessment_question_delete": "Deleted a question",
+        "assessment_bank_delete": "Deleted a question from the question bank",
         "support_ticket_reply": "Answered a help request",
         "support_ticket_close": "Closed a help request",
         "support_ticket_assign": "Assigned a help request",
@@ -1239,6 +1241,7 @@
     "PLATFORM_SUSPENDED": "Your platform is stopped, so it cannot be changed now.",
     "EXAM_NOT_FOUND": "Exam not found.",
     "QUESTION_NOT_FOUND": "Question not found. It may have been deleted.",
+    "QUESTION_IN_BANK": "This question is already in the bank.",
     "EXAM_LIMIT_REACHED": "An exam holds at most 200 questions.",
     "QUESTIONS_CHANGED": "The questions changed elsewhere. The list was refreshed.",
     "QUESTION_IMAGE_INVALID": "This file is not a usable picture.",
@@ -1550,6 +1553,10 @@
           "2": "If the connection drops, answers wait on the device and are sent when it's back.",
           "3": "Right answers never reach the device before the teacher's chosen time."
         }
+      },
+      "questionBank": {
+        "title": "A question bank for every teacher",
+        "body": "The teacher writes a question once, files it by grade, subject and topic, and adds it to any exam or assignment."
       },
       "grading": {
         "title": "Mark written answers in one place",
@@ -2844,6 +2851,57 @@
     },
     "attemptsTaken": "Students have submitted {{n}}. Changes to questions or points apply to new attempts only; submitted ones are not re-marked.",
     "afterPartShort": "after part {{n}} of the lesson"
+  },
+  "bank": {
+    "title": "Question bank",
+    "subtitle": "Write a question once and add it to any exam or assignment. The exam gets a copy, so it does not change when you edit or delete the question here.",
+    "search": "Search question text",
+    "any": {
+      "grade": "All grades",
+      "subject": "All subjects",
+      "topic": "All topics",
+      "kind": "All types",
+      "difficulty": "All levels"
+    },
+    "topic": "Topic",
+    "topicHint": "For example: Newton’s laws.",
+    "difficulty": "Level",
+    "notSet": "Not set",
+    "levels": {
+      "EASY": "Easy",
+      "MEDIUM": "Medium",
+      "HARD": "Hard"
+    },
+    "usedIn": {
+      "one": "Used in 1 place",
+      "other": "Used in {{n}} places"
+    },
+    "deleteConfirm": "The question is deleted from the bank. Its copies in exams stay.",
+    "empty": {
+      "title": "The bank is empty",
+      "body": "Add your questions on the question bank page, or save one there from any exam."
+    },
+    "none": {
+      "title": "No questions match",
+      "body": "Change the search or the filters."
+    },
+    "pick": {
+      "open": "Add from the question bank",
+      "title": "Pick from the question bank",
+      "hint": "A copy of each question goes to the end of the exam, and you can edit it on its own.",
+      "there": "Already in this exam",
+      "none": "Pick questions",
+      "add": {
+        "one": "Add 1 question",
+        "other": "Add {{n}} questions"
+      }
+    },
+    "keep": {
+      "open": "Save to the bank",
+      "hint": "A copy is saved in the bank under the course’s grade and subject.",
+      "save": "Save to the bank",
+      "there": "In the question bank"
+    }
   },
   "grading": {
     "title": "Marking",

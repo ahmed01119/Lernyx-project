@@ -148,6 +148,8 @@ export interface ExamQuestion {
   /** The right answer of a TRUE_FALSE question; null for the other kinds. */
   answer: boolean | null;
   options: ExamOption[];
+  /** The bank question it was copied from or saved as (M9.1), while that is still there. */
+  bankQuestionId: string | null;
 }
 
 /** The teacher's whole exam. Its id is the outline item's id. */
@@ -155,6 +157,8 @@ export interface ExamDetail {
   id: string;
   courseId: string;
   courseTitle: string;
+  gradeLevelId: string;
+  subjectId: string;
   unitTitle: string;
   /** The outline item: title, release rules and free preview (edited like a lesson's). */
   item: LessonOutline;

@@ -347,6 +347,37 @@ describe('center teachers', () => {
     expect(empty.body.data.items).toEqual([]);
   });
 
+  it('gives each teacher their own bank questions, and the center all of them (M9.1)', async () => {
+    const center = await approvedCenter();
+    const [one, two] = [await signUp('TEACHER'), await signUp('TEACHER')];
+    await joinAsTeacher(center, one);
+    await joinAsTeacher(center, two);
+    const oneAs = auth(one.token, center.workspaceId);
+    const twoAs = auth(two.token, center.workspaceId);
+    const question = {
+      kind: 'ESSAY',
+      body: 'Explain inertia.',
+      points: 3,
+      gradeLevelId,
+      subjectId,
+      topic: 'Motion',
+    };
+    const { id } = (
+      await http.post('/api/v1/workspace/questions').set(oneAs).send(question).expect(201)
+    ).body.data as { id: string };
+    const page = async (as: ReturnType<typeof auth>) =>
+      (await http.get('/api/v1/workspace/questions').set(as).expect(200)).body.data as {
+        total: number;
+        topics: string[];
+      };
+    expect(await page(oneAs)).toMatchObject({ total: 1, topics: ['Motion'] });
+    expect(await page(center.as)).toMatchObject({ total: 1, topics: ['Motion'] });
+    expect(await page(twoAs)).toMatchObject({ total: 0, topics: [] });
+    await http.put(`/api/v1/workspace/questions/${id}`).set(twoAs).send(question).expect(404);
+    await http.delete(`/api/v1/workspace/questions/${id}`).set(twoAs).expect(404);
+    await http.put(`/api/v1/workspace/questions/${id}`).set(center.as).send(question).expect(200);
+  });
+
   it('suspends a teacher and brings them back', async () => {
     const center = await approvedCenter();
     const teacher = await signUp('TEACHER');

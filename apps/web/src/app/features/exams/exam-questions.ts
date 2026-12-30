@@ -9,10 +9,22 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState } from '../../shared/ui/states';
 import { ExamsApi } from './exams.api';
+import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import type { BankPlace } from '../bank/bank.api';
+import { BankPicker } from '../bank/bank-picker';
+import { BankPlaceFields } from '../bank/bank-place-fields';
+import { QuestionBody } from './question-body';
 import { QuestionForm, type QuestionSave } from './question-form';
 
 /** Codes that mean someone else changed the questions meanwhile: reload and say so. */
-const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FOUND']);
+const STALE = new Set([
+  'VERSION_CONFLICT',
+  'QUESTIONS_CHANGED',
+  'QUESTION_NOT_FOUND',
+  'QUESTION_IN_BANK',
+]);
+
+const NO_PLACE: BankPlace = { gradeLevelId: '', subjectId: '', topic: '', difficulty: null };
 
 /**
  * The questions of an exam (M3.1), or of a questions assignment (M3.5b), which keeps them the same
@@ -29,7 +41,10 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
     Button,
     Icon,
     EmptyState,
+    QuestionBody,
     QuestionForm,
+    BankPicker,
+    BankPlaceFields,
   ],
   host: { class: 'block' },
   template: `
@@ -37,7 +52,7 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
       <app-alert class="mb-3 block" [tone]="n.tone">{{ n.key | transloco }}</app-alert>
     }
     <section class="flex flex-col gap-3">
-      @if (!exam().questions.length && editing() !== 'new') {
+      @if (!exam().questions.length && editing() !== 'new' && editing() !== 'bank') {
         <app-empty-state
           icon="exam"
           [title]="emptyTitle() | transloco"
@@ -47,6 +62,11 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
             <button appButton type="button" variant="accent" (click)="startNew()">
               <app-icon name="plus" [size]="18" />{{ 'exams.q.add' | transloco }}
             </button>
+            @if (canBank) {
+              <button appButton type="button" variant="outline" (click)="startPicking()">
+                <app-icon name="homework" [size]="18" />{{ 'bank.pick.open' | transloco }}
+              </button>
+            }
           }
         </app-empty-state>
       }
@@ -124,53 +144,51 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
                 </span>
               }
             </div>
-            <p class="m-0 whitespace-pre-line text-body">
-              <bdi>{{ q.body }}</bdi>
-            </p>
-            @if (q.imageUrl) {
-              <img
-                [src]="q.imageUrl"
-                alt=""
-                class="max-h-48 max-w-full self-start rounded-row border border-line bg-white object-contain"
-              />
-            }
-            @if (q.options.length) {
-              <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
-                @for (o of q.options; track o.id) {
-                  <li
-                    class="flex items-center gap-2 rounded-row px-3 py-2 text-body"
-                    [class]="o.isCorrect ? 'bg-positive-soft text-positive' : 'bg-row'"
-                  >
-                    @if (o.isCorrect) {
-                      <app-icon name="check" [size]="15" [stroke]="2.4" />
-                      <span class="sr-only">{{ 'exams.q.right' | transloco }}:</span>
-                    } @else {
-                      <span class="inline-block size-[15px]"></span>
-                    }
-                    <bdi>{{ o.body }}</bdi>
-                  </li>
-                }
-              </ul>
-            }
-            @if (q.kind === 'TRUE_FALSE') {
-              <span
-                class="flex items-center gap-2 self-start rounded-row bg-positive-soft px-3 py-2 text-body text-positive"
-              >
-                <app-icon name="check" [size]="15" [stroke]="2.4" />{{
-                  (q.answer ? 'exams.true' : 'exams.false') | transloco
-                }}
-              </span>
-            }
-            @if (q.explanation) {
-              <p class="m-0 whitespace-pre-line text-caption text-muted">
-                <span class="font-medium"
-                  >{{
-                    (q.kind === 'ESSAY' ? 'exams.q.modelAnswer' : 'exams.q.explanation')
-                      | transloco
-                  }}:</span
+            <app-question-body [question]="q" />
+            @if (canEdit() && canBank) {
+              @if (keeping() === q.id) {
+                <div class="flex flex-col gap-3 rounded-row border border-line p-3">
+                  <p class="m-0 text-caption text-muted">{{ 'bank.keep.hint' | transloco }}</p>
+                  <app-bank-place-fields
+                    [(place)]="place"
+                    [withCourse]="false"
+                    [errors]="fieldErrors()"
+                  />
+                  <div class="flex flex-wrap gap-2">
+                    <button
+                      appButton
+                      type="button"
+                      variant="ink"
+                      size="sm"
+                      [loading]="busy()"
+                      (click)="keep(q)"
+                    >
+                      {{ 'bank.keep.save' | transloco }}
+                    </button>
+                    <button
+                      appButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      (click)="keeping.set(null)"
+                    >
+                      {{ 'common.cancel' | transloco }}
+                    </button>
+                  </div>
+                </div>
+              } @else if (q.bankQuestionId) {
+                <span class="flex items-center gap-1.5 text-tag text-muted">
+                  <app-icon name="check" [size]="14" />{{ 'bank.keep.there' | transloco }}
+                </span>
+              } @else {
+                <button
+                  type="button"
+                  class="-ms-2 flex items-center gap-1.5 self-start rounded-full border-0 bg-transparent px-2 py-1 text-caption font-medium text-muted hover:bg-row hover:text-fg"
+                  (click)="startKeeping(q.id)"
                 >
-                {{ ' ' }}<bdi>{{ q.explanation }}</bdi>
-              </p>
+                  <app-icon name="homework" [size]="14" />{{ 'bank.keep.open' | transloco }}
+                </button>
+              }
             }
             @if (confirming() === q.id) {
               <div class="flex flex-wrap items-center gap-2 rounded-row bg-accent-soft px-3 py-2">
@@ -210,10 +228,25 @@ const STALE = new Set(['VERSION_CONFLICT', 'QUESTIONS_CHANGED', 'QUESTION_NOT_FO
           (saved)="saveQuestion($event, null)"
           (cancelled)="stopEditing()"
         />
+      } @else if (editing() === 'bank') {
+        <app-bank-picker
+          [exam]="exam()"
+          [busy]="busy()"
+          [serverError]="formError()"
+          (add)="addFromBank($event)"
+          (cancelled)="stopEditing()"
+        />
       } @else if (canEdit() && exam().questions.length) {
-        <button appButton type="button" variant="outline" class="self-start" (click)="startNew()">
-          <app-icon name="plus" [size]="18" />{{ 'exams.q.add' | transloco }}
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button appButton type="button" variant="outline" (click)="startNew()">
+            <app-icon name="plus" [size]="18" />{{ 'exams.q.add' | transloco }}
+          </button>
+          @if (canBank) {
+            <button appButton type="button" variant="outline" (click)="startPicking()">
+              <app-icon name="homework" [size]="18" />{{ 'bank.pick.open' | transloco }}
+            </button>
+          }
+        </div>
       }
     </section>
   `,
@@ -231,9 +264,14 @@ export class ExamQuestions {
   readonly stale = output<void>();
 
   protected readonly busy = signal(false);
-  /** The question being written: its id, 'new', or none. */
+  /** The bank (M9.1), for those allowed in it. */
+  protected readonly canBank = inject(WorkspaceContext).can('assessment.question.manage');
+  /** The question being written: its id, 'new', 'bank' while picking from the bank, or none. */
   protected readonly editing = signal<string | null>(null);
   protected readonly confirming = signal<string | null>(null);
+  /** The question about to be kept in the bank, and where. */
+  protected readonly keeping = signal<string | null>(null);
+  protected readonly place = signal<BankPlace>(NO_PLACE);
   protected readonly notice = signal<{ tone: 'info' | 'error'; key: string } | null>(null);
   protected readonly fieldErrors = signal<Record<string, string>>({});
   protected readonly formError = signal<string | null>(null);
@@ -241,6 +279,35 @@ export class ExamQuestions {
   protected startNew(): void {
     this.clearForm();
     this.editing.set('new');
+  }
+
+  protected startPicking(): void {
+    this.clearForm();
+    this.editing.set('bank');
+  }
+
+  protected startKeeping(id: string): void {
+    this.clearForm();
+    // Questions of one exam are often on one topic.
+    this.place.update((p) => ({ ...NO_PLACE, topic: p.topic }));
+    this.keeping.set(id);
+  }
+
+  protected async keep(question: ExamQuestion): Promise<void> {
+    const { topic, difficulty } = this.place();
+    await this.run(async () => {
+      this.changed.emit(
+        await this.api.saveToBank(this.exam().id, question.id, { topic, difficulty }),
+      );
+      this.keeping.set(null);
+    });
+  }
+
+  protected async addFromBank(questionIds: string[]): Promise<void> {
+    await this.run(async () => {
+      this.changed.emit(await this.api.addFromBank(this.exam().id, questionIds));
+      this.stopEditing();
+    });
   }
 
   protected startEditing(id: string): void {
@@ -293,6 +360,7 @@ export class ExamQuestions {
   }
 
   private clearForm(): void {
+    this.keeping.set(null);
     this.fieldErrors.set({});
     this.formError.set(null);
     this.notice.set(null);

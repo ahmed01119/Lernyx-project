@@ -137,6 +137,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D113 | Installments (M8.3) | (1) A teacher may let the price of a course, book or bundle be paid in 2 to 6 parts, one every 7 to 90 days. The parts add up to the price, in whole pounds, with what is left over on the first; there is no extra charge for paying this way. It is offered only while the last part would be due before access ends. (2) Each part is an ordinary transfer receipt the team accepts. The first opens the content, and the due days count from the day it is accepted. (3) Access runs until 3 days after the next part is due. A late part therefore stops it by itself; it returns when the part is accepted, with progress and marks kept. The last part gives the whole period of the price, counted from the first. Time the student holds for another reason is never cut. (4) A student with parts left pays by the terms they started with, even if the price changes or is taken off sale, and cannot buy the same thing again until they are done. Coupons are for paying at once only. (5) Those who accept receipts see who pays in parts, may put off the next part (the ones after it move as many days) and may stop a plan: the student then keeps what is already open until its last day, and nothing more is asked for. (6) Students are reminded 3 days before a part is due and again when it is late. (7) Not included: paying the rest at once, and marking a part as paid in cash. | 2026-12-30 |
 | D114 | Gifts (M8.4) | (1) The teacher or center decides for each price of a course, book or bundle whether it may be bought as a gift; it is off until they turn it on. Turning it off stops new gifts only. (2) A student or a parent pays the same price by transfer, at once: never in installments; coupons work, and count as the payer's use. (3) Accepting the receipt opens nothing for the payer: it makes a code that works once, for whoever uses it from a student account. The payer sees it and sends it; the team sees its last four characters only. (4) The access counts from the day the code is used; a price that ends on a fixed day ends then, used or not. A gift has no other last day. (5) A bundle's code opens what was in it when it was paid for; what the student holds for as long is left as it is. (6) A gift is not offered while the plan has no place for a new student; a code that cannot be used now stays usable. (7) Those who accept receipts see who paid for each gift and who used it, and may stop one not used yet; the payer is told, and the money is between them and the teacher. The payer is also told when the code is ready and when it is used, without the name of who used it. (8) A course or book with a gift not used yet cannot be deleted. (9) Not included: gifts of a center group's sessions or months, which are paid at the center and not on the platform. | 2026-12-30 |
 | D115 | Referrals (M8.5) | (1) The teacher or center turns "invite a friend" on and sets the reward; it is off until then. The reward is a discount coupon from the teacher's own price, a percent or an amount: no money and no balance is held (a wallet needs a legal review). (2) Each student who ever got access from the teacher has a link of their own; the browser that opens it remembers it for 30 days, and the first link counts. (3) A friend counts when they are new to the teacher and pay by transfer; a gift paid for, a prepaid code and access given by hand do not count. (4) The inviter gets the coupon when the friend's first receipt is accepted; with installments, the first part. The friend gets nothing. (5) The coupon works once, on anything the teacher sells, for its owner alone, until the last day the teacher's number of days gives; as any coupon, not with installments. (6) The reward is the one in force when the friend's first receipt was sent: changing or turning the program off does not take back what was promised or earned. (7) The teacher may limit the coupons one student earns; past it, or when the inviter is banned, an invitation earns none. (8) Whoever manages coupons (`commerce.coupon.manage`) sees who invited whom and may stop a coupon not used yet. The inviter sees numbers only, never the friend's name. | 2026-12-30 |
+| D116 | Question bank (M9.1) | (1) The bank holds the workspace's own questions, each with a grade, a subject, usual points and, if wanted, a topic in the teacher's words and a level (easy, medium, hard). (2) Adding a bank question to an exam or a questions assignment makes a copy, picture included. Changing or deleting either one never changes the other, so exams students have taken stay as they were. (3) A question already copied into an exam is not added to it a second time. (4) A question written in an exam can be saved to the bank, once, under its course's grade and subject. (5) The bank needs `assessment.question.manage`; copying to or from an exam also needs `content.course.edit`. The Content preset of a teacher does not have the first until the owner adds it. (6) In a center, a teacher sees and uses only the questions they wrote; the owner and staff with the permission see all. (7) Students never see the bank. (8) Adding to it or from it stops with the plan, like other adding (D26); editing and deleting stay open. | 2026-12-30 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -412,7 +413,8 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - `session_credit_ledger` (prepaid session packs) and `student_ledger_entries` (post-paid dues) (M5).
 
 **Assessment (M3, M9)**
-- `questions` (workspace-owned, ready for a question bank) → `question_options`.
+- `questions` (workspace-owned) → `question_options`. Each belongs to one exam or to the bank.
+- `bank_questions` (M9.1): what the bank keeps about a question of its own. A copy in an exam points back with `questions.bank_question_id`.
 - `exams` → `exam_questions` (→ `questions`, points, order).
 - `exam_attempts` → `attempt_answers` (grading, graded by).
 - `assignments` → `assignment_submissions` (→ `media_assets`, score, feedback).
@@ -501,7 +503,7 @@ erDiagram
 ### 8.4 Modelling Choices to Approve
 - **C1** Help requests and complaints share one `tickets` table (type field).
 - **C2** Revisions are courses with `kind = REVISION` (no separate revision tables).
-- **C3** Questions are workspace-owned from day one, so the question bank (M9) needs no migration.
+- **C3** Questions are workspace-owned from day one. The question bank (M9.1) adds a table beside them and changes no question already written.
 - **C4** `product_items` uses typed nullable FKs + exactly-one CHECK.
 - **C5** `student_number` is per workspace (each center/teacher numbers its own students).
 - **C6** Attendance/grade corrections tracked via `audit_logs`, not dedicated tables.
@@ -1282,7 +1284,7 @@ M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch 
 
 ### 10.27 Implementation Notes (M3.1: building an exam)
 
-- An exam is an outline item: `lessons.kind` is `LESSON` or `EXAM`. It shares the unit order, drag and drop, release rules and the free switch with lessons, and counts towards the 500 items a course holds. Its settings live in `exams` (keyed by the item), its questions in `questions` → `question_options`, placed through `exam_questions` with their points, as in 8.2, so a question bank (M9) can reuse them.
+- An exam is an outline item: `lessons.kind` is `LESSON` or `EXAM`. It shares the unit order, drag and drop, release rules and the free switch with lessons, and counts towards the 500 items a course holds. Its settings live in `exams` (keyed by the item), its questions in `questions` → `question_options`, placed through `exam_questions` with their points, as in 8.2.
 - The assessment module owns those tables. The content module reaches them only through the `EXAM_ITEMS` port (outline counts, creating the settings row, removing questions with an item or unit), provided by a global module; assessment uses the content module's `OutlineItems` service for the item's title, place and lock. Exam edits lock the course row like outline edits.
 - Question kinds: one right choice, several right choices, true or false, and written answers marked by the teacher (M3.3). Choices: 2 to 6. Points: whole numbers from 1 to 100 per question; up to 200 questions per exam. Time: none, or 1 to 300 minutes; attempts 1 to 10. The window and its times are on Cairo's clock in the console.
 - A question's picture is stored as a WebP of at most 1600 px in the public photo storage (from a file of up to 5 MB), like covers: its address is long and random. It is removed with its question, its exam or its unit.
@@ -1693,6 +1695,14 @@ From the gateways' own public pages, read 2026-12-30. "Not stated" means the pag
 - `ReferralEngine.note` writes the referral when the receipt is sent, `reward` settles it when one is accepted, in the same transaction and under the workspace's lock. A refused receipt leaves it waiting for the next one.
 - An earned coupon is a row of `coupons` with an owner: `CouponCheck` answers `COUPON_NOT_FOUND` to anybody else, and the team's coupon list, its limit and its edits leave it out.
 - The team: `GET workspace/referrals`, `PUT workspace/referrals/program`, `POST workspace/referrals/:id/stop`; the page opens from "Coupons". The student: `GET learn/invites`, the page "Invite a friend". Audited: `commerce.referral.program`, `.reward`, `.stop`. Notification: `REFERRAL_REWARD`.
+
+### 10.73 Implementation Notes (M9.1: question bank)
+
+- Migration 0057: `bank_questions` (keyed by the question: grade, subject, topic, difficulty, points) and `questions.bank_question_id`, set on an exam's question copied from the bank or saved to it, and emptied when the bank's question is deleted.
+- Copies, not shared rows: attempts, marking and results read `questions` through `exam_questions`, and deleting an exam deletes its questions. A picture is copied too (`PhotoStorage.copy`), before the course is locked.
+- The bank: `GET, POST workspace/questions`, `PUT, DELETE workspace/questions/:id`, `PUT, DELETE …/:id/image`; 20 a page, newest first, filtered by text, grade, subject, topic, kind and difficulty. Exams: `POST workspace/exams/:id/questions/from-bank` (up to 200 at once, within the exam's 200) and `POST …/questions/:questionId/bank`. Assignments of questions use the same calls.
+- The console: the page "Question bank", and in the questions of an exam or assignment "Add from the question bank", which opens on the course's grade and subject, and "Save to the bank".
+- Audited: `assessment.bank.delete`. New error: `QUESTION_IN_BANK`.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2119,6 +2129,7 @@ work it reuses.
 | M8.3 | Paying a price in installments (D113, see 10.70) | Built 2026-12-30 |
 | M8.4 | Buying a course, book or bundle as a gift, where the teacher allows it (D114, see 10.71) | Built 2026-12-30 |
 | M8.5 | Inviting friends for a discount coupon, where the teacher turns it on (D115, see 10.72) | Built 2026-12-30 |
+| M9.1 | Question bank: keep a question once, copy it into any exam or assignment (D116, see 10.73) | Built 2026-12-30 |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

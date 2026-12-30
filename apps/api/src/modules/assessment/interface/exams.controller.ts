@@ -11,10 +11,12 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import {
+  addFromBankSchema,
   examSettingsSchema,
   QUESTION_IMAGE_SOURCE_MAX_BYTES,
   questionOrderSchema,
   questionSchema,
+  saveToBankSchema,
   type ExamDetail,
 } from '@edu/shared';
 import type { Request } from 'express';
@@ -65,6 +67,29 @@ export class ExamsController {
     @Body({ schema: questionSchema }) body: z.output<typeof questionSchema>,
   ): Promise<{ data: ExamDetail }> {
     return { data: await this.exams.addQuestion(id, body) };
+  }
+
+  /** Copies questions of the bank into the exam (M9.1). */
+  @Post(':id/questions/from-bank')
+  @RequirePermission('content.course.edit', 'assessment.question.manage')
+  @RequireActivePlan()
+  async addFromBank(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: addFromBankSchema }) body: z.output<typeof addFromBankSchema>,
+  ): Promise<{ data: ExamDetail }> {
+    return { data: await this.exams.addFromBank(id, body) };
+  }
+
+  /** Keeps a copy of the exam's question in the bank (M9.1). */
+  @Post(':id/questions/:questionId/bank')
+  @RequirePermission('content.course.edit', 'assessment.question.manage')
+  @RequireActivePlan()
+  async saveToBank(
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('questionId', { schema: idSchema }) questionId: string,
+    @Body({ schema: saveToBankSchema }) body: z.output<typeof saveToBankSchema>,
+  ): Promise<{ data: ExamDetail }> {
+    return { data: await this.exams.saveToBank(id, questionId, body) };
   }
 
   @Put(':id/questions/order')

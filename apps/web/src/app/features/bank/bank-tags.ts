@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import type { BankQuestion } from '@edu/shared';
+import type { QuestionDraft } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
@@ -17,6 +17,9 @@ import { Taxonomy } from '../../core/taxonomy/taxonomy';
     @if (question().difficulty; as d) {
       <span class="rounded-full bg-row px-2.5 py-0.5">{{ 'bank.levels.' + d | transloco }}</span>
     }
+    @if (question().fromAi) {
+      <span class="rounded-full bg-row px-2.5 py-0.5">{{ 'bank.fromAi' | transloco }}</span>
+    }
     <span class="num">{{ question().points | lxCount: 'exams.pointCount' }}</span>
     <span>
       {{ taxonomy.gradeName(question().gradeLevelId) }} ·
@@ -29,5 +32,5 @@ import { Taxonomy } from '../../core/taxonomy/taxonomy';
 })
 export class BankTags {
   protected readonly taxonomy = inject(Taxonomy);
-  readonly question = input.required<BankQuestion>();
+  readonly question = input.required<QuestionDraft & { fromAi?: boolean }>();
 }

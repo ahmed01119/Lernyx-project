@@ -14,11 +14,14 @@ import { primaryId, timestamps, timestamptz, workspaceId } from '../../../databa
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
-/** FAQ: common questions (M10.1). SUMMARY: a student's performance in words (M10.2). */
-export const aiFeature = pgEnum('ai_feature', ['FAQ', 'SUMMARY']);
+/**
+ * FAQ: common questions (M10.1). SUMMARY: a student's performance in words (M10.2). QUESTIONS:
+ * drafts for the question bank (M10.3a).
+ */
+export const aiFeature = pgEnum('ai_feature', ['FAQ', 'SUMMARY', 'QUESTIONS']);
 export const aiRunState = pgEnum('ai_run_state', ['SENDING', 'SENT', 'DONE', 'FAILED']);
 
-/** The owner's switches for AI (D119, D120), one for each use. No row: nothing is sent. */
+/** The owner's switches for AI (D119 to D121), one for each use. No row: nothing is sent. */
 export const aiSettings = pgTable(
   'ai_settings',
   {
@@ -27,6 +30,7 @@ export const aiSettings = pgTable(
       .references(() => workspaces.id, { onDelete: 'restrict' }),
     faqDrafts: boolean().notNull().default(false),
     studentSummaries: boolean().notNull().default(false),
+    questionDrafts: boolean().notNull().default(false),
     changedByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),

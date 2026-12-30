@@ -1,6 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import type { BankPage, BankQuestion, QuestionDifficulty, QuestionKind } from '@edu/shared';
+import type {
+  BankPage,
+  BankQuestion,
+  DraftedQuestions,
+  draftQuestionsSchema,
+  QuestionDifficulty,
+  QuestionDrafts,
+  QuestionKind,
+} from '@edu/shared';
+import type { z } from 'zod';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { API } from '../../core/api/api-error';
 import type { QuestionFields } from '../exams/exams.api';
@@ -37,6 +46,7 @@ export interface BankPlace {
 export class BankApi {
   private readonly http = inject(HttpClient);
   private readonly base = `${API}/workspace/questions`;
+  private readonly draftsBase = `${API}/workspace/question-drafts`;
 
   list(filter: BankFilter, page: number): Promise<BankPage> {
     let params = new HttpParams().set('page', page);
@@ -68,6 +78,31 @@ export class BankApi {
 
   removeImage(id: string): Promise<BankQuestion> {
     return this.data(this.http.delete<{ data: BankQuestion }>(`${this.base}/${id}/image`));
+  }
+
+  // ---- Drafts written with AI (M10.3a) ----
+
+  drafts(): Promise<QuestionDrafts> {
+    return this.data(this.http.get<{ data: QuestionDrafts }>(this.draftsBase));
+  }
+
+  /** Waits for AI: it can take minutes. */
+  writeDrafts(request: z.input<typeof draftQuestionsSchema>): Promise<DraftedQuestions> {
+    return this.data(this.http.post<{ data: DraftedQuestions }>(this.draftsBase, request));
+  }
+
+  acceptDraft(id: string, fields: QuestionFields & BankPlace): Promise<BankQuestion> {
+    return this.data(
+      this.http.post<{ data: BankQuestion }>(`${this.draftsBase}/${id}/accept`, fields),
+    );
+  }
+
+  async dismissDraft(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.draftsBase}/${id}`));
+  }
+
+  async turnDrafts(enabled: boolean): Promise<void> {
+    await firstValueFrom(this.http.put(`${this.draftsBase}/switch`, { enabled }));
   }
 
   private async data<T>(request: Observable<{ data: T }>): Promise<T> {

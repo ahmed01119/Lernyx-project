@@ -55,6 +55,8 @@ import { FamilyRepository } from '../modules/family/infrastructure/family.reposi
 import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { SummaryKeeper } from '../modules/learning/application/summary-keeper.js';
 import { SummaryRepository } from '../modules/learning/infrastructure/summary.repository.js';
+import { QuestionDraftKeeper } from '../modules/assessment/application/question-draft-keeper.js';
+import { QuestionDraftRepository } from '../modules/assessment/infrastructure/question-draft.repository.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
@@ -142,6 +144,8 @@ export function redisConnection(url: string) {
     AlertWatch,
     SummaryRepository,
     SummaryKeeper,
+    QuestionDraftRepository,
+    QuestionDraftKeeper,
     FollowupWatch,
     // Waitlists (M5.5b): offers that ran out pass to the next one waiting.
     GroupRepository,

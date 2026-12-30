@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
-import type { BankQuestion } from '@edu/shared';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
+import type { BankQuestion, QuestionDrafts } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
+import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
@@ -10,11 +18,15 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { QuestionBody } from '../exams/question-body';
 import { QuestionForm, type QuestionSave } from '../exams/question-form';
 import { ANY_QUESTION, BankApi, type BankFilter, type BankPlace } from './bank.api';
+import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { BankDrafts } from './bank-drafts';
 import { BankFilters } from './bank-filters';
 import { BankList } from './bank-list';
 import { BankPages } from './bank-pages';
 import { BankPlaceFields } from './bank-place-fields';
 import { BankTags } from './bank-tags';
+
+const NOWHERE: BankPlace = { gradeLevelId: '', subjectId: '', topic: '', difficulty: null };
 
 /**
  * The question bank (M9.1, D116): questions kept once and copied into any exam from the exam's
@@ -26,6 +38,7 @@ import { BankTags } from './bank-tags';
   imports: [
     TranslocoPipe,
     LxCountPipe,
+    LxNumberPipe,
     Alert,
     Button,
     Icon,
@@ -34,6 +47,7 @@ import { BankTags } from './bank-tags';
     SkeletonRows,
     QuestionBody,
     QuestionForm,
+    BankDrafts,
     BankFilters,
     BankPages,
     BankPlaceFields,
@@ -46,12 +60,33 @@ import { BankTags } from './bank-tags';
           <h1 class="m-0 text-title font-semibold">{{ 'bank.title' | transloco }}</h1>
           <p class="m-0 max-w-[60ch] text-caption text-muted">{{ 'bank.subtitle' | transloco }}</p>
         </div>
-        @if (editing() !== 'new') {
-          <button appButton type="button" variant="accent" (click)="startNew()">
-            <app-icon name="plus" [size]="18" />{{ 'exams.q.add' | transloco }}
-          </button>
-        }
+        <div class="flex flex-wrap gap-2">
+          @if (drafts()?.ai?.available && !drafting()) {
+            <button appButton type="button" variant="ghost" (click)="startDrafting()">
+              {{ 'bank.drafts.open' | transloco }}
+              @if (drafts()?.items?.length; as n) {
+                <span class="num rounded-full bg-row px-2 text-tag">{{ n | lxNumber }}</span>
+              }
+            </button>
+          }
+          @if (editing() !== 'new') {
+            <button appButton type="button" variant="accent" (click)="startNew()">
+              <app-icon name="plus" [size]="18" />{{ 'exams.q.add' | transloco }}
+            </button>
+          }
+        </div>
       </header>
+
+      @if (drafting()) {
+        <app-bank-drafts
+          [(place)]="draftPlace"
+          [(data)]="drafts"
+          [isOwner]="isOwner()"
+          [topics]="list.page()?.topics ?? []"
+          (accepted)="list.go(1)"
+          (closed)="drafting.set(false)"
+        />
+      }
 
       @if (editing() === 'new') {
         <app-question-form
@@ -191,6 +226,14 @@ import { BankTags } from './bank-tags';
 export class QuestionBankPage implements OnInit {
   private readonly api = inject(BankApi);
 
+  private readonly workspace = inject(WorkspaceContext);
+  protected readonly isOwner = computed(() => !!this.workspace.access()?.workspace.isOwner);
+
+  /** Questions drafted with AI; null until read, or when the platform has none set up. */
+  protected readonly drafts = signal<QuestionDrafts | null>(null);
+  protected readonly drafting = signal(false);
+  protected readonly draftPlace = signal<BankPlace>(NOWHERE);
+
   protected readonly list = new BankList(this.api, ANY_QUESTION);
   /** The question being written: its id, 'new', or none. */
   protected readonly editing = signal<string | null>(null);
@@ -199,15 +242,20 @@ export class QuestionBankPage implements OnInit {
   protected readonly errors = signal<Record<string, string>>({});
   protected readonly formError = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
-  protected readonly place = signal<BankPlace>({
-    gradeLevelId: '',
-    subjectId: '',
-    topic: '',
-    difficulty: null,
-  });
+  protected readonly place = signal<BankPlace>(NOWHERE);
 
   ngOnInit(): void {
     void this.list.load();
+    // The page works without them, so a failure only leaves the button out.
+    void this.api.drafts().then(
+      (drafts) => this.drafts.set(drafts),
+      () => undefined,
+    );
+  }
+
+  protected startDrafting(): void {
+    this.draftPlace.update((last) => this.placeInView(last));
+    this.drafting.set(true);
   }
 
   protected changeFilter(filter: BankFilter): void {
@@ -219,14 +267,18 @@ export class QuestionBankPage implements OnInit {
   protected startNew(): void {
     this.stop();
     // Starts where the teacher is looking, or where the last one was put.
+    this.place.update((last) => this.placeInView(last));
+    this.editing.set('new');
+  }
+
+  private placeInView(last: BankPlace): BankPlace {
     const filter = this.list.filter();
-    this.place.update((last) => ({
+    return {
       gradeLevelId: filter.gradeLevelId || last.gradeLevelId,
       subjectId: filter.subjectId || last.subjectId,
       topic: filter.topic || last.topic,
       difficulty: filter.difficulty || null,
-    }));
-    this.editing.set('new');
+    };
   }
 
   protected startEditing(q: BankQuestion): void {

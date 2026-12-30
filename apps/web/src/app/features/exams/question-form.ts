@@ -257,7 +257,7 @@ interface Choice {
       }
       <div class="flex flex-wrap gap-2">
         <button appButton type="submit" variant="ink" size="sm" [loading]="busy()">
-          {{ (question() ? 'exams.q.save' : 'exams.q.add') | transloco }}
+          {{ saveLabel() ?? (question() ? 'exams.q.save' : 'exams.q.add') | transloco }}
         </button>
         <button appButton type="button" variant="ghost" size="sm" (click)="cancelled.emit()">
           {{ 'common.cancel' | transloco }}
@@ -273,6 +273,8 @@ export class QuestionForm implements OnInit, OnDestroy {
   /** Field errors from the server, by field. */
   readonly serverErrors = input<Record<string, string>>({});
   readonly serverError = input<string | null>(null);
+  /** In place of the button's usual words. */
+  readonly saveLabel = input<string>();
   readonly saved = output<QuestionSave>();
   readonly cancelled = output<void>();
 

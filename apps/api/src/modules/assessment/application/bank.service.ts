@@ -60,23 +60,27 @@ export class BankService {
     }));
   }
 
-  async add(input: BankInput): Promise<BankQuestion> {
+  add(input: BankInput): Promise<BankQuestion> {
+    return this.database.transaction((tx) => this.addIn(tx, input));
+  }
+
+  /** As part of a larger change; `fromAi` when it began as a draft (M10.3a). */
+  async addIn(tx: Tx, input: BankInput, fromAi = false): Promise<BankQuestion> {
     const actor = actingMember();
-    return this.database.transaction(async (tx) => {
-      await this.checkGradeAndSubject(tx, input);
-      const question = await this.repo.insertQuestion(tx, {
-        workspaceId: actor.workspaceId,
-        createdByUserId: actor.userId,
-        ...questionFields(input),
-      });
-      await this.repo.setOptions(tx, question, choices(input));
-      await this.bank.insert(tx, {
-        questionId: question.id,
-        workspaceId: actor.workspaceId,
-        ...bankFields(input),
-      });
-      return this.view(tx, question.id);
+    await this.checkGradeAndSubject(tx, input);
+    const question = await this.repo.insertQuestion(tx, {
+      workspaceId: actor.workspaceId,
+      createdByUserId: actor.userId,
+      ...questionFields(input),
     });
+    await this.repo.setOptions(tx, question, choices(input));
+    await this.bank.insert(tx, {
+      questionId: question.id,
+      workspaceId: actor.workspaceId,
+      fromAi,
+      ...bankFields(input),
+    });
+    return this.view(tx, question.id);
   }
 
   /** Changes the bank's question; the copies in exams stay as they are. */
@@ -162,11 +166,15 @@ export class BankService {
       topic: bank.topic,
       difficulty: bank.difficulty,
       usedIn: uses.get(question.id) ?? 0,
+      fromAi: bank.fromAi,
     }));
   }
 
   /** As for a course (M1.1): a grade in use, and a subject that grade studies. */
-  private async checkGradeAndSubject(tx: Tx, input: BankInput): Promise<void> {
+  async checkGradeAndSubject(
+    tx: Tx,
+    input: Pick<BankInput, 'gradeLevelId' | 'subjectId'>,
+  ): Promise<void> {
     const errors: { field: string; code: string }[] = [];
     if (!(await this.taxonomy.isActiveGrade(tx, input.gradeLevelId))) {
       errors.push({ field: 'gradeLevelId', code: 'INVALID' });

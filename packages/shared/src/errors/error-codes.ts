@@ -271,6 +271,13 @@ export const ERROR_CODES = [
   'SUMMARY_UP_TO_DATE',
   'SUMMARY_RUNNING',
   'SUMMARY_FAILED',
+  // Questions drafted with AI (M10.3a): the workspace's month is used up, too many drafts wait to
+  // be read, some are being written, nothing usable came back, or the draft is gone.
+  'QUESTION_DRAFTS_LIMIT',
+  'QUESTION_DRAFTS_WAITING',
+  'QUESTION_DRAFTS_RUNNING',
+  'QUESTION_DRAFTS_FAILED',
+  'QUESTION_DRAFT_NOT_FOUND',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

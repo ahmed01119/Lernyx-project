@@ -52,6 +52,8 @@ export interface BankQuestion extends Omit<ExamQuestion, 'bankQuestionId'> {
   difficulty: QuestionDifficulty | null;
   /** Exams and assignments that hold a copy of it. */
   usedIn: number;
+  /** Begun as a draft written with AI (M10.3a). */
+  fromAi: boolean;
 }
 
 export interface BankPage {

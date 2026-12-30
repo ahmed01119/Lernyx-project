@@ -14,7 +14,11 @@ import {
 /** A run somebody waits for is over by now; one still open was cut off. */
 const CUT_OFF_MS = 10 * 60_000;
 
-const SWITCH = { FAQ: 'faqDrafts', SUMMARY: 'studentSummaries' } as const;
+const SWITCH = {
+  FAQ: 'faqDrafts',
+  SUMMARY: 'studentSummaries',
+  QUESTIONS: 'questionDrafts',
+} as const;
 
 export interface AiRun {
   workspaceId: string;
@@ -33,7 +37,7 @@ export interface AiRun {
 export type AiRefusal = 'BUDGET' | 'MONTH' | 'OPEN';
 
 /**
- * The owners' switches, and what AI costs (M10, D119, D120). Every run is saved here, with the
+ * The owners' switches, and what AI costs (M10, D119 to D121). Every run is saved here, with the
  * most it can cost, before anything is sent.
  */
 @Injectable()

@@ -5,6 +5,7 @@
     "retry": "Try again",
     "save": "Save",
     "cancel": "Cancel",
+    "close": "Close",
     "signOut": "Sign out",
     "otherLanguage": "العربية",
     "switchLanguage": "Switch to Arabic",
@@ -911,6 +912,8 @@
         "students_summary_write": "Asked for a student's summary",
         "students_summary_ai_on": "Turned on student summaries with AI",
         "students_summary_ai_off": "Turned off student summaries with AI",
+        "assessment_drafts_ai_on": "Turned on question drafts with AI",
+        "assessment_drafts_ai_off": "Turned off question drafts with AI",
         "reports_export_students": "exported the students list",
         "reports_export_marks": "exported a marks sheet",
         "reports_export_sales": "exported sales",
@@ -1381,7 +1384,12 @@
     "SUMMARY_TOO_EARLY": "There are not enough marks for a summary yet.",
     "SUMMARY_UP_TO_DATE": "Nothing changed since the last summary.",
     "SUMMARY_RUNNING": "A summary of this student is being written. Wait a little, then refresh.",
-    "SUMMARY_FAILED": "The summary could not be written. Try again."
+    "SUMMARY_FAILED": "The summary could not be written. Try again.",
+    "QUESTION_DRAFTS_LIMIT": "You used all {{limit}} of this month's requests for questions. They start again next month.",
+    "QUESTION_DRAFTS_WAITING": "No more than {{limit}} drafts can wait for you. Read those you have first.",
+    "QUESTION_DRAFTS_RUNNING": "Questions you asked for are being written. Wait a little, then refresh.",
+    "QUESTION_DRAFTS_FAILED": "The questions could not be written. Try again.",
+    "QUESTION_DRAFT_NOT_FOUND": "This draft is gone. It may have been accepted or deleted."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1421,7 +1429,8 @@
     "SAME_GROUP": "Choose a group other than the current one.",
     "INVALID_PARENT_CODE": "Enter the whole code: 8 letters and digits.",
     "INVALID_COUPON": "3 to 20 English letters or digits.",
-    "AFTER_ACCESS": "The date is after the last day of access"
+    "AFTER_ACCESS": "The date is after the last day of access",
+    "TOPIC_OR_TEXT": "Name a topic or paste a text."
   },
   "landing": {
     "nav": {
@@ -1731,6 +1740,10 @@
       "studentLevel": {
         "title": "Every student's level at a glance",
         "body": "On the student's page, the team sees where marks are heading, where they were lost and what was missed in each course, so they know how to help."
+      },
+      "questionDrafts": {
+        "title": "Question drafts with AI",
+        "body": "The teacher names a topic or pastes a text and gets draft questions with answers, then reviews them and picks what enters the bank."
       }
     },
     "steps": {
@@ -2949,6 +2962,39 @@
     "usedIn": {
       "one": "Used in 1 place",
       "other": "Used in {{n}} places"
+    },
+    "fromAi": "Begun with AI",
+    "drafts": {
+      "open": "Drafts with AI",
+      "title": "Questions written by AI",
+      "about": "Name a topic or paste a text, and AI drafts questions with their answers. You read and edit each one, and only those you accept enter the bank.",
+      "privacy": "The grade, subject and topic, the text you paste as it is, and the bank’s questions on the same topic (so they are not repeated) go to Anthropic. Do not paste students’ details.",
+      "turnOn": "Turn on drafts",
+      "turnOff": "Turn off drafts",
+      "ownerOnly": "Only the account owner can turn on drafts.",
+      "language": "Language of the questions",
+      "languages": {
+        "ar": "Arabic",
+        "en": "English",
+        "fr": "French",
+        "de": "German"
+      },
+      "count": "Number of questions",
+      "points": "Points for each",
+      "text": "Text to draw the questions from",
+      "textHint": "If you paste a text, the questions come from it alone. It is sent as it is, so leave out students’ details.",
+      "write": "Write drafts",
+      "writing": "Writing the questions. It can take two minutes; they will be here if you leave the page.",
+      "left": "Left this month: {{n}}",
+      "fewer": "Fewer came than you asked for: some were repeated or not usable.",
+      "waiting": {
+        "one": "1 draft waiting for you",
+        "other": "{{n}} drafts waiting for you"
+      },
+      "check": "An answer may be wrong, so solve each question before accepting it. Drafts are deleted after 7 days.",
+      "accept": "Add to the bank",
+      "edit": "Edit",
+      "dismiss": "Delete"
     },
     "deleteConfirm": "The question is deleted from the bank. Its copies in exams stay.",
     "empty": {

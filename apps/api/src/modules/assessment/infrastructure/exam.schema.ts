@@ -17,6 +17,7 @@ import { lessons } from '../../content/infrastructure/content.schema.js';
 import { mediaAssets } from '../../content/infrastructure/media.schema.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
+import type { DraftedQuestion } from '../domain/question-drafts.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 // Assessment (section 8.2, M3, D87). An exam is an outline item (`lessons.kind = 'EXAM'`): its
@@ -110,6 +111,8 @@ export const bankQuestions = pgTable(
     topic: text(),
     difficulty: questionDifficulty(),
     points: integer().notNull(),
+    // Begun as a draft written with AI (M10.3a).
+    fromAi: boolean().notNull().default(false),
     ...timestamps,
   },
   (t) => [
@@ -117,6 +120,38 @@ export const bankQuestions = pgTable(
     index().on(t.gradeLevelId),
     index().on(t.subjectId),
     check('bank_questions_points', sql`${t.points} between 1 and 100`),
+  ],
+);
+
+/**
+ * A question AI wrote for a member (M10.3a, D121), until they accept or dismiss it, or a week
+ * passes. Row-level security keeps it to them.
+ */
+export const questionDrafts = pgTable(
+  'question_drafts',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    gradeLevelId: uuid()
+      .notNull()
+      .references(() => gradeLevels.id, { onDelete: 'restrict' }),
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'restrict' }),
+    topic: text(),
+    difficulty: questionDifficulty(),
+    question: jsonb().$type<DraftedQuestion>().notNull(),
+    createdAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    index().on(t.workspaceId, t.createdByUserId, t.id.desc()),
+    index().on(t.createdByUserId),
+    index().on(t.gradeLevelId),
+    index().on(t.subjectId),
+    index().on(t.createdAt),
   ],
 );
 
@@ -374,3 +409,4 @@ export type AssignmentRow = typeof assignments.$inferSelect;
 export type HandInRow = typeof handIns.$inferSelect;
 export type HandInFileRow = typeof handInFiles.$inferSelect;
 export type ExtraAttemptRow = typeof extraAttempts.$inferSelect;
+export type QuestionDraftRow = typeof questionDrafts.$inferSelect;

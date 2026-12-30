@@ -23,7 +23,7 @@ type BankFilter = Omit<z.output<typeof bankQuerySchema>, 'page'> & { authorId?: 
 export class BankRepository {
   async insert(
     tx: Tx,
-    data: BankFields & { questionId: string; workspaceId: string },
+    data: BankFields & { questionId: string; workspaceId: string; fromAi?: boolean },
   ): Promise<void> {
     await tx.insert(bankQuestions).values(data);
   }
@@ -87,6 +87,22 @@ export class BankRepository {
       .where(and(where(filter), isNotNull(bankQuestions.topic)))
       .orderBy(asc(bankQuestions.topic));
     return rows.map((r) => r.topic).filter((t): t is string => !!t);
+  }
+
+  /** The words of the newest questions on a topic, so that drafts do not repeat them. */
+  async wordings(
+    tx: Tx,
+    filter: Pick<BankFilter, 'gradeLevelId' | 'subjectId' | 'topic' | 'authorId'>,
+    limit: number,
+  ): Promise<string[]> {
+    const rows = await tx
+      .select({ body: questions.body })
+      .from(bankQuestions)
+      .innerJoin(questions, eq(questions.id, bankQuestions.questionId))
+      .where(where(filter))
+      .orderBy(desc(bankQuestions.questionId))
+      .limit(limit);
+    return rows.map((r) => r.body);
   }
 
   /** How many exams and assignments hold a copy of each question. */

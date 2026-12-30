@@ -153,6 +153,30 @@ export class TaxonomyRepository {
     return row?.active === true;
   }
 
+  /** Names a grade, with its system, and a subject, for a reader outside the platform. */
+  async describe(
+    tx: Tx,
+    gradeLevelId: string,
+    subjectId: string,
+  ): Promise<{ system: string; grade: string; subject: string } | undefined> {
+    const both = (ar: string, en: string) => `${en} (${ar})`;
+    const [grade] = await tx
+      .select({ grade: gradeLevels, system: educationSystems })
+      .from(gradeLevels)
+      .innerJoin(educationStages, eq(educationStages.id, gradeLevels.stageId))
+      .innerJoin(educationSystems, eq(educationSystems.id, educationStages.systemId))
+      .where(eq(gradeLevels.id, gradeLevelId));
+    const [subject] = await tx.select().from(subjects).where(eq(subjects.id, subjectId));
+    return (
+      grade &&
+      subject && {
+        system: both(grade.system.nameAr, grade.system.nameEn),
+        grade: both(grade.grade.nameAr, grade.grade.nameEn),
+        subject: both(subject.nameAr, subject.nameEn),
+      }
+    );
+  }
+
   /**
    * Whether a grade studies a subject. A grade whose subject list the Super Admin has not filled
    * in yet accepts every subject.

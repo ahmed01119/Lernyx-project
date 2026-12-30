@@ -14,6 +14,13 @@ import { ExtraAttemptsController } from './interface/extra-attempts.controller.j
 import { HandInsService } from './application/hand-ins.service.js';
 import { BankService } from './application/bank.service.js';
 import { BankRepository } from './infrastructure/bank.repository.js';
+import { QuestionDraftsService } from './application/question-drafts.service.js';
+import { QUESTION_WRITER } from './application/question-writer.port.js';
+import { QuestionDraftRepository } from './infrastructure/question-draft.repository.js';
+import { questionWriterFromEnv } from './infrastructure/question.writers.js';
+import { QuestionDraftsController } from './interface/question-drafts.controller.js';
+import { ENV } from '../../config/config.module.js';
+import { AiModule } from '../ai/ai.module.js';
 import { BankController } from './interface/bank.controller.js';
 import { ExamsService } from './application/exams.service.js';
 import { GradingService } from './application/grading.service.js';
@@ -43,11 +50,13 @@ import {
     PublicPageModule,
     IdentityModule,
     TaxonomyModule,
+    AiModule,
   ],
   controllers: [
     ExtraAttemptsController,
     ExamsController,
     BankController,
+    QuestionDraftsController,
     AttemptsController,
     GradingController,
     ResultsController,
@@ -64,6 +73,9 @@ import {
     ExamsService,
     BankService,
     BankRepository,
+    QuestionDraftsService,
+    QuestionDraftRepository,
+    { provide: QUESTION_WRITER, inject: [ENV], useFactory: questionWriterFromEnv },
     AttemptsService,
     AttemptRepository,
     GradingService,

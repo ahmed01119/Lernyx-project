@@ -37,7 +37,9 @@ export class CouponCheck {
     pricePiasters: number,
   ): Promise<CheckedCoupon> {
     const coupon = await this.coupons.byCode(tx, workspaceId, code);
-    if (!coupon) throw new AppError('COUPON_NOT_FOUND', HttpStatus.NOT_FOUND);
+    // One earned by somebody else (M8.5) is no coupon at all.
+    if (!coupon || (coupon.ownerUserId && coupon.ownerUserId !== studentUserId))
+      throw new AppError('COUPON_NOT_FOUND', HttpStatus.NOT_FOUND);
     const price = isFor(coupon, target) ? discounted(pricePiasters, discountOf(coupon)) : undefined;
     if (!price) throw new AppError('COUPON_NOT_FOR_THIS', HttpStatus.CONFLICT);
     const uses = await this.coupons.uses(tx, workspaceId, [coupon.id], studentUserId);
@@ -52,7 +54,7 @@ export class CouponCheck {
     target: SaleTarget,
     pricePiasters: number,
   ): Promise<boolean> {
-    const rows = await this.coupons.activeFor(tx, workspaceId, target);
+    const rows = await this.coupons.activeFor(tx, workspaceId, target, studentUserId);
     const uses = await this.coupons.uses(
       tx,
       workspaceId,
@@ -63,7 +65,9 @@ export class CouponCheck {
   }
 }
 
-export function discountOf(c: CouponRow): CouponDiscount {
+export function discountOf(
+  c: Pick<CouponRow, 'kind' | 'percent' | 'amountPiasters'>,
+): CouponDiscount {
   return c.kind === 'PERCENT'
     ? { kind: 'PERCENT', percent: c.percent! }
     : { kind: 'AMOUNT', amountPiasters: c.amountPiasters! };

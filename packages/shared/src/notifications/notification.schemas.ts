@@ -17,6 +17,8 @@ export const NOTIFICATION_KINDS = [
   'GIFT_READY',
   'GIFT_USED',
   'GIFT_STOPPED',
+  // A friend they invited paid for something: a coupon for them (M8.5).
+  'REFERRAL_REWARD',
   'CONTENT_RELEASED',
   'HAND_IN_MARKED',
   'ATTEMPT_GRADED',

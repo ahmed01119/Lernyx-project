@@ -28,6 +28,7 @@ export * from './commerce/coupons.schemas.js';
 export * from './commerce/gifts.schemas.js';
 export * from './commerce/installments.schemas.js';
 export * from './commerce/pricing.schemas.js';
+export * from './commerce/referrals.schemas.js';
 export * from './commerce/transfers.schemas.js';
 export * from './public-page/public-page.schemas.js';
 export * from './public-page/own-platform.schemas.js';

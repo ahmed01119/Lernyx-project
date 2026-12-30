@@ -18,6 +18,7 @@ import {
   workspaceGuard,
 } from './core/auth/guards';
 import { NotFoundPage } from './features/misc/not-found.page';
+import { keepReferral } from './features/referrals/kept-referral';
 
 const accountRoute = {
   path: 'account',
@@ -95,35 +96,35 @@ export const routes: Routes = [
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',
-    canActivate: [platformTeacher, centerAddress],
+    canActivate: [keepReferral, platformTeacher, centerAddress],
     loadComponent: () => import('./features/public/teacher.page').then((m) => m.TeacherPage),
   },
   // A center's page (M5.4a), and one of its teachers inside it.
   {
     path: 'c/:slug',
-    canActivate: [platformTeacher],
+    canActivate: [keepReferral, platformTeacher],
     loadComponent: () => import('./features/public/center.page').then((m) => m.CenterPage),
   },
   {
     path: 'c/:slug/teachers/:teacherId',
-    canActivate: [platformTeacher],
+    canActivate: [keepReferral, platformTeacher],
     loadComponent: () => import('./features/public/center.page').then((m) => m.CenterPage),
   },
   {
     path: 't/:slug/c/:courseId',
-    canActivate: [platformTeacher],
+    canActivate: [keepReferral, platformTeacher],
     loadComponent: () => import('./features/public/course.page').then((m) => m.PublicCoursePage),
   },
   // A book's public page (M1.6b); its free sample opens without signing in.
   {
     path: 't/:slug/b/:bookId',
-    canActivate: [platformTeacher],
+    canActivate: [keepReferral, platformTeacher],
     loadComponent: () => import('./features/public/book.page').then((m) => m.PublicBookPage),
   },
   // A bundle's public page (M8.2).
   {
     path: 't/:slug/p/:bundleId',
-    canActivate: [platformTeacher],
+    canActivate: [keepReferral, platformTeacher],
     loadComponent: () => import('./features/public/bundle.page').then((m) => m.PublicBundlePage),
   },
   // Reading a held book, and its free sample for anyone (M2.4b).
@@ -241,6 +242,11 @@ export const routes: Routes = [
         path: 'payments',
         loadComponent: () =>
           import('./features/payments/my-payments.page').then((m) => m.MyPaymentsPage),
+      },
+      // Inviting friends (M8.5).
+      {
+        path: 'invites',
+        loadComponent: () => import('./features/referrals/invites.page').then((m) => m.InvitesPage),
       },
       accountRoute,
       notificationsRoute,
@@ -532,6 +538,13 @@ export const routes: Routes = [
         path: 'coupons',
         canActivate: [permissionGuard('commerce.coupon.manage')],
         loadComponent: () => import('./features/coupons/coupons.page').then((m) => m.CouponsPage),
+      },
+      // Inviting friends (M8.5): its settings and who brought whom.
+      {
+        path: 'coupons/referrals',
+        canActivate: [permissionGuard('commerce.coupon.manage')],
+        loadComponent: () =>
+          import('./features/referrals/referrals.page').then((m) => m.ReferralsPage),
       },
       // Bundles (M8.2).
       {

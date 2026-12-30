@@ -46,6 +46,7 @@ import { targetNotFound, targetOf } from '../infrastructure/sale-target.js';
 import { CouponCheck } from './coupon-check.js';
 import { GiftEngine } from './gift-engine.js';
 import { InstallmentEngine, nextOf, toPlan } from './installment-engine.js';
+import { ReferralEngine } from './referral-engine.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
 
@@ -92,6 +93,7 @@ export class PaymentsService {
     private readonly bundles: BundleRepository,
     private readonly installments: InstallmentEngine,
     private readonly gifts: GiftEngine,
+    private readonly referrals: ReferralEngine,
   ) {}
 
   /**
@@ -396,6 +398,9 @@ export class PaymentsService {
       imageFaint: image.fingerprint.faint,
     });
     if (contents.length) await this.bundles.addPaidItems(tx, teacher.id, row.id, contents);
+    if (input.referral && !row.gift) {
+      await this.referrals.note(tx, teacher.id, userId, input.referral);
+    }
     await this.audit.record(tx, {
       action: 'commerce.payment.submit',
       entityType: 'payment_request',

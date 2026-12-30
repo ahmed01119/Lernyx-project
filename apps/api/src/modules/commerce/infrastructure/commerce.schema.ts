@@ -349,6 +349,8 @@ export const coupons = pgTable(
     maxUses: integer(),
     expiresOn: date({ mode: 'string' }),
     active: boolean().notNull().default(true),
+    // Earned by inviting a friend (M8.5): works for this student alone.
+    ownerUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
     version: integer().notNull().default(1),
     createdByUserId: uuid()
       .notNull()
@@ -361,6 +363,7 @@ export const coupons = pgTable(
     index().on(t.bookId),
     index().on(t.bundleId),
     index().on(t.createdByUserId),
+    index().on(t.ownerUserId),
     check('coupons_code_form', sql`${t.code} ~ '^[A-Z0-9]{3,20}$'`),
     check(
       'coupons_discount',
@@ -639,6 +642,99 @@ export const paymentRequestItems = pgTable(
   ],
 );
 
+const discountColumns = {
+  kind: couponKind().notNull(),
+  percent: integer(),
+  amountPiasters: integer(),
+  /** Days the coupon lasts after the day it is given. */
+  couponDays: integer().notNull(),
+};
+const discountFits = (t: {
+  kind: AnyPgColumn;
+  percent: AnyPgColumn;
+  amountPiasters: AnyPgColumn;
+}) =>
+  sql`(${t.kind} = 'PERCENT' and ${t.percent} is not null and ${t.percent} between 1 and 99 and ${t.amountPiasters} is null)
+    or (${t.kind} = 'AMOUNT' and ${t.amountPiasters} is not null and ${t.amountPiasters} between 100 and 10000000 and ${t.percent} is null)`;
+
+/** What a teacher gives a student whose friend buys (M8.5); no row or not active: nothing. */
+export const referralPrograms = pgTable(
+  'referral_programs',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    active: boolean().notNull(),
+    ...discountColumns,
+    /** Coupons one student can earn; null: no limit. */
+    maxRewards: integer(),
+    version: integer().notNull().default(1),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('referral_programs_one').on(t.workspaceId),
+    check('referral_programs_discount', discountFits(t)),
+    check(
+      'referral_programs_limits',
+      sql`${t.couponDays} between 7 and 365 and (${t.maxRewards} is null or ${t.maxRewards} between 1 and 1000)`,
+    ),
+  ],
+);
+
+/** The code in a student's invitation link, one with each teacher. */
+export const referralCodes = pgTable(
+  'referral_codes',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    code: text().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('referral_codes_one').on(t.workspaceId, t.studentUserId),
+    uniqueIndex('referral_codes_code').on(t.workspaceId, t.code),
+    index().on(t.studentUserId),
+    check('referral_codes_form', sql`${t.code} ~ '^[A-Z0-9]{8}$'`),
+  ],
+);
+
+/**
+ * A friend who came with an invitation, from their first receipt, with the reward in force then.
+ * Settled when one of their receipts is accepted: with a coupon, or none past the limit.
+ */
+export const referrals = pgTable(
+  'referrals',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    inviterUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    friendUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...discountColumns,
+    paymentId: uuid().references(() => paymentRequests.id, { onDelete: 'restrict' }),
+    couponId: uuid().references(() => coupons.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('referrals_one_per_friend').on(t.workspaceId, t.friendUserId),
+    uniqueIndex('referrals_coupon').on(t.couponId),
+    index().on(t.workspaceId, t.inviterUserId),
+    index().on(t.inviterUserId),
+    index().on(t.friendUserId),
+    index().on(t.paymentId),
+    check('referrals_discount', discountFits(t)),
+    check('referrals_people', sql`${t.inviterUserId} <> ${t.friendUserId}`),
+    check('referrals_settled', sql`${t.couponId} is null or ${t.paymentId} is not null`),
+  ],
+);
+
+export type ReferralRow = typeof referrals.$inferSelect;
+export type ReferralProgramRow = typeof referralPrograms.$inferSelect;
 export type BundleRow = typeof bundles.$inferSelect;
 export type InstallmentPlanRow = typeof installmentPlans.$inferSelect;
 export type InstallmentRow = typeof installments.$inferSelect;

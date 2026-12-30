@@ -24,6 +24,7 @@ import { FormField } from '../../shared/ui/form-field';
 import { Icon } from '../../shared/ui/icon';
 import { FormState, minLength, required } from '../auth/form-helpers';
 import { LxMoneyPipe } from '../commerce/price-text';
+import { keptReferral } from '../referrals/kept-referral';
 import { PaymentsApi } from './payments.api';
 import { prepareReceipt } from './receipt-picture';
 
@@ -300,6 +301,7 @@ export class ReceiptForm implements OnDestroy {
         coupon,
         installment,
         gift: checkout.gift,
+        referral: checkout.gift ? null : keptReferral(checkout.teacher.slug),
         ...this.form.getRawValue(),
         picture,
       });

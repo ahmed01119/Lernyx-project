@@ -393,6 +393,13 @@
       "when": 1798633582195,
       "tag": "0055_gifts",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798635987843,
+      "tag": "0056_referrals",
+      "breakpoints": true
     }
   ]
 }

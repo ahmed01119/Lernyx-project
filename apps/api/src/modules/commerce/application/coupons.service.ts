@@ -77,7 +77,8 @@ export class CouponsService {
     const { workspaceId } = actingMember();
     return this.database.transaction(async (tx) => {
       const current = await this.repo.lock(tx, workspaceId, id);
-      if (!current) throw new AppError('COUPON_NOT_FOUND', HttpStatus.NOT_FOUND);
+      if (!current || current.ownerUserId)
+        throw new AppError('COUPON_NOT_FOUND', HttpStatus.NOT_FOUND);
       if (current.version !== input.version) {
         throw new AppError('VERSION_CONFLICT', HttpStatus.CONFLICT, {
           extensions: { currentVersion: current.version },

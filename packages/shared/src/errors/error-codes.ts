@@ -171,6 +171,7 @@ export const ERROR_CODES = [
   // Gifts (M8.4)
   'GIFT_NOT_FOUND',
   'GIFT_ACCOUNT_REQUIRED',
+  'REFERRAL_NOT_FOUND',
   // Coupons (M8.1): managing them, then trying one while paying.
   'COUPON_EXISTS',
   'COUPONS_LIMIT',

@@ -35,7 +35,7 @@ export const couponCodeSchema = z
     return z.NEVER;
   });
 
-const couponDiscountSchema = z.discriminatedUnion(
+export const couponDiscountSchema = z.discriminatedUnion(
   'kind',
   [
     z.object({

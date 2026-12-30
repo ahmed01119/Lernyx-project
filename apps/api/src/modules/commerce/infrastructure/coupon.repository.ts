@@ -17,7 +17,10 @@ const NONE: CouponUses = { accepted: 0, waiting: 0, mine: 0 };
 /** Coupons (M8.1), in a transaction scoped to the workspace; every query names it all the same. */
 @Injectable()
 export class CouponRepository {
-  /** Newest first, with the title of the one course, book or bundle a coupon is for. */
+  /**
+   * The team's own, newest first, with the title of the one course, book or bundle a coupon is for.
+   * Those students earned (M8.5) are not among them, here or in the count.
+   */
   async list(tx: Tx, workspaceId: string, limit: number) {
     return tx
       .select({
@@ -28,7 +31,7 @@ export class CouponRepository {
       .leftJoin(courses, eq(courses.id, coupons.courseId))
       .leftJoin(books, eq(books.id, coupons.bookId))
       .leftJoin(bundles, eq(bundles.id, coupons.bundleId))
-      .where(eq(coupons.workspaceId, workspaceId))
+      .where(and(eq(coupons.workspaceId, workspaceId), isNull(coupons.ownerUserId)))
       .orderBy(desc(coupons.id))
       .limit(limit);
   }
@@ -37,7 +40,7 @@ export class CouponRepository {
     const [row] = await tx
       .select({ value: count() })
       .from(coupons)
-      .where(eq(coupons.workspaceId, workspaceId));
+      .where(and(eq(coupons.workspaceId, workspaceId), isNull(coupons.ownerUserId)));
     return row?.value ?? 0;
   }
 
@@ -58,8 +61,13 @@ export class CouponRepository {
     return row;
   }
 
-  /** Coupons not closed that are for this course, book or bundle, or for everything. */
-  async activeFor(tx: Tx, workspaceId: string, target: SaleTarget): Promise<CouponRow[]> {
+  /** Coupons not closed this student could use for this course, book or bundle. */
+  async activeFor(
+    tx: Tx,
+    workspaceId: string,
+    target: SaleTarget,
+    studentUserId: string,
+  ): Promise<CouponRow[]> {
     const own = { COURSE: coupons.courseId, BOOK: coupons.bookId, BUNDLE: coupons.bundleId }[
       target.kind
     ];
@@ -70,6 +78,7 @@ export class CouponRepository {
         and(
           eq(coupons.workspaceId, workspaceId),
           eq(coupons.active, true),
+          or(isNull(coupons.ownerUserId), eq(coupons.ownerUserId, studentUserId)),
           or(
             eq(own, target.id),
             and(isNull(coupons.courseId), isNull(coupons.bookId), isNull(coupons.bundleId)),

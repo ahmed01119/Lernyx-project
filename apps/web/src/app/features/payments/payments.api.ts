@@ -24,6 +24,8 @@ export interface ReceiptInput {
   installment: { no: number; count?: number; everyDays?: number } | null;
   /** Paid for somebody else (M8.4). */
   gift: boolean;
+  /** Whose link brought the student (M8.5). */
+  referral: string | null;
   picture: Blob;
 }
 
@@ -72,6 +74,7 @@ export class PaymentsApi {
       if (everyDays) body.set('installmentDays', String(everyDays));
     }
     if (input.gift) body.set('gift', 'true');
+    if (input.referral) body.set('referral', input.referral);
     body.set('receipt', input.picture, 'receipt');
     const url = `${API}/learn/t/${encodeURIComponent(slug)}/payments`;
     return (await firstValueFrom(this.http.post<{ data: StudentPayment }>(url, body))).data;

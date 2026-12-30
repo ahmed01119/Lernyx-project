@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { Coupon, CouponTargetOption } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -17,6 +18,7 @@ import { CouponsApi } from './coupons.api';
   selector: 'app-coupons-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
     TranslocoPipe,
     LxCountPipe,
     LxDatePipe,
@@ -36,11 +38,16 @@ import { CouponsApi } from './coupons.api';
           <h1 class="m-0 text-title font-semibold">{{ 'coupons.title' | transloco }}</h1>
           <p class="m-0 text-caption text-muted">{{ 'coupons.subtitle' | transloco }}</p>
         </div>
-        @if (coupons()?.length && !adding()) {
-          <button appButton type="button" variant="accent" (click)="startAdding()">
-            <app-icon name="plus" [size]="18" />{{ 'coupons.add' | transloco }}
-          </button>
-        }
+        <div class="flex flex-wrap gap-2">
+          <a appButton variant="outline" routerLink="referrals">
+            <app-icon name="users" [size]="17" />{{ 'referrals.title' | transloco }}
+          </a>
+          @if (coupons()?.length && !adding()) {
+            <button appButton type="button" variant="accent" (click)="startAdding()">
+              <app-icon name="plus" [size]="18" />{{ 'coupons.add' | transloco }}
+            </button>
+          }
+        </div>
       </div>
 
       @if (adding()) {

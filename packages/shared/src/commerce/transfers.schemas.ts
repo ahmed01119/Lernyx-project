@@ -16,6 +16,7 @@ import {
   PRICE_MIN_PIASTERS,
   type PublicPrice,
 } from './pricing.schemas.js';
+import { referralCodeSchema } from './referrals.schemas.js';
 
 // Manual transfers (D8, M2.3). A student sends the money straight to the teacher (D4) with InstaPay
 // or Vodafone Cash and uploads the receipt; the teacher or an assistant checks it and accepts or
@@ -133,6 +134,11 @@ export const submitReceiptSchema = z.object({
   installmentDays: z.coerce.number().int().optional(),
   /** Paying for somebody else (M8.4): accepting it gives the payer a code to send. */
   gift: z.literal('true').optional(),
+  /**
+   * The invitation the student came with (M8.5). One that means nothing is ignored: the money has
+   * already been sent.
+   */
+  referral: referralCodeSchema.optional().catch(undefined),
 });
 
 export const PAYMENT_STATES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;

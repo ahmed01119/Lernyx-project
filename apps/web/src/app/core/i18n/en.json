@@ -63,7 +63,8 @@
     "bookings": "Bookings",
     "complaints": "Complaints",
     "installments": "Installments",
-    "gifts": "Gifts"
+    "gifts": "Gifts",
+    "invites": "Invite a friend"
   },
   "auth": {
     "login": {
@@ -950,7 +951,10 @@
         "commerce_bundle_update": "Changed a bundle",
         "commerce_installment_postpone": "Postponed an installment",
         "commerce_installment_cancel": "Stopped a student's installments",
-        "commerce_gift_stop": "Stopped a gift"
+        "commerce_gift_stop": "Stopped a gift",
+        "commerce_referral_program": "Changed the invite-a-friend settings",
+        "commerce_referral_reward": "Gave a coupon for inviting a friend",
+        "commerce_referral_stop": "Stopped an invitation coupon"
       }
     },
     "reviews": {
@@ -1352,7 +1356,8 @@
     "INSTALLMENT_PLAN_NOT_FOUND": "We could not find these installments. They may have been stopped or finished.",
     "INSTALLMENT_RECEIPT_WAITING": "A receipt for these installments is waiting for review. Answer it first.",
     "GIFT_NOT_FOUND": "We could not find this gift.",
-    "GIFT_ACCOUNT_REQUIRED": "Gifts are bought from a student or a parent account."
+    "GIFT_ACCOUNT_REQUIRED": "Gifts are bought from a student or a parent account.",
+    "REFERRAL_NOT_FOUND": "We could not find this invitation, or it has no coupon."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1677,6 +1682,10 @@
       "gifts": {
         "title": "A course or book as a gift",
         "body": "A student or a parent pays for a course, book or bundle for someone else, and gets a code to send that opens it for them. The teacher chooses what is sold as a gift."
+      },
+      "referrals": {
+        "title": "Invite a friend, earn a discount",
+        "body": "The teacher turns it on and sets the discount. A student sends their link, and gets a coupon of their own when the friend’s first receipt is accepted."
       }
     },
     "steps": {
@@ -3727,6 +3736,11 @@
       "GIFT_STOPPED": {
         "title": "Your gift was stopped",
         "body": "The teacher stopped the gift “{{title}}” before it was used. Contact them."
+      },
+      "REFERRAL_REWARD": {
+        "title": "You earned a discount coupon",
+        "body": "A friend you invited paid for the first time. Your coupon is {{code}}, and it works for you alone.",
+        "until": "It works until {{endsOn}}."
       }
     }
   },
@@ -4818,5 +4832,83 @@
         "body": "Used gifts move here, with those you stopped and those that ended."
       }
     }
+  },
+  "referrals": {
+    "title": "Invite a friend",
+    "subtitle": "Your student invites a friend. When you accept the friend’s first receipt, your student gets a discount coupon from you.",
+    "on": "On",
+    "off": "Off",
+    "edit": "Edit",
+    "lasts": {
+      "one": "The coupon lasts {{n}} day",
+      "other": "The coupon lasts {{n}} days"
+    },
+    "max": {
+      "one": "At most {{n}} coupon per student",
+      "other": "At most {{n}} coupons per student"
+    },
+    "noMax": "No limit on coupons",
+    "until": "Until {{date}}",
+    "list": "Invitations",
+    "inviter": "Invited by",
+    "friend": "Friend",
+    "state": {
+      "WAITING": "Waiting for a receipt",
+      "READY": "Coupon not used",
+      "USED": "Coupon used",
+      "EXPIRED": "Expired",
+      "STOPPED": "Stopped",
+      "NO_REWARD": "No coupon"
+    },
+    "stop": "Stop the coupon",
+    "stopConfirm": "The coupon will not work after this, and it cannot be undone.",
+    "emptyTitle": "No invitations yet",
+    "emptyBody": "Your students find their links on “Invite a friend”. An invitation shows here when the friend sends their first receipt.",
+    "form": {
+      "active": "Turn on invite a friend",
+      "activeHint": "Each of your students gets a link to send to friends. If you turn it off, coupons already earned stay as they are.",
+      "kind": "What the inviter earns",
+      "days": "Days the coupon lasts",
+      "daysHint": "{{min}} to {{max}} days, from the day the receipt is accepted.",
+      "limited": "Limit the coupons per student",
+      "max": "Most per student",
+      "note": "The discount comes out of your own price. The coupon works once on anything you sell, for its owner alone, and not with installments."
+    }
+  },
+  "invites": {
+    "title": "Invite a friend",
+    "subtitle": "Send your link to a friend. When the teacher accepts their first receipt, you get a discount coupon.",
+    "offer": "{{discount}} for you, for each new friend who pays.",
+    "send": "Send on WhatsApp",
+    "copy": "Copy the link",
+    "rule": "A friend counts if they never joined this teacher before, and opened your link before paying by transfer.",
+    "lasts": {
+      "one": "The coupon lasts {{n}} day.",
+      "other": "The coupon lasts {{n}} days."
+    },
+    "left": {
+      "one": "You can still earn {{n}} coupon.",
+      "other": "You can still earn {{n}} coupons."
+    },
+    "none": "You have earned every coupon this teacher offers. Thank you.",
+    "closed": "The teacher does not offer invitations now.",
+    "joined": {
+      "one": "{{n}} friend joined.",
+      "other": "{{n}} friends joined."
+    },
+    "waiting": {
+      "one": "{{n}} friend is waiting for their receipt to be accepted.",
+      "other": "{{n}} friends are waiting for their receipts to be accepted."
+    },
+    "coupons": "Your coupons",
+    "use": "Type the code on this teacher’s transfer payment page. It works once, for you alone.",
+    "state": {
+      "USED": "Used",
+      "EXPIRED": "Expired",
+      "STOPPED": "Stopped by the teacher"
+    },
+    "message": "I am learning with {{teacher}}, and I would like you to join. Open the link:\n{{link}}",
+    "emptyTitle": "No invitations for you yet",
+    "emptyBody": "When you join a teacher who offers invitations, your link is here."
   }
 }

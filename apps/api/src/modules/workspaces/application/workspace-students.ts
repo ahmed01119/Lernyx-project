@@ -20,6 +20,16 @@ export class WorkspaceStudents {
     return (await this.repo.studentStatus(tx, workspaceId, studentUserId)) === 'BANNED';
   }
 
+  /** Whether the student has joined this teacher, and still may buy there; undefined: never joined. */
+  async standing(
+    tx: Tx,
+    workspaceId: string,
+    studentUserId: string,
+  ): Promise<'ACTIVE' | 'OTHER' | undefined> {
+    const status = await this.repo.studentStatus(tx, workspaceId, studentUserId);
+    return status && (status === 'ACTIVE' ? 'ACTIVE' : 'OTHER');
+  }
+
   /** The teacher's name and address, while the workspace is active. */
   async openWorkspace(
     tx: Tx,

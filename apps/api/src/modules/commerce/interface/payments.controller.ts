@@ -183,7 +183,7 @@ export class CheckoutController {
   @Post('payments')
   @UseInterceptors(
     FileInterceptor('receipt', {
-      limits: { fileSize: UPLOAD_CUT_BYTES, files: 1, fields: 14, fieldSize: 1024 },
+      limits: { fileSize: UPLOAD_CUT_BYTES, files: 1, fields: 15, fieldSize: 1024 },
     }),
   )
   async submit(

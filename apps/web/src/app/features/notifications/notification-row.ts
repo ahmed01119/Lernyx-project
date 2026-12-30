@@ -15,6 +15,7 @@ const ICONS: Record<NotificationKind, IconName> = {
   GIFT_READY: 'gift',
   GIFT_USED: 'gift',
   GIFT_STOPPED: 'alert',
+  REFERRAL_REWARD: 'percent',
   CONTENT_RELEASED: 'layers',
   HAND_IN_MARKED: 'homework',
   ATTEMPT_GRADED: 'exam',

@@ -139,6 +139,7 @@ const NAV: NavItem[] = [
   { key: 'nav.myHelp', phone: 4, icon: 'chat', path: 'help', base: '/learn' },
   { key: 'nav.redeem', icon: 'ticket', path: 'redeem', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/learn' },
+  { key: 'nav.invites', icon: 'users', path: 'invites', base: '/learn' },
   { key: 'nav.payments', icon: 'receipt', path: 'payments', base: '/family' },
   { key: 'nav.account', icon: 'user', path: 'account' },
 ];

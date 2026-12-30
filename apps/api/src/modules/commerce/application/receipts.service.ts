@@ -29,6 +29,7 @@ import { targetOf } from '../infrastructure/sale-target.js';
 import { AccessService } from './access.service.js';
 import { GiftEngine } from './gift-engine.js';
 import { type Given, InstallmentEngine } from './installment-engine.js';
+import { ReferralEngine } from './referral-engine.js';
 import { receiptFile, RECEIPT_URL_SECONDS } from './receipt-file.js';
 import { StudentPlaces } from './student-places.js';
 import { targetLink } from './target-link.js';
@@ -37,8 +38,9 @@ type Reject = z.output<typeof rejectReceiptSchema>;
 
 /**
  * The team reviews receipts (M2.3). Accepting one opens its course or book, or makes the access
- * held longer; days count from the day it is accepted. The platform only warns about look-alikes:
- * a gift (M8.4) opens nothing: its payer gets a code to send. Whether the money arrived is for the reviewer to check in the teacher's own account.
+ * held longer; days count from the day it is accepted. A gift (M8.4)
+ * opens nothing: its payer gets a code to send. The platform only warns about look-alikes: whether
+ * the money arrived is for the reviewer to check in the teacher's own account.
  */
 @Injectable()
 export class ReceiptsService {
@@ -56,6 +58,7 @@ export class ReceiptsService {
     private readonly bundles: BundleRepository,
     private readonly installments: InstallmentEngine,
     private readonly gifts: GiftEngine,
+    private readonly referrals: ReferralEngine,
   ) {}
 
   async summary(): Promise<ReceiptSummary> {
@@ -160,6 +163,7 @@ export class ReceiptsService {
         },
         link: target.kind === 'BUNDLE' ? '/learn/library' : targetLink(given[0].target),
       });
+      await this.referrals.reward(tx, actor.userId, payment);
       return this.describe(tx, (await this.payments.find(tx, actor.workspaceId, id))!);
     });
   }

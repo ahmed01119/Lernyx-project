@@ -91,6 +91,9 @@
     return `${video().videoWidth}x${video().videoHeight}`;
   };
 
+  // Asks the phone itself (PhoneScreenPlugin).
+  const awake = async () => (await window.Capacitor.Plugins.PhoneScreen.state()).awake;
+
   async function first(plan) {
     const course = `/t/${plan.slug}/c/${plan.course}`;
     await part('sign-in', async () => {
@@ -135,14 +138,8 @@
       const size = await moves(
         () => document.querySelector('app-live-room video') ?? { videoWidth: 0 },
       );
-      const lock = await navigator.wakeLock
-        .request('screen')
-        .then((l) => l.release())
-        .then(
-          () => 'stays on',
-          (e) => `may go dark (${e.message})`,
-        );
-      return `${size}, the screen ${lock}`;
+      if (!(await awake())) throw new Error('The screen may go dark');
+      return `${size}, the screen stays on`;
     });
     await part('microphone', async () => {
       await press('ارفع يدك', 'button');
@@ -153,7 +150,10 @@
       const { heard } = await (await ask('/heard')).json();
       if (!heard) throw new Error('The teacher does not hear the student');
     });
-    await part('questions', () => open('/learn/help'));
+    await part('questions', async () => {
+      await open('/learn/help');
+      if (await awake()) throw new Error('The screen still stays on after the class');
+    });
     await part('account', () => open('/learn/account'));
   }
 

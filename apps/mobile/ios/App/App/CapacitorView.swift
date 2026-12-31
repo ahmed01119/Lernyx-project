@@ -4,6 +4,7 @@ import Capacitor
 /// An iPhone has no back button: a swipe from the edge goes back, as Android's does (M11.1).
 final class LernovaViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PhoneScreenPlugin())
         webView?.allowsBackForwardNavigationGestures = true
         // The reader and live classes offer the full screen only where it exists.
         webView?.configuration.preferences.isElementFullscreenEnabled = true

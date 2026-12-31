@@ -2,6 +2,7 @@ package app.lernova.mobile;
 
 import android.view.Window;
 import android.view.WindowManager.LayoutParams;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -22,6 +23,15 @@ public class PhoneScreenPlugin extends Plugin {
             flag(LayoutParams.FLAG_SECURE, secret);
             flag(LayoutParams.FLAG_KEEP_SCREEN_ON, awake);
             call.resolve();
+        });
+    }
+
+    /** What the phone does now, for the walk (apps/mobile/walk). */
+    @PluginMethod
+    public void state(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            int flags = getActivity().getWindow().getAttributes().flags;
+            call.resolve(new JSObject().put("awake", (flags & LayoutParams.FLAG_KEEP_SCREEN_ON) != 0));
         });
     }
 

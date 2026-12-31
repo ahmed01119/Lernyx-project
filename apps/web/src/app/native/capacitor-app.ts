@@ -6,7 +6,7 @@ import { Preferences } from '@capacitor/preferences';
 import type { AppPlatform } from '@edu/shared';
 import type { NativeApp } from '../core/native/native-app';
 import { phonePush } from './phone-push';
-import { phoneScreen } from './phone-screen';
+import { setPhoneScreen } from './phone-screen';
 
 /** apps/mobile/android, PhoneCameraPlugin.java. */
 const PhoneCamera = registerPlugin<{ allowed(): Promise<{ allowed: boolean }> }>('PhoneCamera');
@@ -56,7 +56,7 @@ export async function readPhone(
     readToken: () => SecureStorage.getItem(TOKEN),
     saveToken: (token) =>
       token ? SecureStorage.setItem(TOKEN, token) : SecureStorage.removeItem(TOKEN),
-    setScreen: phoneScreen(platform),
+    setScreen: setPhoneScreen,
     // Only Android's own button asks (PhotoButton).
     cameraAllowed: async () => platform !== 'ANDROID' || (await PhoneCamera.allowed()).allowed,
     openOutside: async (url) => {

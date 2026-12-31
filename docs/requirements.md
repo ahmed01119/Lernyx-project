@@ -655,6 +655,7 @@ Server-Sent Events (SSE) for in-app notifications and live counters (one-way, si
 - Staff accounts (teacher, assistant, admin): no device cap; new-device login triggers a notification.
 - Known limitation: on the web, clearing browser data creates a "new device"; native apps are more reliable. This is why device removal exists.
 - Removal by teacher/assistant (with permission) or Super Admin; scope for multi-workspace students: AU2. Every removal is audited.
+- **Where (2026-12-31):** the team removes a device on the student's page (`students.device.view` to see the list, `students.device.remove` to remove). The Super Admin finds any account by its email or number under `/admin/devices`. Both ask once more before removing. The device is signed out at once and needs a code to sign in again.
 
 ### 10.3 Authorization (four layers)
 1. **Platform:** `platform_admins` → Super Admin endpoints.
@@ -2076,7 +2077,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 
 **Known limits**
 - Reports that count who watched (active students, minutes in a week) show less for days over 12 months ago, since that history is gone. Marks, sales and finished lessons are not affected.
-- A reviewer's account takes 4 devices like any student's. Removing one is in the API (D20), but **no page offers it yet**, to teachers or to the admin, though the account page tells students to ask them.
+- A reviewer's account takes 4 devices like any student's. The team or the admin removes an old one (section 10.2).
 - Nothing deletes payments after 5 years, so the policy says "at least".
 - A changed policy is not announced to people who already signed up, and they are not asked again.
 

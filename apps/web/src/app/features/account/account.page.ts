@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import type { CurrentUser, DeviceSummary, WorkspaceSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { API, toApiError } from '../../core/api/api-error';
-import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { MyParentsSection } from '../family/my-parents';
@@ -12,8 +11,9 @@ import { OPERATOR } from '../../core/operator';
 import { LegalSheet } from '../legal/legal-sheet';
 import type { LegalDocument } from '../legal/legal.texts';
 import { DeleteAccount } from './delete-account';
+import { DeviceList } from './device-list';
 import { Icon } from '../../shared/ui/icon';
-import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 
 /**
  * The signed-in user's details, registered devices and workspaces (GET /me, /me/devices,
@@ -27,13 +27,12 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
     LegalSheet,
     RouterLink,
     TranslocoPipe,
-    LxDatePipe,
     Icon,
-    EmptyState,
     ErrorState,
     SkeletonRows,
     MyParentsSection,
     DeleteAccount,
+    DeviceList,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -94,43 +93,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
           } @else if (devices.error()) {
             <app-error-state [messageKey]="devicesError()" (retry)="devices.reload()" />
           } @else {
-            @for (d of devices.value()?.data ?? []; track d.id) {
-              <div
-                class="flex flex-wrap items-center gap-3 rounded-row border px-3.5 py-3"
-                [class]="d.current ? 'border-ink bg-card' : 'border-transparent bg-row'"
-              >
-                <span
-                  class="flex size-9 flex-none items-center justify-center rounded-full"
-                  [class]="d.current ? 'bg-ink text-on-ink' : 'bg-card text-fg'"
-                >
-                  <app-icon [name]="d.platform === 'WEB' ? 'monitor' : 'phone'" [size]="16" />
-                </span>
-                <span class="flex min-w-0 flex-[1_1_200px] flex-col leading-snug">
-                  <bdi dir="ltr" class="truncate text-start font-medium">{{ d.label }}</bdi>
-                  <span class="num text-caption text-muted">
-                    {{ 'account.platform.' + d.platform | transloco }} ·
-                    {{
-                      'account.lastSeen'
-                        | transloco
-                          : {
-                              date:
-                                (d.lastSeenAt
-                                | lxDate: { dateStyle: 'medium', timeStyle: 'short' }),
-                            }
-                    }}
-                  </span>
-                </span>
-                @if (d.current) {
-                  <span
-                    class="flex h-6 items-center rounded-full bg-positive-soft px-2.5 text-tag text-positive"
-                  >
-                    {{ 'account.current' | transloco }}
-                  </span>
-                }
-              </div>
-            } @empty {
-              <app-empty-state icon="monitor" [title]="'account.devices' | transloco" />
-            }
+            <app-device-list [devices]="devices.value()?.data ?? []" />
           }
         </section>
       </div>

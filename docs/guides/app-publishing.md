@@ -18,7 +18,7 @@ What each store asks, and where our answer is. Requirements were read on 2026-12
 2. Sign up a student and a parent with addresses of ours, enter the codes sent to them, give the student the course, and link the parent.
 3. On the server, `REVIEW_ACCOUNTS` is both addresses and `REVIEW_CODE` six digits that are not easy to guess. Restart the API.
 4. Give the store the addresses, the password, and the code under "other instructions": "When the app asks for a code, enter this one. Nothing is sent."
-5. An account takes 4 devices, for reviewers too. Before each review, and if a reviewer says there is no room, remove the old ones. There is no page for that yet, only the API: `DELETE /workspace/students/:studentId/devices/:deviceId`.
+5. An account takes 4 devices, for reviewers too. Before each review, and if a reviewer says there is no room, remove the old ones. The Super Admin does it under **Account devices** (`/admin/devices`).
 6. **When the review ends, empty both settings and restart.** Fill them again for the next one, with another code.
 
 ## The version

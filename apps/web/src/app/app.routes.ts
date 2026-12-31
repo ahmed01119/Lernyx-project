@@ -808,6 +808,11 @@ export const routes: Routes = [
           import('./features/admin/admin-platforms.page').then((m) => m.AdminPlatformsPage),
       },
       {
+        path: 'devices',
+        loadComponent: () =>
+          import('./features/admin/admin-devices.page').then((m) => m.AdminDevicesPage),
+      },
+      {
         path: 'reports',
         loadComponent: () =>
           import('./features/admin/admin-reports.page').then((m) => m.AdminReportsPage),

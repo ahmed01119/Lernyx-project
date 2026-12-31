@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
+  DeviceSummary,
   ExtraAttempt,
   Locale,
   ExtraAttemptInput,
@@ -43,6 +44,15 @@ export class StudentPageApi {
 
   async deleteNote(studentId: string, noteId: string): Promise<void> {
     const url = `${this.at(studentId)}/notes/${encodeURIComponent(noteId)}`;
+    await firstValueFrom(this.http.delete(url));
+  }
+
+  devices(studentId: string): Promise<DeviceSummary[]> {
+    return this.get<DeviceSummary[]>(`${this.at(studentId)}/devices`);
+  }
+
+  async removeDevice(studentId: string, deviceId: string): Promise<void> {
+    const url = `${this.at(studentId)}/devices/${encodeURIComponent(deviceId)}`;
     await firstValueFrom(this.http.delete(url));
   }
 

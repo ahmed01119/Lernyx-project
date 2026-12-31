@@ -109,6 +109,7 @@ const KNOWN = new Set([
   'taxonomy.grade_subjects.update',
   'taxonomy.academic_year.create',
   'taxonomy.academic_year.set_current',
+  'user.device.remove',
   'user.register',
   'user.identifier.add',
   'user.close',

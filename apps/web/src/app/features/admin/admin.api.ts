@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import type {
   academicYearSchema,
+  AdminAccount,
   AdminAuditEntry,
   AdminDashboard,
   AdminWorkspaceBilling,
@@ -155,6 +156,22 @@ export class AdminApi {
         this.http.put<{ data: PlanSummary }>(`${this.base}/plans/${id}/version`, input),
       )
     ).data;
+  }
+
+  /** The account with this email or mobile number, and its devices (D20). */
+  async findAccount(identifier: string): Promise<AdminAccount> {
+    return (
+      await this.call(
+        this.http.post<{ data: AdminAccount }>(`${this.base}/accounts/find`, { identifier }),
+      )
+    ).data;
+  }
+
+  /** Signs the device out and takes it off the account. */
+  async removeDevice(accountId: string, deviceId: string): Promise<void> {
+    await this.call(
+      this.http.delete<void>(`${this.base}/accounts/${accountId}/devices/${deviceId}`),
+    );
   }
 
   /** Every audited action on the platform, newest first. */

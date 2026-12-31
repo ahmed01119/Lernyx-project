@@ -32,6 +32,7 @@ import { StudentAssistant } from '../assistant/student-assistant';
 import { FollowupCard } from '../followup/followup-card';
 import { FollowupApi } from '../followup/followup.api';
 import { HelpStatusTag } from '../help/help-thread';
+import { StudentDevices } from './student-devices';
 import { StudentPerformanceCard } from './student-performance';
 import { StudentMarks } from './student-marks';
 import { StudentNotes } from './student-notes';
@@ -64,6 +65,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
     StudentPerformanceCard,
     StudentNotes,
     StudentAssistant,
+    StudentDevices,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -277,6 +279,10 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
 
             <app-student-assistant [studentId]="p.student.id" [isOwner]="isOwner()" />
 
+            @if (canSeeDevices()) {
+              <app-student-devices [studentId]="p.student.id" [canRemove]="canRemoveDevices()" />
+            }
+
             @if (canHelp()) {
               <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
                 <h2 class="m-0 text-heading font-semibold">
@@ -364,6 +370,10 @@ export class StudentPage {
     this.workspace.can('learning.followup.manage'),
   );
   protected readonly canHelp = computed(() => this.workspace.can('support.ticket.view'));
+  protected readonly canSeeDevices = computed(() => this.workspace.can('students.device.view'));
+  protected readonly canRemoveDevices = computed(() =>
+    this.workspace.can('students.device.remove'),
+  );
   protected readonly whatsapp = computed(() => whatsappLink(this.page()?.student.phone ?? null));
 
   constructor() {

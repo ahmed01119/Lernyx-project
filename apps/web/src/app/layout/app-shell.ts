@@ -164,6 +164,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminPlans', icon: 'layers', path: 'plans' },
   { key: 'nav.adminTaxonomy', icon: 'book', path: 'taxonomy' },
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
+  { key: 'nav.adminDevices', icon: 'phone', path: 'devices' },
   { key: 'nav.adminReviews', phone: 3, icon: 'star', path: 'reviews' },
   { key: 'nav.complaints', phone: 4, icon: 'flag', path: 'complaints' },
   { key: 'nav.adminSafety', icon: 'shield', path: 'safety' },

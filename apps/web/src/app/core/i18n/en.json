@@ -50,6 +50,7 @@
     "adminReviews": "Reports",
     "adminSafety": "Student safety",
     "adminPlatforms": "Platforms",
+    "adminDevices": "Account devices",
     "grading": "Marking",
     "questions": "Question bank",
     "results": "My results",
@@ -832,6 +833,7 @@
         "plan_update": "Edited a plan",
         "plan_version_create": "Changed plan limits or prices",
         "student_device_remove": "Removed a student device",
+        "user_device_remove": "Removed a device from an account",
         "subscription_trial_start": "Trial started",
         "subscription_purchase": "Recorded a subscription payment",
         "subscription_upgrade": "Recorded an upgrade payment",
@@ -1036,6 +1038,12 @@
         "other": "{{n}} reports waiting"
       }
     },
+    "devices": {
+      "title": "Account devices",
+      "subtitle": "A student can have up to {{max}} devices. Find their account to remove an old one if their teacher cannot.",
+      "identifier": "Email or mobile number",
+      "find": "Find the account"
+    },
     "platforms": {
       "title": "Own platforms",
       "subtitle": "Requests from teachers and centers for a platform in their name. Check the name, address and logo before going live.",
@@ -1204,6 +1212,7 @@
     "AUTH_OTP_DELIVERY_FAILED": "The code could not be sent. Try again shortly.",
     "AUTH_DEVICE_MISMATCH": "This code belongs to another device.",
     "AUTH_DEVICE_LIMIT_REACHED": "You reached the device limit. Ask your teacher to remove an old device.",
+    "DEVICE_NOT_FOUND": "This device is no longer registered on the account.",
     "AUTH_SESSION_EXPIRED": "Your session ended. Sign in again.",
     "AUTH_SESSION_REVOKED": "Your session was ended. Sign in again.",
     "AUTH_REFRESH_STALE": "Your session ended. Sign in again.",
@@ -1524,7 +1533,7 @@
       },
       "devices": {
         "title": "Your devices in one place",
-        "body": "See the devices registered on your account and when each was last used."
+        "body": "See the devices registered on your account and when each was last used. When a student's devices are full, their teacher removes an old one from the student's page."
       },
       "interface": {
         "title": "Arabic and English, light and dark",
@@ -4365,6 +4374,13 @@
     "save": "Give the attempt",
     "closesError": "Pick a time ahead, within 90 days."
   },
+  "deviceList": {
+    "none": "No registered devices.",
+    "remove": "Remove",
+    "removeNamed": "Remove {{device}}",
+    "ask": "The account is signed out of this device at once, and needs a verification code to sign in on it again.",
+    "confirm": "Remove the device"
+  },
   "studentPage": {
     "back": "All students",
     "courses": "Courses and books",
@@ -4380,6 +4396,10 @@
     "noFollowup": "No alerts for this student now.",
     "help": "Help requests",
     "noHelp": "No help requests yet.",
+    "devices": {
+      "title": "Devices",
+      "hint": "A student can have up to {{max}} devices. Remove one they no longer use so they can sign in on a new one."
+    },
     "notes": {
       "title": "Team notes",
       "hint": "For the team only; the student never sees them.",

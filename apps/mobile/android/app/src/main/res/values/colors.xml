@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The canvas and accent of apps/web/src/styles.css. -->
+<resources>
+    <color name="canvas">#ECEDED</color>
+    <color name="brand">#E5383B</color>
+    <color name="icon_background">#161818</color>
+</resources>

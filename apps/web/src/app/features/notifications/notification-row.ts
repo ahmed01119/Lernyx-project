@@ -3,6 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import type { NotificationItem, NotificationKind } from '@edu/shared';
 import { LanguageService } from '../../core/i18n/language.service';
 import { relativeTime } from '../../core/i18n/relative-time';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Icon, type IconName } from '../../shared/ui/icon';
 
 const ICONS: Record<NotificationKind, IconName> = {
@@ -104,6 +105,7 @@ const DATE_PARAMS = ['endsOn'];
 export class NotificationRow {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
+  private readonly native = inject(NATIVE_APP);
   readonly item = input.required<NotificationItem>();
 
   protected readonly icon = computed(() => ICONS[this.item().kind] ?? 'bell');
@@ -120,7 +122,11 @@ export class NotificationRow {
         : `\u2068${v}\u2069`;
     }
     params['n'] = this.language.formatNumber(count);
-    const key = `notifications.kind.${kind}`;
+    // The phone app says what opened, not that a payment was accepted (D124).
+    const key =
+      this.native && kind === 'RECEIPT_APPROVED'
+        ? 'app.contentOpened'
+        : `notifications.kind.${kind}`;
     const t = (k: string): string => this.transloco.translate(`${key}.${k}`, params, lang);
     let body = COUNTED.has(kind)
       ? t(`body.${new Intl.PluralRules(lang).select(count)}`)

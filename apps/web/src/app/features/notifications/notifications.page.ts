@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { NotificationItem } from '@edu/shared';
 import { toApiError } from '../../core/api/api-error';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Button } from '../../shared/ui/button';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { NotificationRow } from './notification-row';
@@ -18,7 +19,7 @@ import { NotificationsApi } from './notifications.api';
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-col gap-0.5">
           <h1 class="m-0 text-title font-semibold">{{ 'notifications.title' | transloco }}</h1>
-          <p class="m-0 text-caption text-muted">{{ 'notifications.subtitle' | transloco }}</p>
+          <p class="m-0 text-caption text-muted">{{ subtitle | transloco }}</p>
         </div>
         @if (api.unread()) {
           <button appButton type="button" variant="outline" size="sm" (click)="readAll()">
@@ -35,7 +36,7 @@ import { NotificationsApi } from './notifications.api';
             <app-empty-state
               icon="bell"
               [title]="'notifications.empty' | transloco"
-              [body]="'notifications.emptyHint' | transloco"
+              [body]="emptyHint | transloco"
             />
           } @else {
             <ul class="m-0 flex list-none flex-col p-0">
@@ -75,6 +76,10 @@ import { NotificationsApi } from './notifications.api';
 })
 export class NotificationsPage {
   protected readonly api = inject(NotificationsApi);
+  private readonly native = inject(NATIVE_APP);
+  /** The app sells nothing and has no receipts (D124). */
+  protected readonly subtitle = this.native ? 'app.newsSubtitle' : 'notifications.subtitle';
+  protected readonly emptyHint = this.native ? 'app.newsEmpty' : 'notifications.emptyHint';
   private readonly router = inject(Router);
 
   protected readonly items = signal<NotificationItem[] | null>(null);

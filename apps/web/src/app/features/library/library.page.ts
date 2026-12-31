@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { LibraryItem } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
@@ -57,11 +58,13 @@ import { LibraryCard } from './library-card';
             <app-empty-state
               icon="book"
               [title]="'library.emptyTitle' | transloco"
-              [body]="'library.emptyBody' | transloco"
+              [body]="(native ? 'app.libraryEmpty' : 'library.emptyBody') | transloco"
             >
-              <a appButton variant="accent" routerLink="/learn/redeem" class="mt-2">
-                <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
-              </a>
+              @if (!native) {
+                <a appButton variant="accent" routerLink="/learn/redeem" class="mt-2">
+                  <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
+                </a>
+              }
             </app-empty-state>
           </section>
         }
@@ -71,6 +74,7 @@ import { LibraryCard } from './library-card';
 })
 export class LibraryPage {
   private readonly api = inject(LearnApi);
+  protected readonly native = inject(NATIVE_APP);
   /** Null while loading. */
   protected readonly items = signal<LibraryItem[] | null>(null);
   protected readonly loadError = signal<string | null>(null);

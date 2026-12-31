@@ -14,6 +14,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import type { NotificationItem } from '@edu/shared';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LanguageService } from '../../core/i18n/language.service';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Icon } from '../../shared/ui/icon';
 import { NotificationRow } from './notification-row';
 import { NotificationsApi } from './notifications.api';
@@ -69,7 +70,7 @@ const POLL_MS = 60_000;
         [class]="
           variant() === 'rail'
             ? 'absolute top-0 start-full ms-3 w-[380px]'
-            : 'fixed inset-x-4 top-[72px] mx-auto max-w-[380px]'
+            : 'fixed inset-x-4 top-[calc(72px+var(--lx-safe-top,0px))] mx-auto max-w-[380px]'
         "
       >
         <div class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -101,7 +102,7 @@ const POLL_MS = 60_000;
                 <app-icon name="bell" [size]="20" />
               </span>
               <p class="m-0 text-caption font-semibold">{{ 'notifications.empty' | transloco }}</p>
-              <p class="m-0 text-tag text-muted">{{ 'notifications.emptyHint' | transloco }}</p>
+              <p class="m-0 text-tag text-muted">{{ emptyHint | transloco }}</p>
             </div>
           } @else {
             <ul class="m-0 list-none p-1.5">
@@ -131,6 +132,8 @@ const POLL_MS = 60_000;
 })
 export class NotificationBell {
   protected readonly api = inject(NotificationsApi);
+  /** The app sells nothing and has no receipts (D124). */
+  protected readonly emptyHint = inject(NATIVE_APP) ? 'app.newsEmpty' : 'notifications.emptyHint';
   protected readonly language = inject(LanguageService);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

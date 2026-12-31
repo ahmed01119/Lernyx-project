@@ -5,6 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { PLATFORM_COLORS, type PlatformBrand, type PlatformHost } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API } from '../api/api-error';
+import { NATIVE_APP } from '../native/native-app';
 
 const STYLE_ID = 'lx-platform-colors';
 
@@ -35,6 +36,7 @@ export class PlatformContext {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly title = inject(Title);
+  private readonly native = inject(NATIVE_APP);
   private readonly request = inject(REQUEST, { optional: true });
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -53,6 +55,8 @@ export class PlatformContext {
   readonly unknown = computed(() => this.answer().kind === 'UNKNOWN');
 
   async load(): Promise<void> {
+    // The phone app is Lernova's own (D124 rule 5).
+    if (this.native) return;
     const host = this.host();
     if (!host) return;
     let answer: PlatformHost;

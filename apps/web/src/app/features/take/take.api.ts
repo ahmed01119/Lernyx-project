@@ -4,12 +4,15 @@ import type { AttemptAnswer, AttemptResult, AttemptView, StudentExam } from '@ed
 import { firstValueFrom } from 'rxjs';
 import { API } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { NATIVE_APP } from '../../core/native/native-app';
 
 /** Taking a teacher's exams (M3.2), under the teacher's address. */
 @Injectable({ providedIn: 'root' })
 export class TakeApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  /** For calls that pass by the interceptors. */
+  private readonly origin = inject(NATIVE_APP)?.apiOrigin ?? '';
 
   private base(slug: string): string {
     return `${API}/learn/t/${encodeURIComponent(slug)}`;
@@ -56,10 +59,9 @@ export class TakeApi {
   away(slug: string, attemptId: string): void {
     const token = this.auth.accessToken();
     if (!token) return;
-    void fetch(`${this.base(slug)}/attempts/${encodeURIComponent(attemptId)}/away`, {
+    void fetch(`${this.origin}${this.base(slug)}/attempts/${encodeURIComponent(attemptId)}/away`, {
       method: 'POST',
       keepalive: true,
-      credentials: 'include',
       headers: { authorization: `Bearer ${token}` },
     }).catch(() => undefined);
   }

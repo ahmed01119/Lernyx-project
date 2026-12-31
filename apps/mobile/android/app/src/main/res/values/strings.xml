@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lernova</string>
+    <string name="title_activity_main">Lernova</string>
+    <string name="package_name">app.lernova.mobile</string>
+    <string name="custom_url_scheme">app.lernova.mobile</string>
+</resources>

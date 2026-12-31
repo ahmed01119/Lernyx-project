@@ -14,6 +14,9 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.angular/**',
       '**/node_modules/**',
+      // Native projects, with the built web pages copied in.
+      'apps/mobile/android/**',
+      'apps/mobile/ios/**',
     ],
   },
 

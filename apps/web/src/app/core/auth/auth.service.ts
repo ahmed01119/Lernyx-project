@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
-import type { AuthResult, CurrentUser, OtpChallenge } from '@edu/shared';
+import type { AuthResult, CurrentUser, DeviceInfo, OtpChallenge } from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API, toApiError } from '../api/api-error';
 import { LANG_STORAGE_KEY, LanguageService } from '../i18n/language.service';
+import { NATIVE_APP } from '../native/native-app';
 import { webDevice } from './device';
 
 export type AuthStatus = 'unknown' | 'anonymous' | 'authenticated';
@@ -20,15 +21,20 @@ export interface PendingChallenge {
 const CSRF_COOKIE = 'lernova_csrf';
 const CHALLENGE_KEY = 'lx.challenge';
 
+/** Refused by the server, and not for being busy, limited or older than the app needs. */
+const endsSession = (status: number) => status === 400 || status === 401 || status === 403;
+
 /**
  * The web session (section 10). The access token lives in memory only; the refresh token is an
  * httpOnly cookie set by the API and renewed through /auth/refresh with the CSRF double-submit header.
+ * In the phone app (M11.1) the refresh token is in the phone's secure storage and goes in the body.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly language = inject(LanguageService);
+  private readonly native = inject(NATIVE_APP);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private token: string | null = null;
@@ -47,10 +53,13 @@ export class AuthService {
     return match ? decodeURIComponent(match[1]) : null;
   }
 
-  /** On start-up: resumes the session from the refresh cookie, if there is one. */
+  /**
+   * On start-up: resumes the session, if there is one. In the app without a connection the status
+   * stays `unknown`, as the session is still there.
+   */
   async restore(): Promise<void> {
     if (!this.browser) return;
-    if (!this.csrfToken()) {
+    if (this.native ? !(await this.native.readToken()) : !this.csrfToken()) {
       this.status.set('anonymous');
       return;
     }
@@ -59,19 +68,22 @@ export class AuthService {
 
   /** Renews the access token. Concurrent callers share one request. */
   refresh(): Promise<boolean> {
-    this.refreshing ??= firstValueFrom(
-      this.http.post<{ data: AuthResult }>(`${API}/auth/refresh`, {}),
-    )
-      .then((res) => {
-        this.accept(res.data);
-        return this.status() === 'authenticated';
-      })
-      .catch(() => {
-        this.clear();
-        return false;
-      })
-      .finally(() => (this.refreshing = null));
+    this.refreshing ??= this.renew().finally(() => (this.refreshing = null));
     return this.refreshing;
+  }
+
+  private async renew(): Promise<boolean> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ data: AuthResult }>(`${API}/auth/refresh`, await this.tokenBody()),
+      );
+      await this.accept(res.data);
+      return this.status() === 'authenticated';
+    } catch (error) {
+      // A phone loses its connection often: only the server's word ends the session there.
+      if (!this.native || endsSession(toApiError(error).status)) await this.end();
+      return false;
+    }
   }
 
   login(identifier: string, password: string): Promise<AuthResult['status']> {
@@ -134,8 +146,10 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    await firstValueFrom(this.http.post(`${API}/auth/logout`, {})).catch(() => undefined);
-    this.clear();
+    await firstValueFrom(this.http.post(`${API}/auth/logout`, await this.tokenBody())).catch(
+      () => undefined,
+    );
+    await this.end();
   }
 
   /** Forgets the session locally (after logout, or when the server ends it). */
@@ -143,6 +157,17 @@ export class AuthService {
     this.token = null;
     this.user.set(null);
     this.status.set('anonymous');
+  }
+
+  private async end(): Promise<void> {
+    this.clear();
+    await this.native?.saveToken(null);
+  }
+
+  /** The website's refresh token goes in its cookie; the app sends its own. */
+  private async tokenBody(): Promise<{ refreshToken?: string }> {
+    const refreshToken = await this.native?.readToken();
+    return refreshToken ? { refreshToken } : {};
   }
 
   setPending(pending: PendingChallenge | null): void {
@@ -154,7 +179,7 @@ export class AuthService {
 
   private async call(path: string, body: unknown): Promise<AuthResult['status']> {
     const result = await this.post<AuthResult>(path, body);
-    this.accept(result);
+    await this.accept(result);
     return result.status;
   }
 
@@ -166,11 +191,13 @@ export class AuthService {
     }
   }
 
-  private accept(result: AuthResult): void {
+  private async accept(result: AuthResult): Promise<void> {
     if (result.status === 'OTP_REQUIRED') {
       this.setPending({ purpose: 'signin', reason: result.reason, challenge: result.challenge });
       return;
     }
+    // Kept first: the server has already replaced the old one.
+    if (result.refreshToken) await this.native?.saveToken(result.refreshToken);
     this.token = result.accessToken;
     this.user.set(result.user);
     this.status.set('authenticated');
@@ -181,7 +208,8 @@ export class AuthService {
     }
   }
 
-  private device() {
+  private device(): DeviceInfo {
+    if (this.native) return { ...this.native.device, platform: this.native.platform };
     return webDevice(localStorage, navigator.userAgent);
   }
 

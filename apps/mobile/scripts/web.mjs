@@ -1,0 +1,45 @@
+// Prepares the pages for the phone app (M11), then copies them into both projects:
+//   APP_API_ORIGIN=https://lernova.app pnpm --filter mobile sync
+// Writes app-config.js, which the website's server makes at run time, and gives the iPhone project
+// the version in package.json (Android's build.gradle reads it by itself).
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const mobile = join(import.meta.dirname, '..');
+const pages = join(mobile, '../web/dist/app/browser');
+if (!existsSync(join(pages, 'index.html'))) {
+  throw new Error('Build the pages first: pnpm --filter web build:app');
+}
+
+const { version } = JSON.parse(readFileSync(join(mobile, 'package.json'), 'utf8'));
+if (!/^\d{1,2}\.\d{1,2}\.\d{1,2}$/.test(version)) throw new Error(`Not a version: ${version}`);
+
+const environment = process.env.APP_ENV ?? 'local';
+// On an emulator, `adb reverse tcp:3000 tcp:3000` leads this to the API on the computer.
+const api = new URL(process.env.APP_API_ORIGIN ?? 'http://localhost:3000');
+if (environment !== 'local' && api.protocol !== 'https:') {
+  throw new Error('APP_API_ORIGIN must be https outside this computer');
+}
+
+const settings = {
+  apiOrigin: api.origin,
+  environment,
+  release: version,
+  sentryDsn: process.env.SENTRY_DSN_WEB || undefined,
+};
+writeFileSync(
+  join(pages, 'app-config.js'),
+  `window.__LX_CONFIG__ = ${JSON.stringify(settings)};\n`,
+);
+
+const project = join(mobile, 'ios/App/App.xcodeproj/project.pbxproj');
+if (existsSync(project)) {
+  const text = readFileSync(project, 'utf8');
+  const next = text.replaceAll(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`);
+  if (next !== text) writeFileSync(project, next);
+}
+
+const cap = join(mobile, 'node_modules/@capacitor/cli/bin/capacitor');
+execFileSync(process.execPath, [cap, 'sync'], { cwd: mobile, stdio: 'inherit' });
+console.log(`Pages for ${settings.apiOrigin} (${environment}), version ${version}`);

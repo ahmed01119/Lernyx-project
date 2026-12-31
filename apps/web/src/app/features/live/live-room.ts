@@ -17,6 +17,7 @@ import type { Participant, Room, Track } from 'livekit-client';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { LiveRecorder } from './live-recorder';
@@ -398,7 +399,9 @@ export class LiveRoom implements OnInit {
       .map((p) => p.name),
   );
 
-  protected readonly canShareScreen = 'getDisplayMedia' in (navigator.mediaDevices ?? {});
+  /** Not from the phone app (D124 rule 12). */
+  protected readonly canShareScreen =
+    !inject(NATIVE_APP) && 'getDisplayMedia' in (navigator.mediaDevices ?? {});
   protected readonly canFullscreen = document.fullscreenEnabled;
 
   protected readonly recorder = inject(LiveRecorder);

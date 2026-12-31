@@ -9,6 +9,8 @@ export const ERROR_CODES = [
   'RATE_LIMITED',
   'INTERNAL_ERROR',
   'SERVICE_UNAVAILABLE',
+  // The phone app is older than the API still serves (M11.1).
+  'APP_UPDATE_REQUIRED',
   // Authentication (M0.3)
   'AUTH_INVALID_CREDENTIALS',
   'AUTH_IDENTIFIER_TAKEN',

@@ -1,0 +1,12 @@
+{
+  "appId": "app.lernova.mobile",
+  "appName": "Lernova",
+  "webDir": "../web/dist/app/browser",
+  "backgroundColor": "#ECEDED",
+  "android": { "minWebViewVersion": 111 },
+  "ios": { "contentInset": "never", "preferredContentMode": "mobile" },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false },
+    "SystemBars": { "initialViewportFitValueHint": "cover" }
+  }
+}

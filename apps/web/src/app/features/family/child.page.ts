@@ -10,6 +10,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
@@ -174,7 +175,9 @@ import { FamilyApi } from './family.api';
           </section>
         }
 
-        <app-child-assistant [childId]="p.child.id" />
+        @if (!native) {
+          <app-child-assistant [childId]="p.child.id" />
+        }
       } @else {
         <section class="rounded-card bg-card p-6 shadow-card">
           <app-skeleton-rows [rows]="5" />
@@ -186,6 +189,8 @@ import { FamilyApi } from './family.api';
 export class ChildOverviewPage {
   private readonly api = inject(FamilyApi);
   private readonly router = inject(Router);
+  /** The assistant is not in the phone app (D124 rule 6). */
+  protected readonly native = inject(NATIVE_APP);
 
   readonly id = input.required<string>();
   protected readonly page = signal<ChildPage | null>(null);

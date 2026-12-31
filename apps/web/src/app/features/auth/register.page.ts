@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { Landing } from '../../core/auth/guards';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { LanguageService } from '../../core/i18n/language.service';
 import { Alert } from '../../shared/ui/alert';
@@ -201,6 +202,7 @@ export class RegisterPage implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
   protected readonly platform = inject(PlatformContext);
+  private readonly native = inject(NATIVE_APP);
 
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly form = this.fb.group({
@@ -222,7 +224,12 @@ export class RegisterPage implements OnInit {
     return [
       { value: 'STUDENT', label: this.transloco.translate('auth.register.student') },
       { value: 'PARENT', label: this.transloco.translate('auth.register.parent') },
-      { value: 'TEACHER', label: this.transloco.translate('auth.register.teacher') },
+      // The phone app is for students and parents (D124).
+      ...(this.native
+        ? []
+        : ([
+            { value: 'TEACHER', label: this.transloco.translate('auth.register.teacher') },
+          ] as const)),
     ];
   });
 

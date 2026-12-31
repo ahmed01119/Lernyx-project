@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type LibraryItem, mayRate } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { Stars } from '../../shared/ui/stars';
@@ -92,7 +93,7 @@ import { BookCover } from '../books/book-cover';
         }
 
         <!-- They read an older edition (M9.2); its page says how to get the newer one. -->
-        @if (i.edition?.newer && i.onPage && i.state === 'OPEN') {
+        @if (!native && i.edition?.newer && i.onPage && i.state === 'OPEN') {
           <a
             [routerLink]="page()"
             class="flex items-center gap-1.5 self-start rounded-full bg-row px-3 py-1.5 text-caption font-medium text-fg no-underline hover:bg-track"
@@ -169,7 +170,7 @@ import { BookCover } from '../books/book-cover';
               {{ 'library.read' | transloco }}
             }
           </a>
-        } @else if (i.onPage && i.state === 'ENDED') {
+        } @else if (!native && i.onPage && i.state === 'ENDED') {
           <a appButton variant="outline" size="sm" class="mt-auto self-start" [routerLink]="page()">
             {{ 'library.renew' | transloco }}
           </a>
@@ -180,6 +181,8 @@ import { BookCover } from '../books/book-cover';
 })
 export class LibraryCard {
   readonly item = input.required<LibraryItem>();
+  /** Nothing about buying or renewing in the phone app (D124). */
+  protected readonly native = inject(NATIVE_APP);
 
   /** A day on Egypt's calendar: shown as that day wherever the reader is. */
   protected readonly day: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeZone: 'UTC' };

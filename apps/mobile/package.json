@@ -1,0 +1,24 @@
+{
+  "name": "mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Lernova phone app (Android and iPhone): the web app's student and parent pages inside Capacitor.",
+  "scripts": {
+    "sync": "pnpm --filter web build:app && node scripts/web.mjs",
+    "android": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/app-launcher": "^9.0.0",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

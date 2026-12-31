@@ -145,6 +145,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D121 | The teacher's assistant (M10.3) | (1) Two steps: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests. No open chat with the AI in either. (2) Everything is a draft: a person reads it, edits it and saves or sends it. Nothing reaches a student, an exam or the bank by itself. **Questions:** (3) In the question bank, a member with `assessment.question.manage` picks the grade, subject, topic, kind and level, up to 10 questions at a time, and may paste a text of theirs to draw them from. (4) Each draft shows its right answer and a short reason, to check it by. Drafts are accepted one by one, never all at once; those left are deleted after 7 days. An accepted question is the teacher's like any other, marked in the bank as begun with AI. (5) Sent: the choices above, the pasted text, and the wording of the bank's questions on the same topic so they are not repeated. Nothing about students. **Replies:** (6) On a help request, whoever may answer it can ask for a draft, which lands in the reply box and is sent only by them. (7) Dates, prices, access and marks come only from the course's published common questions and the saved replies; where those do not say, the draft leaves a gap to fill in. An explanation of the subject itself may come from the AI, and the draft then says so to the team. (8) No drafts for complaints, nor for requests about an exam or assignment whose answers the student may not see yet. (9) Sent: the words of that request and its answers, titles and description of the course and lesson, its published common questions, the saved replies. Never sent: pictures (the draft says there is one it did not see), names, phones, emails, links, marks, payments, team notes. (10) The student is not told that a reply began as a draft, as a person checked and sent it; the team's activity log shows it. **Both:** (11) Off until the owner turns them on, with a switch for each. (12) The platform pays, within the monthly limit of D119, and at most 30 requests for questions and 100 drafts of replies a month for one workspace. | 2026-12-31 |
 | D122 | The student's assistant (M10.4) | (1) Two steps: M10.4a the parent's consent, the switches and the lesson texts; M10.4b the assistant itself. **Who:** (2) Secondary grades only to begin with (in the British system, Year 10 and up; in the American, Grade 9 and up). (3) For each student, a linked parent (D107) turns it on first, after reading what is sent, to whom and who reads it, and confirming that they are the guardian and that the child is 15 or older. Without a linked parent it stays off, also for a student who says they are 18. The parent may turn it off at any time; what was said is then deleted within a day. This is an exception to D57, for this feature only. (4) The owner turns it on for the workspace, and may stop it for one student. **What it does:** (5) It explains one lesson, on that lesson's page, to a student who may open the lesson. Not an open chat: it declines what is not about the lesson. (6) Only on lessons where the team wrote or pasted a text to explain from, up to 8,000 characters. It explains from that text; what it adds of its own knowledge is marked as such. (7) It never solves an exam or an assignment: it is closed while the student has an exam attempt open with that teacher, and a question worded like one in an exam or assignment whose answers they may not see yet gets the idea and another example, not the answer. (8) It gives no dates, prices, access or marks, no opinion of the student or the teacher, and no advice on health, family or law; it points to the team instead. (9) Words only: no pictures, voice, links or tools. **Safety:** (10) The top of every conversation says that this is an AI, that it makes mistakes, and that the team can read what is written. It never claims to be a person or the teacher, and does not play a character or a friend. (11) Each message is checked before it is answered. Abuse, self-harm, danger or sexual content gets a fixed text written by us, not by AI: it points to an adult they trust and to the child helpline (16000), and closes the conversation. The owner is told (changed by D123); the parent is not told automatically, since the parent may be the cause. (12) A button under every answer reports it as wrong or unsuitable, and another passes the question to the team as a help request. (13) The team reads the conversations of its own workspace: the owner and holders of `support.ticket.reply`. The parent sees whether it is on and how much it is used, not the words. **Data:** (14) Sent: the student's messages in that conversation, titles of the course and lesson, the lesson text and its published common questions. Never sent: names, phones, emails, links, age, grade, marks, watching, help requests, payments. (15) Conversations are deleted after 90 days; one closed under (11) is kept for a year. **Limits:** (16) 10 questions a day for a student, 500 letters each, 10 in one conversation, and 300 a month for a workspace. The platform pays, within a monthly limit of its own, so that it cannot use up the other AI features. (17) Not opened to real students before everything in the list "Before it opens" of 10.79 is done. | 2026-12-31 |
 | D123 | Words of danger reach Lernova (changes rules 11 and 13 of D122) | (1) Every conversation closed for danger also reaches Lernova, whoever it is about. (2) The owner and the team are not told, and do not see the conversation, when the student may be speaking of the teacher or somebody on the team, or when abuse, a threat or sexual content is written and it is not clear who is behind it. Self-harm with nobody else in it, and what clearly comes from outside the team, still reaches the owner as well. (3) Who it is about is said by the model in the same check. Our own phrase list cannot tell, so what it finds of abuse or threats counts as not clear. When in doubt the conversation is held back. (4) Lernova may show a held conversation to the owner. That is a person's decision, and it cannot be undone. (5) In Lernova only the Super Admin reads them, on a page of their own in the admin area. Each opening is written in the platform's activity log. They see the conversation, the student's name, and the teacher or center; not marks, payments or other conversations. (6) A new case shows in the admin menu and sends an email to an address set on the server. The email says only that there is a case, with no name and no words. (7) A case is new, then handled, with a note of what was done. The owner is never shown the note. (8) The parent is still not told automatically. Lernova may decide to call. (9) The student is told that Lernova knows, and that nobody watches this at every hour, so in danger they should call the helpline now. The text no longer says that the owner knows, unless the owner was told. (10) What parents agree to and what owners read before turning it on say all this, and `ASSISTANT_CONSENT_VERSION` becomes 2: consents given to version 1 no longer count. (11) Kept for a year, as now. | 2026-12-31 |
+| D124 | Mobile apps (M11) | (1) One app, "Lernova", for students and parents, from the same Angular code with Capacitor (D22); teachers, centers and the Super Admin keep the website. (2) Nothing is sold in it, and it links to nothing that is: no prices, receipts, access codes, coupons, installments, gifts, bundles or invitations; exploring and teachers' public pages stay on the website. (3) **Android and iPhone are built together from the first step**, with the same abilities, on the same API and database as the website. (4) The pages are inside the app; the API can refuse a version that is too old. (5) The app is a device of its own (D9), its refresh token in the phone's secure storage. (6) Push through Firebase names no student, mark or written word. (7) Screenshots are blocked on Android. (8) No screen sharing, no offline use, no ads or tracking, and no student's assistant for now. (9) An account can be deleted from its page, on the website and in the app. Full rules and order in 10.80 | 2026-12-31 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -1890,6 +1891,80 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 6. One teacher who agrees tries it with a few students, and reads every conversation.
 7. Somebody at Lernova is named to read the cases of D123, and to read them every day; `SAFETY_EMAIL` is theirs.
 
+### 10.80 Rules (M11: mobile apps)
+
+**Approved 2026-12-31 (D124)**, with one change to the order: the iPhone app is written together with the Android one from M11.1 on, with the same abilities, and both use the website's API and database. D22 already settles the way: the same Angular code, wrapped with Capacitor. These rules say what the app is, what it leaves out, and in which order it is built.
+
+**What the stores ask** (read 2026-12-31)
+- **Google Play** ([payments policy](https://support.google.com/googleplay/android-developer/answer/9858738), [explained](https://support.google.com/googleplay/android-developer/answer/10281818)): digital content paid for in the app must go through Google's own billing, and an app may not lead to another way of paying, also not through a page it opens. An app may be "consumption-only": people sign in and use what they paid for elsewhere. The exceptions named there are the EEA, the US, India and South Korea; Egypt is not among them.
+- **Apple** ([guidelines](https://developer.apple.com/app-store/review/guidelines/)): 3.1.1 also forbids unlocking content with the app's own means, "such as license keys" and QR codes, which is what our access codes are. 3.1.3(b) lets people use what they bought on the web when the same can be bought in the app too. 3.1.3(a) needs no purchase in the app, for "books, audio, music, and video"; whether a course with exams counts as one is for Apple's reviewer. 4.2 refuses "a repackaged website".
+- **Both** want an account made in the app to be deletable in it; [Google](https://support.google.com/googleplay/android-developer/answer/13327111) also wants a web page to ask for it. We do not have either yet.
+- **Google** asks a personal developer account to run a test with [12 people for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465) before publishing. The page speaks of personal accounts only, so an account in a company's name should avoid it.
+- **Children:** Google's [Families policies](https://support.google.com/googleplay/android-developer/answer/9893335) apply when the declared ages include children, and the declaration has to be true. We take every school stage (D11), so children under 13 use it.
+
+**Who it is for, and what is in it**
+1. One app, "Lernova", for students and parents to begin with. Teachers, centers and the Super Admin keep the website; if they sign in, the app says so. Their screens are long tables and forms, and hold most of what the stores refuse.
+2. In it, for a student: their courses, lessons, videos and books, exams and assignments, live classes, results, groups, help requests, complaints, notifications and the account. For a parent: the children's pages and the weekly summary.
+3. **Nothing is sold in it.** No prices, transfer payments and receipts, access codes, coupons, installments to pay, gifts, bundles or invitations, and no link to them. Everything bought on the website is there as soon as the student signs in. A course they do not hold says only that it is not in their account. The same on Android and iPhone, though Google would allow a line saying to buy on the website.
+4. Exploring courses and teachers' public pages stay on the website, since they show prices and lead to buying.
+5. A teacher's own platform (D86) has no app of its own (F5). Its students use the Lernova app with the same account.
+6. The student's assistant (M10.4) is not in the app until it opens on the website, and joining it is decided then.
+
+**How it works**
+7. The pages are inside the app, not loaded from the website, so it opens quickly and Apple's rule 4.2 is easier to meet. A change on the website reaches the app only with a new version in the store.
+8. The API can ask for a version: an app that is too old says that it needs an update, and does nothing else.
+9. The app signs in as a device of its own, and counts among the student's 4 (D9). Its refresh token is kept in the phone's secure storage (section 10), never in the page's storage.
+10. **Notifications on the phone** through Firebase, for the kinds the app already has. The message holds the kind and the name of the teacher or center only: no names of students, no marks, no words anybody wrote, since it passes through Google and Apple and shows on a locked screen. Asked for after signing in, and turned off from the account page.
+11. **Screenshots and screen recording** are blocked on Android in videos, books, exams and live classes, for every teacher. On iPhone they cannot be fully blocked; the watermark (D10) stays the answer there. A second phone's camera is not stopped by anything.
+12. A live class works with camera and microphone, without sharing the screen.
+13. No watching or reading without internet in the first version (W11 stays open).
+14. No ads and no tracking. Errors go to Sentry as on the website.
+
+**Deleting an account** (website and app)
+15. From the account page, with the password. The account closes at once and signs out everywhere; signing in within 30 days brings it back; after that, name, phone, email and photo are erased (SEC2). Payments, marks and the activity log stay without them.
+16. The page says what is lost before it asks. The owner of a teacher's or center's account cannot delete it while the workspace is open, since students paid for what is in it; they are told to write to Lernova.
+17. A public page says how to ask for it without the app, as Google wants.
+
+**Order of building**
+
+| Step | What | What it needs |
+|---|---|---|
+| M11.1 | The app for both phones: signing in, the student's and the parent's pages, nothing sold, going back, outside links, a version check | Nothing from outside; Android tried on an emulator, the iPhone project written but not built (M11.5) |
+| M11.2 | Deleting an account, on the website and in the app | Nothing |
+| M11.3 | Notifications on the phone | A Firebase project (free) |
+| M11.4 | Blocking screenshots, live classes, and files and the camera on the phone | A real phone to be sure of it |
+| M11.5 | Building and trying the iPhone app | A Mac with Xcode 27, and an Apple developer account |
+| M11.6 | Publishing | Google and Apple accounts, the domain, a privacy policy, a live server |
+
+**What stays open**
+- **Apple may still refuse it.** An app that opens paid courses and says nothing of buying may be turned down under 3.1.1 or 3.1.3(b). If so, the choices are to sell through Apple, who takes a share, or to stay on Android and the website. That is why Android is published first.
+- **Children under 13** in a store app, with no guardian's consent (D57), is one more question for the lawyer, before publishing.
+- **Android tools here:** Capacitor 9 asks for Android Studio 2026.1.4 and this computer has 2025.3.2. The app is built from the command line, after downloading Google's Android 37 package; opening it in Android Studio needs the newer version.
+
+### 10.81 Implementation Notes (M11.1: the app for both phones)
+
+**Where it is**
+- `apps/web/src/main.app.ts` starts the app instead of the website, with `src/app/native/` (routes, frame, bottom tabs, pages of its own) around the website's own feature pages. `ng run web:app` builds it into `dist/app`, and `pnpm --filter web build` builds both, so CI sees a page that breaks either.
+- `apps/mobile` is the Capacitor project: `android/`, `ios/` and `scripts/web.mjs`. `pnpm --filter mobile sync` builds the pages, writes `app-config.js` (`APP_API_ORIGIN`, `APP_ENV`, `SENTRY_DSN_WEB`; the API on this computer by default) and copies them into both projects.
+- The version is written once, in `apps/mobile/package.json`: 1.2.3 is Android's build 10203 and the iPhone's marketing version.
+- The app's id is `app.lernova.mobile`. It can change until the first publishing, never after.
+
+**How it differs from the website**
+- `nativeRoutes` is a list of its own, not the website's with pages hidden: what is not in it is not in the app. Addresses are the same, so links and notifications work in both.
+- Pages ask for `NATIVE_APP` (null on the website) and leave out buying, the assistant and screen sharing. The API leaves out `SELLING_NOTIFICATIONS` for the app, from the list and from the unread count.
+- The app says what it is in `x-app-platform` and `x-app-version`. Below `APP_MIN_VERSION_ANDROID` / `APP_MIN_VERSION_IOS` the API answers 426 `APP_UPDATE_REQUIRED`, and the app shows only that.
+- CORS is open to the two app origins (`https://localhost`, `capacitor://localhost`) without cookies; the refresh token goes in the request.
+- Without internet at the start, the app says so and stays signed in. Only 400, 401 or 403 ends a session.
+
+**Found while trying it on a phone, and fixed on the website too**
+- A code pasted whole, or offered by the phone's keyboard, was wiped instead of accepted.
+- The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
+
+**Limits**
+- The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5).
+- If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
+- Live classes and the camera were not tried on a phone yet (M11.4).
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2322,6 +2397,7 @@ work it reuses.
 | M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
 | M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
 | M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
+| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app is not built yet (M11.5) |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

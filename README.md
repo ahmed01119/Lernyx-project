@@ -8,12 +8,13 @@ Guides: [manual testing](docs/guides/manual-testing.md) · [WhatsApp OTP setup](
 
 ## Repository layout
 
-| Path              | What                                                                |
-| ----------------- | ------------------------------------------------------------------- |
-| `apps/api`        | Backend — NestJS modular monolith (Clean Architecture per module)   |
-| `apps/web`        | Frontend — Angular (SSR for public pages)                           |
-| `packages/shared` | Code shared by both: Zod schemas, types, error and permission codes |
-| `docs/`           | Requirements and design document                                    |
+| Path              | What                                                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `apps/api`        | Backend — NestJS modular monolith (Clean Architecture per module)                         |
+| `apps/web`        | Frontend — Angular (SSR for public pages)                                                 |
+| `apps/mobile`     | Phone app (Android, iPhone) — Capacitor around the student and parent pages of `apps/web` |
+| `packages/shared` | Code shared by both: Zod schemas, types, error and permission codes                       |
+| `docs/`           | Requirements and design document                                                          |
 
 ## Prerequisites
 

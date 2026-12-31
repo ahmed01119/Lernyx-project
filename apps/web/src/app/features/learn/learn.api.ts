@@ -20,12 +20,15 @@ import type {
 import { firstValueFrom } from 'rxjs';
 import { API, toApiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { NATIVE_APP } from '../../core/native/native-app';
 
 /** Watching lessons (M1.5a), under the teacher's address. */
 @Injectable({ providedIn: 'root' })
 export class LearnApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  /** For calls that pass by the interceptors. */
+  private readonly origin = inject(NATIVE_APP)?.apiOrigin ?? '';
 
   private base(slug: string): string {
     return `${API}/learn/t/${encodeURIComponent(slug)}`;
@@ -155,13 +158,15 @@ export class LearnApi {
   heartbeatOnLeave(slug: string, sessionId: string, body: Heartbeat): void {
     const token = this.auth.accessToken();
     if (!token) return;
-    void fetch(`${this.base(slug)}/sessions/${encodeURIComponent(sessionId)}/heartbeat`, {
-      method: 'POST',
-      keepalive: true,
-      credentials: 'include',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    }).catch(() => undefined);
+    void fetch(
+      `${this.origin}${this.base(slug)}/sessions/${encodeURIComponent(sessionId)}/heartbeat`,
+      {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      },
+    ).catch(() => undefined);
   }
 
   async complete(slug: string, lessonId: string): Promise<HeartbeatResult> {

@@ -17,6 +17,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxBytesPipe, LxDurationPipe } from '../../core/i18n/format.pipes';
 import { LanguageService } from '../../core/i18n/language.service';
+import { NATIVE_APP } from '../../core/native/native-app';
+import { Outside } from '../../core/native/outside';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
@@ -60,8 +62,18 @@ import { VideoPlayer } from './video-player';
         <section class="mt-10 rounded-card bg-card shadow-card">
           <app-empty-state
             [icon]="state() === 'locked' ? 'lock' : 'alert'"
-            [title]="(state() === 'locked' ? 'learn.locked' : 'learn.missing') | transloco"
-            [body]="(state() === 'locked' ? 'learn.lockedBody' : 'learn.missingBody') | transloco"
+            [title]="
+              (state() !== 'locked' ? 'learn.missing' : native ? 'app.notHeld' : 'learn.locked')
+                | transloco
+            "
+            [body]="
+              (state() !== 'locked'
+                ? 'learn.missingBody'
+                : native
+                  ? 'app.notHeldBody'
+                  : 'learn.lockedBody'
+              ) | transloco
+            "
           >
             <a appButton variant="ink" size="sm" [routerLink]="['/t', slug(), 'c', courseId()]">{{
               'learn.toCourse' | transloco
@@ -295,11 +307,13 @@ import { VideoPlayer } from './video-player';
                   [where]="faqWhere()"
                 />
                 <!-- The assistant explains the lesson (M10.4b), where it is offered. -->
-                <app-lesson-assistant
-                  class="border-t border-line pt-3"
-                  [slug]="slug()"
-                  [lessonId]="lessonId()"
-                />
+                @if (!native) {
+                  <app-lesson-assistant
+                    class="border-t border-line pt-3"
+                    [slug]="slug()"
+                    [lessonId]="lessonId()"
+                  />
+                }
                 <!-- Help requests (M4.3): asked from where the question came up. -->
                 <app-ask-help
                   class="border-t border-line pt-3"
@@ -473,6 +487,9 @@ import { VideoPlayer } from './video-player';
 })
 export class LessonPage {
   private readonly api = inject(LearnApi);
+  private readonly outside = inject(Outside);
+  /** In the phone app: no assistant, and nothing on subscribing (D124). */
+  protected readonly native = inject(NATIVE_APP);
   protected readonly language = inject(LanguageService);
 
   /** Route parameters. */
@@ -567,20 +584,11 @@ export class LessonPage {
   }
 
   protected async openFile(mediaId: string): Promise<void> {
-    // Opened before the address arrives, so the browser does not block it as a pop-up.
-    const tab = window.open('', '_blank');
     this.opening.set(mediaId);
     this.actionError.set(null);
     try {
-      const { url } = await this.api.documentUrl(this.slug(), mediaId);
-      if (tab) {
-        tab.opener = null;
-        tab.location.href = url;
-      } else {
-        window.location.href = url;
-      }
+      await this.outside.open(async () => (await this.api.documentUrl(this.slug(), mediaId)).url);
     } catch (e) {
-      tab?.close();
       this.actionError.set(toApiError(e).messageKey);
     } finally {
       this.opening.set(null);

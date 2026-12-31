@@ -40,13 +40,14 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 
 ## Settings that matter on a server
 
-| Variable                                   | Why                                                                                                                         |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`, `SITE_HOSTS`, `PUBLIC_URL` | Public host name. A name (not `:80`) makes Caddy fetch an HTTPS certificate. Without a domain: `<ip-with-dashes>.sslip.io`. |
-| `COOKIE_SECURE=true`                       | Auth cookies need HTTPS.                                                                                                    |
-| `TRUST_PROXY`                              | Proxy hops in front of the API: 1 with Caddy, 2 once Cloudflare is added. Wrong values break per-IP rate limits.            |
-| `APP_ENV=staging`                          | Allows console OTP delivery; `production` refuses it.                                                                       |
-| `SENTRY_DSN_API`, `SENTRY_DSN_WEB`         | Error reports; empty means off.                                                                                             |
+| Variable                                         | Why                                                                                                                           |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`, `SITE_HOSTS`, `PUBLIC_URL`       | Public host name. A name (not `:80`) makes Caddy fetch an HTTPS certificate. Without a domain: `<ip-with-dashes>.sslip.io`.   |
+| `COOKIE_SECURE=true`                             | Auth cookies need HTTPS.                                                                                                      |
+| `TRUST_PROXY`                                    | Proxy hops in front of the API: 1 with Caddy, 2 once Cloudflare is added. Wrong values break per-IP rate limits.              |
+| `APP_ENV=staging`                                | Allows console OTP delivery; `production` refuses it.                                                                         |
+| `SENTRY_DSN_API`, `SENTRY_DSN_WEB`               | Error reports; empty means off.                                                                                               |
+| `APP_MIN_VERSION_ANDROID`, `APP_MIN_VERSION_IOS` | The oldest phone app still served, e.g. `1.2.0`; empty means every version. Raise it only once the newer app is in the store. |
 
 ## Teachers' own platforms (M2.5b)
 

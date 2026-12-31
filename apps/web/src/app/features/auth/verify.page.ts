@@ -198,8 +198,9 @@ export class VerifyPage {
   constructor() {
     const timer = setInterval(() => this.now.set(Date.now()), 1000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
-    // Submit as soon as the last digit is typed.
-    this.form.controls.code.valueChanges.subscribe((code) => {
+    // Submit as soon as the last digit is typed. The form's own changes, not the field's: those
+    // come before the form counts as filled in, and a code pasted whole would be turned away.
+    this.form.valueChanges.subscribe(({ code }) => {
       if (code?.length === 6) void this.submit();
     });
   }

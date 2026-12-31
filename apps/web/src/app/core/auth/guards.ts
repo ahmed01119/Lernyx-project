@@ -9,6 +9,7 @@ import {
   type UrlTree,
 } from '@angular/router';
 import { AdminAccess } from '../admin/admin-access';
+import { NATIVE_APP } from '../native/native-app';
 import { PlatformContext } from '../platform/platform-context';
 import { WorkspaceContext } from '../workspace/workspace-context';
 import { AuthService } from './auth.service';
@@ -25,6 +26,12 @@ export const signedOutGuard: CanActivateFn = () => {
   return inject(Router).createUrlTree(['/']);
 };
 
+/** The phone app (D124) is for students and parents; the others are told to use the website. */
+export function appHome(roles: readonly string[]): string {
+  if (roles.includes('STUDENT')) return '/learn';
+  return roles.includes('PARENT') ? '/family' : '/website-only';
+}
+
 /**
  * Where a signed-in user lands: their active workspace console, the teacher application while the
  * workspace is not active yet, the parent's area, or the student area.
@@ -36,10 +43,12 @@ export class Landing {
   private readonly workspaces = inject(WorkspaceContext);
   private readonly admin = inject(AdminAccess);
   private readonly platform = inject(PlatformContext);
+  private readonly native = inject(NATIVE_APP);
 
   async url(): Promise<UrlTree> {
     // A teacher's own platform has the student area only; consoles stay on Lernova (M2.5b).
     if (this.platform.brand()) return this.router.createUrlTree(['/learn']);
+    if (this.native) return this.router.createUrlTree([appHome(this.auth.user()?.roles ?? [])]);
     const mine = await this.workspaces.mine().catch(() => []);
     // With several workspaces (M5.2), the one opened last; else the first.
     const usable = mine.filter((w) => w.status === 'ACTIVE');

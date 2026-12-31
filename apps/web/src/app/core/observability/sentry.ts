@@ -6,6 +6,8 @@ export interface RuntimeConfig {
   sentryDsn?: string;
   environment?: string;
   release?: string;
+  /** The API's address, in the phone app only (apps/mobile/scripts/web.mjs). */
+  apiOrigin?: string;
 }
 
 declare global {

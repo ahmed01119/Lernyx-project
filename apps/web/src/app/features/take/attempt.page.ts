@@ -74,7 +74,7 @@ const HURRY_SECONDS = 60;
         <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-10">
           <!-- The bar stays in sight: time left, what is answered, whether it is saved. -->
           <header
-            class="sticky top-2 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card px-5 py-3 shadow-card"
+            class="sticky top-[calc(0.5rem+var(--lx-safe-top,0px))] z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-card px-5 py-3 shadow-card"
           >
             <h1 class="m-0 min-w-0 flex-1 truncate text-body font-semibold">
               <bdi>{{ v.title }}</bdi>

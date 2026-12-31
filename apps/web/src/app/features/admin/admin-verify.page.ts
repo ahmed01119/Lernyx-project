@@ -78,7 +78,8 @@ export class AdminVerifyPage {
 
   constructor() {
     // Submit as soon as the last digit is typed.
-    this.form.controls.code.valueChanges.subscribe((code) => {
+    // The form's changes, not the field's: see VerifyPage.
+    this.form.valueChanges.subscribe(({ code }) => {
       if (code?.length === 6) void this.submit();
     });
   }

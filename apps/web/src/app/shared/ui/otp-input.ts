@@ -12,7 +12,8 @@ import { type ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { toAsciiDigits } from '@edu/shared';
 
 /**
- * One box per digit. Typing moves forward, Backspace moves back, pasting fills every box.
+ * One box per digit. Typing moves forward, Backspace moves back, pasting fills every box, and so
+ * does a phone's keyboard offering the code from the message (it types all of it into one box).
  * Digits are always left to right, also in Arabic pages. Arabic-Indic digits are accepted.
  */
 @Component({
@@ -33,7 +34,7 @@ import { toAsciiDigits } from '@edu/shared';
           [id]="i === 0 ? inputId() : null"
           type="text"
           inputmode="numeric"
-          maxlength="1"
+          [attr.maxlength]="length()"
           [attr.autocomplete]="i === 0 ? 'one-time-code' : 'off'"
           [attr.aria-label]="label() + ' ' + (i + 1)"
           [attr.aria-invalid]="invalid() || null"
@@ -73,7 +74,14 @@ export class OtpInput implements ControlValueAccessor {
 
   protected onInput(index: number, event: Event): void {
     const target = event.target as HTMLInputElement;
-    const digit = toAsciiDigits(target.value).replace(/\D/g, '').slice(-1);
+    const typed = toAsciiDigits(target.value).replace(/\D/g, '');
+    if (typed.length >= this.length()) {
+      target.value = typed[index] ?? '';
+      this.commit(typed.slice(0, this.length()).split(''));
+      this.focus(this.length() - 1);
+      return;
+    }
+    const digit = typed.slice(-1);
     target.value = digit;
     this.setDigit(index, digit);
     if (digit) this.focus(index + 1);

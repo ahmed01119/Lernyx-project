@@ -51,6 +51,7 @@ export * from './assessment/extra-attempt.schemas.js';
 export * from './live/live.schemas.js';
 export * from './live/group-live.schemas.js';
 export * from './notifications/notification.schemas.js';
+export * from './app/app-client.js';
 export * from './support/complaint.schemas.js';
 export * from './support/faq.schemas.js';
 export * from './learning/performance.schemas.js';

@@ -1,6 +1,13 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { isAppVersion } from '@edu/shared';
 import { z } from 'zod';
+
+// `major.minor.patch` of the phone app; unset or empty serves every version.
+const appVersion = z.preprocess(
+  (v) => (v === '' ? undefined : v),
+  z.string().refine(isAppVersion, 'Must be like 1.2.0').default('0.0.0'),
+);
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
@@ -16,6 +23,11 @@ const envSchema = z
     PORT: z.coerce.number().int().positive().default(3000),
     // Address of the web app, used in links inside emails (invitations, …).
     APP_URL: z.url().default('http://localhost:4200'),
+
+    // The oldest phone app still served (M11.1). Older ones are told to update and do nothing else.
+    // Apart, since the stores release at different times.
+    APP_MIN_VERSION_ANDROID: appVersion,
+    APP_MIN_VERSION_IOS: appVersion,
 
     // Runtime connection: the restricted `edu_app` role, which is subject to row-level security.
     DATABASE_URL: z.url(),

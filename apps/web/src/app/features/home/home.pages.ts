@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
@@ -351,27 +352,33 @@ export class WorkspaceHomePage implements OnInit {
           <section class="rounded-card bg-card shadow-card">
             <app-empty-state
               icon="book"
-              [title]="(held().length ? 'home.endedTitle' : 'home.studentEmptyTitle') | transloco"
-              [body]="(held().length ? 'home.endedBody' : 'home.studentEmptyBody') | transloco"
+              [title]="emptyText().title | transloco"
+              [body]="emptyText().body | transloco"
             >
               @if (held().length) {
                 <a appButton variant="outline" routerLink="library" class="mt-2">{{
                   'library.title' | transloco
                 }}</a>
               }
-              <a appButton variant="accent" routerLink="redeem" class="mt-2">
-                <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
-              </a>
+              @if (!native) {
+                <a appButton variant="accent" routerLink="redeem" class="mt-2">
+                  <app-icon name="ticket" [size]="18" />{{ 'redeem.have' | transloco }}
+                </a>
+              }
             </app-empty-state>
           </section>
         }
-        <app-teacher-directory />
+        @if (!native) {
+          <app-teacher-directory />
+        }
       }
     </div>
   `,
 })
 export class StudentHomePage implements OnInit {
   private readonly learn = inject(LearnApi);
+  /** The phone app sells nothing and leads to nothing sold (D124). */
+  protected readonly native = inject(NATIVE_APP);
   /** Null while loading. */
   protected readonly items = signal<ContinueItem[] | null>(null);
   /** Everything held or ended (M2.4a). */
@@ -382,6 +389,15 @@ export class StudentHomePage implements OnInit {
     return this.held()
       .filter((i) => i.state !== 'ENDED' && !above.has(i.id))
       .slice(0, HELD_ON_HOME);
+  });
+  /** Nothing is open: never was, or no longer is. */
+  protected readonly emptyText = computed(() => {
+    if (this.held().length) {
+      return { title: 'home.endedTitle', body: this.native ? 'app.endedBody' : 'home.endedBody' };
+    }
+    return this.native
+      ? { title: 'library.emptyTitle', body: 'app.libraryEmpty' }
+      : { title: 'home.studentEmptyTitle', body: 'home.studentEmptyBody' };
   });
   protected readonly loadError = signal<string | null>(null);
   /** What needs the student soon; the card hides when empty or when it cannot load. */

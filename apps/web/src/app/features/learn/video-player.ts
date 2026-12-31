@@ -19,6 +19,7 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { LxDurationPipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { Icon } from '../../shared/ui/icon';
 import { LearnApi } from './learn.api';
 import { WatchTracker } from './watch-tracker';
@@ -45,20 +46,27 @@ const MARK_PLACES = [
   selector: 'app-video-player',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslocoPipe, LxDurationPipe, Icon],
-  host: { class: 'block' },
+  host: {
+    class: 'block',
+    '(document:fullscreenchange)': 'onFullscreen()',
+    '(document:keydown.escape)': 'filled.set(false)',
+  },
   template: `
     <div
       #frame
       dir="ltr"
       tabindex="0"
-      class="group relative overflow-hidden rounded-card bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="group overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      [class]="filled() ? 'fixed inset-0 z-[70]' : 'relative rounded-card'"
+      [attr.data-fills]="filled() || null"
       [attr.aria-label]="video().fileName"
       (keydown)="key($event)"
       (contextmenu)="$event.preventDefault()"
     >
       <video
         #player
-        class="aspect-video w-full"
+        [class]="filled() || isFull() ? 'size-full object-contain' : 'aspect-video w-full'"
+        [attr.poster]="poster"
         playsinline
         disablepictureinpicture
         preload="metadata"
@@ -294,6 +302,13 @@ export class VideoPlayer {
   protected readonly volume = signal(1);
   protected readonly muted = signal(false);
   protected readonly showControls = signal(false);
+  protected readonly isFull = signal(false);
+  /** Over the whole page, where the phone has no full screen of its own to give (iPhone). */
+  protected readonly filled = signal(false);
+  /** Android's app draws a grey play sign of its own on a video without a picture. */
+  protected readonly poster = inject(NATIVE_APP)
+    ? 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+    : null;
   protected readonly markAt = signal(MARK_PLACES[0]);
 
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -433,11 +448,18 @@ export class VideoPlayer {
   }
 
   protected fullscreen(): void {
-    if (document.fullscreenElement) void document.exitFullscreen();
+    if (this.filled()) this.filled.set(false);
+    else if (document.fullscreenElement) void document.exitFullscreen();
+    // The video's own full screen on an iPhone would leave the watermark behind.
+    else if (!document.fullscreenEnabled) this.filled.set(true);
     else
       void this.frame()
-        .nativeElement.requestFullscreen?.()
+        .nativeElement.requestFullscreen()
         .catch(() => undefined);
+  }
+
+  protected onFullscreen(): void {
+    this.isFull.set(document.fullscreenElement === this.frame().nativeElement);
   }
 
   protected key(event: KeyboardEvent): void {

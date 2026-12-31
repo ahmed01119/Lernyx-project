@@ -68,7 +68,10 @@ export const apiInterceptor: HttpInterceptorFn = (req, next) => {
       return from(auth.refresh()).pipe(
         switchMap((ok) => {
           if (ok) return next(decorate(req));
-          void router.navigate(['/auth/login'], { queryParams: { next: router.url } });
+          // Still signed in on a phone that only lost its connection.
+          if (auth.status() === 'anonymous') {
+            void router.navigate(['/auth/login'], { queryParams: { next: router.url } });
+          }
           return throwError(() => error);
         }),
       );

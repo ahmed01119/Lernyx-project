@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import type { AppPlatform } from '@edu/shared';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
@@ -26,6 +27,8 @@ export interface RequestContext {
    * public page module. Student lists then show that teacher's content only.
    */
   platform?: { workspaceId: string; name: string };
+  /** Set when the call comes from the phone app (M11.1), by its headers. */
+  app?: { platform: AppPlatform; version: string };
   ip?: string;
   userAgent?: string;
 }

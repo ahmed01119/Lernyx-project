@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { NotificationKind, NotificationParams } from '@edu/shared';
-import { and, count, desc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Tx } from '../../../database/database.service.js';
 import { notifications } from './notification.schema.js';
@@ -17,6 +17,10 @@ export interface NewNotification {
 
 /** Rows per insert: a release to a big course is written in several. */
 const BATCH = 500;
+
+/** Leaves these kinds out. */
+const not = (kinds: readonly NotificationKind[]) =>
+  kinds.length ? notInArray(notifications.kind, [...kinds]) : undefined;
 
 @Injectable()
 export class NotificationRepository {
@@ -61,7 +65,13 @@ export class NotificationRepository {
   }
 
   /** The user's notifications, the latest first. */
-  async page(tx: Tx, userId: string, limit: number, cursor?: string) {
+  async page(
+    tx: Tx,
+    userId: string,
+    limit: number,
+    cursor?: string,
+    without: readonly NotificationKind[] = [],
+  ) {
     const before = decodeCursor(cursor);
     const rows = await tx
       .select({
@@ -78,6 +88,7 @@ export class NotificationRepository {
       .where(
         and(
           eq(notifications.userId, userId),
+          not(without),
           before
             ? or(
                 sql`${notifications.lastAt} < ${before.time}::timestamptz`,
@@ -99,16 +110,21 @@ export class NotificationRepository {
     };
   }
 
-  async unread(tx: Tx, userId: string): Promise<number> {
+  async unread(tx: Tx, userId: string, without: readonly NotificationKind[] = []): Promise<number> {
     const [row] = await tx
       .select({ value: count() })
       .from(notifications)
-      .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+      .where(and(eq(notifications.userId, userId), isNull(notifications.readAt), not(without)));
     return row.value;
   }
 
   /** Marks some (or, without ids, all) of the user's unread notifications as read. */
-  async markRead(tx: Tx, userId: string, ids?: string[]): Promise<void> {
+  async markRead(
+    tx: Tx,
+    userId: string,
+    ids?: string[],
+    without: readonly NotificationKind[] = [],
+  ): Promise<void> {
     await tx
       .update(notifications)
       .set({ readAt: sql`now()` })
@@ -116,6 +132,7 @@ export class NotificationRepository {
         and(
           eq(notifications.userId, userId),
           isNull(notifications.readAt),
+          not(without),
           ids ? inArray(notifications.id, ids) : undefined,
         ),
       );

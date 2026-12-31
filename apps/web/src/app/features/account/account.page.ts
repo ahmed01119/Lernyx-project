@@ -5,6 +5,7 @@ import type { CurrentUser, DeviceSummary, WorkspaceSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { API, toApiError } from '../../core/api/api-error';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { MyParentsSection } from '../family/my-parents';
 import { Icon } from '../../shared/ui/icon';
@@ -141,7 +142,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
       }
 
       @if (workspaces.value()?.data; as list) {
-        @if (list.length) {
+        @if (list.length && !native) {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="m-0 text-heading font-semibold">
@@ -194,6 +195,8 @@ export class AccountPage {
     () => `${API}/me/workspaces`,
   );
   protected readonly platform = inject(PlatformContext);
+  /** The phone app has no consoles (D124). */
+  protected readonly native = inject(NATIVE_APP);
   protected readonly isStudent = computed(
     () => this.me.value()?.data.roles.includes('STUDENT') ?? false,
   );

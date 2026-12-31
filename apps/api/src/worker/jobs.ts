@@ -3,6 +3,8 @@ import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common'
 import type { Job, Queue } from 'bullmq';
 import { InstallmentWatch } from '../modules/commerce/application/installment-watch.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
+import { AuditLogKeeper } from '../modules/admin/application/audit-log-keeper.js';
+import { WatchingKeeper } from '../modules/content/application/watching-keeper.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { WeekMessenger } from '../modules/family/application/week-messenger.js';
 import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
@@ -56,6 +58,10 @@ export const SCHEDULES = {
   'assistant-keeper': HOURLY,
   /** Accounts closed by their owners 30 days ago are erased (M11.2). */
   'account-keeper': HOURLY,
+  /** Times videos were played, after 12 months (M11.6). */
+  'watching-keeper': { pattern: '20 4 * * *', tz: 'Africa/Cairo' },
+  /** Months of the activity log over 3 years old (M11.6). */
+  'audit-log-keeper': { pattern: '30 4 * * *', tz: 'Africa/Cairo' },
   /** Follow-up calls now due (M4.4a). */
   'followup-watch': HOURLY,
   /** Places offered from a waitlist whose 24 hours ran out pass to the next (M5.5b). */
@@ -108,6 +114,8 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly questionDrafts: QuestionDraftKeeper,
     private readonly assistant: AssistantKeeper,
     private readonly closedAccounts: AccountKeeper,
+    private readonly watching: WatchingKeeper,
+    private readonly auditLog: AuditLogKeeper,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
@@ -132,6 +140,8 @@ export class ScheduleProcessor extends WorkerHost {
       'question-draft-keeper': () => this.questionDrafts.run(),
       'assistant-keeper': () => this.assistant.run(),
       'account-keeper': () => this.closedAccounts.run(),
+      'watching-keeper': () => this.watching.run(),
+      'audit-log-keeper': () => this.auditLog.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),

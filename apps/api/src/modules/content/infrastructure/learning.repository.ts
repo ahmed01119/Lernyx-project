@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { STREAM_IDLE_SECONDS, type VideoSettings } from '@edu/shared';
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import { KEPT_FOR, STREAM_IDLE_SECONDS, type VideoSettings } from '@edu/shared';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { users } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
@@ -264,6 +264,22 @@ export class LearningRepository {
         lastSeenAt: sql`now()`,
       })
       .where(eq(watchSessions.id, id));
+  }
+
+  /** Watch sessions over 12 months old (D125), `limit` at a time; returns how many went. */
+  async removeOldWatchSessions(tx: Tx, limit: number): Promise<number> {
+    const old = tx
+      .select({ id: watchSessions.id })
+      .from(watchSessions)
+      .where(
+        lt(
+          watchSessions.startedAt,
+          sql`now() - make_interval(months => ${KEPT_FOR.watchHistoryMonths})`,
+        ),
+      )
+      .limit(limit);
+    const deleted = await tx.delete(watchSessions).where(inArray(watchSessions.id, old));
+    return deleted.rowCount ?? 0;
   }
 }
 

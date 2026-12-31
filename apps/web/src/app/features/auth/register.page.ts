@@ -13,6 +13,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { AuthService } from '../../core/auth/auth.service';
 import { Landing } from '../../core/auth/guards';
+import { OPERATOR } from '../../core/operator';
 import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -30,6 +31,8 @@ import {
   password,
   required,
 } from './form-helpers';
+import { LegalSheet } from '../legal/legal-sheet';
+import type { LegalDocument } from '../legal/legal.texts';
 import { DONE_PAUSE_MS } from './login.page';
 
 type AccountType = 'STUDENT' | 'PARENT' | 'TEACHER';
@@ -46,6 +49,7 @@ type AccountType = 'STUDENT' | 'PARENT' | 'TEACHER';
     FormField,
     PasswordField,
     Segmented,
+    LegalSheet,
   ],
   template: `
     <div class="lx-rise" style="--i: 1">
@@ -163,7 +167,25 @@ type AccountType = 'STUDENT' | 'PARENT' | 'TEACHER';
             formControlName="acceptTerms"
             [attr.aria-invalid]="!!state.field('acceptTerms')"
           />
-          <label for="terms" class="cursor-pointer">{{ 'auth.register.terms' | transloco }}</label>
+          @if (published) {
+            <!-- The links are outside the label: pressing one does not tick the box. -->
+            <span>
+              <label for="terms" class="cursor-pointer">{{
+                'auth.register.accept' | transloco
+              }}</label>&ngsp;
+              <button type="button" [class]="link" (click)="reading.set('terms')">
+                {{ 'legal.terms' | transloco }}
+              </button>
+              {{ 'auth.register.and' | transloco
+              }}<button type="button" [class]="link" (click)="reading.set('privacy')">
+                {{ 'legal.privacy' | transloco }}
+              </button>
+            </span>
+          } @else {
+            <label for="terms" class="cursor-pointer">{{
+              'auth.register.terms' | transloco
+            }}</label>
+          }
         </div>
         @if (state.field('acceptTerms'); as code) {
           <span class="text-caption text-accent-text">{{ 'fields.' + code | transloco }}</span>
@@ -193,6 +215,11 @@ type AccountType = 'STUDENT' | 'PARENT' | 'TEACHER';
         >{{ 'auth.register.login' | transloco }}</a
       >
     </p>
+    @if (reading(); as document) {
+      @defer {
+        <app-legal-sheet [document]="document" (closed)="reading.set(null)" />
+      }
+    }
   `,
 })
 export class RegisterPage implements OnInit {
@@ -214,6 +241,11 @@ export class RegisterPage implements OnInit {
   });
   protected readonly state = new FormState(this.form);
   protected readonly done = signal(false);
+  protected readonly published = inject(OPERATOR) !== null;
+  /** The terms or the privacy policy, open over the form. */
+  protected readonly reading = signal<LegalDocument | null>(null);
+  protected readonly link =
+    'inline cursor-pointer border-0 bg-transparent p-0 font-medium text-fg underline underline-offset-4';
 
   protected readonly accountType = toSignal(this.form.controls.accountType.valueChanges, {
     initialValue: this.form.controls.accountType.value,

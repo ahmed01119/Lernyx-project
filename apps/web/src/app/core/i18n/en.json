@@ -98,6 +98,8 @@
       "password": "Password",
       "passwordHint": "At least 8 characters.",
       "terms": "I accept the terms of use and the privacy policy.",
+      "accept": "I accept the",
+      "and": "and the ",
       "submit": "Create account",
       "haveAccount": "Already have an account?",
       "login": "Sign in",
@@ -817,6 +819,7 @@
       "actions": {
         "admin_mfa_verify": "Entered the admin code",
         "auth_device_register": "Registered a new device",
+        "auth_review_code_use": "Used the store reviewers' code",
         "auth_password_reset": "Reset their password",
         "auth_session_reuse_detected": "Old session reused; sessions ended",
         "content_course_create": "Created a course",
@@ -5530,5 +5533,12 @@
     "kept": "Payments and their receipts, marks, exam answers, messages you sent to teachers, and the activity log. They stay tied to an account with no name, number or email. What you wrote yourself in a message, or a receipt's picture, may stay as it is.",
     "ownerTitle": "Teachers and centers",
     "owner": "The owner of an open workspace cannot delete the account from the page, since students paid for what is in it. They write to Lernova to close it first."
+  },
+  "legal": {
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "updated": "Last updated:",
+    "contact": "Contact",
+    "close": "Close"
   }
 }

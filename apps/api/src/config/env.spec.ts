@@ -84,6 +84,18 @@ describe('parseEnv', () => {
     ).toThrow(/stand-in/);
   });
 
+  it("takes the reviewers' accounts and their code together, or neither", () => {
+    expect(parseEnv({ ...base, REVIEW_ACCOUNTS: '', REVIEW_CODE: '' })).toMatchObject({
+      REVIEW_ACCOUNTS: [],
+    });
+    const both = { ...base, REVIEW_ACCOUNTS: ' A@Example.com, 01012345678', REVIEW_CODE: '482913' };
+    expect(parseEnv(both).REVIEW_ACCOUNTS).toEqual(['a@example.com', '+201012345678']);
+    expect(() => parseEnv({ ...both, REVIEW_CODE: '' })).toThrow(/REVIEW_CODE/);
+    expect(() => parseEnv({ ...both, REVIEW_ACCOUNTS: '' })).toThrow(/REVIEW_ACCOUNTS/);
+    expect(() => parseEnv({ ...both, REVIEW_CODE: '1234' })).toThrow(/REVIEW_CODE/);
+    expect(() => parseEnv({ ...both, REVIEW_ACCOUNTS: 'nobody' })).toThrow(/REVIEW_ACCOUNTS/);
+  });
+
   it('refuses console OTP delivery in production', () => {
     expect(() => parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'production' })).toThrow(
       /not allowed in production/,

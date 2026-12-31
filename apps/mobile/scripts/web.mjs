@@ -21,9 +21,12 @@ const api = new URL(process.env.APP_API_ORIGIN ?? 'http://localhost:3000');
 if (environment !== 'local' && api.protocol !== 'https:') {
   throw new Error('APP_API_ORIGIN must be https outside this computer');
 }
-// The stores ask how to reach us, and the app's pages say it.
-if (environment === 'production' && !process.env.SUPPORT_EMAIL) {
-  throw new Error('SUPPORT_EMAIL is not set');
+// The stores ask for the privacy policy inside the app; it names who answers for Lernova and how to
+// reach them.
+if (environment === 'production') {
+  for (const name of ['SUPPORT_EMAIL', 'OPERATOR_NAME', 'OPERATOR_ADDRESS']) {
+    if (!process.env[name]) throw new Error(`${name} is not set`);
+  }
 }
 
 // Notifications on the phone need each project's file from the Firebase console (M11.3). Without it
@@ -39,6 +42,8 @@ const settings = {
   release: version,
   sentryDsn: process.env.SENTRY_DSN_WEB || undefined,
   supportEmail: process.env.SUPPORT_EMAIL || undefined,
+  operatorName: process.env.OPERATOR_NAME || undefined,
+  operatorAddress: process.env.OPERATOR_ADDRESS || undefined,
   push,
 };
 writeFileSync(

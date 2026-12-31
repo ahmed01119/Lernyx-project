@@ -5,11 +5,21 @@ What each store asks, and where our answer is. Requirements were read on 2026-12
 ## Before anything is sent
 
 - [ ] The server is live on its domain, over HTTPS, and the app points to it.
-- [ ] The privacy policy and terms are on the site (requirements 10.85), and linked in the app.
-- [ ] `SUPPORT_EMAIL` is set for the web server and for the build, and somebody reads it.
+- [ ] `OPERATOR_NAME`, `OPERATOR_ADDRESS` and `SUPPORT_EMAIL` are set on the web server, so `/privacy` and `/terms` are there (requirements 10.85). Somebody read both pages against what the platform does today.
+- [ ] The worker runs on the server: it does the deleting by age that the policy promises.
+- [ ] Somebody reads what comes to `SUPPORT_EMAIL`.
 - [ ] The app was tried on a real Android phone (requirements 10.84) and a real iPhone (`iphone-build.md`).
-- [ ] An account for the stores' reviewers, with a course, a book and a parent (requirements 10.85).
+- [ ] The reviewers' accounts are ready (below).
 - [ ] The app's id, `app.lernova.mobile`: it can never change after the first publishing.
+
+## The reviewers' accounts
+
+1. In a workspace of Lernova's own, a made-up course with a lesson, a book, an exam and an assignment.
+2. Sign up a student and a parent with addresses of ours, enter the codes sent to them, give the student the course, and link the parent.
+3. On the server, `REVIEW_ACCOUNTS` is both addresses and `REVIEW_CODE` six digits that are not easy to guess. Restart the API.
+4. Give the store the addresses, the password, and the code under "other instructions": "When the app asks for a code, enter this one. Nothing is sent."
+5. An account takes 4 devices, for reviewers too. Before each review, and if a reviewer says there is no room, remove the old ones. There is no page for that yet, only the API: `DELETE /workspace/students/:studentId/devices/:deviceId`.
+6. **When the review ends, empty both settings and restart.** Fill them again for the next one, with another code.
 
 ## The version
 
@@ -29,6 +39,7 @@ If it is lost, Play Console can replace it ([app signing](https://developer.andr
 
 ```bash
 APP_API_ORIGIN=https://<domain> SUPPORT_EMAIL=<address> \
+OPERATOR_NAME='<name>' OPERATOR_ADDRESS='<address>' \
 ANDROID_KEYSTORE=<full path to lernova-upload.jks> ANDROID_KEYSTORE_PASSWORD=<password> \
 pnpm --filter mobile release:android
 ```
@@ -66,9 +77,9 @@ It writes `apps/mobile/release/lernova-<version>.aab`. Without `google-services.
 Needs the paid Apple Developer Program and a Mac with Xcode 27 (`iphone-build.md`).
 
 1. Create the app in App Store Connect with the same id.
-2. On the Mac: `APP_ENV=production APP_API_ORIGIN=https://<domain> SUPPORT_EMAIL=<address> pnpm --filter mobile sync`, then in Xcode: Product > Archive > Distribute.
+2. On the Mac: `APP_ENV=production APP_API_ORIGIN=https://<domain> SUPPORT_EMAIL=<address> OPERATOR_NAME='<name>' OPERATOR_ADDRESS='<address>' pnpm --filter mobile sync`, then in Xcode: Product > Archive > Distribute.
 3. Try it through TestFlight first.
-4. "App Privacy" takes the same answers as Data safety above; "Tracking" is no. The privacy policy's address is a field of its own.
+4. "App Privacy" takes the same answers as Data safety above; "Tracking" is no. The privacy policy's address, `https://<domain>/privacy`, is a field of its own, at Google too.
 5. In the notes to the reviewer: the account; that courses are opened by the student's own teacher or center; and that nothing is sold in the app or linked to. **Apple may still refuse it** (requirements 10.80).
 
 Not in "Made for Kids": that category allows no links out of the app and [no data to other companies](https://developer.apple.com/app-store/review/guidelines/).

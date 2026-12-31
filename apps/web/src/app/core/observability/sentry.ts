@@ -8,6 +8,9 @@ export interface RuntimeConfig {
   release?: string;
   /** Where people write to Lernova. */
   supportEmail?: string;
+  /** Who answers for Lernova, named in the terms and the privacy policy. */
+  operatorName?: string;
+  operatorAddress?: string;
   /** In the phone app: which projects were built with their Firebase file (M11.3). */
   push?: { ANDROID: boolean; IOS: boolean };
   /** The API's address, in the phone app only (apps/mobile/scripts/web.mjs). */

@@ -7,7 +7,7 @@ import type {
   Identifier,
   OtpChallenge,
 } from '@edu/shared';
-import { type AccountClosure, erasedAfter, parseIdentifier } from '@edu/shared';
+import { type AccountClosure, erasedAfter, parseIdentifier, POLICY_VERSION } from '@edu/shared';
 import { Notifier } from '../../notifications/application/notifier.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
@@ -40,9 +40,6 @@ import { hmac, randomToken, safeEqual, sha256 } from '../infrastructure/secrets.
 import { TokenService } from '../infrastructure/token.service.js';
 import { OTP_SENDER, type OtpSender } from './otp-sender.port.js';
 import { STAFF_ROLES_LOOKUP, type StaffRolesLookup } from './staff-roles.port.js';
-
-/** Version of the terms and privacy policy accepted at signup (section 14.3). */
-export const CURRENT_POLICY_VERSION = '2026-12-draft';
 
 const DAY = 24 * 60 * 60;
 const LIMITS = {
@@ -171,7 +168,7 @@ export class AuthService {
               identifier: input.identifier,
             });
         if (!existing) {
-          await this.repo.recordConsents(tx, user.id, CURRENT_POLICY_VERSION, this.ip());
+          await this.repo.recordConsents(tx, user.id, POLICY_VERSION, this.ip());
           await this.audit.record(tx, {
             action: 'user.register',
             entityType: 'user',
@@ -257,10 +254,10 @@ export class AuthService {
     // Known identifier → a new device must be confirmed on a verified channel (W1).
     const destination = (user.phoneVerifiedAt ? user.phone : user.email)!;
     await this.limitOtp(destination, 'NEW_DEVICE');
-    const { otp, code } = await this.database.transaction((tx) =>
+    const { otp, code, fixed } = await this.database.transaction((tx) =>
       this.createOtp(tx, user, 'NEW_DEVICE', destination, keyHash),
     );
-    await this.deliver(otp, code, user.preferredLocale);
+    if (!fixed) await this.deliver(otp, code, user.preferredLocale);
     return { status: 'OTP_REQUIRED', reason: 'NEW_DEVICE', challenge: this.challenge(otp) };
   }
 
@@ -299,6 +296,14 @@ export class AuthService {
         otp.purpose === 'NEW_DEVICE',
       );
       await this.repo.consumeOtp(tx, otp.id);
+      if (otp.purpose === 'NEW_DEVICE' && (await this.isReviewer(tx, user))) {
+        await this.audit.record(tx, {
+          action: 'auth.review_code.use',
+          entityType: 'user',
+          entityId: user.id,
+          actorUserId: user.id,
+        });
+      }
 
       const fresh = (await this.repo.findUserById(tx, user.id))!;
       return { ok: true, value: await this.startSession(tx, fresh, device.id) };
@@ -315,7 +320,7 @@ export class AuthService {
       throw new AppError('AUTH_OTP_EXPIRED', HttpStatus.UNPROCESSABLE_ENTITY);
     await this.limitOtp(previous.destination, previous.purpose);
 
-    const { otp, code, user } = await this.database.transaction(async (tx) => {
+    const { otp, code, fixed, user } = await this.database.transaction(async (tx) => {
       const old = await this.repo.findOtpForUpdate(tx, verificationId);
       if (!old || old.consumedAt)
         throw new AppError('AUTH_OTP_EXPIRED', HttpStatus.UNPROCESSABLE_ENTITY);
@@ -330,7 +335,7 @@ export class AuthService {
       );
       return { ...issued, user };
     });
-    await this.deliver(otp, code, user.preferredLocale);
+    if (!fixed) await this.deliver(otp, code, user.preferredLocale);
     return this.challenge(otp);
   }
 
@@ -596,14 +601,30 @@ export class AuthService {
     return hmac(this.env.OTP_PEPPER, `${destination}:${code}`);
   }
 
+  /**
+   * An account the stores' reviewers sign in with (M11.6, D125): named on the server, and never one
+   * with a role beyond student or parent.
+   */
+  private async isReviewer(tx: Tx, user: UserRow): Promise<boolean> {
+    const named = this.env.REVIEW_ACCOUNTS;
+    if (![user.phone, user.email].some((v) => v !== null && named.includes(v))) return false;
+    return !(await this.accountKind(tx, user.id)).isStaff;
+  }
+
   private async createOtp(
     tx: Tx,
     user: UserRow,
     purpose: OtpRow['purpose'],
     destination: string,
     deviceKeyHash: string | null,
-  ): Promise<{ otp: OtpRow; code: string }> {
-    const code = generateOtpCode();
+  ): Promise<{ otp: OtpRow; code: string; fixed: boolean }> {
+    // Reviewers have neither the phone nor the inbox, so a new device of theirs takes a code they
+    // were given, and nothing is sent. They get here only with the right password.
+    const reviewCode =
+      purpose === 'NEW_DEVICE' && (await this.isReviewer(tx, user))
+        ? this.env.REVIEW_CODE
+        : undefined;
+    const code = reviewCode ?? generateOtpCode();
     const otp = await this.repo.insertOtp(tx, {
       userId: user.id,
       purpose,
@@ -613,7 +634,7 @@ export class AuthService {
       expiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000),
       deviceKeyHash,
     });
-    return { otp, code };
+    return { otp, code, fixed: reviewCode !== undefined };
   }
 
   private async deliver(otp: OtpRow, code: string, locale: 'ar' | 'en'): Promise<void> {

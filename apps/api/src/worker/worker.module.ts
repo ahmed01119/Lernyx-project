@@ -7,10 +7,12 @@ import { RedisModule } from '../redis/redis.module.js';
 import { ExamItemsAdapter } from '../modules/assessment/application/exam-items.adapter.js';
 import { AssignmentRepository } from '../modules/assessment/infrastructure/assignment.repository.js';
 import { ExamRepository } from '../modules/assessment/infrastructure/exam.repository.js';
+import { AuditLogKeeper } from '../modules/admin/application/audit-log-keeper.js';
 import { AuditLogWriter } from '../modules/admin/infrastructure/audit-log.writer.js';
 import { AccessLookupModule } from '../modules/commerce/access-lookup.module.js';
 import { InstallmentWatch } from '../modules/commerce/application/installment-watch.js';
 import { EndingWatch } from '../modules/commerce/application/ending-watch.js';
+import { WatchingKeeper } from '../modules/content/application/watching-keeper.js';
 import { ReleaseWatch } from '../modules/content/application/release-watch.js';
 import { LiveRepository } from '../modules/live/infrastructure/live.repository.js';
 import { LIVE_ROOMS } from '../modules/live/application/live-rooms.port.js';
@@ -146,6 +148,9 @@ export function redisConnection(url: string) {
       ],
       useFactory: (...holders: PersonalDataHolder[]) => holders,
     },
+    // Deleting by age (M11.6).
+    WatchingKeeper,
+    AuditLogKeeper,
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,

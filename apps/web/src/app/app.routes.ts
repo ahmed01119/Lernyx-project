@@ -1,5 +1,6 @@
-import { isDevMode } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import { type Routes } from '@angular/router';
+import { OPERATOR } from './core/operator';
 import { centerAddress } from './features/public/center-address';
 import {
   adminGuard,
@@ -105,6 +106,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/misc/delete-account.page').then((m) => m.DeleteAccountPage),
   },
+  // The terms and the privacy policy (M11.6), once Lernova's operator is named on the server.
+  ...(['privacy', 'terms'] as const).map((document) => ({
+    path: document,
+    data: { document },
+    canMatch: [() => inject(OPERATOR) !== null],
+    loadComponent: () => import('./features/legal/legal.page').then((m) => m.LegalPage),
+  })),
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',

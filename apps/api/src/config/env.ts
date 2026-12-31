@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { isAppVersion } from '@edu/shared';
+import { isAppVersion, parseIdentifier } from '@edu/shared';
 import { z } from 'zod';
 
 // `major.minor.patch` of the phone app; unset or empty serves every version.
@@ -93,6 +93,30 @@ const envSchema = z
     // hold no names and no words.
     SAFETY_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
 
+    // The stores' reviewers (M11.6, D125): accounts, by email or mobile number with commas between,
+    // whose new devices take REVIEW_CODE instead of a code we send. Set both only during a review.
+    REVIEW_ACCOUNTS: z
+      .string()
+      .default('')
+      .transform((text, ctx) =>
+        text
+          .split(',')
+          .map((v) => v.trim())
+          .filter(Boolean)
+          .map((v) => {
+            const known = parseIdentifier(v);
+            if (!known) ctx.addIssue({ code: 'custom', message: 'Not an email or mobile number' });
+            return known?.value ?? '';
+          }),
+      ),
+    REVIEW_CODE: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .regex(/^\d{6}$/, 'Must be 6 digits')
+        .optional(),
+    ),
+
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
     // Error reports (Sentry, D55). Unset or empty: reporting is off.
@@ -132,6 +156,14 @@ const envSchema = z
     if (env.LIVEKIT_URL) {
       require('LIVEKIT_API_KEY', 'LIVEKIT_URL is set');
       require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
+    }
+    if (env.REVIEW_ACCOUNTS.length > 0) require('REVIEW_CODE', 'REVIEW_ACCOUNTS is set');
+    else if (env.REVIEW_CODE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REVIEW_ACCOUNTS'],
+        message: 'Required when REVIEW_CODE is set',
+      });
     }
     if (env.PUSH_MODE === 'firebase') require('FIREBASE_SERVICE_ACCOUNT', 'PUSH_MODE=firebase');
     if (env.AI_MODE === 'claude') require('ANTHROPIC_API_KEY', 'AI_MODE=claude');

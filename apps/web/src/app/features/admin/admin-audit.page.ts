@@ -40,6 +40,7 @@ const KNOWN = new Set([
   'assistant.case.show',
   'assistant.case.handle',
   'auth.device.register',
+  'auth.review_code.use',
   'auth.password.reset',
   'auth.session.reuse_detected',
   'content.course.create',

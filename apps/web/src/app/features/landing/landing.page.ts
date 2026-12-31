@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LanguageService } from '../../core/i18n/language.service';
 import { ProductSketch } from '../../layout/product-sketch';
+import { LegalLinks } from '../legal/legal-links';
 import { Logo, TopTools } from '../../layout/top-tools';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
@@ -128,6 +129,7 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
   selector: 'app-landing-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LegalLinks,
     RouterLink,
     TranslocoPipe,
     Logo,
@@ -421,6 +423,7 @@ const THEMES: Record<SpotlightLook, Look & { section: string }> = {
         class="text-tag text-muted no-underline hover:text-fg hover:underline"
         >{{ 'deleteAccount.title' | transloco }}</a
       >
+      <app-legal-links />
       <span class="num text-tag text-muted" dir="ltr">© 2026 Lernova</span>
     </footer>
   `,

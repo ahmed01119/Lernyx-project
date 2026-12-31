@@ -1961,7 +1961,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
 
 **Limits**
-- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31): the sign-in page shows. The pages after it, and a real iPhone, have not been tried. How to: `docs/guides/iphone-build.md`.
+- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31): and since then a student's walk passes there whole: signing in, the library, a course, a lesson's video, a book, a hand-in, an exam, a live class with the microphone heard by the teacher, questions, the account, and staying signed in after a restart. A real iPhone has not been tried. How to: `docs/guides/iphone-build.md`.
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
 - Live classes and the camera: see 10.84.
 
@@ -2011,7 +2011,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 **Setting it up:** `docs/guides/phone-notifications-setup.md`. Without it (`PUSH_MODE=off`, or no Firebase file in the app) nothing is asked and nothing is sent.
 
 **Limits**
-- **Not tried with a real Firebase project yet.** Sending was tested against a stand-in, and pressing a notification on an Android emulator. The iPhone's part is written and not built (M11.5).
+- **Not tried with a real Firebase project yet.** Sending was tested against a stand-in, and pressing a notification on an Android emulator. The iPhone's part is built (M11.5) and not tried on a real one.
 - They come at any hour: a lesson set to open at midnight rings at midnight.
 - If the worker stops between sending and writing it down, one can come twice; it takes the first one's place on the phone.
 - An Android phone without Google's services gets none.
@@ -2023,6 +2023,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - A page says in its route that its screen is secret (`data.screen` in `native.routes.ts`): lessons, the book reader, an exam while it is taken, its result, and live classes. `ScreenGuard` turns the block on before such a page is made and off after it is gone.
 - On Android this is the system's own flag (`FLAG_SECURE`, `PhoneScreenPlugin.java`): a screenshot, a recording, a mirrored screen and the card in the recent apps are all black. Other pages stay as they are, so a student can send a picture of a payment or a problem.
 - On iPhone nothing is blocked; the watermark (D10) is the answer there, as D124 says.
+- **On iPhone the screen may go dark in a class.** The page asks the phone to stay on, and the walk's own request was refused in the simulator ("Permission was denied"). A playing video usually keeps a screen on, a class with sound alone does not. To be settled in the app's own Swift code and on a real iPhone.
 
 **Live classes**
 - The room is the website's: the teacher's picture and voice, raising a hand, and the microphone once the teacher lets the student speak. The phone asks about the microphone at that moment; after a refusal the page says to allow it in the phone's settings.
@@ -2034,7 +2035,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - A photo is made at most 2400 pixels long, as JPEG, before it is sent. What the camera left in the app's folder is deleted at the app's next start.
 
 **Limits**
-- **Tried on an Android emulator only**, with a local meeting server. A real phone is still needed: other makers' camera apps, sound through earphones, a call during a class, a weak network. The iPhone's part is written and not built (M11.5).
+- **Tried on an Android emulator only**, with a local meeting server. A real phone is still needed: other makers' camera apps, sound through earphones, a call during a class, a weak network. The iPhone's part is built (M11.5) and not tried on a real one.
 - Nothing stops a second phone's camera, nor a changed Android system.
 - Leaving the app during a class: after 20 seconds away the student was still in it. How long the phone keeps it going is the phone's decision, and it may silence the microphone meanwhile.
 - When the phone closes the app while its camera is open, to free memory, the photo has to be taken again.
@@ -2066,6 +2067,18 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 9. Google first: internal test, then a closed test, then a part of the people. Apple after Google accepted it.
 10. An account in a company's name at both stores, if there is a company. A personal one at Google needs 12 testers for 14 days.
 11. Not before the outside penetration test of SEC3.
+
+**Built 2026-12-31** (rules 1 to 8, apart from making the reviewers' accounts)
+- `/privacy` and `/terms`, from `features/legal/legal.texts.ts`. They exist, and are linked to, only once `OPERATOR_NAME`, `OPERATOR_ADDRESS` and `SUPPORT_EMAIL` are set on the web server. Signing up and the account page open them over the page, in the app too, so what was typed stays.
+- The version is `POLICY_VERSION` in `@edu/shared`, a date, recorded at signing up. **Whoever adds something that collects, sends or deletes data changes the words and the date.**
+- The worker deletes watch sessions every night at 4:20, and at 4:30 the months of the activity log whose last day is over 3 years old, so a row there lives up to 3 years and a month. The database allows no other deleting: in `watch_sessions` only by the worker and only past 12 months, and in `audit_logs` only by the function `drop_old_audit_logs()`, which takes no arguments (migration 0068).
+- `REVIEW_ACCOUNTS` and `REVIEW_CODE`: a new device only. Signing up and changing a password still need the code that is sent.
+
+**Known limits**
+- Reports that count who watched (active students, minutes in a week) show less for days over 12 months ago, since that history is gone. Marks, sales and finished lessons are not affected.
+- A reviewer's account takes 4 devices like any student's. Removing one is in the API (D20), but **no page offers it yet**, to teachers or to the admin, though the account page tells students to ask them.
+- Nothing deletes payments after 5 years, so the policy says "at least".
+- A changed policy is not announced to people who already signed up, and they are not asked again.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2499,11 +2512,11 @@ work it reuses.
 | M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
 | M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
 | M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
-| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app builds and opens in a simulator (M11.5) |
+| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app passes a student's walk in a simulator (M11.5) |
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 | M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
 | M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |
-| M11.6 | Publishing (D124; D125; rules in 10.85) | Store file, privacy file and guide built 2026-12-31; waits for the policy pages, deleting by age, the reviewers' account, the store accounts, the domain and a live server |
+| M11.6 | Publishing (D124; D125; rules in 10.85) | Built 2026-12-31: store file, Apple's privacy file, guide, policy and terms pages, deleting by age, the reviewers' code. Waits for the operator's name and address, the store accounts, the domain, a live server and screenshots |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

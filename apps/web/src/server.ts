@@ -23,6 +23,8 @@ const runtimeConfig = JSON.stringify({
   environment: process.env['APP_ENV'] ?? 'local',
   release: process.env['APP_VERSION'] ?? 'dev',
   supportEmail: process.env['SUPPORT_EMAIL'] || undefined,
+  operatorName: process.env['OPERATOR_NAME'] || undefined,
+  operatorAddress: process.env['OPERATOR_ADDRESS'] || undefined,
 }).replaceAll('<', '\\u003c');
 
 app.get('/app-config.js', (_req, res) => {

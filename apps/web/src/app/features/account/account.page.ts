@@ -1,5 +1,5 @@
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CurrentUser, DeviceSummary, WorkspaceSummary } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -8,6 +8,9 @@ import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { MyParentsSection } from '../family/my-parents';
+import { OPERATOR } from '../../core/operator';
+import { LegalSheet } from '../legal/legal-sheet';
+import type { LegalDocument } from '../legal/legal.texts';
 import { DeleteAccount } from './delete-account';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
@@ -21,6 +24,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
   selector: 'app-account-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LegalSheet,
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
@@ -188,6 +192,24 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
         }
         <!-- What the phone app adds of its own. -->
         <ng-content />
+        @if (published) {
+          <section class="flex flex-wrap gap-x-5 gap-y-2 rounded-card bg-card p-5 shadow-card">
+            @for (d of documents; track d) {
+              <button
+                type="button"
+                class="cursor-pointer border-0 bg-transparent p-0 font-medium text-fg underline-offset-4 hover:underline"
+                (click)="reading.set(d)"
+              >
+                {{ 'legal.' + d | transloco }}
+              </button>
+            }
+          </section>
+          @if (reading(); as document) {
+            @defer {
+              <app-legal-sheet [document]="document" (closed)="reading.set(null)" />
+            }
+          }
+        }
         @if (me.value()?.data; as u) {
           <app-delete-account [roles]="u.roles" [owner]="owner()" />
         }
@@ -202,6 +224,10 @@ export class AccountPage {
     () => `${API}/me/workspaces`,
   );
   protected readonly platform = inject(PlatformContext);
+  protected readonly published = inject(OPERATOR) !== null;
+  protected readonly documents: LegalDocument[] = ['terms', 'privacy'];
+  /** One of them, open over the page. */
+  protected readonly reading = signal<LegalDocument | null>(null);
   /** The phone app has no consoles (D124). */
   protected readonly native = inject(NATIVE_APP);
   protected readonly isStudent = computed(

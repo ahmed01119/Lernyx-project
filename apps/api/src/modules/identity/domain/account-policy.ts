@@ -1,6 +1,8 @@
+import { STUDENT_DEVICES } from '@edu/shared';
+
 // Account rules that depend on the kind of user (D19, D51 AU4, D63).
 
-export const STUDENT_DEVICE_LIMIT = 4;
+export const STUDENT_DEVICE_LIMIT = STUDENT_DEVICES;
 
 const DAY_SECONDS = 24 * 60 * 60;
 export const STUDENT_SESSION_DAYS = 60;

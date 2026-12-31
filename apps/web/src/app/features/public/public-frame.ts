@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { LanguageService } from '../../core/i18n/language.service';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { PoweredBy } from '../../layout/powered-by';
+import { LegalLinks } from '../legal/legal-links';
 import { Logo, TopTools } from '../../layout/top-tools';
 import { Button } from '../../shared/ui/button';
 
@@ -12,7 +13,7 @@ import { Button } from '../../shared/ui/button';
 @Component({
   selector: 'app-public-frame',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, Logo, TopTools, Button, PoweredBy],
+  imports: [RouterLink, TranslocoPipe, Logo, TopTools, Button, PoweredBy, LegalLinks],
   host: { class: 'flex min-h-dvh flex-col' },
   template: `
     <!-- Top bar keeps the Arabic arrangement in both languages (D73). -->
@@ -64,7 +65,7 @@ import { Button } from '../../shared/ui/button';
       <ng-content />
     </main>
     <footer
-      class="border-t border-line py-6 text-center text-caption text-muted"
+      class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line px-5 py-6 text-caption text-muted"
       [attr.dir]="language.dir()"
     >
       @if (platform.brand()) {
@@ -77,6 +78,7 @@ import { Button } from '../../shared/ui/button';
           {{ 'publicPages.poweredBy' | transloco }} <app-logo [height]="16" />
         </a>
       }
+      <app-legal-links />
     </footer>
   `,
 })

@@ -11,6 +11,9 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'explore', renderMode: RenderMode.Server },
   // How to delete an account (M11.2).
   { path: 'delete-account', renderMode: RenderMode.Server },
+  // The terms and the privacy policy (M11.6).
+  { path: 'privacy', renderMode: RenderMode.Server },
+  { path: 'terms', renderMode: RenderMode.Server },
   // Teacher and course pages (M1.4b): rendered per request, with their own title and preview.
   // Watching a lesson (M1.5a) needs the session, so it renders in the browser.
   { path: 't/:slug/c/:courseId/l/:lessonId', renderMode: RenderMode.Client },

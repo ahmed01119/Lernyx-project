@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  addDays,
   type BookDetail,
   cairoToday,
   type CourseDetail,
@@ -177,7 +178,7 @@ describe('prices', () => {
     ).body.data as CourseDetail;
   }
 
-  const inDays = (days: number) => cairoToday(new Date(Date.now() + days * 86_400_000));
+  const inDays = (days: number) => addDays(cairoToday(), days);
 
   it('sets, changes and removes a course price, and shows it to visitors once live', async () => {
     const { headers, slug } = await teacherWorkspace();

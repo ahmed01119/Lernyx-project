@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  addDays,
   type AccessGrant,
   type BookDetail,
   cairoToday,
@@ -273,7 +274,7 @@ describe('access grants', () => {
   }
 
   const learn = (slug: string) => `/api/v1/learn/t/${slug}`;
-  const inDays = (days: number) => cairoToday(new Date(Date.now() + days * 86_400_000));
+  const inDays = (days: number) => addDays(cairoToday(), days);
 
   it('gives a student a course by hand, opens its lessons, and takes it back', async () => {
     const c = await liveCourse();

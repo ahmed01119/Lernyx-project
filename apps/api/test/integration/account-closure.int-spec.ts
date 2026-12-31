@@ -185,7 +185,7 @@ describe('closing an account', () => {
 
   it('erases every trace of who it was after 30 days, and keeps the rest', async () => {
     const name = 'Zeyad Unmistakable';
-    const phone = '+201099887766';
+    const phone = '+201299887766';
     const p = await signUp('STUDENT', name);
     const parent = await signUp('PARENT', 'Parent of the erased');
     const t = await signUp('TEACHER', 'Teacher of the erased');

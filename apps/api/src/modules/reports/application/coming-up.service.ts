@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  addDays,
   cairoToday,
   COMING_UP_LIMITS,
   type ComingUpItem,
@@ -47,7 +48,7 @@ export class ComingUpService {
   async of(userId: string): Promise<ComingUpItem[]> {
     const now = new Date();
     const today = cairoToday(now);
-    const lastDay = cairoToday(new Date(now.getTime() + COMING_UP_LIMITS.days * DAY_MS));
+    const lastDay = addDays(today, COMING_UP_LIMITS.days);
     const found = await this.database.transaction(
       async (tx) => {
         const held = (await this.holdings.everythingOf(tx, userId, HOLDINGS_MAX)).filter(

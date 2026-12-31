@@ -9,6 +9,7 @@ import {
 import {
   type AccessTargetOption,
   type AccessTerms,
+  addDays,
   ACCESS_NOTE_MAX,
   cairoToday,
   parseIdentifier,
@@ -37,8 +38,7 @@ const until: ValidatorFn = (c: AbstractControl) => {
 };
 
 /** The day `days` from today on Egypt's calendar. */
-const daysFromToday = (days: number): string =>
-  cairoToday(new Date(Date.now() + days * 86_400_000));
+const daysFromToday = (days: number): string => addDays(cairoToday(), days);
 
 /**
  * Gives a student a course or book by hand (M2.1b): their phone or email, what to give, and until

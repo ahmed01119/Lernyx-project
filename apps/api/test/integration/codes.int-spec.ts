@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  addDays,
   type BookDetail,
   cairoToday,
   type CodeBatch,
@@ -176,7 +177,7 @@ describe('access codes', () => {
   }
 
   const api = '/api/v1/workspace';
-  const inDays = (days: number) => cairoToday(new Date(Date.now() + days * 86_400_000));
+  const inDays = (days: number) => addDays(cairoToday(), days);
 
   async function priced(headers: Record<string, string>) {
     const course = await createCourse(headers);

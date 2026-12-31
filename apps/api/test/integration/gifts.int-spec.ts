@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
+  addDays,
   cairoToday,
   type Bundle,
   type CourseDetail,
@@ -181,8 +182,7 @@ describe('gifts', () => {
 
   const api = '/api/v1/workspace';
   /** Counted in calendar days: hours would land a day off near midnight when summer time starts. */
-  const inDays = (days: number) =>
-    new Date(Date.parse(cairoToday()) + days * 86_400_000).toISOString().slice(0, 10);
+  const inDays = (days: number) => addDays(cairoToday(), days);
 
   async function priced(headers: Record<string, string>, giftable: boolean) {
     const course = await createCourse(headers);

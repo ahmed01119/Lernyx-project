@@ -1,6 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { cairoToday, CODE_ALPHABET, REFERRAL_CODE_LENGTH, type ReferralState } from '@edu/shared';
+import {
+  addDays,
+  cairoToday,
+  CODE_ALPHABET,
+  REFERRAL_CODE_LENGTH,
+  type ReferralState,
+} from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { Notifier } from '../../notifications/application/notifier.js';
@@ -67,7 +73,7 @@ export class ReferralEngine {
       (await this.repo.countRewards(tx, workspaceId, inviterUserId)) < limit;
     if (!allowed) return this.repo.settle(tx, referral.id, payment.id, null);
 
-    const expiresOn = cairoToday(new Date(Date.now() + couponDays * 86_400_000));
+    const expiresOn = addDays(cairoToday(), couponDays);
     for (let i = 0; i < MAX_TRIES; i++) {
       const coupon = await this.repo.addCoupon(tx, {
         workspaceId,

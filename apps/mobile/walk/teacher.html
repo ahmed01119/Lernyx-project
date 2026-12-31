@@ -2,36 +2,9 @@
 <meta charset="utf-8" />
 <script src="/livekit.js"></script>
 <script>
-  // host.mjs opens this in a browser without a window: first it draws the lesson's video, then it
-  // gives the class, with a made-up camera and microphone.
+  // host.mjs opens this in a browser without a window: the teacher of the class, with a made-up
+  // camera and microphone.
   const post = (path, body) => fetch(path, { method: 'POST', body });
-  async function clip() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 360;
-    const pen = canvas.getContext('2d');
-    let n = 0;
-    const draw = setInterval(() => {
-      pen.fillStyle = '#134';
-      pen.fillRect(0, 0, 640, 360);
-      pen.fillStyle = '#fff';
-      pen.font = '80px sans-serif';
-      pen.fillText(`v = d / t  ${(n++ / 20).toFixed(1)}`, 40, 200);
-    }, 50);
-    const recorder = new MediaRecorder(canvas.captureStream(20), {
-      mimeType: 'video/mp4;codecs=avc1.42E01E',
-    });
-    const parts = [];
-    recorder.ondataavailable = (e) => parts.push(e.data);
-    recorder.start();
-    await new Promise((done) => setTimeout(done, 12_000));
-    await new Promise((done) => {
-      recorder.onstop = done;
-      recorder.stop();
-    });
-    clearInterval(draw);
-    await post('/clip', new Blob(parts));
-  }
   async function teach() {
     const { url, token } = await (await fetch('/ticket')).json();
     const room = new LivekitClient.Room();
@@ -43,5 +16,5 @@
     await room.localParticipant.enableCameraAndMicrophone();
     await post('/on-air', '');
   }
-  (location.hash === '#clip' ? clip() : teach()).catch((e) => post('/trouble', String(e)));
+  teach().catch((e) => post('/trouble', String(e)));
 </script>

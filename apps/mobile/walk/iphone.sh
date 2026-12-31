@@ -14,7 +14,7 @@ import json, sys
 found = [(r, d["udid"]) for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r
          for d in ds if d["name"].startswith("iPhone 1")]
 print(max(found)[1])')
-xcrun simctl bootstatus "$phone" -b
+xcrun simctl bootstatus "$phone" -b | tail -1
 trap 'xcrun simctl shutdown "$phone"' EXIT
 xcrun simctl install "$phone" "$app"
 
@@ -36,7 +36,7 @@ xcrun simctl io "$phone" screenshot "$out/dark.png"
 
 if ! xcrun simctl spawn "$phone" launchctl list | grep -q "$id"; then
   cp ~/Library/Logs/DiagnosticReports/App-* "$out" || true
-  echo "The app stopped by itself." >&2
+  echo "The app is not running any more." >&2
   exit 1
 fi
 exit "$walked"

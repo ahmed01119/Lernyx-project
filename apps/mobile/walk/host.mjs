@@ -3,7 +3,7 @@
 // Needs a fresh database and the API on port 3000 with a LiveKit server, both on this computer
 // (.github/workflows/iphone.yml starts them), and an installed app whose pages hold walk/page.js.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -96,7 +96,6 @@ const answers = {
   '/teacher.html': () => readFileSync(join(import.meta.dirname, 'teacher.html')),
   '/livekit.js': () => readFileSync(livekit),
   '/ticket': () => JSON.stringify(ticket),
-  '/clip': (body) => signal('clip').resolve(body),
   '/on-air': () => signal('on-air').resolve(),
   '/hears': (body) => (heard ||= body.toString() === 'audio'),
   '/trouble': (body) => signal('trouble').reject(new Error(`The teacher's page: ${body}`)),
@@ -140,23 +139,29 @@ const server = createServer(async (req, res) => {
   }
 }).listen(3099, '127.0.0.1');
 
-const browsers = [];
-function browser(hash) {
-  const child = spawn(
+let teacher;
+function openTeacher() {
+  // Its complaints are kept beside the pictures: without a window nobody sees it wait.
+  const log = openSync(join(shots, 'teacher.log'), 'w');
+  teacher = spawn(
     CHROME,
     [
       '--headless=new',
       `--user-data-dir=${mkdtempSync(join(tmpdir(), 'lx-walk-'))}`,
       '--no-first-run',
+      '--no-default-browser-check',
+      // On a Mac it would ask the user for the keychain.
+      '--use-mock-keychain',
+      '--password-store=basic',
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       '--autoplay-policy=no-user-gesture-required',
-      `http://127.0.0.1:3099/teacher.html${hash}`,
+      '--enable-logging=stderr',
+      'http://127.0.0.1:3099/teacher.html',
     ],
-    { stdio: 'ignore' },
+    { stdio: ['ignore', log, log] },
   );
-  browsers.push(child);
-  return child;
+  teacher.on('error', (e) => signal('trouble').reject(e));
 }
 const within = (promise, seconds, what) =>
   Promise.race([
@@ -324,11 +329,8 @@ async function seed(video) {
 signal('trouble').promise.catch(() => undefined);
 try {
   await db.connect();
-  const recorder = browser('#clip');
-  const video = await within(signal('clip').promise, 60, "the lesson's video");
-  recorder.kill();
-  plan = await seed(video);
-  browser('');
+  plan = await seed(readFileSync(join(import.meta.dirname, 'lesson.mp4')));
+  openTeacher();
   await within(signal('on-air').promise, 60, 'the teacher');
   console.log('The class is on. Opening the app.');
 
@@ -346,7 +348,7 @@ try {
     // No phone to take a picture of.
   }
 } finally {
-  for (const child of browsers) child.kill();
+  teacher?.kill();
   server.close();
   await db.end();
   redis?.disconnect();

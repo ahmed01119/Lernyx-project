@@ -693,8 +693,10 @@ describe('support: common questions', () => {
     const student = await holder(c);
     await answered(c, student, 20);
     await setAi(c.teacher.headers, true).expect(200);
+    // The student's assistant has a budget of its own, and its tests may have run before these.
     const { rows } = await owner.pool.query<{ sum: string | null }>(
-      `select sum(cost_micros) from ai_usage where created_at > now() - interval '40 days'`,
+      `select sum(cost_micros) from ai_usage
+       where feature <> 'ASSISTANT' and created_at > now() - interval '40 days'`,
     );
     const spent = Number(rows[0].sum ?? 0) / 1_000_000;
     const ai = new FakeDrafter();

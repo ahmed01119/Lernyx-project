@@ -641,6 +641,21 @@ export const routes: Routes = [
         canActivate: [permissionGuard('support.ticket.assign')],
         loadComponent: () => import('./features/help/faqs.page').then((m) => m.FaqsPage),
       },
+      // Students' conversations with the assistant (M10.4b).
+      {
+        path: 'help/assistant',
+        canActivate: [permissionGuard('support.ticket.reply')],
+        loadComponent: () =>
+          import('./features/assistant/conversations.page').then(
+            (m) => m.AssistantConversationsPage,
+          ),
+      },
+      {
+        path: 'help/assistant/:id',
+        canActivate: [permissionGuard('support.ticket.reply')],
+        loadComponent: () =>
+          import('./features/assistant/conversation.page').then((m) => m.AssistantConversationPage),
+      },
       {
         path: 'help/:id',
         canActivate: [permissionGuard('support.ticket.view')],

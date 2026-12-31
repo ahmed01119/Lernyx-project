@@ -1814,7 +1814,7 @@ From the gateways' own public pages, read 2026-12-30. "Not stated" means the pag
 
 ### 10.79 Implementation Notes (M10.4: the student's assistant)
 
-The rules are in D122. M10.4a is built; M10.4b, the assistant itself, is not.
+The rules are in D122. Both steps are built and closed: no real student uses it, and the real model was never tried.
 
 **Consent, switches and lesson texts (M10.4a)**
 - **Closed until opened:** `AI_STUDENT_ASSISTANT` is `off` by default and apart from `AI_MODE`, so turning on the other AI features never opens this one. While it is off, neither parents nor teams see any of it. Turning things off, and removing a text, still works.
@@ -1826,6 +1826,22 @@ The rules are in D122. M10.4a is built; M10.4b, the assistant itself, is not.
 - **A lesson's text:** `GET/PUT workspace/lessons/:id/assistant-text` for those who edit the course, in the lesson's editor; lessons only, not exams or assignments. It may be written before the owner turns the assistant on. An empty text removes it.
 - **Rules 3 and 15 met:** turning the assistant off deletes conversations within a day, but one closed for safety is kept for its year all the same, so that nobody can erase it by turning the assistant off. The words parents agree to say so. M10.4b has to follow this.
 - The words parents agree to describe M10.4b as D122 has it. If it is built otherwise, change them first.
+
+**The assistant itself (M10.4b)**
+- Migration 0064: `assistant_conversations` and `assistant_questions`. The lesson's page asks `GET learn/t/:slug/lessons/:lessonId/assistant`, then `POST …/questions`, `…/questions/:id/report` and `…/questions/:id/pass`. The team reads at `workspace/assistant/conversations`, on `/w/:slug/help/assistant`.
+- **When it answers:** all the conditions of D122 are read again at every question (`AssistantService.stateOf`). A student who only lacks a parent's consent is told so; in every other case nothing shows. The team does not get it as a preview.
+- **The check for danger is made twice.** Plain words of it said of oneself, in Arabic and English, are found by us (`spotDanger`): these are never sent, and are heard also when the AI is down, the day's questions are used up or the month is spent. Everything else is checked by the model in the same request, ahead of its answer; with a concern its words are dropped. The student sees our words and the helpline (`CHILD_HELPLINE`).
+- The owner gets a notification with none of the student's words. Reports go to holders of `support.ticket.reply`.
+- **Our words, not AI's,** also answer what is off the lesson and what only the team knows. The model only says which of the two it is.
+- **Own knowledge** comes back apart from what is in the lesson's text, and shows under a heading of its own.
+- **Exam questions:** `StudentWork.hiddenQuestions` gives the wording of every question of that workspace whose answer the student may not see yet, also in exams not open so far, and what upload assignments ask for. `isExamLike` compares words. The match is made here: those questions are not sent, only that there is one. It then holds for the rest of the conversation.
+- An exam attempt left open closes the assistant with that teacher, also one with no time limit left for days. Attempts at assignments do not.
+- **Names** are taken out of what the student wrote. In what the team published (titles, the lesson's text, common questions) only links, emails and numbers are: a history lesson about Muhammad Ali has to keep him for a student called Mohamed. The student's own name there, if a teacher wrote it, would be sent.
+- **Limits:** a question that failed is not kept and does not count for the student, but its cost does; 20 tries an hour stop a loop. The day counts all teachers together.
+- **Money:** `AI_ASSISTANT_MONTHLY_LIMIT_USD` (10 by default) is its own. It and `AI_MONTHLY_LIMIT_USD` no longer count each other's spending.
+- **Deletion:** the worker's `assistant-keeper`, every hour. The 90 days run from the start of a conversation. A new consent, also one replacing older words, does not save what was said under the one before. A question passed to the team is a help request from then on, and is kept as one.
+- **Not on the landing page:** nothing is listed there before students can use it (D75). Its entry is added when it opens.
+- **A risk to settle before it opens:** the owner is told of danger and the team can read the words (rules 11 and 13). When the person the student speaks of is the teacher or one of the team, that tells them. The parent is not told, and Lernova is not either.
 
 **Why it is stricter than M10.1 to M10.3:** there, a person reads everything AI wrote before a student does. Here nobody does, and nearly every student is under 18, as all grades on the platform are school grades.
 
@@ -1861,6 +1877,7 @@ The rules are in D122. M10.4a is built; M10.4b, the assistant itself, is not.
 4. The helpline's number and hours are confirmed with the National Council for Childhood and Motherhood.
 5. A test set in Egyptian Arabic is passed with the real model: wrong explanations, attempts to get exam answers, attempts to change its instructions, and messages about danger and abuse. A teacher reads the explanations.
 6. One teacher who agrees tries it with a few students, and reads every conversation.
+7. Somebody other than the workspace is chosen to hear of danger when it may come from the teacher or the team.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2293,7 +2310,7 @@ work it reuses.
 | M10.1 | Common questions: written by the team, or drafted with AI from answered help requests (D119, see 10.76) | Built 2026-12-30; drafting not yet tried with the real API |
 | M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
 | M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
-| M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, see 10.79) | M10.4a built 2026-12-31, closed by `AI_STUDENT_ASSISTANT`; M10.4b not built |
+| M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

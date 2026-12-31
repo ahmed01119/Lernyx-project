@@ -86,6 +86,7 @@ import { MediaController } from './interface/media.controller.js';
     StudySignals,
     MediaService,
     ContentRepository,
+    LearningService,
   ],
 })
 export class ContentModule {}

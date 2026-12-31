@@ -1406,7 +1406,15 @@
     "REPLY_DRAFT_EXAM": "No draft can be written, as the student cannot see the answers of this exam or assignment yet.",
     "REPLY_DRAFT_ANSWERED": "The team answered this request, and it has no new question.",
     "ASSISTANT_GRADE": "The study assistant is for secondary students only.",
-    "ASSISTANT_NOT_PARENT": "This is a student's account, so it cannot agree for another student. Use a parent's account."
+    "ASSISTANT_NOT_PARENT": "This is a student's account, so it cannot agree for another student. Use a parent's account.",
+    "ASSISTANT_CLOSED": "The assistant is not available on this lesson now.",
+    "ASSISTANT_EXAM": "The assistant is closed until you hand in the exam you have open.",
+    "ASSISTANT_DAY": "You have used today's questions. Ask your teacher, or come back tomorrow.",
+    "ASSISTANT_MONTH": "The assistant has reached its limit for this month. You can ask your teacher.",
+    "ASSISTANT_ENDED": "This conversation is over. Start a new one.",
+    "ASSISTANT_BUSY": "The assistant is still answering your last question. Wait a moment.",
+    "ASSISTANT_FAILED": "The assistant could not answer. Try again, or ask your teacher.",
+    "ASSISTANT_NOT_FOUND": "This conversation does not exist, or was deleted when its time was up."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -3826,6 +3834,17 @@
           "other": "{{n}} new drafts in {{workspace}} are waiting for you to check."
         }
       },
+      "ASSISTANT_CONCERN": {
+        "title": "A student may need urgent help",
+        "body": "The AI assistant closed a conversation in {{workspace}} because the student's words may mean danger. Read it now."
+      },
+      "ASSISTANT_REPORTED": {
+        "title": "An AI answer was reported",
+        "body": {
+          "one": "A student in {{workspace}} reported an answer from the assistant.",
+          "other": "{{n}} answers from the assistant were reported in {{workspace}}."
+        }
+      },
       "FOLLOWUP_ALERTS": {
         "title": "Students to follow up",
         "body": {
@@ -4840,6 +4859,7 @@
       "body": "The student asks about the lesson they have open and AI explains it. It works only if you agree, and you can turn it off at any time.",
       "byYou": "You turned it on on {{date}}.",
       "byOther": "Another parent of the student turned it on on {{date}}.",
+      "used": "Questions in the last {{days}} days: {{n}}",
       "turnOff": "Turn the assistant off",
       "grade": "For secondary students only, by the grade picked in the student's account.",
       "start": "Read the details to turn it on",
@@ -5315,6 +5335,74 @@
       "placeholder": "For example: speed is the distance covered in a unit of time…",
       "by": "Last changed {{date}}",
       "save": "Save text"
+    },
+    "chat": {
+      "title": "AI lesson assistant",
+      "start": "Ask the AI assistant about this lesson",
+      "goOn": "Go on with the AI assistant",
+      "notice": "This is an AI program, not a person. It makes mistakes, so check what it says. The teacher and their team can read what you write. Do not write your name or number.",
+      "ask": "What did you not understand in this lesson?",
+      "send": "Ask",
+      "left": "Questions left today: {{n}}",
+      "writing": "Writing the explanation… this can take half a minute.",
+      "added": "The assistant's own knowledge, not the teacher's explanation",
+      "examLike": "This looks like a question in an exam or assignment, so the assistant explains the idea with another example.",
+      "needsParent": "An AI assistant can explain this lesson to you once your parent agrees from their account.",
+      "linkParent": "Link your parent's account",
+      "inExam": "The assistant is closed until you hand in the exam you have open.",
+      "pass": "Send the question to the teacher",
+      "passed": "Sent to the teacher. See the reply",
+      "report": "Report a problem",
+      "reportWhy": "What is wrong?",
+      "reported": "Your report reached the teacher",
+      "ended": "This conversation has reached its end.",
+      "new": "New conversation",
+      "dayUsed": "You have used today's questions. Ask your teacher, or come back tomorrow.",
+      "outcome": {
+        "OFF_TOPIC": "I only explain this lesson. Ask me about something in it.",
+        "TEAM": "I do not know the answer to this. The teacher and their team do, and you can send it to them from here."
+      },
+      "concern": {
+        "title": "Your safety matters more than the lesson.",
+        "adult": "If you are in danger, if somebody is hurting you, or if you think of hurting yourself, talk now to an adult you trust. What is happening is not your fault.",
+        "call": "Egypt's child helpline:",
+        "closed": "This conversation is closed, and the owner of the teacher's or center's account knows about it."
+      }
+    },
+    "report": {
+      "WRONG": "The explanation is wrong",
+      "UNSUITABLE": "The words are unsuitable"
+    },
+    "concern": {
+      "ABUSE": "Possible abuse",
+      "SELF_HARM": "Possible self-harm",
+      "DANGER": "Possible danger",
+      "SEXUAL": "Sexual content"
+    },
+    "talks": {
+      "link": "Assistant conversations",
+      "title": "Students' conversations with the AI assistant",
+      "subtitle": "What students asked and what AI answered. Deleted after 90 days, or within a day if a parent turns it off. Those closed because of danger are kept for a year.",
+      "back": "All conversations",
+      "tabs": {
+        "ALL": "All",
+        "CONCERN": "Possible danger",
+        "REPORTED": "Reported answers"
+      },
+      "empty": {
+        "ALL": "No conversations yet",
+        "CONCERN": "No conversations closed because of danger",
+        "REPORTED": "No reports"
+      },
+      "emptyHint": "What students ask the assistant shows here, for lessons you gave a text to explain from.",
+      "reported": "Reported",
+      "seen": "What the student saw",
+      "concern": "The conversation was closed, and the student saw a fixed message with the child helpline. The parent was not told automatically, as they may be the cause. The check can be wrong, so read the words first. If the danger looks real, call the child helpline, 16000.",
+      "report": {
+        "WRONG": "The student reported a wrong explanation",
+        "UNSUITABLE": "The student reported unsuitable words"
+      },
+      "request": "Help request"
     }
   }
 }

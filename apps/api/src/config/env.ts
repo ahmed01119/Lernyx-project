@@ -57,6 +57,8 @@ const envSchema = z
     // The student's assistant (M10.4, D122), apart from AI_MODE: students under 18 talk to AI
     // there, so it stays off until everything under "Before it opens" (requirements 10.79) is done.
     AI_STUDENT_ASSISTANT: z.enum(['off', 'on']).default('off'),
+    // Its own share of a month, not counted in AI_MONTHLY_LIMIT_USD, so neither uses up the other.
+    AI_ASSISTANT_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(100_000).default(10),
 
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),

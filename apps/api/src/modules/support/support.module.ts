@@ -82,6 +82,7 @@ import { SavedReplyRepository } from './infrastructure/saved-reply.repository.js
     HelpWork,
     ComplaintsService,
   ],
-  exports: [HelpWork],
+  // The student's assistant (M10.4b) reads common questions as the student does, and passes theirs on.
+  exports: [HelpWork, HelpService, StudentFaqs],
 })
 export class SupportModule {}

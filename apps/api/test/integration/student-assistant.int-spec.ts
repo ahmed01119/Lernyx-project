@@ -244,6 +244,7 @@ describe("the student's assistant: consent, switches and lesson texts", () => {
       on: false,
       since: null,
       mine: false,
+      used: 0,
     });
 
     for (const part of [{ guardian: false }, { age: false }, { version: 99 }]) {

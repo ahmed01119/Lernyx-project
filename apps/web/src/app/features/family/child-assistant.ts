@@ -7,10 +7,10 @@ import {
   input,
   signal,
 } from '@angular/core';
-import type { ChildAssistant as ChildAssistantState } from '@edu/shared';
+import { ASSISTANT_LIMITS, type ChildAssistant as ChildAssistantState } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
-import { LxDatePipe } from '../../core/i18n/format.pipes';
+import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { FamilyApi } from './family.api';
@@ -26,7 +26,7 @@ const POINTS = ['what', 'wrong', 'sent', 'notSent', 'read', 'danger', 'kept'] as
 @Component({
   selector: 'app-child-assistant',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxDatePipe, Alert, Button],
+  imports: [TranslocoPipe, LxDatePipe, LxNumberPipe, Alert, Button],
   host: { class: 'block empty:hidden' },
   template: `
     @if (state(); as s) {
@@ -50,6 +50,12 @@ const POINTS = ['what', 'wrong', 'sent', 'notSent', 'read', 'danger', 'kept'] as
             {{
               (s.mine ? 'family.assistant.byYou' : 'family.assistant.byOther')
                 | transloco: { date: (s.since | lxDate) }
+            }}
+          </p>
+          <p class="num m-0 text-caption">
+            {{
+              'family.assistant.used'
+                | transloco: { n: (s.used | lxNumber), days: (days | lxNumber) }
             }}
           </p>
           <button
@@ -130,6 +136,7 @@ export class ChildAssistant {
 
   readonly childId = input.required<string>();
   protected readonly points = POINTS;
+  protected readonly days = ASSISTANT_LIMITS.usedDays;
   protected readonly state = signal<ChildAssistantState | null>(null);
   /** The words are open, before agreeing to them. */
   protected readonly reading = signal(false);

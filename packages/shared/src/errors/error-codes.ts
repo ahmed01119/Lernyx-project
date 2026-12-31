@@ -290,6 +290,16 @@ export const ERROR_CODES = [
   // account cannot agree for another.
   'ASSISTANT_GRADE',
   'ASSISTANT_NOT_PARENT',
+  // The assistant itself (M10.4b): not offered here now, an exam is open, the student's day or the
+  // teacher's month is used up, the conversation is over, one question at a time, no answer came.
+  'ASSISTANT_CLOSED',
+  'ASSISTANT_EXAM',
+  'ASSISTANT_DAY',
+  'ASSISTANT_MONTH',
+  'ASSISTANT_ENDED',
+  'ASSISTANT_BUSY',
+  'ASSISTANT_FAILED',
+  'ASSISTANT_NOT_FOUND',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

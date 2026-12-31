@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { cairoToday } from '@edu/shared';
-import { and, count, eq, gt, inArray, lt, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
@@ -35,7 +35,7 @@ export interface AiRun {
   perMonth?: number;
 }
 
-/** BUDGET: the platform's month is spent. MONTH: the workspace's runs are. OPEN: it is under way. */
+/** BUDGET: the platform's month for this kind is spent. MONTH: the workspace's runs are. OPEN: it is under way. */
 export type AiRefusal = 'BUDGET' | 'MONTH' | 'OPEN';
 
 /**
@@ -49,9 +49,11 @@ export class AiLedger {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  /** For all workspaces together, in a month. */
-  get limitUsd(): number {
-    return this.env.AI_MONTHLY_LIMIT_USD;
+  /** For all workspaces together, in a month. The student's assistant has a limit of its own. */
+  limitUsd(feature: AiFeature): number {
+    return feature === 'ASSISTANT'
+      ? this.env.AI_ASSISTANT_MONTHLY_LIMIT_USD
+      : this.env.AI_MONTHLY_LIMIT_USD;
   }
 
   /** The platform opened the student's assistant (M10.4). Until then nobody is offered it. */
@@ -134,8 +136,15 @@ export class AiLedger {
         const [spent] = await tx
           .select({ sum: sql<string | null>`sum(${aiUsage.costMicros})` })
           .from(aiUsage)
-          .where(gt(aiUsage.createdAt, monthOf(now)));
-        if (Number(spent?.sum ?? 0) + costMicros > this.limitUsd * 1_000_000) {
+          .where(
+            and(
+              gt(aiUsage.createdAt, monthOf(now)),
+              feature === 'ASSISTANT'
+                ? eq(aiUsage.feature, 'ASSISTANT')
+                : ne(aiUsage.feature, 'ASSISTANT'),
+            ),
+          );
+        if (Number(spent?.sum ?? 0) + costMicros > this.limitUsd(feature) * 1_000_000) {
           return { refused: 'BUDGET' as const };
         }
         const [row] = await tx

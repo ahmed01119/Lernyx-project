@@ -57,6 +57,8 @@ import { SummaryKeeper } from '../modules/learning/application/summary-keeper.js
 import { SummaryRepository } from '../modules/learning/infrastructure/summary.repository.js';
 import { QuestionDraftKeeper } from '../modules/assessment/application/question-draft-keeper.js';
 import { QuestionDraftRepository } from '../modules/assessment/infrastructure/question-draft.repository.js';
+import { AssistantKeeper } from '../modules/assistant/application/assistant-keeper.js';
+import { ConversationRepository } from '../modules/assistant/infrastructure/conversation.repository.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { FollowupRepository } from '../modules/learning/infrastructure/followup.repository.js';
@@ -146,6 +148,9 @@ export function redisConnection(url: string) {
     SummaryKeeper,
     QuestionDraftRepository,
     QuestionDraftKeeper,
+    // Conversations with the student's assistant (M10.4b).
+    ConversationRepository,
+    AssistantKeeper,
     FollowupWatch,
     // Waitlists (M5.5b): offers that ran out pass to the next one waiting.
     GroupRepository,

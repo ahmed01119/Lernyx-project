@@ -30,6 +30,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   HELP_ESCALATED: 'flag',
   HELP_LATE: 'clock',
   FAQ_DRAFTS: 'chat',
+  ASSISTANT_CONCERN: 'alert',
+  ASSISTANT_REPORTED: 'flag',
   FOLLOWUP_ALERTS: 'phone',
   FOLLOWUP_DUE: 'calendar',
   EXTRA_ATTEMPT: 'exam',
@@ -63,6 +65,7 @@ const COUNTED = new Set<NotificationKind>([
   'HELP_WAITING',
   'HELP_LATE',
   'FAQ_DRAFTS',
+  'ASSISTANT_REPORTED',
   'FOLLOWUP_ALERTS',
 ]);
 

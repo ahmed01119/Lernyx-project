@@ -421,6 +421,18 @@ export class LearningService {
     return { lessonPercent: saved.percent, lessonCompleted: !!saved.completedAt };
   }
 
+  /** Where the viewer stands on a lesson they may open, for the student's assistant (M10.4b). */
+  async open(
+    slug: string,
+    lessonId: string,
+  ): Promise<{ workspaceId: string; staff: boolean; course: CourseRow; lesson: LessonRow }> {
+    const scope = await this.scope(slug);
+    const { course, lesson } = await this.inScope(scope, (tx) =>
+      this.viewable(tx, scope, lessonId),
+    );
+    return { workspaceId: scope.workspace.id, staff: scope.staff, course, lesson };
+  }
+
   /**
    * A lesson the viewer may open: staff any; students a released lesson of a live course that is
    * free or in a course they hold access to (M2.1b). `holds` says whether they hold the course.

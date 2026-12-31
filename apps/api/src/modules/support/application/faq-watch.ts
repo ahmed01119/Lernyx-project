@@ -204,7 +204,7 @@ export class FaqWatch {
       );
       if ('refused' in reserved) {
         this.logger.warn(
-          `AI has reached its limit of $${this.ledger.limitUsd} for this month; drafting waits.`,
+          `AI has reached its limit of $${this.ledger.limitUsd('FAQ')} for this month; drafting waits.`,
         );
         break;
       }

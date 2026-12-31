@@ -4,12 +4,12 @@ import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, setUserScope, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AiLedger } from '../../ai/application/ai-ledger.js';
+import { AssistantUse } from '../../assistant/application/assistant-use.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
-import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
-import { assistantFits } from '../domain/assistant-grades.js';
 import { AssistantConsentRepository } from '../infrastructure/assistant-consent.repository.js';
 import { FamilyRepository } from '../infrastructure/family.repository.js';
+import { AssistantLeave } from './assistant-leave.js';
 
 /**
  * A parent's leave for their child to use the assistant (M10.4a, D122): off until a linked parent
@@ -22,7 +22,8 @@ export class AssistantConsentService {
     private readonly family: FamilyRepository,
     private readonly consents: AssistantConsentRepository,
     private readonly accounts: AccountDirectory,
-    private readonly taxonomy: TaxonomyRepository,
+    private readonly leave: AssistantLeave,
+    private readonly use: AssistantUse,
     private readonly ledger: AiLedger,
     private readonly audit: AuditLogWriter,
   ) {}
@@ -84,22 +85,19 @@ export class AssistantConsentService {
 
   /** Called once the link is checked; leaves the transaction in the parent's scope. */
   private async of(tx: Tx, studentId: string, userId: string): Promise<ChildAssistant> {
-    const grade = await this.accounts.studentGrade(tx, studentId);
-    const gradeFits = assistantFits(
-      grade ? await this.taxonomy.stageOfGrade(tx, grade) : undefined,
-    );
     await setUserScope(tx, studentId);
-    const row = await this.consents.live(tx, studentId);
+    const { gradeFits, consent } = await this.leave.of(tx, studentId);
+    const used = await this.use.recent(tx, studentId);
     await setUserScope(tx, userId);
     const available = this.ledger.assistantOpen;
-    const counts =
-      available && gradeFits && row?.wordsVersion === ASSISTANT_CONSENT_VERSION ? row : undefined;
+    const counts = available ? consent : null;
     return {
       available,
       gradeFits,
       on: !!counts,
       since: counts?.createdAt.toISOString() ?? null,
       mine: counts?.guardianUserId === userId,
+      used: counts ? used : 0,
     };
   }
 }

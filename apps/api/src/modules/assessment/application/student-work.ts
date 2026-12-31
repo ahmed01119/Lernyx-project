@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PERFORMANCE_LIMITS } from '@edu/shared';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
+import { lessons } from '../../content/infrastructure/content.schema.js';
 import { assignmentRevealed, isRevealed } from '../domain/grading.js';
 import { assignments, examAttempts, exams } from '../infrastructure/exam.schema.js';
 
@@ -58,6 +59,75 @@ export class StudentWork {
       )
       .limit(1);
     return isRevealed(exam, now, !!seen);
+  }
+
+  /** Whether the student is in the middle of an exam with this teacher; not of an assignment. */
+  async inExam(tx: Tx, workspaceId: string, studentId: string, now = new Date()): Promise<boolean> {
+    const [open] = await tx
+      .select({ id: examAttempts.id })
+      .from(examAttempts)
+      .innerJoin(lessons, eq(lessons.id, examAttempts.examId))
+      .where(
+        and(
+          eq(examAttempts.workspaceId, workspaceId),
+          eq(examAttempts.studentUserId, studentId),
+          eq(lessons.kind, 'EXAM'),
+          isNull(examAttempts.submittedAt),
+          or(isNull(examAttempts.deadlineAt), gt(examAttempts.deadlineAt, now)),
+        ),
+      )
+      .limit(1);
+    return !!open;
+  }
+
+  /**
+   * The wording of every question whose answer this student may not see yet (M10.4b): of exams and
+   * questions assignments, also ones not open to them so far, and what upload assignments ask for.
+   */
+  async hiddenQuestions(
+    tx: Tx,
+    workspaceId: string,
+    studentId: string,
+    now = new Date(),
+  ): Promise<string[]> {
+    const { rows } = await tx.execute<{
+      body: string;
+      reveal: (typeof exams.$inferSelect)['reveal'] | null;
+      closes: string | Date | null;
+      due: string | Date | null;
+      late: boolean | null;
+      assignment: boolean;
+      sent: boolean;
+      seen: boolean;
+    }>(sql`
+      select q.body, e.reveal, e.closes_at as closes, s.due_at as due, s.accept_late as late,
+        l.kind = 'ASSIGNMENT' as assignment,
+        exists (select 1 from exam_attempts a where a.exam_id = x.exam_id
+          and a.student_user_id = ${studentId} and a.submitted_at is not null) as sent,
+        exists (select 1 from exam_attempts a where a.exam_id = x.exam_id
+          and a.student_user_id = ${studentId} and a.answers_seen_at is not null) as seen
+      from exam_questions x
+      join questions q on q.id = x.question_id
+      join exams e on e.lesson_id = x.exam_id
+      join lessons l on l.id = x.exam_id
+      left join assignments s on s.lesson_id = x.exam_id
+      where x.workspace_id = ${workspaceId}
+      union all
+      select concat_ws(' ', l.title, l.description), null, null, s.due_at, s.accept_late, true,
+        false, exists (select 1 from hand_ins h where h.assignment_id = s.lesson_id
+          and h.student_user_id = ${studentId} and h.marked_at is not null)
+      from assignments s
+      join lessons l on l.id = s.lesson_id
+      where s.workspace_id = ${workspaceId} and s.type = 'UPLOAD'`);
+    const time = (v: string | Date | null) => (v === null ? null : new Date(v));
+    const shown = (r: (typeof rows)[number]) => {
+      if (!r.assignment)
+        return isRevealed({ reveal: r.reveal!, closesAt: time(r.closes) }, now, r.seen);
+      const due = time(r.due);
+      // Not sent: over only when it can no longer be sent.
+      return r.seen || (r.sent ? assignmentRevealed(due, now) : !!due && now >= due && !r.late);
+    };
+    return rows.filter((r) => !shown(r)).map((r) => r.body);
   }
 
   /** The latest marks, oldest first. */

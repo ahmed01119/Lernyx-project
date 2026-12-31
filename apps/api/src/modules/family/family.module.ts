@@ -2,11 +2,12 @@ import { Module } from '@nestjs/common';
 import { ENV } from '../../config/config.module.js';
 import { AdminModule } from '../admin/admin.module.js';
 import { AiModule } from '../ai/ai.module.js';
+import { AssistantModule } from '../assistant/assistant.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
-import { TaxonomyModule } from '../taxonomy/taxonomy.module.js';
+import { FamilyLookupModule } from './family-lookup.module.js';
 import { AssistantConsentService } from './application/assistant-consent.service.js';
 import { ChildPageService } from './application/child-page.service.js';
 import { ChildWeekService } from './application/child-week.service.js';
@@ -29,8 +30,10 @@ import { FamilyController } from './interface/family.controller.js';
     ContentModule,
     AssessmentModule,
     ReportsModule,
-    TaxonomyModule,
     AiModule,
+    FamilyLookupModule,
+    // How much a child uses the assistant (M10.4b).
+    AssistantModule,
   ],
   controllers: [FamilyController],
   providers: [

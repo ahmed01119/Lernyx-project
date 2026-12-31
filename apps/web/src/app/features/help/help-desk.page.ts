@@ -11,6 +11,7 @@ import { Segmented } from '../../shared/ui/segmented';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { LanguageService } from '../../core/i18n/language.service';
 import { relativeTime } from '../../core/i18n/relative-time';
+import { AssistantApi } from '../assistant/assistant.api';
 import { HelpDeskApi } from './help.api';
 import { HelpStatusTag } from './help-thread';
 
@@ -47,6 +48,14 @@ import { HelpStatusTag } from './help-thread';
               class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
             >
               <app-icon name="chat" [size]="16" />{{ 'faqs.title' | transloco }}
+            </a>
+          }
+          @if (assistant()) {
+            <a
+              routerLink="assistant"
+              class="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-caption font-medium text-muted no-underline ring-1 ring-line hover:text-fg"
+            >
+              <app-icon name="bolt" [size]="16" />{{ 'assistant.talks.link' | transloco }}
             </a>
           }
           <a
@@ -181,6 +190,8 @@ export class HelpDeskPage {
   private readonly api = inject(HelpDeskApi);
   protected readonly workspace = inject(WorkspaceContext);
   protected readonly canManage = computed(() => this.workspace.can('support.ticket.assign'));
+  /** Conversations with the student's assistant (M10.4b): offered, or some are kept. */
+  protected readonly assistant = signal(false);
   private readonly transloco = inject(TranslocoService);
   private readonly language = inject(LanguageService);
 
@@ -219,6 +230,12 @@ export class HelpDeskPage {
 
   constructor() {
     void this.load();
+    if (this.workspace.can('support.ticket.reply')) {
+      void inject(AssistantApi)
+        .conversations('ALL', 1)
+        .then((p) => this.assistant.set(p.available || p.total > 0))
+        .catch(() => undefined);
+    }
     void this.api
       .courses()
       .then((c) => this.courses.set(c))

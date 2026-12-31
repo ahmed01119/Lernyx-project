@@ -9,6 +9,7 @@ import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
 import { LiveWatch } from '../modules/live/application/live-watch.js';
 import { SummaryKeeper } from '../modules/learning/application/summary-keeper.js';
 import { QuestionDraftKeeper } from '../modules/assessment/application/question-draft-keeper.js';
+import { AssistantKeeper } from '../modules/assistant/application/assistant-keeper.js';
 import { AlertWatch } from '../modules/learning/application/alert-watch.js';
 import { FollowupWatch } from '../modules/learning/application/followup-watch.js';
 import { HelpWatch } from '../modules/support/application/help-watch.js';
@@ -46,6 +47,8 @@ export const SCHEDULES = {
   'summary-keeper': { pattern: '0 4 * * *', tz: 'Africa/Cairo' },
   /** Questions drafted with AI and left for a week are deleted (M10.3a). */
   'question-draft-keeper': { pattern: '10 4 * * *', tz: 'Africa/Cairo' },
+  /** Conversations with the assistant: past their days, or the parent turned it off (M10.4b). */
+  'assistant-keeper': HOURLY,
   /** Follow-up calls now due (M4.4a). */
   'followup-watch': HOURLY,
   /** Places offered from a waitlist whose 24 hours ran out pass to the next (M5.5b). */
@@ -88,6 +91,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly faqs: FaqWatch,
     private readonly summaries: SummaryKeeper,
     private readonly questionDrafts: QuestionDraftKeeper,
+    private readonly assistant: AssistantKeeper,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
@@ -110,6 +114,7 @@ export class ScheduleProcessor extends WorkerHost {
       'faq-watch': () => this.faqs.run(),
       'summary-keeper': () => this.summaries.run(),
       'question-draft-keeper': () => this.questionDrafts.run(),
+      'assistant-keeper': () => this.assistant.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),

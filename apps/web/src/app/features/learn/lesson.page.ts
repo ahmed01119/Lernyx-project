@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { LessonAssistant } from '../assistant/lesson-assistant';
 import { AskHelp } from '../help/ask-help';
 import { FaqList } from '../help/faq-list';
 import { RouterLink } from '@angular/router';
@@ -34,6 +35,7 @@ import { VideoPlayer } from './video-player';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AskHelp,
+    LessonAssistant,
     FaqList,
     RouterLink,
     TranslocoPipe,
@@ -291,6 +293,12 @@ import { VideoPlayer } from './video-player';
                   class="border-t border-line pt-3"
                   [slug]="slug()"
                   [where]="faqWhere()"
+                />
+                <!-- The assistant explains the lesson (M10.4b), where it is offered. -->
+                <app-lesson-assistant
+                  class="border-t border-line pt-3"
+                  [slug]="slug()"
+                  [lessonId]="lessonId()"
                 />
                 <!-- Help requests (M4.3): asked from where the question came up. -->
                 <app-ask-help

@@ -88,4 +88,9 @@ export default tseslint.config(
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
   },
+  // Runs inside the phone app's pages, not in Node.
+  {
+    files: ['apps/mobile/walk/page.js'],
+    languageOptions: { globals: globals.browser },
+  },
 );

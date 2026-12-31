@@ -1,6 +1,7 @@
 name: iPhone app
 
-# Builds the iPhone app on GitHub's Mac and opens it in a simulator (M11.5). No Apple account is
+# Builds the iPhone app on GitHub's Mac, opens it in a simulator and walks through a student's pages
+# (M11.5). No Apple account is
 # needed for that; a real iPhone and the App Store need one (docs/guides/iphone-build.md).
 on:
   workflow_dispatch:
@@ -39,8 +40,17 @@ jobs:
       - name: Build shared package
         run: pnpm --filter @edu/shared build
 
+      # In the background, while the app is built.
+      - name: Start a test server
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          nohup bash apps/mobile/walk/server.sh "$RUNNER_TEMP/server" \
+            > "$RUNNER_TEMP/shots/server.log" 2>&1 &
+
       - name: Pages into the iPhone project
-        run: pnpm --filter mobile sync
+        run: |
+          pnpm --filter mobile sync
+          node apps/mobile/walk/inject.mjs apps/mobile/ios/App/App/public
 
       # Signed for the simulator only ("Sign to Run Locally"): unsigned, the app has no keychain,
       # where the session is kept.
@@ -53,8 +63,8 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '(error|warning: .*App/App/|BUILD )' || {
               tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
 
-      - name: Open it in a simulator
-        run: bash apps/mobile/scripts/iphone-simulator.sh "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/shots"
+      - name: Walk through it in a simulator
+        run: bash apps/mobile/walk/iphone.sh "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/server"
 
       - uses: actions/upload-artifact@v4
         if: always()

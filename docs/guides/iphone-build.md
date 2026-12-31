@@ -4,9 +4,17 @@ The iPhone app is the same pages as Android's (requirements 10.81). Apple lets i
 
 ## Without a Mac: a simulator on GitHub
 
-`.github/workflows/iphone.yml` builds the app on GitHub's Mac and opens it in a simulator, when something of the phone app changes, or by hand from the Actions tab. It is free while the repository is public; in a private one, a minute on a Mac costs about ten times a Linux one. Its pictures and logs are kept for 7 days under "iphone".
+`.github/workflows/iphone.yml` builds the app on GitHub's Mac, when something of the phone app changes, or by hand from the Actions tab. It is free while the repository is public; in a private one, a minute on a Mac costs about ten times a Linux one. Its pictures and logs are kept for 7 days under "iphone".
 
-It shows that the app builds and starts. It cannot show what needs a real iPhone: the camera, sound in a class, notifications.
+Then it walks through the app in a simulator (`apps/mobile/walk`), against a new server of its own on the same Mac:
+
+- `server.sh` starts PostgreSQL, Redis, LiveKit and the API.
+- `host.mjs` makes a teacher with a course, a book and a class that is on, and a student who has them; it also takes the pictures.
+- `page.js` runs inside the app: it signs the student in, opens the pages, plays the lesson's video, and joins the class and speaks. Then the app is started again, and must still be signed in. `inject.mjs` puts it into the copied pages of that build only.
+
+An error in a page's console fails the walk. It cannot show what needs a real iPhone: the camera, how a class sounds, notifications, a swipe back.
+
+The same walk runs on an Android emulator: `node apps/mobile/walk/host.mjs android <folder>`.
 
 ## On a Mac
 

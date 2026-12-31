@@ -1961,7 +1961,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
 
 **Limits**
-- The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5).
+- The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5). How to: `docs/guides/iphone-build.md`.
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
 - Live classes and the camera: see 10.84.
 

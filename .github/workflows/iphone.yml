@@ -1,0 +1,66 @@
+name: iPhone app
+
+# Builds the iPhone app on GitHub's Mac and opens it in a simulator (M11.5). No Apple account is
+# needed for that; a real iPhone and the App Store need one (docs/guides/iphone-build.md).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - apps/mobile/**
+      - apps/web/src/app/native/**
+      - apps/web/src/main.app.ts
+      - .github/workflows/iphone.yml
+
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    # The only image with Xcode 27, which Capacitor 9 asks for.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @edu/shared build
+
+      - name: Pages into the iPhone project
+        run: pnpm --filter mobile sync
+
+      # Signed for the simulator only ("Sign to Run Locally"): unsigned, the app has no keychain,
+      # where the session is kept.
+      - name: Build the app
+        working-directory: apps/mobile/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E '(error|warning: .*App/App/|BUILD )' || {
+              tail -80 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+
+      - name: Open it in a simulator
+        run: bash apps/mobile/scripts/iphone-simulator.sh "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/shots"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/xcodebuild.log
+          retention-days: 7

@@ -69,6 +69,8 @@ services:
       APP_ENV: ${APP_ENV:-staging}
       APP_VERSION: ${APP_VERSION:-dev}
       SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      # Only its address: the pages' security policy lets a class connect there and nowhere else.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       OPERATOR_NAME: ${OPERATOR_NAME:-}
       OPERATOR_ADDRESS: ${OPERATOR_ADDRESS:-}

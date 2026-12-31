@@ -1,7 +1,7 @@
 import { Inject, Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { requestContext } from '../common/request-context/request-context.js';
@@ -52,6 +52,22 @@ export async function runScoped<T>(
   });
 }
 
+/**
+ * Row-level security is what keeps one workspace out of another, and a superuser or a role with
+ * BYPASSRLS is not subject to it: with one of those in DATABASE_URL everything would work, unprotected.
+ * So each new connection is asked, and one like that is never used (D126).
+ */
+export function refuseUnprotected(client: PoolClient, done: (error?: Error) => void): void {
+  client
+    .query<{ free: boolean }>(
+      'select rolsuper or rolbypassrls as free from pg_roles where rolname = current_user',
+    )
+    .then(({ rows }) => {
+      if (rows[0]?.free === false) done();
+      else done(new Error('DATABASE_URL must use a role that row-level security applies to (D62)'));
+    }, done);
+}
+
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
   private readonly pool: Pool;
@@ -59,7 +75,11 @@ export class DatabaseService implements OnApplicationShutdown {
   readonly db: Database;
 
   constructor(@Inject(ENV) env: Env) {
-    this.pool = new Pool({ connectionString: env.DATABASE_URL, max: env.DATABASE_POOL_MAX });
+    this.pool = new Pool({
+      connectionString: env.DATABASE_URL,
+      max: env.DATABASE_POOL_MAX,
+      verify: refuseUnprotected,
+    });
     this.db = createDatabase(this.pool);
   }
 

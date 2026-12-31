@@ -9,6 +9,8 @@
 	encode zstd gzip
 
 	header {
+		# Browsers keep to https for a year; they ignore this on a plain http address.
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin

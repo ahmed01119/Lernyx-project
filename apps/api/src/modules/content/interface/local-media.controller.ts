@@ -84,7 +84,9 @@ export class LocalMediaController {
     // The content was checked at upload; these keep the browser from treating it as anything else.
     res.setHeader('X-Content-Type-Options', 'nosniff');
     // Browsers will not show a PDF inside a CSP sandbox; a checked PDF runs no page scripts anyway.
-    if (claims.contentType !== 'application/pdf') {
+    if (claims.contentType === 'application/pdf') {
+      res.removeHeader('Content-Security-Policy');
+    } else {
       res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     }
     res.setHeader('Cache-Control', 'private, max-age=3600');

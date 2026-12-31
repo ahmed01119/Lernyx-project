@@ -27,6 +27,14 @@ describe('API (e2e)', () => {
     expect(healthResponseSchema.safeParse(res.body).success).toBe(true);
   });
 
+  it('answers with data a browser would not run or frame', async () => {
+    const res = await request(app.getHttpServer()).get('/api/v1/nothing-here').expect(404);
+    expect(res.headers['content-security-policy']).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+  });
+
   it('serves nothing outside the /api/v1 prefix', async () => {
     await request(app.getHttpServer()).get('/health').expect(404);
   });

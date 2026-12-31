@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
+import { Pool } from 'pg';
 import { inject } from 'vitest';
-import { runScoped } from '../../src/database/database.service.js';
+import { refuseUnprotected, runScoped } from '../../src/database/database.service.js';
 import { auditLogs } from '../../src/modules/admin/infrastructure/audit-log.schema.js';
 import { AuditLogWriter } from '../../src/modules/admin/infrastructure/audit-log.writer.js';
 import { requestContext } from '../../src/common/request-context/request-context.js';
@@ -146,5 +147,18 @@ describe('tenant isolation (row-level security)', () => {
       before: { status: 'ABSENT' },
       after: { status: 'PRESENT' },
     });
+  });
+
+  it('never works through a database user the protection does not apply to', async () => {
+    const ask = async (url: string) => {
+      const pool = new Pool({ connectionString: url, max: 1, verify: refuseUnprotected });
+      try {
+        return (await pool.query<{ one: number }>('select 1 as one')).rows[0].one;
+      } finally {
+        await pool.end();
+      }
+    };
+    expect(await ask(inject('appDatabaseUrl'))).toBe(1);
+    await expect(ask(inject('ownerDatabaseUrl'))).rejects.toThrow(/row-level security/);
   });
 });

@@ -5,7 +5,9 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { contentSecurityPolicy, inlineScripts, STYLESHEET_SWITCH } from './content-security';
 
 // Web server for staging and production: static files, the prerendered landing page and the
 // browser app. The API runs separately; the reverse proxy sends /api to it (infra/deploy).
@@ -27,11 +29,16 @@ const runtimeConfig = JSON.stringify({
   operatorAddress: process.env['OPERATOR_ADDRESS'] || undefined,
 }).replaceAll('<', '\\u003c');
 
+// Zod writes itself faster code where it may. The pages' security policy does not allow that, and
+// even trying is reported by the browser. A schema reads this when it is made, so it is said here,
+// before the app's own files load: the bundler does not keep the order of modules inside them.
+const zodConfig = 'globalThis.__zod_globalConfig = { jitless: true };';
+
 app.get('/app-config.js', (_req, res) => {
   res
     .type('application/javascript')
     .set('Cache-Control', 'no-store')
-    .send(`window.__LX_CONFIG__ = ${runtimeConfig};\n`);
+    .send(`window.__LX_CONFIG__ = ${runtimeConfig};\n${zodConfig}\n`);
 });
 
 // Liveness for the container platform.
@@ -41,6 +48,23 @@ app.get('/healthz', (_req, res) => {
 
 // The PDF reader's own files (M2.4b) keep their names between releases, so they are checked again.
 app.use('/pdfjs', express.static(join(browserDistFolder, 'pdfjs'), { maxAge: 0, index: false }));
+
+// Pages say what they may load and run (M12.1). The dev server has no built index files and writes
+// scripts of its own into the page, so it goes without.
+const indexFiles = [
+  join(import.meta.dirname, 'index.server.html'),
+  join(browserDistFolder, 'index.csr.html'),
+].filter((file) => existsSync(file));
+const pagePolicy = contentSecurityPolicy(
+  [...indexFiles.flatMap((file) => inlineScripts(readFileSync(file, 'utf8'))), STYLESHEET_SWITCH],
+  { livekitUrl: process.env['LIVEKIT_URL'], sentryDsn: process.env['SENTRY_DSN_WEB'] },
+);
+if (indexFiles.length > 0) {
+  app.use((_req, res, next) => {
+    res.set('Content-Security-Policy', pagePolicy);
+    next();
+  });
+}
 
 // Static files (hashed bundles, fonts) are cached for a year; pages go through the handler below.
 app.use(

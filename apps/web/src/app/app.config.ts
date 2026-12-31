@@ -5,7 +5,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideClientHydration } from '@angular/platform-browser';
+import { provideClientHydration, withNoIncrementalHydration } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
@@ -27,7 +27,9 @@ export const appConfig: ApplicationConfig = {
       // turns the animations off in styles.css.
       withViewTransitions({ skipInitialTransition: true }),
     ),
-    provideClientHydration(),
+    // Not used here, and it writes inline scripts that differ from page to page, which the pages'
+    // security policy would have to let through one by one (content-security.ts).
+    provideClientHydration(withNoIncrementalHydration()),
     provideHttpClient(withFetch(), withInterceptors([apiInterceptor])),
     provideTexts(),
     provideAppInitializer(async () => {

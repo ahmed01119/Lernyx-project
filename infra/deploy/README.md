@@ -52,6 +52,7 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `OPERATOR_NAME`, `OPERATOR_ADDRESS`              | Who answers for Lernova. `/privacy` and `/terms` exist only once these and `SUPPORT_EMAIL` are set.                           |
 | `REVIEW_ACCOUNTS`, `REVIEW_CODE`                 | Only while a store reviews the app: accounts whose new devices take a fixed code. Empty both afterwards.                      |
 | `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                             |
+| `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                             |
 
 ## Teachers' own platforms (M2.5b)
 

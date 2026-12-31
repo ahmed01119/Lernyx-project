@@ -19,7 +19,12 @@ xcrun simctl install "$phone" "$app"
 # Through a terminal: into a file, the app would keep its lines back until it ends.
 xcrun simctl launch --console-pty --terminate-running-process "$phone" "$id" \
   -AppleLanguages '(ar)' -AppleLocale ar_EG >"$out/app.log" 2>&1 &
-sleep 25
+# The first start on a new simulator is slow. The splash goes once the first page is there.
+for _ in $(seq 60); do
+  grep -q "SplashScreen hide" "$out/app.log" && break
+  sleep 2
+done
+sleep 4
 xcrun simctl io "$phone" screenshot "$out/start.png"
 xcrun simctl ui "$phone" appearance dark
 sleep 3
@@ -30,8 +35,7 @@ if ! xcrun simctl spawn "$phone" launchctl list | grep -q "$id"; then
   echo "The app stopped by itself." >&2
   exit 1
 fi
-# Capacitor writes this when a page calls one of its plugins: ours do as soon as they start.
-if ! grep -q "To Native" "$out/app.log"; then
+if ! grep -q "SplashScreen hide" "$out/app.log"; then
   echo "The page did not start." >&2
   exit 1
 fi

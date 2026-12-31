@@ -1961,7 +1961,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
 
 **Limits**
-- The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5). How to: `docs/guides/iphone-build.md`.
+- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31): the sign-in page shows. The pages after it, and a real iPhone, have not been tried. How to: `docs/guides/iphone-build.md`.
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
 - Live classes and the camera: see 10.84.
 
@@ -2471,7 +2471,7 @@ work it reuses.
 | M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
 | M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
 | M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
-| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app is not built yet (M11.5) |
+| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app builds and opens in a simulator (M11.5) |
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 | M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
 | M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |

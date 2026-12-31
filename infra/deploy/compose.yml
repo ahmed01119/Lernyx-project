@@ -42,6 +42,7 @@ x-api-env: &api-env
   APP_MIN_VERSION_IOS: ${APP_MIN_VERSION_IOS:-}
   RESEND_API_KEY: ${RESEND_API_KEY:-}
   EMAIL_FROM: ${EMAIL_FROM:-}
+  ALERT_EMAIL: ${ALERT_EMAIL:-}
 
 services:
   proxy:
@@ -123,13 +124,37 @@ services:
       <<: *api-env
       # The API's folder: the jobs finish live class recordings and delete old pictures in it.
       MEDIA_STORAGE_DIR: /app/storage
+      # When the last backup was made: an email goes out if there is none (ALERT_EMAIL).
+      BACKUP_STATE_DIR: /backup-state
     volumes:
       - media-data:/app/storage
+      - backup-state:/backup-state:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
+
+  # Encrypted copies of the database and the files, every night, somewhere else (M12.2). Runs only
+  # with COMPOSE_PROFILES=backup; docs/guides/backups.md.
+  backup:
+    image: ${BACKUP_IMAGE:-lernova-backup:local}
+    profiles: ['backup']
+    restart: unless-stopped
+    environment:
+      DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY:-}
+      MEDIA_STORAGE_DIR: /files
+      BACKUP_STATE_DIR: /state
+    volumes:
+      - media-data:/files
+      - backup-state:/state
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   postgres:
     image: postgres:18-alpine
@@ -161,6 +186,7 @@ services:
       retries: 10
 
 volumes:
+  backup-state:
   caddy-data:
   media-data:
   postgres-data:

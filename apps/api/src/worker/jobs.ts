@@ -21,6 +21,7 @@ import { GroupClassWatch } from '../modules/centers/application/group-class-watc
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
+import { BackupWatch } from './backup-watch.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
 /** Apart from the others: a class that started does not wait behind a long job (M11.3). */
@@ -62,6 +63,8 @@ export const SCHEDULES = {
   'watching-keeper': { pattern: '20 4 * * *', tz: 'Africa/Cairo' },
   /** Months of the activity log over 3 years old (M11.6). */
   'audit-log-keeper': { pattern: '30 4 * * *', tz: 'Africa/Cairo' },
+  /** Whether last night's backup was made, with an email if not (M12.2). */
+  'backup-watch': HOURLY,
   /** Follow-up calls now due (M4.4a). */
   'followup-watch': HOURLY,
   /** Places offered from a waitlist whose 24 hours ran out pass to the next (M5.5b). */
@@ -116,6 +119,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly closedAccounts: AccountKeeper,
     private readonly watching: WatchingKeeper,
     private readonly auditLog: AuditLogKeeper,
+    private readonly backups: BackupWatch,
     private readonly alerts: AlertWatch,
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
@@ -142,6 +146,7 @@ export class ScheduleProcessor extends WorkerHost {
       'account-keeper': () => this.closedAccounts.run(),
       'watching-keeper': () => this.watching.run(),
       'audit-log-keeper': () => this.auditLog.run(),
+      'backup-watch': () => this.backups.run(),
       'alert-watch': () => this.alerts.run(),
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { MailModule } from '../common/mail/mail.module.js';
 import { RedisModule } from '../redis/redis.module.js';
 import { ExamItemsAdapter } from '../modules/assessment/application/exam-items.adapter.js';
 import { AssignmentRepository } from '../modules/assessment/infrastructure/assignment.repository.js';
@@ -72,20 +73,11 @@ import { BookingRepository } from '../modules/centers/infrastructure/booking.rep
 import { EnrollmentRepository } from '../modules/centers/infrastructure/enrollment.repository.js';
 import { GroupRepository } from '../modules/centers/infrastructure/group.repository.js';
 import { WaitlistRepository } from '../modules/centers/infrastructure/waitlist.repository.js';
-import { AccountKeeper } from '../modules/identity/application/account-keeper.js';
-import {
-  PERSONAL_DATA_HOLDERS,
-  type PersonalDataHolder,
-} from '../modules/identity/application/personal-data.port.js';
-import { CommerceErasure } from '../modules/commerce/infrastructure/commerce.erasure.js';
-import { FamilyErasure } from '../modules/family/infrastructure/family.erasure.js';
-import { NotificationErasure } from '../modules/notifications/infrastructure/notification.erasure.js';
-import { WorkspaceErasure } from '../modules/workspaces/infrastructure/workspace.erasure.js';
-import { CenterErasure } from '../modules/centers/infrastructure/center.erasure.js';
-import { WatchingErasure } from '../modules/content/infrastructure/watching.erasure.js';
 import { PUSH_SENDER } from '../modules/notifications/application/push-sender.port.js';
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { pushSenderFromEnv } from '../modules/notifications/infrastructure/push.senders.js';
+import { AccountErasureModule } from './account-erasure.module.js';
+import { BackupWatch } from './backup-watch.js';
 import {
   PUSH_QUEUE,
   PushProcessor,
@@ -121,6 +113,8 @@ export function redisConnection(url: string) {
     StaffRolesModule,
     NotificationsModule,
     AccessLookupModule,
+    AccountErasureModule,
+    MailModule,
     BullModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ connection: redisConnection(env.REDIS_URL), prefix: 'lx-bull' }),
@@ -128,29 +122,11 @@ export function redisConnection(url: string) {
     BullModule.registerQueue({ name: SCHEDULES_QUEUE }, { name: PUSH_QUEUE }),
   ],
   providers: [
-    // Erasing closed accounts (M11.2): everyone who keeps something of a person.
-    AccountKeeper,
-    CommerceErasure,
-    FamilyErasure,
-    NotificationErasure,
-    WorkspaceErasure,
-    CenterErasure,
-    WatchingErasure,
-    {
-      provide: PERSONAL_DATA_HOLDERS,
-      inject: [
-        CommerceErasure,
-        FamilyErasure,
-        NotificationErasure,
-        WorkspaceErasure,
-        CenterErasure,
-        WatchingErasure,
-      ],
-      useFactory: (...holders: PersonalDataHolder[]) => holders,
-    },
     // Deleting by age (M11.6).
     WatchingKeeper,
     AuditLogKeeper,
+    // Whether the nightly copy was made (M12.2).
+    BackupWatch,
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,

@@ -17,6 +17,7 @@ Built from the repository root:
 ```sh
 docker build -f infra/docker/api.Dockerfile -t lernova-api:local .
 docker build -f infra/docker/web.Dockerfile -t lernova-web:local .
+docker build -f infra/docker/backup.Dockerfile -t lernova-backup:local .
 ```
 
 CI builds them on every green run on `develop` and pushes them to GHCR as
@@ -53,6 +54,9 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `REVIEW_ACCOUNTS`, `REVIEW_CODE`                 | Only while a store reviews the app: accounts whose new devices take a fixed code. Empty both afterwards.                      |
 | `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                             |
 | `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                             |
+
+Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES=backup`
+and the `BACKUP_*` settings are filled. `ALERT_EMAIL` hears when a copy was not made.
 
 ## Teachers' own platforms (M2.5b)
 

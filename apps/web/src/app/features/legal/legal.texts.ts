@@ -20,7 +20,7 @@ export interface LegalText {
  * keeps, sends or deletes something else changes them, and POLICY_VERSION in @edu/shared.
  */
 
-const { watchHistoryMonths, activityLogYears, paymentsYears } = KEPT_FOR;
+const { watchHistoryMonths, activityLogYears, paymentsYears, backupDays } = KEPT_FOR;
 
 const privacyAr: LegalText = {
   intro:
@@ -59,7 +59,7 @@ const privacyAr: LegalText = {
       title: 'الشركات التي تساعدنا',
       body: [
         'تمر بعض البيانات بشركات تقدم لنا خدمة محددة، وقد تكون خوادمها خارج مصر:',
-        'شركة الاستضافة: تحفظ بيانات المنصة وملفاتها.',
+        'شركات الاستضافة والتخزين: تحفظ بيانات المنصة وملفاتها ونسخها الاحتياطية المشفرة.',
         'Meta (واتساب) وResend: إرسال أكواد الدخول والرسائل إلى رقمك أو بريدك.',
         'LiveKit: نقل صوت الحصص المباشرة وصورتها.',
         'Google (Firebase) وApple: توصيل إشعارات التطبيق إلى هاتفك.',
@@ -75,6 +75,7 @@ const privacyAr: LegalText = {
         `سجل النشاط والأمان: ${activityLogYears} سنوات، ثم يُمسح في نهاية الشهر.`,
         `المدفوعات والإيصالات: ${paymentsYears} سنوات على الأقل، للمراجعة المالية.`,
         'الحساب وبيانات الدراسة: ما دام الحساب مفتوحًا.',
+        `النسخ الاحتياطية: ${backupDays} يومًا، ثم تُمسح. لذلك يبقى ما يُمسح من المنصة في النسخ المشفرة هذه المدة.`,
       ],
     },
     {
@@ -82,6 +83,7 @@ const privacyAr: LegalText = {
       body: [
         `يمكنك حذف حسابك بنفسك من صفحة «حسابي». يُغلق فورًا، ويمكنك استرجاعه خلال ${ACCOUNT_CLOSURE_DAYS} يومًا، ثم يُمسح اسمك ورقمك وبريدك وصورتك نهائيًا.`,
         'تبقى المدفوعات والدرجات والإجابات والرسائل وسجل النشاط مرتبطة بحساب بلا اسم. وقد يبقى ما كتبته بنفسك داخل رسالة أو ما يظهر في صورة أرسلتها.',
+        'إذا اضطررنا إلى استرجاع نسخة احتياطية، نمسح من جديد الحسابات التي مُسحت بعدها قبل أن تعود المنصة إلى العمل.',
       ],
     },
     {
@@ -146,7 +148,7 @@ const privacyEn: LegalText = {
       title: 'Companies that help us',
       body: [
         'Some data passes through companies that each do one job for us. Their servers may be outside Egypt:',
-        "Our hosting company: keeps the platform's data and files.",
+        "Hosting and storage companies: keep the platform's data and files, and their encrypted backups.",
         'Meta (WhatsApp) and Resend: send sign-in codes and messages to your number or email.',
         'LiveKit: carries the sound and picture of live classes.',
         "Google (Firebase) and Apple: deliver the app's notifications to your phone.",
@@ -162,6 +164,7 @@ const privacyEn: LegalText = {
         `The activity and security log: ${activityLogYears} years, then it is deleted at the end of the month.`,
         `Payments and receipts: at least ${paymentsYears} years, for financial records.`,
         'Your account and study data: as long as the account is open.',
+        `Backups: ${backupDays} days, then they are deleted. What is erased from the platform stays in the encrypted backups for that long.`,
       ],
     },
     {
@@ -169,6 +172,7 @@ const privacyEn: LegalText = {
       body: [
         `You can delete your account yourself from "My account". It closes at once, you can bring it back within ${ACCOUNT_CLOSURE_DAYS} days, and then your name, number, email and photo are erased for good.`,
         'Payments, marks, answers, messages and the activity log stay, tied to an account with no name. What you wrote yourself in a message, or what shows in a picture you sent, may stay as it is.',
+        'If we ever have to go back to a backup, accounts erased since it was made are erased again before the platform opens.',
       ],
     },
     {

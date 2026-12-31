@@ -2135,6 +2135,15 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **What it showed:** with the database's row protection off, many of the workspace routes do answer with another workspace's data. That protection is the only lock there, as designed (D36), but nothing checked that it was on: a wrong `DATABASE_URL` would have removed it and everything would have looked fine. Now each new connection asks, and the API and the worker refuse to work through a user the protection does not apply to.
 - `codeql.yml` reads the code on every pull request and every Monday; `dependabot.yml` opens pull requests to `develop`. Both start once they reach GitHub, and Dependabot reads its file from `main` only.
 
+**M12.2 as built (2027-01-01)**
+- **The copies.** A `backup` service (`infra/backup/backup.sh`) copies the database, then the files, at 3 in the morning Cairo time with [restic](https://restic.net), which encrypts before sending. It needs a storage that is not on the server. Copies older than 30 days are deleted from the storage, not only from the list. It runs only with `COMPOSE_PROFILES=backup`.
+- **The list of accounts people closed** goes out every hour, ids and times only. A closing in the last hour before a loss can be missed.
+- **The restore** is `sh infra/deploy/restore.sh`. It stops the site, puts back the database and the files, closes the accounts closed since the copy and opens those that came back, erases again what is due, and only then opens the site. A database that is there already is renamed and not deleted.
+- **The trial.** Every 30 days the service restores its newest copy into a second database, counts, and deletes it. This proves the copy, not the command: `restore-drill.yml` tries the command on the whole stack, every month and when any part of it changes. GitHub runs the monthly one from the default branch only.
+- **The email** goes from the worker to `ALERT_EMAIL`, so a backup service that is down is noticed too: no copy for 26 hours, a copy, list or trial that failed, or no trial for 33 days. Once a day for each. Production does not start without `ALERT_EMAIL`. **If the whole server is down nobody is told**: that is the uptime check of M12.5.
+- Not copied: Redis (waiting jobs and sign-in limits), and the server's own `.env`. **`DATA_ENCRYPTION_KEY` is in it, and without that key some of what a restored database holds cannot be read**, so the owner keeps the `.env` with the backup key.
+- The steps for whoever runs the server are in `docs/guides/backups.md`. The privacy policy says both things of rule 6, dated 2027-01-01.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2449,7 +2458,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1 and M12.2 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

@@ -1,0 +1,39 @@
+# Backup, loss and restore of the whole stack in its containers (M12.2; docs/guides/backups.md).
+# Runs when something it depends on changes, and every month.
+name: Restore drill
+
+on:
+  pull_request:
+    paths:
+      - infra/**
+      - apps/api/src/cli/**
+      - apps/api/src/worker/account-erasure.module.ts
+      - .github/workflows/restore-drill.yml
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the images
+        run: |
+          for app in api web backup; do
+            docker build -q -f infra/docker/$app.Dockerfile -t lernova-$app:local . &
+            pids="$pids $!"
+          done
+          for pid in $pids; do wait "$pid"; done
+
+      - name: Lose everything and get it back
+        run: sh infra/backup/drill-stack.sh
+
+      - name: What the services said
+        if: failure()
+        run: docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env --profile backup logs --tail 80

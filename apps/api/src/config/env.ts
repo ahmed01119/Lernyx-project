@@ -93,6 +93,11 @@ const envSchema = z
     // hold no names and no words.
     SAFETY_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
 
+    // Whoever at Lernova hears that something is wrong with the platform itself (M12.2, D126).
+    ALERT_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
+    // Where the backup service notes its last copy (infra/backup). Unset: nobody watches it.
+    BACKUP_STATE_DIR: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+
     // The stores' reviewers (M11.6, D125): accounts, by email or mobile number with commas between,
     // whose new devices take REVIEW_CODE instead of a code we send. Set both only during a review.
     REVIEW_ACCOUNTS: z
@@ -179,6 +184,7 @@ const envSchema = z
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
     }
     if (env.APP_ENV === 'production') {
+      require('ALERT_EMAIL', 'APP_ENV=production');
       if (env.AI_STUDENT_ASSISTANT === 'on') require('SAFETY_EMAIL', 'AI_STUDENT_ASSISTANT=on');
       if (env.AI_MODE === 'sample') {
         ctx.addIssue({

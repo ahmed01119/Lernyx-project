@@ -110,6 +110,13 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, SAFETY_EMAIL: 'x' })).toThrow(/SAFETY_EMAIL/);
   });
 
+  it('needs somebody to hear of a missing backup in production', () => {
+    const live = { ...base, NODE_ENV: 'production', APP_ENV: 'production' };
+    expect(() => parseEnv(live)).toThrow(/ALERT_EMAIL/);
+    expect(() => parseEnv({ ...live, ALERT_EMAIL: 'ops@example.com' })).not.toThrow(/ALERT_EMAIL/);
+    expect(parseEnv({ ...base, ALERT_EMAIL: '' }).ALERT_EMAIL).toBeUndefined();
+  });
+
   it('allows console OTP delivery on staging, which runs the production build', () => {
     const env = parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'staging' });
     expect(env).toMatchObject({ APP_ENV: 'staging', OTP_WHATSAPP_MODE: 'console' });

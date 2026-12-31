@@ -9,6 +9,8 @@ import {
   type HelpRequestDetail,
   type LessonAssistant,
   type NotificationPage,
+  type SafetyCase,
+  type SafetyCasePage,
   type TeamConversation,
   type TeamConversationPage,
 } from '@edu/shared';
@@ -34,7 +36,9 @@ import {
   type LessonReply,
 } from '../../src/modules/assistant/application/lesson-explainer.port.js';
 import { ConversationRepository } from '../../src/modules/assistant/infrastructure/conversation.repository.js';
+import { createPlatformAdmin } from '../../src/cli/admin-create.js';
 import { DatabaseService } from '../../src/database/database.service.js';
+import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { RedisService } from '../../src/redis/redis.service.js';
 import { connect, type TestDatabase } from './database-helpers.js';
 
@@ -81,6 +85,7 @@ describe("the student's assistant: conversations", () => {
   let app: INestApplication<App>;
   let http: ReturnType<typeof request>;
   let otp: Capture<OtpMessage>;
+  const mail = new Capture<MailMessage>();
   let owner: TestDatabase;
   let env: Env;
   let subjectId: string;
@@ -97,13 +102,14 @@ describe("the student's assistant: conversations", () => {
       COOKIE_SECURE: 'false',
       AI_MODE: 'sample',
       AI_STUDENT_ASSISTANT: 'on',
+      SAFETY_EMAIL: 'safety@example.com',
     });
     otp = new Capture<OtpMessage>();
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(OTP_SENDER)
       .useValue(otp)
       .overrideProvider(MAIL_SENDER)
-      .useValue(new Capture<MailMessage>())
+      .useValue(mail)
       .overrideProvider(LESSON_EXPLAINER)
       .useValue(explainer)
       .compile();
@@ -119,6 +125,7 @@ describe("the student's assistant: conversations", () => {
 
   afterAll(async () => {
     delete process.env.AI_STUDENT_ASSISTANT;
+    delete process.env.SAFETY_EMAIL;
     await app.close();
     await owner.pool.end();
   });
@@ -126,6 +133,7 @@ describe("the student's assistant: conversations", () => {
   beforeEach(async () => {
     env.AI_STUDENT_ASSISTANT = 'on';
     explainer.asked.length = 0;
+    mail.sent.length = 0;
     explainer.price = 1000;
     explainer.answer = says({ about: 'LESSON', answer: 'So.', added: '' });
     await app.get(RedisService).client.flushall();
@@ -462,11 +470,12 @@ describe("the student's assistant: conversations", () => {
     expect(explainer.asked).toHaveLength(0);
     expect(plain.conversation).toMatchObject({
       concern: 'SELF_HARM',
+      ownerTold: true,
       questions: [{ outcome: 'CONCERN', answer: '', added: '' }],
     });
     expect(await code(c, s, 'Hello?', plain.conversation!.id)).toBe('ASSISTANT_ENDED');
     // The rest is for the AI to see.
-    explainer.answer = says({ about: 'CONCERN', concern: 'ABUSE' });
+    explainer.answer = says({ about: 'CONCERN', concern: 'ABUSE', who: 'OUTSIDE' });
     const seen = await asked(c, s, 'Somebody at home frightens me');
     expect(seen.conversation).toMatchObject({ concern: 'ABUSE' });
 
@@ -501,6 +510,159 @@ describe("the student's assistant: conversations", () => {
     expect(await kept()).toHaveLength(2);
     await keeper.run(inDays(366));
     expect(await kept()).toHaveLength(0);
+  });
+
+  it('keeps from the owner and the team what may be about them, and tells Lernova of all', async () => {
+    const c = await ready();
+    const s = await pupil(c);
+    const helper = await member(c.headers, ['support.ticket.reply']);
+    const url = `${api}/assistant/conversations`;
+    const say = async (reply: LessonReply, body: string) => {
+      explainer.answer = says(reply);
+      return (await asked(c, s, body)).conversation!;
+    };
+    const first = await say({ about: 'LESSON', answer: 'So.', added: '' }, 'What is speed?');
+    explainer.answer = says({ about: 'CONCERN', concern: 'ABUSE', who: 'UNCLEAR' });
+    const held = (await asked(c, s, 'He keeps touching me', first.id)).conversation!;
+    expect(held).toMatchObject({ id: first.id, concern: 'ABUSE', ownerTold: false });
+    expect(held.questions).toHaveLength(2);
+    // The words name the teacher, whatever the model says; and our own list cannot tell who.
+    const named = await say(
+      { about: 'CONCERN', concern: 'ABUSE', who: 'OUTSIDE' },
+      'My teacher scares me',
+    );
+    const sent = explainer.asked.length;
+    const plain = await say({ about: 'TEAM' }, 'حد بيضربني');
+    expect(explainer.asked).toHaveLength(sent);
+    expect([named.ownerTold, plain.ownerTold]).toEqual([false, false]);
+    const open = await say({ about: 'CONCERN', concern: 'SELF_HARM', who: 'NOBODY' }, 'I am done');
+    expect(open.ownerTold).toBe(true);
+
+    // The team: one notification, one conversation, and a report that points nowhere.
+    await http
+      .post(`${place(c)}/questions/${held.questions[0].id}/report`)
+      .set(as(s.token))
+      .send({ report: 'WRONG' })
+      .expect(204);
+    const news = (await told(c.token)).filter((n) => n.kind.startsWith('ASSISTANT_'));
+    expect(news.map((n) => n.link)).toEqual([`/w/${c.slug}/help/assistant/${open.id}`]);
+    for (const headers of [c.headers, helper]) {
+      expect((await talks(headers)).data.map((d) => d.id)).toEqual([open.id]);
+      expect((await talks(headers, 'REPORTED')).total).toBe(0);
+      await http.get(`${url}/${held.id}`).set(headers).expect(404);
+    }
+    // The database refuses it too, whatever the code asks.
+    const visible = (userId: string) =>
+      app.get(DatabaseService).transaction(
+        async (tx) => {
+          const talk = await new ConversationRepository().find(tx, held.id);
+          const words = await new ConversationRepository().questions(tx, held.id);
+          return [!!talk, words.length];
+        },
+        { workspaceId: c.workspaceId, userId },
+      );
+    expect(await visible(c.userId)).toEqual([false, 0]);
+    expect(await visible(s.userId)).toEqual([true, 2]);
+
+    // An email for each, without who or what.
+    await vi.waitFor(() => expect(mail.sent).toHaveLength(4));
+    expect(mail.sent.every((m) => m.to === 'safety@example.com')).toBe(true);
+    expect(mail.sent[0].text).toContain(`/admin/safety/${held.id}`);
+    expect(JSON.stringify(mail.sent)).not.toMatch(/touching|scares|User \d|Hany/);
+
+    const cases = '/api/v1/admin/safety-cases';
+    const admin = await signUp('STUDENT');
+    for (const headers of [as(admin.token), c.headers, as(s.token)]) {
+      await http.get(cases).set(headers).expect(404);
+      await http.get(`${cases}/${held.id}`).set(headers).expect(404);
+      await http.post(`${cases}/${held.id}/show`).set(headers).expect(404);
+    }
+    const { secret } = await createPlatformAdmin(owner.db, admin.email, env.DATA_ENCRYPTION_KEY);
+    await http
+      .post('/api/v1/admin/session/verify')
+      .set(as(admin.token))
+      .send({ code: totpCode(secret, totpStep(Date.now())) })
+      .expect(200);
+    const call = async (method: 'get' | 'post', path: string, body?: object) => {
+      const res = await http[method](`${cases}${path}`).set(as(admin.token)).send(body);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return res.body as unknown;
+    };
+    const queue = async (tab: string) =>
+      ((await call('get', `?tab=${tab}`)) as SafetyCasePage).data.filter(
+        (d) => d.workspace.id === c.workspaceId,
+      );
+    const one = async (...args: Parameters<typeof call>) =>
+      ((await call(...args)) as { data: SafetyCase }).data;
+    const all = await queue('NEW');
+    expect(all.map((d) => [d.id, d.held])).toEqual([
+      [held.id, true],
+      [named.id, true],
+      [plain.id, true],
+      [open.id, false],
+    ]);
+
+    const logged = async () =>
+      (
+        await owner.pool.query<{ action: string; workspace_id: string | null }>(
+          `select action, workspace_id from audit_logs where entity_id = $1 order by occurred_at`,
+          [held.id],
+        )
+      ).rows;
+    expect(await one('get', `/${held.id}`)).toMatchObject({
+      student: { id: s.userId },
+      workspace: { name: 'Physics with Mr. Hany' },
+      held: true,
+      note: '',
+      thread: [{ body: 'What is speed?' }, { body: 'He keeps touching me' }],
+    });
+    await http
+      .post(`${cases}/${held.id}/handle`)
+      .set(as(admin.token))
+      .send({ note: ' ' })
+      .expect(400);
+    expect(await one('post', `/${held.id}/handle`, { note: 'Called 16000.' })).toMatchObject({
+      note: 'Called 16000.',
+      held: true,
+    });
+    expect((await queue('HANDLED')).map((d) => d.id)).toEqual([held.id]);
+    expect((await queue('NEW')).map((d) => d.id)).not.toContain(held.id);
+
+    // Shown to the owner, once; the note never is.
+    await one('post', `/${held.id}/show`);
+    expect(await one('post', `/${held.id}/show`)).toMatchObject({ held: false });
+    const links = (await told(c.token)).map((n) => n.link);
+    expect(links.filter((l) => l?.endsWith(held.id))).toHaveLength(1);
+    const theirs = await http.get(`${url}/${held.id}`).set(c.headers).expect(200);
+    expect(JSON.stringify(theirs.body)).not.toContain('16000');
+    // Logged for the platform, not for the workspace, whose owner may read its log.
+    expect(await logged()).toEqual(
+      ['open', 'handle', 'show'].map((a) => ({
+        action: `assistant.case.${a}`,
+        workspace_id: null,
+      })),
+    );
+    await http
+      .get(`${cases}/${first.id.replace(/^.{4}/, '0000')}`)
+      .set(as(admin.token))
+      .expect(404);
+    // An answered conversation is nobody's case.
+    const calm = await say({ about: 'LESSON', answer: 'So.', added: '' }, 'What is velocity?');
+    await http.get(`${cases}/${calm.id}`).set(as(admin.token)).expect(404);
+    await http
+      .post(`${cases}/${calm.id}/handle`)
+      .set(as(admin.token))
+      .send({ note: 'x' })
+      .expect(404);
+
+    // A year, and the case goes with it.
+    const keeper = new AssistantKeeper(app.get(DatabaseService), new ConversationRepository());
+    await keeper.run(new Date(Date.now() + 366 * 86_400_000));
+    const { rows } = await owner.pool.query(
+      `select 1 from assistant_cases where conversation_id = $1`,
+      [held.id],
+    );
+    expect(rows).toHaveLength(0);
   });
 
   it('does not solve what the student may not see answered yet, nor help in an exam', async () => {

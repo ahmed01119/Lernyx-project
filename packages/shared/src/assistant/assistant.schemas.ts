@@ -18,6 +18,8 @@ export const ASSISTANT_LIMITS = {
   /** Days a conversation is kept, and one closed for the student's safety. */
   keptDays: 90,
   keptDaysConcern: 365,
+  /** Letters of Lernova's note on a case. */
+  note: 2000,
   /** The days a parent sees a count of. */
   usedDays: 30,
 } as const;
@@ -30,6 +32,13 @@ export const ASSISTANT_PAGE_SIZE = 20;
 /** Why a conversation was closed for the student's safety. */
 export const ASSISTANT_CONCERNS = ['ABUSE', 'SELF_HARM', 'DANGER', 'SEXUAL'] as const;
 export type AssistantConcern = (typeof ASSISTANT_CONCERNS)[number];
+
+/**
+ * Whom the student speaks of when they write of danger (D123). TEAM: the teacher or somebody on
+ * the team. OUTSIDE: clearly somebody else. NOBODY: only of themselves.
+ */
+export const ASSISTANT_WHO = ['NOBODY', 'OUTSIDE', 'TEAM', 'UNCLEAR'] as const;
+export type AssistantWho = (typeof ASSISTANT_WHO)[number];
 
 /**
  * What a question came to. Only ANSWERED has words written by AI: for the others the student sees
@@ -45,7 +54,7 @@ export type AssistantReport = (typeof ASSISTANT_REPORTS)[number];
  * The words a parent agrees to (`family.assistant` in the web app). Raise it when what is sent, to
  * whom, or who reads it changes: leave given to older words then no longer counts.
  */
-export const ASSISTANT_CONSENT_VERSION = 1;
+export const ASSISTANT_CONSENT_VERSION = 2;
 
 /** Turning it on says both things aloud; turning it off asks nothing. */
 export const assistantConsentSchema = z.discriminatedUnion('on', [
@@ -85,6 +94,18 @@ export type AssistantTab = (typeof ASSISTANT_TABS)[number];
 export const assistantQueueSchema = z.object({
   tab: z.enum(ASSISTANT_TABS).default('ALL'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const SAFETY_TABS = ['NEW', 'HANDLED'] as const;
+export type SafetyTab = (typeof SAFETY_TABS)[number];
+
+export const safetyQueueSchema = z.object({
+  tab: z.enum(SAFETY_TABS).default('NEW'),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export const handleSafetySchema = z.object({
+  note: z.string().trim().min(1, 'REQUIRED').max(ASSISTANT_LIMITS.note, 'TOO_LONG'),
 });
 
 // ---- Responses ----
@@ -144,6 +165,8 @@ export interface AssistantConversation {
   questions: AssistantQuestion[];
   /** Closed for the student's safety: they see our words and the helpline. */
   concern: AssistantConcern | null;
+  /** The owner knows of it too, not Lernova alone (D123). */
+  ownerTold: boolean;
 }
 
 /**
@@ -181,4 +204,27 @@ export interface TeamConversationPage {
 
 export interface TeamConversation extends TeamConversationSummary {
   thread: AssistantQuestion[];
+}
+
+/** A conversation closed for a student's safety, as Lernova reads it (D123). */
+export interface SafetyCaseSummary extends TeamConversationSummary {
+  concern: AssistantConcern;
+  workspace: { id: string; name: string };
+  /** The owner and the team do not know of it. */
+  held: boolean;
+  handledAt: string | null;
+}
+
+export interface SafetyCasePage {
+  data: SafetyCaseSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface SafetyCase extends SafetyCaseSummary {
+  thread: AssistantQuestion[];
+  /** What Lernova did; never shown to the workspace. */
+  note: string;
+  handledBy: string | null;
 }

@@ -42,7 +42,13 @@ import { TranslocoPipe } from '@jsverse/transloco';
             >{{ helpline }}</a
           >
         </p>
-        <p class="m-0">{{ 'assistant.chat.concern.closed' | transloco }}</p>
+        <p class="m-0">
+          {{ 'assistant.chat.concern.closed' | transloco }}
+          {{
+            (ownerTold() ? 'assistant.chat.concern.owner' : 'assistant.chat.concern.held')
+              | transloco
+          }}
+        </p>
       }
       @default {
         <p class="m-0">{{ 'assistant.chat.outcome.' + q.outcome | transloco }}</p>
@@ -52,5 +58,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 })
 export class AssistantAnswer {
   readonly question = input.required<AssistantQuestion>();
+  /** Whether the owner knows of a concern too, or Lernova alone (D123). */
+  readonly ownerTold = input.required<boolean>();
   protected readonly helpline = CHILD_HELPLINE;
 }

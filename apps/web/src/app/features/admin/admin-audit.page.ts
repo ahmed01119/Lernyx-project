@@ -36,6 +36,9 @@ type Area = (typeof AREAS)[number];
 /** Actions with a written label; any other shows its code. */
 const KNOWN = new Set([
   'admin.mfa.verify',
+  'assistant.case.open',
+  'assistant.case.show',
+  'assistant.case.handle',
   'auth.device.register',
   'auth.password.reset',
   'auth.session.reuse_detected',

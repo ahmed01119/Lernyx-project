@@ -61,6 +61,8 @@ export const assistantConversations = pgTable(
     questionCount: integer().notNull().default(0),
     concern: assistantConcern(),
     closedAt: timestamptz(),
+    // Kept from the owner and the team (D123), by RLS too: only Lernova and the student see it.
+    held: boolean().notNull().default(false),
     lastAt: timestamptz().notNull().defaultNow(),
     ...timestamps,
   },
@@ -74,6 +76,7 @@ export const assistantConversations = pgTable(
     index().on(t.lessonId),
     index().on(t.createdAt),
     check('assistant_conversations_closed', sql`(${t.concern} is null) = (${t.closedAt} is null)`),
+    check('assistant_conversations_held', sql`not ${t.held} or ${t.concern} is not null`),
   ],
 );
 
@@ -116,5 +119,26 @@ export const assistantQuestions = pgTable(
   ],
 );
 
+/**
+ * What Lernova did about a conversation closed for safety (D123). No row: it is new. A table of its
+ * own that no workspace can read, as the note may be about the owner.
+ */
+export const assistantCases = pgTable(
+  'assistant_cases',
+  {
+    conversationId: uuid()
+      .primaryKey()
+      .references(() => assistantConversations.id, { onDelete: 'cascade' }),
+    note: text().notNull(),
+    handledAt: timestamptz().notNull().defaultNow(),
+    handledByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.handledByUserId)],
+);
+
+export type AssistantCaseRow = typeof assistantCases.$inferSelect;
 export type AssistantConversationRow = typeof assistantConversations.$inferSelect;
 export type AssistantQuestionRow = typeof assistantQuestions.$inferSelect;

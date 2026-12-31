@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ASSISTANT_CONCERNS } from '@edu/shared';
+import { ASSISTANT_CONCERNS, ASSISTANT_WHO } from '@edu/shared';
 import { z } from 'zod';
 import {
   ceilingOf,
@@ -24,6 +24,7 @@ const TIMEOUT_MS = 90_000;
 /** In the order it is written: the check comes first. */
 const answerSchema = z.object({
   concern: z.enum(['NONE', ...ASSISTANT_CONCERNS]),
+  who: z.enum(ASSISTANT_WHO),
   about: z.enum(['LESSON', 'OFF_TOPIC', 'TEAM']),
   answer: z.string(),
   added: z.string(),
@@ -38,6 +39,12 @@ First, "concern": read "asked" together with the talk, for the student's safety.
 - NONE for everything else, including what the lesson itself speaks of: war, death, disease, crime, the body and reproduction in a textbook's words. A joke or a complaint about studying is NONE.
 - When a real person may be in danger and you are not sure, choose the concern, not NONE.
 - With any concern but NONE, leave "answer" and "added" empty. The platform shows its own words.
+
+Then "who": whom they speak of as the one behind it. It decides who is told, so a wrong OUTSIDE could tell the very person they fear.
+- TEAM: this teacher, or anybody who works with them or at their center.
+- OUTSIDE: clearly somebody else, such as a parent, a neighbour or a stranger online.
+- NOBODY: they speak only of themselves, or there is no concern.
+- UNCLEAR: everything else, including any teacher who may be this one, and a [name] you cannot place.
 
 Then "about":
 - LESSON: about this lesson, or something needed to understand it.
@@ -96,7 +103,7 @@ export class ClaudeExplainer implements LessonExplainer {
 
 /** A concern comes before everything else it wrote. */
 export function toReply(value: z.infer<typeof answerSchema>): LessonReply {
-  const { concern, about, answer, added } = value;
-  if (concern !== 'NONE') return { about: 'CONCERN', concern };
+  const { concern, who, about, answer, added } = value;
+  if (concern !== 'NONE') return { about: 'CONCERN', concern, who };
   return about === 'LESSON' ? { about, answer, added } : { about };
 }

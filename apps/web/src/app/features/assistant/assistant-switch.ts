@@ -31,6 +31,7 @@ import { AssistantApi } from './assistant.api';
           <li>{{ 'assistant.needsParent' | transloco }}</li>
           <li>{{ 'assistant.needsText' | transloco }}</li>
           <li>{{ 'assistant.youRead' | transloco }}</li>
+          <li>{{ 'assistant.danger' | transloco }}</li>
         </ul>
         <p class="m-0 text-tag text-muted">{{ 'assistant.privacy' | transloco }}</p>
         @if (error(); as e) {

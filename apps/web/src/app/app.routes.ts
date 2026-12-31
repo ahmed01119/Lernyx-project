@@ -777,6 +777,17 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/complaints/complaint.page').then((m) => m.ComplaintPage),
       },
+      // Conversations with the assistant closed for a student's safety (D123).
+      {
+        path: 'safety',
+        loadComponent: () =>
+          import('./features/safety/safety-cases.page').then((m) => m.SafetyCasesPage),
+      },
+      {
+        path: 'safety/:id',
+        loadComponent: () =>
+          import('./features/safety/safety-case.page').then((m) => m.SafetyCasePage),
+      },
       {
         path: 'platforms',
         loadComponent: () =>

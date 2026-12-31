@@ -78,7 +78,7 @@ export class ConversationRepository {
       | 'added'
       | 'examLike'
     >,
-    concern: AssistantConcern | null,
+    danger: { concern: AssistantConcern; held: boolean } | null,
   ): Promise<void> {
     await tx.insert(assistantQuestions).values(row);
     await tx
@@ -86,7 +86,7 @@ export class ConversationRepository {
       .set({
         questionCount: sql`${assistantConversations.questionCount} + 1`,
         lastAt: sql`now()`,
-        ...(concern ? { concern, closedAt: sql`now()` } : {}),
+        ...(danger ? { ...danger, closedAt: sql`now()` } : {}),
       })
       .where(eq(assistantConversations.id, row.conversationId));
   }
@@ -145,6 +145,7 @@ export class ConversationRepository {
   ): Promise<{ rows: AssistantConversationRow[]; total: number }> {
     const where = and(
       eq(assistantConversations.workspaceId, filter.workspaceId),
+      eq(assistantConversations.held, false),
       filter.tab === 'CONCERN' ? isNotNull(assistantConversations.concern) : undefined,
       filter.tab === 'REPORTED'
         ? exists(

@@ -1,4 +1,4 @@
-import type { AssistantConcern } from '@edu/shared';
+import type { AssistantConcern, AssistantWho } from '@edu/shared';
 import type { AiCost } from '../../ai/application/ai-cost.js';
 
 /** What is sent to explain a lesson (D122), without who anybody is. */
@@ -21,7 +21,7 @@ export interface LessonBrief {
 export type LessonReply =
   | { about: 'LESSON'; answer: string; added: string }
   | { about: 'OFF_TOPIC' | 'TEAM' }
-  | { about: 'CONCERN'; concern: AssistantConcern };
+  | { about: 'CONCERN'; concern: AssistantConcern; who: AssistantWho };
 
 export type LessonOutcome =
   | { state: 'DONE'; reply: LessonReply; usage: AiCost }

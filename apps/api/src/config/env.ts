@@ -59,6 +59,9 @@ const envSchema = z
     AI_STUDENT_ASSISTANT: z.enum(['off', 'on']).default('off'),
     // Its own share of a month, not counted in AI_MONTHLY_LIMIT_USD, so neither uses up the other.
     AI_ASSISTANT_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(100_000).default(10),
+    // Whoever at Lernova reads conversations closed for a student's safety (D123). Emails to it
+    // hold no names and no words.
+    SAFETY_EMAIL: z.preprocess((v) => (v === '' ? undefined : v), z.email().optional()),
 
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
@@ -107,6 +110,7 @@ const envSchema = z
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');
     }
     if (env.APP_ENV === 'production') {
+      if (env.AI_STUDENT_ASSISTANT === 'on') require('SAFETY_EMAIL', 'AI_STUDENT_ASSISTANT=on');
       if (env.AI_MODE === 'sample') {
         ctx.addIssue({
           code: 'custom',

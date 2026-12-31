@@ -72,6 +72,14 @@ describe('parseEnv', () => {
     );
   });
 
+  it('needs somebody to hear of danger before the student assistant is on in production', () => {
+    const live = { ...base, NODE_ENV: 'production', APP_ENV: 'production' };
+    expect(() => parseEnv({ ...live, AI_STUDENT_ASSISTANT: 'on' })).toThrow(/SAFETY_EMAIL/);
+    expect(() => parseEnv(live)).not.toThrow(/SAFETY_EMAIL/);
+    expect(parseEnv({ ...base, SAFETY_EMAIL: '' }).SAFETY_EMAIL).toBeUndefined();
+    expect(() => parseEnv({ ...base, SAFETY_EMAIL: 'x' })).toThrow(/SAFETY_EMAIL/);
+  });
+
   it('allows console OTP delivery on staging, which runs the production build', () => {
     const env = parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'staging' });
     expect(env).toMatchObject({ APP_ENV: 'staging', OTP_WHATSAPP_MODE: 'console' });

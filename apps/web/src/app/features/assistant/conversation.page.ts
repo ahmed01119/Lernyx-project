@@ -91,7 +91,7 @@ import { AssistantApi } from './assistant.api';
                   <span class="text-tag font-semibold text-muted">{{
                     'assistant.talks.seen' | transloco
                   }}</span>
-                  <app-assistant-answer [question]="q" />
+                  <app-assistant-answer [question]="q" [ownerTold]="true" />
                   @if (q.reported || (q.ticketId && canOpenHelp())) {
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-tag">
                       @if (q.reported; as why) {

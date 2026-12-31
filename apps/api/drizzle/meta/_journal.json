@@ -456,6 +456,13 @@
       "when": 1798680250147,
       "tag": "0064_assistant_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798719064756,
+      "tag": "0065_safety_cases",
+      "breakpoints": true
     }
   ]
 }

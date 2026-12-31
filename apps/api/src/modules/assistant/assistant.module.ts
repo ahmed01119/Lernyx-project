@@ -12,14 +12,17 @@ import { AssistantService } from './application/assistant.service.js';
 import { AssistantSwitchesService } from './application/assistant-switches.service.js';
 import { AssistantUse } from './application/assistant-use.js';
 import { LESSON_EXPLAINER } from './application/lesson-explainer.port.js';
+import { SafetyCases } from './application/safety-cases.js';
 import { TeamConversationsService } from './application/team-conversations.service.js';
 import { AssistantRepository } from './infrastructure/assistant.repository.js';
+import { CaseRepository } from './infrastructure/case.repository.js';
 import { ConversationRepository } from './infrastructure/conversation.repository.js';
 import { explainerFromEnv } from './infrastructure/explainers.js';
 import {
   LessonAssistantController,
   TeamConversationsController,
 } from './interface/assistant.controller.js';
+import { SafetyCasesController } from './interface/safety-cases.controller.js';
 import { AssistantSwitchesController } from './interface/assistant-switches.controller.js';
 
 // Assistant module (M10.4, D122): AI that explains a lesson to a student, its conversations and the
@@ -39,6 +42,7 @@ import { AssistantSwitchesController } from './interface/assistant-switches.cont
     AssistantSwitchesController,
     LessonAssistantController,
     TeamConversationsController,
+    SafetyCasesController,
   ],
   providers: [
     AssistantSwitchesService,
@@ -46,6 +50,8 @@ import { AssistantSwitchesController } from './interface/assistant-switches.cont
     AssistantService,
     ConversationRepository,
     TeamConversationsService,
+    SafetyCases,
+    CaseRepository,
     AssistantUse,
     { provide: LESSON_EXPLAINER, inject: [ENV], useFactory: explainerFromEnv },
   ],

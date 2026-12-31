@@ -51,7 +51,7 @@ export class TeamConversationsService {
     const { workspaceId } = actingMember();
     return this.database.transaction(async (tx) => {
       const row = await this.repo.find(tx, id);
-      if (row?.workspaceId !== workspaceId) {
+      if (row?.workspaceId !== workspaceId || row.held) {
         throw new AppError('ASSISTANT_NOT_FOUND', HttpStatus.NOT_FOUND);
       }
       const [summary] = await this.summaries(tx, [row]);
@@ -59,10 +59,7 @@ export class TeamConversationsService {
     });
   }
 
-  private async summaries(
-    tx: Tx,
-    rows: AssistantConversationRow[],
-  ): Promise<TeamConversationSummary[]> {
+  async summaries(tx: Tx, rows: AssistantConversationRow[]): Promise<TeamConversationSummary[]> {
     const starts = await this.repo.starts(
       tx,
       rows.map((r) => r.id),

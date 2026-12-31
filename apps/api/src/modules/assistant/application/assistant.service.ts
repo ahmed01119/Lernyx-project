@@ -2,7 +2,6 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   type AskAssistant,
   ASSISTANT_LIMITS,
-  type AssistantConcern,
   type AssistantReport,
   type ErrorCode,
   type LessonAssistant,
@@ -25,6 +24,7 @@ import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { WorkspaceTeam } from '../../workspaces/application/workspace-team.js';
 import { spotDanger } from '../domain/danger.js';
 import { isExamLike } from '../domain/exam-like.js';
+import { isHeld, namesTeam } from '../domain/held.js';
 import type {
   AssistantConversationRow,
   AssistantQuestionRow,
@@ -32,6 +32,7 @@ import type {
 import { AssistantRepository } from '../infrastructure/assistant.repository.js';
 import { ConversationRepository } from '../infrastructure/conversation.repository.js';
 import { toQuestion } from './conversation-view.js';
+import { SafetyCases } from './safety-cases.js';
 import {
   LESSON_EXPLAINER,
   type LessonBrief,
@@ -82,6 +83,7 @@ export class AssistantService {
     private readonly notifier: Notifier,
     private readonly limiter: RateLimiter,
     private readonly ledger: AiLedger,
+    private readonly cases: SafetyCases,
     @Inject(LESSON_EXPLAINER) private readonly explainer: LessonExplainer | null,
   ) {}
 
@@ -118,6 +120,8 @@ export class AssistantService {
       return this.save(place, input.body, conversation, false, {
         about: 'CONCERN',
         concern: danger!,
+        // Our list hears the words, not whom they are about.
+        who: danger === 'SELF_HARM' ? 'NOBODY' : 'UNCLEAR',
       });
     }
 
@@ -150,7 +154,9 @@ export class AssistantService {
       const question = await this.own(tx, place, id);
       if (question.outcome !== 'ANSWERED' || question.reported === report) return;
       await this.repo.report(tx, id, report);
-      if (question.reported) return;
+      // One kept from the team is not pointed at.
+      const conversation = await this.repo.find(tx, question.conversationId);
+      if (question.reported || conversation?.held) return;
       await this.notifier.notifyTeam(tx, place.workspaceId, 'support.ticket.reply', {
         kind: 'ASSISTANT_REPORTED',
         link: `/w/{slug}/help/assistant/${question.conversationId}`,
@@ -210,6 +216,7 @@ export class AssistantService {
         ? {
             id: latest.id,
             concern: latest.concern,
+            ownerTold: !!latest.concern && !latest.held,
             questions: (await this.repo.questions(tx, latest.id)).map(toQuestion),
           }
         : null,
@@ -297,7 +304,7 @@ export class AssistantService {
     );
   }
 
-  private save(
+  private async save(
     place: Place,
     body: string,
     before: AssistantConversationRow | undefined,
@@ -305,7 +312,7 @@ export class AssistantService {
     reply: LessonReply,
   ): Promise<LessonAssistant> {
     const { workspaceId, userId, course, lesson } = place;
-    return this.inScope(place, async (tx) => {
+    const { closed, state } = await this.inScope(place, async (tx) => {
       // Deleted meanwhile, or closed by a message sent beside this one: it starts a new one.
       const still = before && (await this.repo.lock(tx, before.id));
       const conversation =
@@ -320,6 +327,9 @@ export class AssistantService {
               lessonTitle: lesson.title,
             });
       const concern = reply.about === 'CONCERN' ? reply.concern : null;
+      const held =
+        reply.about === 'CONCERN' &&
+        isHeld(reply.concern, reply.who, await this.speaksOfTeam(tx, still, body));
       await this.repo.add(
         tx,
         {
@@ -332,28 +342,27 @@ export class AssistantService {
           answer: reply.about === 'LESSON' ? reply.answer : '',
           added: reply.about === 'LESSON' ? reply.added : '',
         },
-        concern,
+        concern && { concern, held },
       );
-      if (concern) await this.tellOwner(tx, place, conversation.id, concern);
-      return this.state(tx, place);
+      if (concern && !held) await this.cases.tellOwner(tx, workspaceId, conversation.id);
+      return { closed: concern ? conversation.id : null, state: await this.state(tx, place) };
     });
+    if (closed) this.cases.tell(closed);
+    return state;
   }
 
-  /** The owner alone, with none of the student's words in the notification. */
-  private async tellOwner(
+  /** The teacher or the team come up in what the student wrote so far. */
+  private async speaksOfTeam(
     tx: Tx,
-    { workspaceId }: Place,
-    conversationId: string,
-    concern: AssistantConcern,
-  ): Promise<void> {
-    const owners = (await this.team.holders(tx, 'ownership.transfer')).filter((m) => m.isOwner);
-    await this.notifier.notify(
-      tx,
-      owners.map((m) => m.userId),
-      workspaceId,
-      { kind: 'ASSISTANT_CONCERN', link: `/w/{slug}/help/assistant/${conversationId}` },
+    conversation: AssistantConversationRow | undefined,
+    body: string,
+  ): Promise<boolean> {
+    const before = conversation ? await this.repo.questions(tx, conversation.id) : [];
+    const people = await this.accounts.findMany(tx, await this.team.memberIds(tx));
+    return namesTeam(
+      [body, ...before.map((q) => q.body)].join('\n'),
+      [...people.values()].map((p) => p.fullName),
     );
-    this.logger.warn(`A conversation was closed for safety (${conversationId}): ${concern}`);
   }
 }
 

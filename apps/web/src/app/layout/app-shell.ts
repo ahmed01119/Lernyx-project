@@ -21,6 +21,7 @@ import { ComplaintsApi } from '../features/complaints/complaints.api';
 import { OwnPlatformApi } from '../features/own-platform/own-platform.api';
 import { ReviewsApi } from '../features/reviews/reviews.api';
 import { BookingsApi } from '../features/centers/bookings.api';
+import { SafetyApi } from '../features/safety/safety.api';
 import { ReceiptsApi } from '../features/receipts/receipts.api';
 import { HelpDeskApi } from '../features/help/help.api';
 import { NotificationBell } from '../features/notifications/notification-bell';
@@ -165,6 +166,7 @@ const ADMIN_NAV: NavItem[] = [
   { key: 'nav.adminPlatforms', icon: 'globe', path: 'platforms' },
   { key: 'nav.adminReviews', phone: 3, icon: 'star', path: 'reviews' },
   { key: 'nav.complaints', phone: 4, icon: 'flag', path: 'complaints' },
+  { key: 'nav.adminSafety', icon: 'shield', path: 'safety' },
   { key: 'nav.adminReports', icon: 'chart', path: 'reports' },
   { key: 'nav.adminAudit', icon: 'clock', path: 'audit' },
   { key: 'nav.account', icon: 'user', path: 'account' },
@@ -350,6 +352,7 @@ export class AppShell {
   private readonly reviews = inject(ReviewsApi);
   private readonly platforms = inject(OwnPlatformApi);
   private readonly complaints = inject(ComplaintsApi);
+  private readonly safety = inject(SafetyApi);
   private readonly notifications = inject(NotificationsApi);
   protected readonly language = inject(LanguageService);
   protected readonly theme = inject(ThemeService);
@@ -397,6 +400,7 @@ export class AppShell {
           void this.reviews.refreshReports();
           void this.platforms.refreshWaiting();
           void this.complaints.refreshWaiting();
+          void this.safety.refreshWaiting();
         });
       }
     });
@@ -494,6 +498,7 @@ export class AppShell {
     if (item.path === 'help') return 'help.waitingCount';
     if (item.path === 'bookings') return 'bookings.waitingCount';
     if (item.path === 'complaints') return 'complaints.waitingCount';
+    if (item.path === 'safety') return 'safety.waitingCount';
     return item.path === 'reviews' ? 'admin.reviews.waitingCount' : 'receipts.waitingCount';
   }
 
@@ -501,6 +506,7 @@ export class AppShell {
     if (this.inAdmin()) {
       if (item.path === 'platforms') return this.platforms.waiting();
       if (item.path === 'complaints') return this.complaints.waiting();
+      if (item.path === 'safety') return this.safety.waiting();
       return item.path === 'reviews' ? this.reviews.openReports() : 0;
     }
     if (item.path === 'help' && item.permission) return this.helpDesk.waiting() ?? 0;

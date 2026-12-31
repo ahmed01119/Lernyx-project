@@ -48,6 +48,7 @@
     "library": "My courses",
     "reviews": "Ratings",
     "adminReviews": "Reports",
+    "adminSafety": "Student safety",
     "adminPlatforms": "Platforms",
     "grading": "Marking",
     "questions": "Question bank",
@@ -980,7 +981,10 @@
         "assistant_student_allow": "Opened the assistant to a student again",
         "content_lesson_ai_text": "Changed the text the student assistant explains from",
         "family_assistant_on": "A parent agreed to the student assistant",
-        "family_assistant_off": "A parent turned off the student assistant"
+        "family_assistant_off": "A parent turned off the student assistant",
+        "assistant_case_open": "Read a conversation closed for a student's safety",
+        "assistant_case_show": "Showed the account owner a conversation closed for a student's safety",
+        "assistant_case_handle": "Noted what was done about a student's safety"
       }
     },
     "reviews": {
@@ -4869,7 +4873,7 @@
         "sent": "What the student writes and the lesson's text are sent to Anthropic, an American company, to write the answer.",
         "notSent": "The student's name, phone, grade and marks are not sent. A name the student typed in another form may remain.",
         "read": "The teacher and whoever answers questions on their team can read the conversations. You see how often it is used, not the words.",
-        "danger": "If the student writes something that suggests danger or abuse, they see a fixed message with the child helpline, and the owner of the teacher's or center's account is told. Parents are not told automatically.",
+        "danger": "If the student writes something that may mean danger or abuse, they see a fixed message with the child helpline, and Lernova's administration gets the conversation with their name, to read it. The owner of the teacher's or center's account is told too, unless it may be about them or somebody on their team, or it is not clear who is meant. Parents are not told automatically; Lernova may decide to call them. Nobody watches these conversations at every hour.",
         "kept": "Conversations are deleted after 90 days, or within a day if you turn the assistant off. Those closed because of danger are kept for a year in both cases."
       },
       "guardian": "I am this student's father, mother or legal guardian.",
@@ -5318,6 +5322,7 @@
     "needsParent": "For secondary students only, once a parent linked to the student agrees.",
     "needsText": "Shows on lessons you gave a text to explain from, on the course page.",
     "youRead": "Nobody checks an answer before the student reads it, and it can be wrong. You and whoever answers help requests can read the conversations.",
+    "danger": "If a student writes something that may mean danger, the conversation is closed and reaches Lernova. You are told too, unless it may be about the teacher or somebody on the team, or it is not clear who is meant. Then only Lernova reads it, and may show it to you.",
     "privacy": "What the student writes, the lesson's text and its common questions are sent to Anthropic, without the student's name, phone, marks or grade.",
     "turnOn": "Turn the assistant on",
     "turnOff": "Turn the assistant off",
@@ -5366,7 +5371,9 @@
         "title": "Your safety matters more than the lesson.",
         "adult": "If you are in danger, if somebody is hurting you, or if you think of hurting yourself, talk now to an adult you trust. What is happening is not your fault.",
         "call": "Egypt's child helpline:",
-        "closed": "This conversation is closed, and the owner of the teacher's or center's account knows about it."
+        "closed": "This conversation is closed and has reached Lernova. Nobody watches it at every hour, so if you are in danger, call the helpline now.",
+        "owner": "The owner of the teacher's or center's account knows about it too.",
+        "held": "It did not reach the teacher or their team."
       }
     },
     "report": {
@@ -5397,12 +5404,47 @@
       "emptyHint": "What students ask the assistant shows here, for lessons you gave a text to explain from.",
       "reported": "Reported",
       "seen": "What the student saw",
-      "concern": "The conversation was closed, and the student saw a fixed message with the child helpline. The parent was not told automatically, as they may be the cause. The check can be wrong, so read the words first. If the danger looks real, call the child helpline, 16000.",
+      "concern": "The conversation was closed, it reached Lernova too, and the student saw a fixed message with the child helpline. The parent was not told automatically, as they may be the cause. The check can be wrong, so read the words first. If the danger looks real, call the child helpline, 16000.",
       "report": {
         "WRONG": "The student reported a wrong explanation",
         "UNSUITABLE": "The student reported unsuitable words"
       },
       "request": "Help request"
+    }
+  },
+  "safety": {
+    "title": "Student safety",
+    "subtitle": "Conversations the student assistant closed because the words may mean danger. Each time you open one is logged.",
+    "waitingCount": {
+      "one": "1 new case",
+      "other": "{{n}} new cases"
+    },
+    "tabs": {
+      "NEW": "New",
+      "HANDLED": "Handled"
+    },
+    "empty": {
+      "NEW": "No new cases",
+      "HANDLED": "No handled cases yet"
+    },
+    "held": "The owner does not know",
+    "shown": "The owner knows",
+    "back": "All cases",
+    "read": "The check can be wrong, so read the words first. If the danger looks real, call the child helpline, 16000. The parent was not told, as they may be the cause.",
+    "owner": {
+      "title": "The owner of the teacher's or center's account",
+      "held": "They do not know of this conversation and cannot see it, nor can their team, because it may be about one of them or it is not clear who is meant.",
+      "shown": "They know of this conversation. They and whoever answers help requests can read it.",
+      "show": "Show it to the owner",
+      "confirm": "They will be notified, they and their team will read the student's words and name, and the student will see that the owner knows. This cannot be undone.",
+      "yes": "Yes, show it"
+    },
+    "note": {
+      "title": "What was done?",
+      "hint": "Write what you did, such as calling the helpline. The teacher, the center and the student do not see this note.",
+      "by": "Last noted by",
+      "save": "Save and move to handled",
+      "change": "Save the change"
     }
   }
 }

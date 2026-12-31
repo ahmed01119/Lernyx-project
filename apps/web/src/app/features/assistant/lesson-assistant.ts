@@ -100,7 +100,7 @@ const CHANGED = new Set([
                   {{ q.body }}
                 </p>
                 <div class="flex flex-col gap-2 rounded-row bg-card px-3.5 py-3">
-                  <app-assistant-answer [question]="q" />
+                  <app-assistant-answer [question]="q" [ownerTold]="ownerTold()" />
                   @if (q.outcome !== 'CONCERN') {
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-tag text-muted">
                       @if (q.ticketId; as ticket) {
@@ -117,7 +117,9 @@ const CHANGED = new Set([
                           {{ 'assistant.chat.pass' | transloco }}
                         </button>
                       }
-                      @if (q.reported) {
+                      @if (concern() && !ownerTold()) {
+                        <!-- Nobody on the team would see a report. -->
+                      } @else if (q.reported) {
                         <span>{{ 'assistant.chat.reported' | transloco }}</span>
                       } @else if (q.outcome === 'ANSWERED' && reporting() !== q.id) {
                         <button
@@ -237,6 +239,7 @@ export class LessonAssistant {
   );
   protected readonly questions = computed(() => this.conversation()?.questions ?? []);
   protected readonly concern = computed(() => this.conversation()?.concern ?? null);
+  protected readonly ownerTold = computed(() => !!this.conversation()?.ownerTold);
   protected readonly ended = computed(
     () => !!this.concern() || this.questions().length >= ASSISTANT_LIMITS.perConversation,
   );

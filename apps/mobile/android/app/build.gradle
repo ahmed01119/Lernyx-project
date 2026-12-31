@@ -22,8 +22,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The upload key, given by scripts/release-android.mjs. Without it a release stays unsigned.
+    def keyFile = System.getenv('ANDROID_KEYSTORE')
+    if (keyFile) {
+        signingConfigs {
+            upload {
+                storeFile file(keyFile)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keyFile) signingConfig signingConfigs.upload
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

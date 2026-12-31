@@ -2039,6 +2039,34 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - Leaving the app during a class: after 20 seconds away the student was still in it. How long the phone keeps it going is the phone's decision, and it may silence the microphone meanwhile.
 - When the phone closes the app while its camera is open, to free memory, the photo has to be taken again.
 
+### 10.85 Rules (M11.6: publishing)
+
+**Approved 2026-12-31 (D125).** What needed no decision is built: the signed file for Google Play, one build number for both phones, Apple's privacy file, and `docs/guides/app-publishing.md` with the stores' questions and our answers.
+
+**Found while preparing it**
+- Signing up asks to accept "the terms of use and the privacy policy", and **neither exists on the site**. What is recorded is the version `2026-12-draft`. Both stores ask for the policy's address, and Google also for a link inside the app.
+- SEC2 keeps watch events 12 months and logs 3 years, but **nothing deletes them yet**. The policy cannot promise what does not happen.
+- A new phone needs a code sent to the account's email or number. The stores' reviewers have neither, so they could not get in.
+
+**Privacy policy and terms**
+1. Two public pages, `/privacy` and `/terms`, in Arabic and English, rendered on the server. Linked from signing up, the site's footer, the app's account page and the stores.
+2. By D57 they are written from the usual templates and fitted to the platform, with no lawyer. They say only what the platform does.
+3. The policy says, in plain words: what is collected (account, study, messages, pictures sent, payments and receipts, devices, address on the internet while watching); what for; who sees it (the student's teacher or center, a linked parent, Lernova's team); which companies it passes through (hosting, WhatsApp by Meta, Resend, LiveKit, Google Firebase, Apple, Sentry, and Anthropic for what teachers draft with AI); that nothing is sold and there are no ads; how long it is kept; how to delete the account; and how to reach Lernova.
+4. It needs from the owner: the **name and address of the company or person responsible**, and `SUPPORT_EMAIL`. The pages are not published without them.
+5. **Deleting by age is built first:** watch sessions after 12 months (progress stays), and activity and security logs after 3 years. Payments stay 5 years, as SEC2 says.
+
+**Ages**
+6. The declared ages are the true ones: all school stages, so children under 13 too, and Google's Families policy applies. The app fits its main points as it is: no ads, no advertising id, no location, nothing sold, and a student writes only to their teacher or center, never to another student. The student's AI assistant stays off in the app.
+
+**The reviewers' account**
+7. One student account and one parent account on the live server, in a workspace of Lernova's own with a made-up course.
+8. They pass a new phone with a **fixed code set on the server** (`REVIEW_CODE`, for the accounts in `REVIEW_ACCOUNTS`), only there and only together with the right password. Without the two settings nothing of it exists, each use is in the activity log, it is taken out once the review ends, and an account with any role beyond student or parent is never accepted.
+
+**Order**
+9. Google first: internal test, then a closed test, then a part of the people. Apple after Google accepted it.
+10. An account in a company's name at both stores, if there is a company. A personal one at Google needs 12 testers for 14 days.
+11. Not before the outside penetration test of SEC3.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2475,6 +2503,7 @@ work it reuses.
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 | M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
 | M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |
+| M11.6 | Publishing (D124; D125; rules in 10.85) | Store file, privacy file and guide built 2026-12-31; waits for the policy pages, deleting by age, the reviewers' account, the store accounts, the domain and a live server |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

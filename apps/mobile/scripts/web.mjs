@@ -21,6 +21,10 @@ const api = new URL(process.env.APP_API_ORIGIN ?? 'http://localhost:3000');
 if (environment !== 'local' && api.protocol !== 'https:') {
   throw new Error('APP_API_ORIGIN must be https outside this computer');
 }
+// The stores ask how to reach us, and the app's pages say it.
+if (environment === 'production' && !process.env.SUPPORT_EMAIL) {
+  throw new Error('SUPPORT_EMAIL is not set');
+}
 
 // Notifications on the phone need each project's file from the Firebase console (M11.3). Without it
 // the app is built all the same, and does not offer them.
@@ -45,7 +49,12 @@ writeFileSync(
 const project = join(mobile, 'ios/App/App.xcodeproj/project.pbxproj');
 if (existsSync(project)) {
   const text = readFileSync(project, 'utf8');
-  const next = text.replaceAll(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`);
+  // The same build number as Android's (build.gradle): each one sent to a store must be higher.
+  const [major, minor, patch] = version.split('.').map(Number);
+  const build = major * 10000 + minor * 100 + patch;
+  const next = text
+    .replaceAll(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
+    .replaceAll(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`);
   if (next !== text) writeFileSync(project, next);
 }
 

@@ -6,6 +6,7 @@
   "description": "The Lernova phone app (Android and iPhone): the web app's student and parent pages inside Capacitor.",
   "scripts": {
     "sync": "pnpm --filter web build:app && node scripts/web.mjs",
+    "release:android": "node scripts/release-android.mjs",
     "android": "cd android && ./gradlew assembleDebug"
   },
   "dependencies": {

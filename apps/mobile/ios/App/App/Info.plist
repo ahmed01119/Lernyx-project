@@ -29,6 +29,9 @@
 	<false/>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
+	<!-- Only what the system itself does: HTTPS and the keychain. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>

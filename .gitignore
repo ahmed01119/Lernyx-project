@@ -34,3 +34,8 @@ apps/api/storage/
 
 # Development OTP codes (ConsoleOtpSender)
 dev-otp-codes.txt
+
+# Store builds of the phone app, and the key that signs them
+apps/mobile/release/
+*.jks
+*.keystore

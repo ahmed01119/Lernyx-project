@@ -80,7 +80,10 @@
       "forgot": "Forgot your password?",
       "noAccount": "No account yet?",
       "register": "Create an account",
-      "welcome": "Welcome back"
+      "welcome": "Welcome back",
+      "closed": "Your account is closed. To get it back, sign in before {{date}}.",
+      "closedAsk": "You closed this account, and its details are erased after {{date}}. Do you want it back?",
+      "restore": "Get my account back"
     },
     "register": {
       "title": "Create an account",
@@ -255,6 +258,22 @@
       "ACTIVE": "Active",
       "REJECTED": "Not approved",
       "SUSPENDED": "Suspended"
+    },
+    "delete": {
+      "title": "Delete account",
+      "subtitle": "The account closes at once, and your details are erased after {{days}} days.",
+      "start": "I want to delete my account",
+      "owner": "You have a workspace with content students paid for, or an application under review, so your account is not deleted here. Write to Lernova to close it first.",
+      "password": "Password",
+      "submit": "Delete my account",
+      "lose": {
+        "student": "You lose all your courses, books and classes, also those you paid for, and nothing is refunded here.",
+        "parent": "You stop following your children, and the weekly summary stops.",
+        "team": "You leave the team of every teacher or center you work with.",
+        "out": "You are signed out of all your devices now. Signing in within {{days}} days brings the account back as it was.",
+        "erased": "After that, your name, phone and email are erased for good, and the account cannot come back.",
+        "kept": "Payments, marks and the activity log stay without your name."
+      }
     }
   },
   "teacher": {
@@ -984,7 +1003,10 @@
         "family_assistant_off": "A parent turned off the student assistant",
         "assistant_case_open": "Read a conversation closed for a student's safety",
         "assistant_case_show": "Showed the account owner a conversation closed for a student's safety",
-        "assistant_case_handle": "Noted what was done about a student's safety"
+        "assistant_case_handle": "Noted what was done about a student's safety",
+        "user_close": "Closed their account",
+        "user_restore": "Got their account back",
+        "user_erase": "A closed account was erased"
       }
     },
     "reviews": {
@@ -1168,6 +1190,9 @@
     "AUTH_IDENTIFIER_TAKEN": "This number or email is already registered.",
     "AUTH_ACCOUNT_NOT_FOUND": "No account matches these details.",
     "AUTH_ACCOUNT_SUSPENDED": "This account is suspended. Contact support.",
+    "AUTH_ACCOUNT_CLOSED": "This account is closed.",
+    "ACCOUNT_OWNS_WORKSPACE": "An account with an open workspace cannot be deleted. Write to Lernova.",
+    "ACCOUNT_IS_ADMIN": "A platform admin's account cannot be deleted.",
     "AUTH_WEAK_PASSWORD": "The password is weak. Choose a longer, less common one.",
     "AUTH_OTP_INVALID": "The code is not correct.",
     "AUTH_OTP_EXPIRED": "The code has expired. Ask for a new one.",
@@ -1429,6 +1454,7 @@
     "TOO_LONG": "Too long.",
     "PASSWORD_TOO_SHORT": "At least 8 characters.",
     "PASSWORD_TOO_COMMON": "This password is too common.",
+    "WRONG_PASSWORD": "The password is not correct.",
     "TERMS_NOT_ACCEPTED": "You must accept the terms.",
     "TAKEN": "Used by another account.",
     "EMAIL_REQUIRED": "Enter an email.",
@@ -5473,5 +5499,25 @@
       "body": "“{{title}}” is now yours to use.",
       "until": "Until {{endsOn}}."
     }
+  },
+  "deleteAccount": {
+    "title": "Delete a Lernova account",
+    "intro": "You can delete your account yourself, on the website or in the app.",
+    "how": "How to delete your account",
+    "step1": "Sign in to Lernova.",
+    "step2": "Open \"My account\", then \"Delete account\" at the end of it.",
+    "step3": "Read what you will lose, enter your password, and press \"Delete my account\".",
+    "signIn": "Sign in",
+    "forgot": "Forgot your password?",
+    "forgotLink": "Make a new one",
+    "write": "Cannot sign in? Write to us from your registered email, or give your registered number:",
+    "whenTitle": "When it is deleted",
+    "when": "The account closes at once and signs out of every device. Signing in within {{days}} days brings it back; after that it is deleted for good.",
+    "erasedTitle": "What is erased",
+    "erased": "Name, mobile number, email, password, notifications and registered devices, links with parents, and access to courses and books.",
+    "keptTitle": "What stays",
+    "kept": "Payments and their receipts, marks, exam answers, messages you sent to teachers, and the activity log. They stay tied to an account with no name, number or email. What you wrote yourself in a message, or a receipt's picture, may stay as it is.",
+    "ownerTitle": "Teachers and centers",
+    "owner": "The owner of an open workspace cannot delete the account from the page, since students paid for what is in it. They write to Lernova to close it first."
   }
 }

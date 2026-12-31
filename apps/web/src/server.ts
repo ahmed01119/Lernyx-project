@@ -22,6 +22,7 @@ const runtimeConfig = JSON.stringify({
   sentryDsn: process.env['SENTRY_DSN_WEB'] || undefined,
   environment: process.env['APP_ENV'] ?? 'local',
   release: process.env['APP_VERSION'] ?? 'dev',
+  supportEmail: process.env['SUPPORT_EMAIL'] || undefined,
 }).replaceAll('<', '\\u003c');
 
 app.get('/app-config.js', (_req, res) => {

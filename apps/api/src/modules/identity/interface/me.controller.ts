@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
+  type AccountClosure,
   addIdentifierRequestSchema,
+  closeAccountRequestSchema,
   confirmIdentifierRequestSchema,
   type CurrentUser,
   type DeviceSummary,
@@ -29,6 +31,15 @@ export class MeController {
   @Get('devices')
   async devices(): Promise<{ data: DeviceSummary[] }> {
     return { data: await this.auth.devices(currentUserId(), requestContext.get()?.sessionId) };
+  }
+
+  /** Closes the account (M11.2). Not a DELETE: it carries the password, and can be undone. */
+  @Post('closure')
+  @HttpCode(HttpStatus.OK)
+  async close(
+    @Body({ schema: closeAccountRequestSchema }) body: z.output<typeof closeAccountRequestSchema>,
+  ): Promise<{ data: AccountClosure }> {
+    return { data: await this.auth.close(currentUserId(), body.password) };
   }
 
   @Post('identifiers')

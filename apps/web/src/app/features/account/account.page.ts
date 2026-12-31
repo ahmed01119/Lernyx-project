@@ -8,6 +8,7 @@ import { LxDatePipe } from '../../core/i18n/format.pipes';
 import { NATIVE_APP } from '../../core/native/native-app';
 import { PlatformContext } from '../../core/platform/platform-context';
 import { MyParentsSection } from '../family/my-parents';
+import { DeleteAccount } from './delete-account';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 
@@ -28,6 +29,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
     ErrorState,
     SkeletonRows,
     MyParentsSection,
+    DeleteAccount,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -184,6 +186,9 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
             </ul>
           </section>
         }
+        @if (me.value()?.data; as u) {
+          <app-delete-account [roles]="u.roles" [owner]="owner()" />
+        }
       }
     </div>
   `,
@@ -202,6 +207,10 @@ export class AccountPage {
   );
   protected readonly hasCenter = computed(
     () => this.workspaces.value()?.data.some((w) => w.isOwner && w.type === 'CENTER') ?? false,
+  );
+
+  protected readonly owner = computed(
+    () => this.workspaces.value()?.data.some((w) => w.isOwner && w.status !== 'REJECTED') ?? false,
   );
 
   protected readonly meError = computed(() => toApiError(this.me.error()).messageKey);

@@ -7,7 +7,7 @@ import type {
   Identifier,
   OtpChallenge,
 } from '@edu/shared';
-import { parseIdentifier } from '@edu/shared';
+import { type AccountClosure, erasedAfter, parseIdentifier } from '@edu/shared';
 import { Notifier } from '../../notifications/application/notifier.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
@@ -60,6 +60,7 @@ const LIMITS = {
   otpPerIp: { name: 'otp-ip', limit: OTP_DAILY_LIMIT_PER_IP, windowSeconds: DAY },
   loginPerIdentifier: { name: 'login-identifier', limit: 10, windowSeconds: 15 * 60 },
   loginPerIp: { name: 'login-ip', limit: 50, windowSeconds: 15 * 60 },
+  closePerUser: { name: 'close-account', limit: 5, windowSeconds: 15 * 60 },
   otpVerifyPerIp: { name: 'otp-verify-ip', limit: 30, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimit>;
 
@@ -94,6 +95,10 @@ function passwordError(problem: string, field: string): AppError {
     errors: [{ field, code: problem }],
   });
 }
+
+const closure = (closedAt: Date): AccountClosure => ({
+  erasedAfter: erasedAfter(closedAt).toISOString(),
+});
 
 export function toCurrentUser(user: UserRow, kind: AccountKind): CurrentUser {
   return {
@@ -200,6 +205,7 @@ export class AuthService {
     identifier: Identifier;
     password: string;
     device: DeviceInfo;
+    restore?: boolean;
   }): Promise<AuthOutcome> {
     await this.rateLimiter.hit(LIMITS.loginPerIp, this.ip());
     await this.rateLimiter.hit(LIMITS.loginPerIdentifier, input.identifier.value);
@@ -214,6 +220,12 @@ export class AuthService {
     if (!(await this.hasher.verify(input.password, user.passwordHash))) throw invalidCredentials();
     if (user.status === 'SUSPENDED')
       throw new AppError('AUTH_ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN);
+    // Closed by its owner: they are asked first, so signing in by habit does not undo it.
+    if (user.closedAt && !input.restore) {
+      throw new AppError('AUTH_ACCOUNT_CLOSED', HttpStatus.FORBIDDEN, {
+        extensions: { ...closure(user.closedAt) },
+      });
+    }
     await this.rateLimiter.reset(LIMITS.loginPerIdentifier, input.identifier.value);
 
     const keyHash = sha256(input.device.id);
@@ -233,6 +245,7 @@ export class AuthService {
       const device = await this.repo.findActiveDevice(tx, user.id, keyHash);
       if (device) {
         await this.repo.touchDevice(tx, device.id, input.device.label);
+        await this.reopen(tx, user.id);
         return this.startSession(tx, user, device.id);
       }
       // New device: refuse before sending a code if the limit is already reached (saves a message).
@@ -276,6 +289,8 @@ export class AuthService {
 
       if (otp.purpose === 'VERIFY_ACCOUNT')
         await this.repo.markIdentifierVerified(tx, user, otp.destination);
+      // Only asking for the account back sends this code while it is closed.
+      else await this.reopen(tx, user.id);
       const device = await this.registerDevice(
         tx,
         user.id,
@@ -356,7 +371,7 @@ export class AuthService {
 
       const user = await this.repo.findUserById(tx, session.userId);
       const device = await this.repo.findDeviceById(tx, session.deviceId);
-      if (!user || user.status !== 'ACTIVE' || !device || device.removedAt) {
+      if (!user || user.status !== 'ACTIVE' || user.closedAt || !device || device.removedAt) {
         await this.repo.revokeSession(tx, session.id, 'DEVICE_REMOVED');
         return fail(new AppError('AUTH_SESSION_REVOKED', HttpStatus.UNAUTHORIZED));
       }
@@ -512,7 +527,56 @@ export class AuthService {
     return result.value;
   }
 
+  /**
+   * The owner closes their account (M11.2, D124): signed out everywhere at once, erased after
+   * `ACCOUNT_CLOSURE_DAYS` by the worker unless they sign in and ask for it back.
+   */
+  async close(userId: string, password: string): Promise<AccountClosure> {
+    await this.rateLimiter.hit(LIMITS.closePerUser, userId);
+    const known = await this.database.transaction((tx) => this.repo.findUserById(tx, userId));
+    if (!known) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+    if (!(await this.hasher.verify(password, known.passwordHash))) {
+      throw passwordError('WRONG_PASSWORD', 'password');
+    }
+    return this.database.transaction(async (tx) => {
+      const user = await this.repo.findUserById(tx, userId, true);
+      if (!user) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+      if (user.closedAt) return closure(user.closedAt);
+      if (await this.repo.isPlatformAdmin(tx, userId)) {
+        throw new AppError('ACCOUNT_IS_ADMIN', HttpStatus.CONFLICT);
+      }
+      if (await this.staffRoles.ownsWorkspace(tx, userId)) {
+        throw new AppError('ACCOUNT_OWNS_WORKSPACE', HttpStatus.CONFLICT);
+      }
+      const closedAt = new Date();
+      await this.repo.setClosed(tx, userId, closedAt);
+      await this.repo.consumeAllOtps(tx, userId);
+      await this.repo.revokeAllSessions(tx, userId, 'ACCOUNT_CLOSED');
+      await this.audit.record(tx, {
+        action: 'user.close',
+        entityType: 'user',
+        entityId: userId,
+        actorUserId: userId,
+      });
+      return closure(closedAt);
+    });
+  }
+
   // ---------------------------------------------------------------- internals
+
+  private async reopen(tx: Tx, userId: string): Promise<void> {
+    // Read again under a lock: the worker may be erasing it right now.
+    const user = await this.repo.findUserById(tx, userId, true);
+    if (!user) throw invalidCredentials();
+    if (!user.closedAt) return;
+    await this.repo.setClosed(tx, userId, null);
+    await this.audit.record(tx, {
+      action: 'user.restore',
+      entityType: 'user',
+      entityId: userId,
+      actorUserId: userId,
+    });
+  }
 
   private ip(): string {
     return requestContext.get()?.ip ?? 'unknown';

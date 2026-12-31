@@ -157,6 +157,22 @@ export class WorkspacesRepository {
     };
   }
 
+  /** One not refused: open, stopped, or waiting for review. */
+  async ownsLiveWorkspace(tx: Tx, userId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(
+        and(
+          eq(workspaces.ownerUserId, userId),
+          ne(workspaces.status, 'REJECTED'),
+          isNull(workspaces.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   // ---- Members ----
 
   async findActiveMemberByUser(

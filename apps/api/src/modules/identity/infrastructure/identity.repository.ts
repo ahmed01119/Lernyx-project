@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import type { Identifier, ReportBucket } from '@edu/shared';
+import { and, asc, count, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { ERASED_NAME, type Identifier, type ReportBucket } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import { bucketOf, type Period, periodBounds } from '../../../database/period.js';
 import {
@@ -148,6 +148,48 @@ export class IdentityRepository {
     await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
   }
 
+  /** Closes the account, or opens it again with null (M11.2). */
+  async setClosed(tx: Tx, userId: string, closedAt: Date | null): Promise<void> {
+    await tx.update(users).set({ closedAt }).where(eq(users.id, userId));
+  }
+
+  /** Accounts closed before `limit` and not erased yet. */
+  async closedBefore(tx: Tx, limit: Date, max: number): Promise<string[]> {
+    const rows = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(isNull(users.deletedAt), lt(users.closedAt, limit)))
+      .orderBy(asc(users.closedAt))
+      .limit(max);
+    return rows.map((r) => r.id);
+  }
+
+  /** Name, phone, email and what tells their devices apart. The row stays for what points to it. */
+  async erase(tx: Tx, userId: string): Promise<void> {
+    await tx.delete(otpCodes).where(eq(otpCodes.userId, userId));
+    await tx.update(userConsents).set({ ip: null }).where(eq(userConsents.userId, userId));
+    await tx
+      .update(userDevices)
+      .set({
+        deviceKeyHash: sql`'erased:' || ${userDevices.id}`,
+        label: '',
+        removedAt: sql`coalesce(${userDevices.removedAt}, now())`,
+      })
+      .where(eq(userDevices.userId, userId));
+    await tx
+      .update(users)
+      .set({
+        fullName: ERASED_NAME,
+        phone: null,
+        email: null,
+        phoneVerifiedAt: null,
+        emailVerifiedAt: null,
+        passwordHash: '',
+        deletedAt: now(),
+      })
+      .where(eq(users.id, userId));
+  }
+
   async hasStudentProfile(tx: Tx, userId: string): Promise<boolean> {
     const [row] = await tx
       .select({ userId: studentProfiles.userId })
@@ -199,7 +241,10 @@ export class IdentityRepository {
       })
       .from(users)
       .where(isNull(users.deletedAt));
-    const [students] = await tx.select({ value: count() }).from(studentProfiles);
+    const [students] = await tx
+      .select({ value: count() })
+      .from(studentProfiles)
+      .innerJoin(users, and(eq(users.id, studentProfiles.userId), isNull(users.deletedAt)));
     return { total: row.total, newSince: row.recent, students: students.value };
   }
 
@@ -289,6 +334,14 @@ export class IdentityRepository {
   async findOtpForUpdate(tx: Tx, id: string): Promise<OtpRow | undefined> {
     const [otp] = await tx.select().from(otpCodes).where(eq(otpCodes.id, id)).for('update');
     return otp;
+  }
+
+  /** Codes sent and not used yet stop working. */
+  async consumeAllOtps(tx: Tx, userId: string): Promise<void> {
+    await tx
+      .update(otpCodes)
+      .set({ consumedAt: now() })
+      .where(and(eq(otpCodes.userId, userId), isNull(otpCodes.consumedAt)));
   }
 
   async addOtpAttempt(tx: Tx, id: string): Promise<number> {

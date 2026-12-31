@@ -1,7 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
-import type { AuthResult, CurrentUser, DeviceInfo, OtpChallenge } from '@edu/shared';
+import type {
+  AccountClosure,
+  AuthResult,
+  CurrentUser,
+  DeviceInfo,
+  OtpChallenge,
+} from '@edu/shared';
 import { firstValueFrom } from 'rxjs';
 import { API, toApiError } from '../api/api-error';
 import { LANG_STORAGE_KEY, LanguageService } from '../i18n/language.service';
@@ -86,8 +92,16 @@ export class AuthService {
     }
   }
 
-  login(identifier: string, password: string): Promise<AuthResult['status']> {
-    return this.call('/auth/login', { identifier, password, device: this.device() });
+  /** `restore`: also when the account was closed, which opens it again (M11.2). */
+  login(identifier: string, password: string, restore = false): Promise<AuthResult['status']> {
+    return this.call('/auth/login', { identifier, password, restore, device: this.device() });
+  }
+
+  /** Closes the account and signs out here too. Returns until when it can come back. */
+  async closeAccount(password: string): Promise<string> {
+    const { erasedAfter } = await this.post<AccountClosure>('/me/closure', { password });
+    await this.logout();
+    return erasedAfter;
   }
 
   register(input: {

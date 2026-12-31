@@ -99,6 +99,12 @@ export const routes: Routes = [
     canMatch: [offPlatform],
     loadComponent: () => import('./features/public/explore.page').then((m) => m.ExplorePage),
   },
+  // How to delete an account without the app (M11.2), for anyone.
+  {
+    path: 'delete-account',
+    loadComponent: () =>
+      import('./features/misc/delete-account.page').then((m) => m.DeleteAccountPage),
+  },
   // Public teacher and course pages (M1.4b), for anyone; rendered on the server.
   {
     path: 't/:slug',

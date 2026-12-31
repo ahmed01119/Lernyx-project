@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ERASED_NAME } from '../auth/closure.js';
 
 // Course ratings (D80, M2.4c): 1 to 5 stars and an optional comment, by students who hold the
 // course and really watched part of it.
@@ -25,6 +26,7 @@ const TWO_WORD_NAMES = /^(عبد|أبو|ابو|abd|abdel|abdul|abo|abu)$/i;
 
 /** How a reviewer is shown: the first name and the next name's first letter (many are minors). */
 export function reviewerName(fullName: string): string {
+  if (fullName === ERASED_NAME) return fullName;
   const words = fullName.trim().split(/\s+/).filter(Boolean);
   const own = words.length > 1 && TWO_WORD_NAMES.test(words[0] ?? '') ? 2 : 1;
   const first = words.slice(0, own).join(' ');

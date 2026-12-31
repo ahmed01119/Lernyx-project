@@ -14,6 +14,8 @@ export interface AccountInfo {
   /** The phone was confirmed by a code sent to it. */
   phoneVerified: boolean;
   preferredLocale: 'ar' | 'en';
+  /** Closed by its owner, or already erased (M11.2): no messages go to it. */
+  closed: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ export class AccountDirectory {
    */
   async findStudent(tx: Tx, identifier: Identifier): Promise<AccountInfo | undefined> {
     const user = await this.repo.findUserByIdentifier(tx, identifier);
-    if (!user || user.status !== 'ACTIVE') return undefined;
+    if (!user || user.status !== 'ACTIVE' || user.closedAt) return undefined;
     return (await this.repo.hasStudentProfile(tx, user.id)) ? toInfo(user) : undefined;
   }
 
@@ -127,6 +129,8 @@ function toInfo(user: {
   phone: string | null;
   phoneVerifiedAt: Date | null;
   preferredLocale: 'ar' | 'en';
+  closedAt: Date | null;
+  deletedAt: Date | null;
 }): AccountInfo {
   return {
     id: user.id,
@@ -136,5 +140,6 @@ function toInfo(user: {
     phone: user.phone,
     phoneVerified: user.phoneVerifiedAt !== null,
     preferredLocale: user.preferredLocale,
+    closed: user.closedAt !== null || user.deletedAt !== null,
   };
 }

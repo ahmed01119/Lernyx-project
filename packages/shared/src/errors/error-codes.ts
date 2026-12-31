@@ -16,6 +16,11 @@ export const ERROR_CODES = [
   'AUTH_IDENTIFIER_TAKEN',
   'AUTH_ACCOUNT_NOT_FOUND',
   'AUTH_ACCOUNT_SUSPENDED',
+  // Closed by its owner and not erased yet: signing in with `restore` brings it back (M11.2).
+  'AUTH_ACCOUNT_CLOSED',
+  // The owner of a teacher's or center's workspace, or a Super Admin, cannot close the account.
+  'ACCOUNT_OWNS_WORKSPACE',
+  'ACCOUNT_IS_ADMIN',
   'AUTH_WEAK_PASSWORD',
   'AUTH_OTP_INVALID',
   'AUTH_OTP_EXPIRED',
@@ -347,6 +352,8 @@ export const FIELD_ERROR_CODES = [
   'TOO_LONG',
   'PASSWORD_TOO_SHORT',
   'PASSWORD_TOO_COMMON',
+  // Not the account's password (closing the account, M11.2).
+  'WRONG_PASSWORD',
   'TERMS_NOT_ACCEPTED',
   // Identifier already used by another account.
   'TAKEN',

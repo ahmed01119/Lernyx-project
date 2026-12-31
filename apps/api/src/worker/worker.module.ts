@@ -70,6 +70,17 @@ import { BookingRepository } from '../modules/centers/infrastructure/booking.rep
 import { EnrollmentRepository } from '../modules/centers/infrastructure/enrollment.repository.js';
 import { GroupRepository } from '../modules/centers/infrastructure/group.repository.js';
 import { WaitlistRepository } from '../modules/centers/infrastructure/waitlist.repository.js';
+import { AccountKeeper } from '../modules/identity/application/account-keeper.js';
+import {
+  PERSONAL_DATA_HOLDERS,
+  type PersonalDataHolder,
+} from '../modules/identity/application/personal-data.port.js';
+import { CommerceErasure } from '../modules/commerce/infrastructure/commerce.erasure.js';
+import { FamilyErasure } from '../modules/family/infrastructure/family.erasure.js';
+import { NotificationErasure } from '../modules/notifications/infrastructure/notification.erasure.js';
+import { WorkspaceErasure } from '../modules/workspaces/infrastructure/workspace.erasure.js';
+import { CenterErasure } from '../modules/centers/infrastructure/center.erasure.js';
+import { WatchingErasure } from '../modules/content/infrastructure/watching.erasure.js';
 import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -106,6 +117,26 @@ export function redisConnection(url: string) {
     BullModule.registerQueue({ name: SCHEDULES_QUEUE }),
   ],
   providers: [
+    // Erasing closed accounts (M11.2): everyone who keeps something of a person.
+    AccountKeeper,
+    CommerceErasure,
+    FamilyErasure,
+    NotificationErasure,
+    WorkspaceErasure,
+    CenterErasure,
+    WatchingErasure,
+    {
+      provide: PERSONAL_DATA_HOLDERS,
+      inject: [
+        CommerceErasure,
+        FamilyErasure,
+        NotificationErasure,
+        WorkspaceErasure,
+        CenterErasure,
+        WatchingErasure,
+      ],
+      useFactory: (...holders: PersonalDataHolder[]) => holders,
+    },
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,

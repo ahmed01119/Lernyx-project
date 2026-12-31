@@ -6,6 +6,7 @@ export * from './errors/error-codes.js';
 export * from './observability/redact.js';
 export * from './auth/identifier.js';
 export * from './auth/auth.schemas.js';
+export * from './auth/closure.js';
 export * from './workspaces/permissions.js';
 export * from './workspaces/workspace.schemas.js';
 export * from './centers/governorates.js';

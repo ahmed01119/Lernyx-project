@@ -27,6 +27,7 @@ const settings = {
   environment,
   release: version,
   sentryDsn: process.env.SENTRY_DSN_WEB || undefined,
+  supportEmail: process.env.SUPPORT_EMAIL || undefined,
 };
 writeFileSync(
   join(pages, 'app-config.js'),

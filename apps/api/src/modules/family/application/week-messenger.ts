@@ -84,7 +84,8 @@ export class WeekMessenger {
         const child = people.get(key.studentUserId);
         const held = await this.holdings.everythingOf(tx, key.studentUserId, HOLDINGS_MAX);
         const phone = parent?.phoneVerified ? parent.phone : null;
-        const send = !!parent && !!child && !!phone && held.some((h) => h.current);
+        const send =
+          !!parent && !parent.closed && !!child && !!phone && held.some((h) => h.current);
         if (!(await this.repo.claim(tx, key, send ? 'SENDING' : 'SKIPPED')) || !send) return;
         return { phone, locale: parent.preferredLocale, child: child.fullName };
       },

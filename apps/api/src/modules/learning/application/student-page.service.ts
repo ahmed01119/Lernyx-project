@@ -32,7 +32,8 @@ export class StudentPageService {
   async page(studentId: string): Promise<StudentPage> {
     return this.database.transaction(async (tx) => {
       const grants = await this.studentGrants(tx, studentId);
-      const who = await this.accounts.find(tx, studentId);
+      // Also one whose account was erased: their marks and payments stay (M11.2).
+      const who = (await this.accounts.findMany(tx, [studentId])).get(studentId);
       if (!who) throw new AppError('STUDENT_NOT_FOUND', HttpStatus.NOT_FOUND);
       const courses = grants.filter((g) => g.target.kind === 'COURSE');
       const progress = await this.study.progress(

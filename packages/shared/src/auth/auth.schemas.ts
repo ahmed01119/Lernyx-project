@@ -54,6 +54,8 @@ export const loginRequestSchema = z.object({
   identifier: identifierSchema,
   password: z.string().min(1, 'REQUIRED').max(PASSWORD_MAX_LENGTH, 'TOO_LONG'),
   device: deviceSchema,
+  /** The account was closed by its owner, who now wants it back (M11.2). */
+  restore: z.boolean().default(false),
 });
 export type LoginRequest = z.input<typeof loginRequestSchema>;
 

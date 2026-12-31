@@ -1945,7 +1945,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 
 **Where it is**
 - `apps/web/src/main.app.ts` starts the app instead of the website, with `src/app/native/` (routes, frame, bottom tabs, pages of its own) around the website's own feature pages. `ng run web:app` builds it into `dist/app`, and `pnpm --filter web build` builds both, so CI sees a page that breaks either.
-- `apps/mobile` is the Capacitor project: `android/`, `ios/` and `scripts/web.mjs`. `pnpm --filter mobile sync` builds the pages, writes `app-config.js` (`APP_API_ORIGIN`, `APP_ENV`, `SENTRY_DSN_WEB`; the API on this computer by default) and copies them into both projects.
+- `apps/mobile` is the Capacitor project: `android/`, `ios/` and `scripts/web.mjs`. `pnpm --filter mobile sync` builds the pages, writes `app-config.js` (`APP_API_ORIGIN`, `APP_ENV`, `SENTRY_DSN_WEB`, `SUPPORT_EMAIL`; the API on this computer by default) and copies them into both projects.
 - The version is written once, in `apps/mobile/package.json`: 1.2.3 is Android's build 10203 and the iPhone's marketing version.
 - The app's id is `app.lernova.mobile`. It can change until the first publishing, never after.
 
@@ -1964,6 +1964,30 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5).
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
 - Live classes and the camera were not tried on a phone yet (M11.4).
+
+### 10.82 Implementation Notes (M11.2: deleting an account)
+
+**Closing**
+- "Delete account" is the last part of the account page, on the website and in the app. It says what is lost, by the person's roles, before it asks for the password. `POST /me/closure` sets `users.closed_at`, ends every session and makes waiting codes useless.
+- The owner of a workspace that is not refused (`REJECTED`) gets `ACCOUNT_OWNS_WORKSPACE`, and a platform admin `ACCOUNT_IS_ADMIN`. The page tells an owner to write to Lernova instead of asking.
+- Signing in to a closed account with the right password answers 403 `AUTH_ACCOUNT_CLOSED` with the date, and the page **asks** before opening it again, so nobody cancels a deletion by habit. On a new device it opens only after the code. A wrong password learns nothing.
+- While closed, the parent's weekly summary is not sent and the account cannot be found by its phone or email.
+
+**Erasing**
+- The worker's `account-keeper` runs every hour and erases accounts closed for 30 days (`ACCOUNT_CLOSURE_DAYS`), each in its own transaction, with `user.erase` in the activity log.
+- Each module erases what it holds behind `PersonalDataHolder`, since modules do not read each other's tables. **A new table that holds a name, phone or email needs its holder**; the test in `account-closure.int-spec.ts` searches the text columns of the whole database, but only finds what the test itself put there.
+- The name becomes «حساب محذوف»; phone, email and password go; the phone and email can register again. Access to courses and books, seats, team membership, links with parents and running installment plans end.
+- Payments, marks, answers and the activity log stay, tied to that nameless account.
+
+**Asking without the app**
+- `/delete-account` is public and rendered on the server: how to delete, when, what is erased and what stays. This is the address to give Google Play. `SUPPORT_EMAIL` on the web server (and when building the app) adds where to write; without it the line is left out. **It must be set before publishing.**
+
+**Limits**
+- Lernova has no button to close an owner's workspace and account for them; that is done by hand when they write.
+- The name inside other people's notifications is replaced by matching the full name, since these hold no id: another person with exactly the same name is masked in old notifications too, anywhere on the platform.
+- The email an invitation was sent to stays in the activity log, which nothing can change.
+- A center's own desk record of the student loses the name and phone too.
+- What a person wrote inside a message or an answer, and the pictures of receipts, stay as they are.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2398,6 +2422,7 @@ work it reuses.
 | M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
 | M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
 | M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app is not built yet (M11.5) |
+| M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

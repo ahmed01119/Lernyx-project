@@ -35,7 +35,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'account.title' | transloco }}</h1>
 
-      <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div class="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
           <h2 class="m-0 text-heading font-semibold">{{ 'account.profile' | transloco }}</h2>
           @if (me.isLoading()) {

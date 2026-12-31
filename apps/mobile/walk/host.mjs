@@ -337,8 +337,10 @@ try {
   phone.ready();
   phone.start();
   await within(signal('end-1').promise, 420, 'the walk');
+  // The class is over; what it took goes to the phone.
+  teacher.kill();
   phone.start();
-  await within(signal('end-2').promise, 120, 'the second start');
+  await within(signal('end-2').promise, 240, 'the second start');
 } catch (e) {
   failed = true;
   console.error(e);

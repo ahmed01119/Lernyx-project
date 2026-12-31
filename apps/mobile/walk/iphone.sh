@@ -34,7 +34,11 @@ xcrun simctl ui "$phone" appearance dark
 sleep 3
 xcrun simctl io "$phone" screenshot "$out/dark.png"
 
-if ! xcrun simctl spawn "$phone" launchctl list | grep -q "$id"; then
+cp "$server/livekit.log" "$out" || true
+
+# Read whole first: `grep -q` stops reading at the match, which counts as a failure of the pipe.
+running=$(xcrun simctl spawn "$phone" launchctl list)
+if ! grep -q "$id" <<<"$running"; then
   cp ~/Library/Logs/DiagnosticReports/App-* "$out" || true
   echo "The app is not running any more." >&2
   exit 1

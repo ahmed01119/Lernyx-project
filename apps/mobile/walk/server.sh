@@ -17,7 +17,9 @@ initdb -D "$dir/data" -U edu --auth=trust --encoding=UTF8 >/dev/null
 pg_ctl -D "$dir/data" -l "$dir/postgres.log" -o '-p 5434 -c listen_addresses=127.0.0.1' -w start
 createdb -h 127.0.0.1 -p 5434 -U edu edu
 redis-server --port 6379 --bind 127.0.0.1 --save '' --daemonize yes >/dev/null
-nohup livekit-server --dev --bind 127.0.0.1 --node-ip 127.0.0.1 >"$dir/livekit.log" 2>&1 &
+# Sound and picture on the Mac's own address: the app's WebKit offers no loopback one of its own.
+node_ip=$(ipconfig getifaddr en0 || ipconfig getifaddr en1 || echo 127.0.0.1)
+nohup livekit-server --dev --bind 0.0.0.0 --node-ip "$node_ip" >"$dir/livekit.log" 2>&1 &
 
 cat >"$dir/env" <<'ENV'
 export DATABASE_MIGRATION_URL=postgres://edu@127.0.0.1:5434/edu

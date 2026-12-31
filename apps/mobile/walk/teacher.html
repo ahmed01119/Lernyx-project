@@ -7,7 +7,14 @@
   const post = (path, body) => fetch(path, { method: 'POST', body });
   async function teach() {
     const { url, token } = await (await fetch('/ticket')).json();
-    const room = new LivekitClient.Room();
+    // Small and slow: a Mac of GitHub also runs the simulator, and has little left for video.
+    const room = new LivekitClient.Room({
+      videoCaptureDefaults: { resolution: { width: 320, height: 180, frameRate: 10 } },
+      publishDefaults: {
+        simulcast: false,
+        videoEncoding: { maxBitrate: 200_000, maxFramerate: 10 },
+      },
+    });
     room.on('trackSubscribed', (track) => {
       document.body.append(track.attach());
       void post('/hears', track.kind);

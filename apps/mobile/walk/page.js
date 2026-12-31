@@ -9,6 +9,13 @@
   const say = (line, ok = true) => ask('/say', { line, ok });
   const errors = [];
   const consoleError = console.error;
+  /** Not faults by themselves, told only beside one: LiveKit says there why it did not connect. */
+  const warnings = [];
+  const consoleWarn = console.warn;
+  console.warn = (...args) => {
+    warnings.push(args.map((a) => a?.message ?? String(a)).join(' '));
+    consoleWarn(...args);
+  };
   console.error = (...args) => {
     errors.push(args.map((a) => a?.stack ?? a?.message ?? String(a)).join(' '));
     consoleError(...args);
@@ -59,6 +66,7 @@
   /** One part of the walk; the next goes on when it fails. */
   async function part(name, run) {
     errors.length = 0;
+    warnings.length = 0;
     try {
       const note = await run();
       await shot(name);
@@ -69,7 +77,8 @@
       failed = true;
       await shot(`${name}-failed`);
       const page = document.body.innerText.replace(/\s+/g, ' ').slice(0, 300);
-      await say(`${name}: ${e.message} · page: ${page} · errors: ${errors.join(' | ')}`, false);
+      const said = [...errors, ...warnings.slice(-6)].join(' | ').slice(0, 1500);
+      await say(`${name}: ${e.message} · page: ${page} · console: ${said}`, false);
     }
   }
   const moves = async (video) => {
@@ -151,7 +160,7 @@
   // The second start: the session was kept in the phone's keychain.
   async function again() {
     await part('still-signed-in', async () => {
-      await until('the first page', () => location.pathname === '/learn' && find('h1,h2'));
+      await until('the first page', () => location.pathname === '/learn' && find('h1,h2'), 60);
       await settled();
     });
   }

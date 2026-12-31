@@ -8,6 +8,7 @@ import { NotificationsApi } from '../features/notifications/notifications.api';
 import { Button } from '../shared/ui/button';
 import { Icon } from '../shared/ui/icon';
 import { EmptyState } from '../shared/ui/states';
+import { PhoneNotificationsSection } from './phone-notifications-section';
 
 @Component({
   selector: 'app-sign-out',
@@ -37,9 +38,9 @@ export class SignOut {
 @Component({
   selector: 'app-native-account',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, AccountPage, SignOut],
+  imports: [TranslocoPipe, AccountPage, PhoneNotificationsSection, SignOut],
   template: `
-    <app-account-page />
+    <app-account-page><app-phone-notifications /></app-account-page>
     <div class="mt-5 flex items-center justify-between gap-3">
       <app-sign-out />
       <span class="text-caption text-muted"

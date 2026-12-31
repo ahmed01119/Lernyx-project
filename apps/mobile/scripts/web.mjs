@@ -22,12 +22,20 @@ if (environment !== 'local' && api.protocol !== 'https:') {
   throw new Error('APP_API_ORIGIN must be https outside this computer');
 }
 
+// Notifications on the phone need each project's file from the Firebase console (M11.3). Without it
+// the app is built all the same, and does not offer them.
+const push = {
+  ANDROID: existsSync(join(mobile, 'android/app/google-services.json')),
+  IOS: existsSync(join(mobile, 'ios/App/App/GoogleService-Info.plist')),
+};
+
 const settings = {
   apiOrigin: api.origin,
   environment,
   release: version,
   sentryDsn: process.env.SENTRY_DSN_WEB || undefined,
   supportEmail: process.env.SUPPORT_EMAIL || undefined,
+  push,
 };
 writeFileSync(
   join(pages, 'app-config.js'),
@@ -44,3 +52,5 @@ if (existsSync(project)) {
 const cap = join(mobile, 'node_modules/@capacitor/cli/bin/capacitor');
 execFileSync(process.execPath, [cap, 'sync'], { cwd: mobile, stdio: 'inherit' });
 console.log(`Pages for ${settings.apiOrigin} (${environment}), version ${version}`);
+const without = Object.keys(push).filter((p) => !push[p]);
+if (without.length) console.log(`No phone notifications (no Firebase file): ${without.join(', ')}`);

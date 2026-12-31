@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import type { NotificationKind, NotificationParams } from '@edu/shared';
+import { goesToPhone, type NotificationKind, type NotificationParams } from '@edu/shared';
 import { and, count, desc, eq, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm';
 import { AppError } from '../../../common/errors/app-error.js';
 import type { Tx } from '../../../database/database.service.js';
@@ -30,6 +30,7 @@ export class NotificationRepository {
    */
   async insert(tx: Tx, userIds: string[], n: NewNotification): Promise<void> {
     const unique = [...new Set(userIds)];
+    const pushAt = goesToPhone(n.kind, n.link) ? sql`now()` : null;
     for (let i = 0; i < unique.length; i += BATCH) {
       const values = unique.slice(i, i + BATCH).map((userId) => ({
         userId,
@@ -40,6 +41,7 @@ export class NotificationRepository {
         groupKey: n.groupKey ?? null,
         dedupeKey: n.dedupeKey ?? null,
         count: n.count ?? 1,
+        pushAt,
       }));
       const insert = tx.insert(notifications).values(values);
       if (n.groupKey) {
@@ -51,6 +53,8 @@ export class NotificationRepository {
             params: sql`excluded.params`,
             link: sql`excluded.link`,
             lastAt: sql`now()`,
+            pushAt: sql`excluded.push_at`,
+            pushTries: 0,
           },
         });
       } else if (n.dedupeKey) {
@@ -116,6 +120,16 @@ export class NotificationRepository {
       .from(notifications)
       .where(and(eq(notifications.userId, userId), isNull(notifications.readAt), not(without)));
     return row.value;
+  }
+
+  /** Marks one of the user's own as read; undefined when it is not theirs. */
+  async open(tx: Tx, userId: string, id: string): Promise<{ link: string | null } | undefined> {
+    const [row] = await tx
+      .update(notifications)
+      .set({ readAt: sql`coalesce(${notifications.readAt}, now())` })
+      .where(and(eq(notifications.id, id), eq(notifications.userId, userId)))
+      .returning({ link: notifications.link });
+    return row;
   }
 
   /** Marks some (or, without ids, all) of the user's unread notifications as read. */

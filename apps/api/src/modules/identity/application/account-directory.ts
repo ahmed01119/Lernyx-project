@@ -91,6 +91,11 @@ export class AccountDirectory {
     return this.repo.deviceKeyOfSession(tx, sessionId);
   }
 
+  /** Those of these sessions that are still signed in. */
+  openSessions(tx: Tx, sessionIds: string[]): Promise<Set<string>> {
+    return this.repo.openSessions(tx, sessionIds);
+  }
+
   async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
     const devices = await this.repo.listActiveDevices(tx, userId);
     return devices.map((d) => ({

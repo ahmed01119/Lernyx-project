@@ -81,7 +81,16 @@ import { NotificationErasure } from '../modules/notifications/infrastructure/not
 import { WorkspaceErasure } from '../modules/workspaces/infrastructure/workspace.erasure.js';
 import { CenterErasure } from '../modules/centers/infrastructure/center.erasure.js';
 import { WatchingErasure } from '../modules/content/infrastructure/watching.erasure.js';
-import { ScheduleProcessor, ScheduleRegistrar, SCHEDULES_QUEUE } from './jobs.js';
+import { PUSH_SENDER } from '../modules/notifications/application/push-sender.port.js';
+import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
+import { pushSenderFromEnv } from '../modules/notifications/infrastructure/push.senders.js';
+import {
+  PUSH_QUEUE,
+  PushProcessor,
+  ScheduleProcessor,
+  ScheduleRegistrar,
+  SCHEDULES_QUEUE,
+} from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
 export function redisConnection(url: string) {
@@ -114,7 +123,7 @@ export function redisConnection(url: string) {
       inject: [ENV],
       useFactory: (env: Env) => ({ connection: redisConnection(env.REDIS_URL), prefix: 'lx-bull' }),
     }),
-    BullModule.registerQueue({ name: SCHEDULES_QUEUE }),
+    BullModule.registerQueue({ name: SCHEDULES_QUEUE }, { name: PUSH_QUEUE }),
   ],
   providers: [
     // Erasing closed accounts (M11.2): everyone who keeps something of a person.
@@ -209,6 +218,10 @@ export function redisConnection(url: string) {
     WeekMessageRepository,
     { provide: WEEK_SENDER, inject: [ENV], useFactory: weekSenderFromEnv },
     WeekMessenger,
+    // Notifications on the phone (M11.3).
+    { provide: PUSH_SENDER, inject: [ENV], useFactory: pushSenderFromEnv },
+    PushMessenger,
+    PushProcessor,
     ScheduleRegistrar,
     ScheduleProcessor,
   ],

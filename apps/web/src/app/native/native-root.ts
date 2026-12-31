@@ -8,6 +8,7 @@ import { Button } from '../shared/ui/button';
 import { EmptyState } from '../shared/ui/states';
 import { AppGate } from './app-gate';
 import { PhoneFrame } from './phone-frame';
+import { PhoneNotifications } from './phone-notifications';
 
 /** Root of the phone app: the pages, or why they cannot open now. */
 @Component({
@@ -60,6 +61,7 @@ export class NativeRoot {
 
   constructor() {
     inject(PhoneFrame);
+    inject(PhoneNotifications);
   }
 
   protected async again(): Promise<void> {

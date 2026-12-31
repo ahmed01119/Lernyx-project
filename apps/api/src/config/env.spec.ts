@@ -55,6 +55,24 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...local, NODE_ENV: 'production', APP_ENV: 'staging' })).toThrow(/wss/);
   });
 
+  it('reads the Firebase account as JSON or base64, and needs it to send', () => {
+    const account = {
+      project_id: 'p',
+      client_email: 'a@b.example',
+      private_key: '-----BEGIN PRIVATE KEY-----x',
+    };
+    const json = JSON.stringify(account);
+    const read = (value: string) =>
+      parseEnv({ ...base, PUSH_MODE: 'firebase', FIREBASE_SERVICE_ACCOUNT: value })
+        .FIREBASE_SERVICE_ACCOUNT;
+    expect(read(json)).toEqual(account);
+    expect(read(Buffer.from(json).toString('base64'))).toEqual(account);
+    for (const bad of ['', 'nonsense', '{"project_id":"p"}']) {
+      expect(() => read(bad)).toThrow(/FIREBASE_SERVICE_ACCOUNT/);
+    }
+    expect(parseEnv(base).PUSH_MODE).toBe('off');
+  });
+
   it('keeps AI off until it is set up, and never uses the stand-in in production', () => {
     expect(parseEnv(base)).toMatchObject({ AI_MODE: 'off', AI_MONTHLY_LIMIT_USD: 20 });
     expect(() => parseEnv({ ...base, AI_MODE: 'claude' })).toThrow(/ANTHROPIC_API_KEY/);

@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { type NotificationPage, SELLING_NOTIFICATIONS } from '@edu/shared';
+import { AppError } from '../../../common/errors/app-error.js';
 import { requestContext } from '../../../common/request-context/request-context.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import { NotificationRepository } from '../infrastructure/notification.repository.js';
@@ -39,6 +40,14 @@ export class NotificationsService {
 
   async unread(userId: string): Promise<number> {
     return this.database.transaction((tx) => this.repo.unread(tx, userId, leftOut()), { userId });
+  }
+
+  async open(userId: string, id: string): Promise<{ link: string | null }> {
+    const opened = await this.database.transaction((tx) => this.repo.open(tx, userId, id), {
+      userId,
+    });
+    if (!opened) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+    return opened;
   }
 
   async markRead(userId: string, ids?: string[]): Promise<number> {

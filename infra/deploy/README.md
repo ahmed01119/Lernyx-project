@@ -49,6 +49,7 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `SENTRY_DSN_API`, `SENTRY_DSN_WEB`               | Error reports; empty means off.                                                                                               |
 | `APP_MIN_VERSION_ANDROID`, `APP_MIN_VERSION_IOS` | The oldest phone app still served, e.g. `1.2.0`; empty means every version. Raise it only once the newer app is in the store. |
 | `SUPPORT_EMAIL`                                  | Where people write to Lernova; shown on `/delete-account`. Set it before publishing the app.                                  |
+| `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                             |
 
 ## Teachers' own platforms (M2.5b)
 

@@ -82,6 +82,7 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.app.ts",
+            "externalDependencies": ["firebase"],
             "index": {
               "input": "src/index.app.html",
               "output": "index.html"

@@ -163,6 +163,9 @@ importers:
       '@aparajita/capacitor-secure-storage':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.1)
+      '@capacitor-firebase/messaging':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.1)
       '@capacitor/android':
         specifier: 9.2.1
         version: 9.2.1(@capacitor/core@9.2.1)
@@ -222,6 +225,9 @@ importers:
         specifier: ^22.3.0
         version: 22.3.0(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-server@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/compiler@22.3.2)(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))(@angular/router@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(@angular/platform-browser@22.3.2(@angular/common@22.3.2(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)))(rxjs@7.8.2))
       '@aparajita/capacitor-secure-storage':
+        specifier: 9.0.0
+        version: 9.0.0(@capacitor/core@9.2.1)
+      '@capacitor-firebase/messaging':
         specifier: 9.0.0
         version: 9.0.0(@capacitor/core@9.2.1)
       '@capacitor/app':
@@ -688,6 +694,15 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@capacitor-firebase/messaging@9.0.0':
+    resolution: {integrity: sha512-tjfWJOHzCu6j3hNEvOq+FIDMQdMteMcWUnLRNydaYuqeLAnTQmmUMjYZS/Fh/mkpJcx5yg3pUQQqN9SEjOPqww==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
+      firebase: ^13.4.0
+    peerDependenciesMeta:
+      firebase:
+        optional: true
 
   '@capacitor/android@9.2.1':
     resolution: {integrity: sha512-6U/jg0N04i8FUIYlUOOp6020K4jQm5d57Vv+cq45bdNlMtQ9EbtXBJ2Jt3N+FKMnujU85z1zvo5OReLCApoXmQ==}
@@ -6709,6 +6724,10 @@ snapshots:
     dependencies:
       hashery: 1.5.1
       keyv: 5.6.0
+
+  '@capacitor-firebase/messaging@9.0.0(@capacitor/core@9.2.1)':
+    dependencies:
+      '@capacitor/core': 9.2.1
 
   '@capacitor/android@9.2.1(@capacitor/core@9.2.1)':
     dependencies:

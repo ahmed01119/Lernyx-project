@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import type { AppPlatform } from '@edu/shared';
 import type { NativeApp } from '../core/native/native-app';
+import { phonePush } from './phone-push';
 
 const TOKEN = 'refresh-token';
 const DEVICE = 'device-id';
@@ -19,7 +20,10 @@ export function phoneLabel(platform: AppPlatform, userAgent: string): string {
 }
 
 /** The phone the app runs on, read once before the pages start. */
-export async function readPhone(apiOrigin: string): Promise<NativeApp> {
+export async function readPhone(
+  apiOrigin: string,
+  firebase: Partial<Record<AppPlatform, boolean>> = {},
+): Promise<NativeApp> {
   const platform: AppPlatform = Capacitor.getPlatform() === 'ios' ? 'IOS' : 'ANDROID';
   // Readable while the phone is in use only, and never moved to another phone.
   await SecureStorage.setDefaultKeychainAccess(KeychainAccess.whenUnlockedThisDeviceOnly);
@@ -42,6 +46,8 @@ export async function readPhone(apiOrigin: string): Promise<NativeApp> {
     platform,
     version,
     apiOrigin,
+    // Without its Firebase file the plugin would crash the app.
+    push: firebase[platform] ? phonePush(platform) : null,
     device: { id, label: phoneLabel(platform, navigator.userAgent) },
     readToken: () => SecureStorage.getItem(TOKEN),
     saveToken: (token) =>

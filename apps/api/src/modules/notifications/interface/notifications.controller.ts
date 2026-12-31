@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { notificationsQuerySchema, type NotificationPage } from '@edu/shared';
 import { z } from 'zod';
 import { requestContext } from '../../../common/request-context/request-context.js';
@@ -28,6 +28,15 @@ export class NotificationsController {
   @Get('unread')
   async unread(): Promise<{ data: { unread: number } }> {
     return { data: { unread: await this.notifications.unread(me()) } };
+  }
+
+  /** One opened from the phone's own list (M11.3), which holds only its id: where it goes. */
+  @Post(':id/open')
+  @HttpCode(HttpStatus.OK)
+  async open(
+    @Param('id', { schema: z.uuid('INVALID') }) id: string,
+  ): Promise<{ data: { link: string | null } }> {
+    return { data: await this.notifications.open(me(), id) };
   }
 
   /** Marks the given ones as read, or all of them without `ids`. Answers the unread count left. */

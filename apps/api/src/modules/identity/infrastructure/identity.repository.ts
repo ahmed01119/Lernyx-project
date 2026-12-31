@@ -406,6 +406,21 @@ export class IdentityRepository {
     return device;
   }
 
+  async openSessions(tx: Tx, ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await tx
+      .select({ id: userSessions.id })
+      .from(userSessions)
+      .where(
+        and(
+          inArray(userSessions.id, ids),
+          isNull(userSessions.revokedAt),
+          sql`${userSessions.expiresAt} > now()`,
+        ),
+      );
+    return new Set(rows.map((r) => r.id));
+  }
+
   async deviceKeyOfSession(tx: Tx, sessionId: string): Promise<string | undefined> {
     const [row] = await tx
       .select({ key: userDevices.deviceKeyHash })

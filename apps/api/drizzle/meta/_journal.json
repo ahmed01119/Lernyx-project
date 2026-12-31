@@ -470,6 +470,13 @@
       "when": 1798728370002,
       "tag": "0066_account_closure",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798730221667,
+      "tag": "0067_phone_notifications",
+      "breakpoints": true
     }
   ]
 }

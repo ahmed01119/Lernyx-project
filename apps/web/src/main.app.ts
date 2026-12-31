@@ -11,7 +11,7 @@ async function start(): Promise<void> {
   if (!settings?.apiOrigin) throw new Error('app-config.js has no apiOrigin');
   const [reporting, phone] = await Promise.all([
     startErrorReporting(settings).catch(() => []),
-    readPhone(settings.apiOrigin),
+    readPhone(settings.apiOrigin, settings.push),
   ]);
   const config = nativeConfig(phone);
   await bootstrapApplication(NativeRoot, {

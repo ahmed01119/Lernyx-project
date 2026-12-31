@@ -26,6 +26,7 @@ function phone(token: string | null) {
     readToken: () => Promise.resolve(store.token),
     saveToken: (t) => Promise.resolve(void (store.token = t)),
     openOutside: () => Promise.resolve(),
+    push: null,
   };
   TestBed.configureTestingModule({
     providers: [

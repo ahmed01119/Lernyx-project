@@ -186,6 +186,8 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
             </ul>
           </section>
         }
+        <!-- What the phone app adds of its own. -->
+        <ng-content />
         @if (me.value()?.data; as u) {
           <app-delete-account [roles]="u.roles" [owner]="owner()" />
         }

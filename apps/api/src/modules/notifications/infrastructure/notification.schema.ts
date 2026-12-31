@@ -6,12 +6,13 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { primaryId, timestamps, timestamptz } from '../../../database/columns.js';
-import { users } from '../../identity/infrastructure/identity.schema.js';
+import { users, userSessions } from '../../identity/infrastructure/identity.schema.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
 
 /**
@@ -37,6 +38,9 @@ export const notifications = pgTable(
     readAt: timestamptz(),
     /** When it last happened: set on insert and when another folds in, not when it is read. */
     lastAt: timestamptz().notNull().defaultNow(),
+    /** On the phone too (M11.3): when to send it next; null when it is sent, or not for phones. */
+    pushAt: timestamptz(),
+    pushTries: smallint().notNull().default(0),
     ...timestamps,
   },
   (t) => [
@@ -45,6 +49,9 @@ export const notifications = pgTable(
       .on(t.userId)
       .where(sql`${t.readAt} is null`),
     index().on(t.workspaceId),
+    index('notifications_push_due')
+      .on(t.pushAt)
+      .where(sql`${t.pushAt} is not null`),
     uniqueIndex('notifications_group_open')
       .on(t.userId, t.groupKey)
       .where(sql`${t.readAt} is null and ${t.groupKey} is not null`),
@@ -56,3 +63,27 @@ export const notifications = pgTable(
 );
 
 export type NotificationRow = typeof notifications.$inferSelect;
+
+/**
+ * Phones that take notifications (M11.3): one per session of the app, so signing out, a removed
+ * device or a closed account stops them. The id is Firebase's, and changes when the app is
+ * installed again.
+ */
+export const pushDevices = pgTable(
+  'push_devices',
+  {
+    id: primaryId(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sessionId: uuid()
+      .notNull()
+      .unique()
+      .references(() => userSessions.id, { onDelete: 'cascade' }),
+    installationId: text().notNull().unique(),
+    platform: text({ enum: ['ANDROID', 'IOS'] }).notNull(),
+    locale: text({ enum: ['ar', 'en'] }).notNull(),
+    ...timestamps,
+  },
+  (t) => [index().on(t.userId)],
+);

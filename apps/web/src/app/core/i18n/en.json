@@ -5498,6 +5498,14 @@
       "title": "New content is open to you",
       "body": "“{{title}}” is now yours to use.",
       "until": "Until {{endsOn}}."
+    },
+    "push": {
+      "title": "Phone notifications",
+      "on": "They come to this phone. They show only what happened and the teacher's or center's name.",
+      "off": "Off on this phone. They stay inside the app.",
+      "blocked": "Blocked in the phone's settings. Open the phone's settings, then Lernova, and allow notifications.",
+      "turnOn": "Turn on notifications",
+      "turnOff": "Turn off notifications"
     }
   },
   "deleteAccount": {

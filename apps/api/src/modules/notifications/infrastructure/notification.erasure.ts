@@ -6,7 +6,7 @@ import type {
   ErasedPerson,
   PersonalDataHolder,
 } from '../../identity/application/personal-data.port.js';
-import { notifications } from './notification.schema.js';
+import { notifications, pushDevices } from './notification.schema.js';
 
 /** Where another person's name is written in the notification itself. */
 const NAMING: { key: 'name' | 'student'; kinds: NotificationKind[] }[] = [
@@ -22,6 +22,7 @@ const NAMING: { key: 'name' | 'student'; kinds: NotificationKind[] }[] = [
 export class NotificationErasure implements PersonalDataHolder {
   async erase(tx: Tx, person: ErasedPerson): Promise<void> {
     await tx.delete(notifications).where(eq(notifications.userId, person.id));
+    await tx.delete(pushDevices).where(eq(pushDevices.userId, person.id));
     for (const { key, kinds } of NAMING) {
       await tx
         .update(notifications)

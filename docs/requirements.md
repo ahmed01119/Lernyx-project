@@ -1989,6 +1989,34 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - A center's own desk record of the student loses the name and phone too.
 - What a person wrote inside a message or an answer, and the pictures of receipts, stay as they are.
 
+### 10.83 Implementation Notes (M11.3: notifications on the phone)
+
+**What is sent**
+- Of the bell's kinds, a student's, a parent's and an account's own go to the phone (`PUSH_TEXTS`). What is about paying, and what is a team's, does not.
+- The message is a fixed sentence for the kind, the teacher's or center's name (or Lernova), and the notification's id. The titles of courses and exams, names, marks and words anybody wrote stay in the app. Pressing it asks `POST /me/notifications/:id/open` where to go, which answers only its owner.
+- It is written in the language the app has on that phone.
+
+**How it is sent**
+- `Notifier` only marks the notification for phones (`notifications.push_at`), in the same transaction as the change. The worker takes what is marked every 10 seconds, in a queue of its own so that a long job does not hold it up.
+- When Firebase is busy it is tried three times, a minute apart. What was read meanwhile, or is an hour old, is not sent. On a phone that is off, a live class waits half an hour and the rest a day.
+- `push_devices` holds one phone per session of the app. Signing out, a removed device or a closed account ends the session, and so the notifications; an app removed from the phone is forgotten when Firebase says so.
+- Phones are named by Firebase's **installation id**: Google calls the older registration tokens deprecated.
+
+**In the app**
+- It asks for permission once, after signing in, if the server says that it sends them; after a refusal only the button in the account page asks. On and off is in the account page; blocked in the phone's settings, the page says how to allow them.
+- While the app is open nothing is shown over it; the bell's count goes up.
+- Signing out also takes the notifications off the phone's list.
+- Firebase's Analytics is not in the app.
+
+**Setting it up:** `docs/guides/phone-notifications-setup.md`. Without it (`PUSH_MODE=off`, or no Firebase file in the app) nothing is asked and nothing is sent.
+
+**Limits**
+- **Not tried with a real Firebase project yet.** Sending was tested against a stand-in, and pressing a notification on an Android emulator. The iPhone's part is written and not built (M11.5).
+- They come at any hour: a lesson set to open at midnight rings at midnight.
+- If the worker stops between sending and writing it down, one can come twice; it takes the first one's place on the phone.
+- An Android phone without Google's services gets none.
+- The privacy policy must name Google (Firebase) and Apple as what they pass through.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2423,6 +2451,7 @@ work it reuses.
 | M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
 | M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app is not built yet (M11.5) |
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
+| M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

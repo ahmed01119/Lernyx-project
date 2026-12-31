@@ -11,6 +11,24 @@ const appVersion = z.preprocess(
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+// The parts of Google's service account file that sending to phones needs.
+const firebaseAccount = z.object({
+  project_id: z.string().min(1),
+  client_email: z.email(),
+  private_key: z.string().startsWith('-----BEGIN'),
+});
+
+/** JSON, as it is or in base64; unset or empty is none, and anything else fails the check. */
+function readJson(value: unknown): unknown {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const text = value.trim();
+  try {
+    return JSON.parse(text.startsWith('{') ? text : Buffer.from(text, 'base64').toString());
+  } catch {
+    return 'not JSON';
+  }
+}
+
 // Every environment variable the API reads, validated once at startup (section 7.1: "Config").
 const envSchema = z
   .object({
@@ -92,6 +110,12 @@ const envSchema = z
       .regex(/^v\d+\.\d+$/)
       .default('v23.0'),
 
+    // Notifications on the phone (M11.3). `off`: the app does not offer them. `console`: printed to
+    // the worker's log (development only). `firebase`: with the service account file's JSON, as it is
+    // or in base64 (one line, easier in an .env file). docs/guides/phone-notifications-setup.md.
+    PUSH_MODE: z.enum(['off', 'console', 'firebase']).default('off'),
+    FIREBASE_SERVICE_ACCOUNT: z.preprocess(readJson, firebaseAccount.optional()),
+
     OTP_EMAIL_MODE: z.enum(['console', 'resend']).default('console'),
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
@@ -109,6 +133,7 @@ const envSchema = z
       require('LIVEKIT_API_KEY', 'LIVEKIT_URL is set');
       require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
     }
+    if (env.PUSH_MODE === 'firebase') require('FIREBASE_SERVICE_ACCOUNT', 'PUSH_MODE=firebase');
     if (env.AI_MODE === 'claude') require('ANTHROPIC_API_KEY', 'AI_MODE=claude');
     if (env.AI_STUDENT_ASSISTANT === 'on' && env.AI_MODE === 'off') {
       ctx.addIssue({
@@ -128,6 +153,13 @@ const envSchema = z
           code: 'custom',
           path: ['AI_MODE'],
           message: 'The stand-in for AI is not allowed in production',
+        });
+      }
+      if (env.PUSH_MODE === 'console') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PUSH_MODE'],
+          message: 'Printing notifications is not allowed in production',
         });
       }
       if (env.OTP_WHATSAPP_MODE === 'console' || env.OTP_EMAIL_MODE === 'console') {

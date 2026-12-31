@@ -16,10 +16,14 @@ import { FollowupWatch } from '../modules/learning/application/followup-watch.js
 import { HelpWatch } from '../modules/support/application/help-watch.js';
 import { FaqWatch } from '../modules/support/application/faq-watch.js';
 import { GroupClassWatch } from '../modules/centers/application/group-class-watch.js';
+import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
+/** Apart from the others: a class that started does not wait behind a long job (M11.3). */
+export const PUSH_QUEUE = 'push';
+const PUSH_EVERY_MS = 10_000;
 
 const HOURLY = { every: 3_600_000 };
 
@@ -68,9 +72,17 @@ type ScheduleName = keyof typeof SCHEDULES;
 /** Registers the clock once the worker starts (idempotent: a restart replaces it). */
 @Injectable()
 export class ScheduleRegistrar implements OnApplicationBootstrap {
-  constructor(@InjectQueue(SCHEDULES_QUEUE) private readonly queue: Queue) {}
+  constructor(
+    @InjectQueue(SCHEDULES_QUEUE) private readonly queue: Queue,
+    @InjectQueue(PUSH_QUEUE) private readonly push: Queue,
+  ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    await this.push.upsertJobScheduler(
+      PUSH_QUEUE,
+      { every: PUSH_EVERY_MS },
+      { name: PUSH_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
     for (const [name, repeat] of Object.entries(SCHEDULES)) {
       await this.queue.upsertJobScheduler(name, repeat, {
         name,
@@ -130,5 +142,17 @@ export class ScheduleProcessor extends WorkerHost {
     const done = await run();
     if (done > 0) this.logger.log(`${name}: ${done}`);
     return done;
+  }
+}
+
+/** Notifications on the phone (M11.3), every few seconds. */
+@Processor(PUSH_QUEUE)
+export class PushProcessor extends WorkerHost {
+  constructor(private readonly messenger: PushMessenger) {
+    super();
+  }
+
+  process(): Promise<number> {
+    return this.messenger.run();
   }
 }

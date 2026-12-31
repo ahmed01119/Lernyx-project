@@ -973,7 +973,14 @@
         "commerce_referral_reward": "Gave a coupon for inviting a friend",
         "commerce_referral_stop": "Stopped an invitation coupon",
         "content_book_edition": "Brought out a new edition of a book",
-        "content_book_edition_give": "Gave the new edition to those who have the book"
+        "content_book_edition_give": "Gave the new edition to those who have the book",
+        "assistant_on": "Turned on the student assistant",
+        "assistant_off": "Turned off the student assistant",
+        "assistant_student_stop": "Stopped the assistant for a student",
+        "assistant_student_allow": "Opened the assistant to a student again",
+        "content_lesson_ai_text": "Changed the text the student assistant explains from",
+        "family_assistant_on": "A parent agreed to the student assistant",
+        "family_assistant_off": "A parent turned off the student assistant"
       }
     },
     "reviews": {
@@ -1397,7 +1404,9 @@
     "REPLY_DRAFT_RUNNING": "A draft is being written for this request. Wait a little, then try again.",
     "REPLY_DRAFT_FAILED": "The draft could not be written. Try again, or write the reply yourself.",
     "REPLY_DRAFT_EXAM": "No draft can be written, as the student cannot see the answers of this exam or assignment yet.",
-    "REPLY_DRAFT_ANSWERED": "The team answered this request, and it has no new question."
+    "REPLY_DRAFT_ANSWERED": "The team answered this request, and it has no new question.",
+    "ASSISTANT_GRADE": "The study assistant is for secondary students only.",
+    "ASSISTANT_NOT_PARENT": "This is a student's account, so it cannot agree for another student. Use a parent's account."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -4825,6 +4834,27 @@
       "sent": "Handed in, with marks",
       "quiet": "Nothing this week",
       "quietBody": "No watching or hand-ins were recorded, and no exam or assignment was missed."
+    },
+    "assistant": {
+      "title": "AI study assistant",
+      "body": "The student asks about the lesson they have open and AI explains it. It works only if you agree, and you can turn it off at any time.",
+      "byYou": "You turned it on on {{date}}.",
+      "byOther": "Another parent of the student turned it on on {{date}}.",
+      "turnOff": "Turn the assistant off",
+      "grade": "For secondary students only, by the grade picked in the student's account.",
+      "start": "Read the details to turn it on",
+      "points": {
+        "what": "It explains the lesson from a text the teacher wrote, with teachers who turned it on. It does not solve exams or assignments.",
+        "wrong": "It is a program, not a person. It can be wrong, and nobody checks its answer before the student reads it.",
+        "sent": "What the student writes and the lesson's text are sent to Anthropic, an American company, to write the answer.",
+        "notSent": "The student's name, phone, grade and marks are not sent. A name the student typed in another form may remain.",
+        "read": "The teacher and whoever answers questions on their team can read the conversations. You see how often it is used, not the words.",
+        "danger": "If the student writes something that suggests danger or abuse, they see a fixed message with the child helpline, and the owner of the teacher's or center's account is told. Parents are not told automatically.",
+        "kept": "Conversations are deleted after 90 days, or within a day if you turn the assistant off. Those closed because of danger are kept for a year in both cases."
+      },
+      "guardian": "I am this student's father, mother or legal guardian.",
+      "age": "The student is 15 or older.",
+      "agree": "I agree, turn it on"
     }
   },
   "complaints": {
@@ -5259,5 +5289,32 @@
     "clear": "Clear the filters",
     "emptyTitle": "Nothing on show yet",
     "emptyBody": "What teachers and centers publish will show here."
+  },
+  "assistant": {
+    "title": "AI student assistant",
+    "on": "On",
+    "off": "Off",
+    "body": "Explains the lesson a student has open, from the text your team writes for that lesson. It does not solve exams or assignments, and does not talk about dates or prices.",
+    "needsParent": "For secondary students only, once a parent linked to the student agrees.",
+    "needsText": "Shows on lessons you gave a text to explain from, on the course page.",
+    "youRead": "Nobody checks an answer before the student reads it, and it can be wrong. You and whoever answers help requests can read the conversations.",
+    "privacy": "What the student writes, the lesson's text and its common questions are sent to Anthropic, without the student's name, phone, marks or grade.",
+    "turnOn": "Turn the assistant on",
+    "turnOff": "Turn the assistant off",
+    "ownerOnly": "Only the account owner turns it on.",
+    "student": {
+      "allowed": "Open to this student if a parent agrees.",
+      "stopped": "You stopped it for this student.",
+      "stop": "Stop it for this student",
+      "allow": "Open it again"
+    },
+    "text": {
+      "title": "Text the student assistant explains from",
+      "hint": "Write or paste an explanation of the lesson. Students do not see it as it is, but the assistant explains from it, so leave exam answers out. Leave it empty to keep the assistant off this lesson.",
+      "notOn": "The assistant is off now. The account owner turns it on in the settings.",
+      "placeholder": "For example: speed is the distance covered in a unit of time…",
+      "by": "Last changed {{date}}",
+      "save": "Save text"
+    }
   }
 }

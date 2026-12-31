@@ -31,6 +31,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxDurationPipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
+import { LessonTextForm } from '../assistant/lesson-text';
 import { CourseTeachers } from '../centers/course-teachers';
 import { PriceCard } from '../commerce/price-card';
 import { TeachingApi } from '../workspace-settings/settings.api';
@@ -89,6 +90,7 @@ const STALE = new Set([
     CourseForm,
     CoursePublish,
     LessonMedia,
+    LessonTextForm,
     LessonRelease,
   ],
   template: `
@@ -493,6 +495,13 @@ const STALE = new Set([
                             [canUpload]="canUpload"
                             (mediaChange)="setLessonMedia(lesson.id, $event)"
                           />
+                          @if (lesson.kind === 'LESSON') {
+                            <app-lesson-text
+                              [lesson]="lesson"
+                              (changedLesson)="replaceLesson($event)"
+                              (stale)="refresh()"
+                            />
+                          }
                           @if (canPublish) {
                             <app-lesson-release
                               [lesson]="lesson"

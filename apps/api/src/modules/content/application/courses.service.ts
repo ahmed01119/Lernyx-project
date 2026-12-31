@@ -16,6 +16,8 @@ import {
   type createCourseSchema,
   type createLessonSchema,
   type LessonOutline,
+  type LessonText,
+  type saveLessonTextSchema,
   type LiveOutlineInfo,
   type MediaSummary,
   type outlineOrderSchema,
@@ -28,6 +30,7 @@ import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { AiLedger } from '../../ai/application/ai-ledger.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
@@ -44,6 +47,7 @@ type CreateCourse = z.output<typeof createCourseSchema>;
 type UpdateCourse = z.output<typeof updateCourseSchema>;
 type CreateLesson = z.output<typeof createLessonSchema>;
 type UpdateLesson = z.output<typeof updateLessonSchema>;
+type SaveLessonText = z.output<typeof saveLessonTextSchema>;
 type OutlineOrder = z.output<typeof outlineOrderSchema>;
 type PublishCourse = z.output<typeof publishCourseSchema>;
 type CourseVersion = z.output<typeof courseVersionSchema>;
@@ -68,6 +72,7 @@ export class CoursesService {
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
     private readonly team: WorkspaceTeam,
     private readonly accounts: AccountDirectory,
+    private readonly ledger: AiLedger,
   ) {}
 
   // ---- Courses ----
@@ -417,6 +422,55 @@ export class CoursesService {
         version: lesson.version + 1,
       });
       await this.repo.touchCourse(tx, course.id);
+      return this.outlineItem(tx, updated);
+    });
+  }
+
+  /** What the student's assistant explains the lesson from (M10.4a, D122). */
+  async lessonText(lessonId: string): Promise<LessonText> {
+    return this.database.transaction(async (tx) => {
+      const lesson = await this.repo.findLesson(tx, lessonId, 'LESSON');
+      const course = lesson && (await this.repo.findCourse(tx, lesson.courseId));
+      if (!course || !(await this.mayWorkOn(tx, course.id))) throw notFound('LESSON_NOT_FOUND');
+      const { workspaceId } = actingMember();
+      const row = await this.repo.lessonText(tx, lessonId);
+      const by = row && (await this.accounts.find(tx, row.updatedByUserId));
+      return {
+        available: this.ledger.assistantOpen,
+        enabled:
+          this.ledger.assistantOpen && (await this.ledger.isOn(tx, workspaceId, 'ASSISTANT')),
+        body: row?.body ?? '',
+        updatedAt: row?.updatedAt.toISOString() ?? null,
+        by: by?.fullName ?? null,
+      };
+    });
+  }
+
+  /** May be written before the owner turns the assistant on. An empty text removes it. */
+  async saveLessonText(lessonId: string, input: SaveLessonText): Promise<LessonOutline> {
+    const { userId, workspaceId } = actingMember();
+    // Removing what was written stays possible once the assistant is closed.
+    if (input.body && !this.ledger.assistantOpen) {
+      throw new AppError('AI_UNAVAILABLE', HttpStatus.CONFLICT);
+    }
+    return this.database.transaction(async (tx) => {
+      const { course, lesson } = await this.lockedLesson(tx, lessonId);
+      if (lesson.kind !== 'LESSON') throw notFound('LESSON_NOT_FOUND');
+      checkVersion(lesson.version, input.version);
+      await this.repo.saveLessonText(tx, {
+        lessonId,
+        workspaceId,
+        body: input.body,
+        updatedByUserId: userId,
+      });
+      const updated = await this.repo.updateLesson(tx, lessonId, { version: lesson.version + 1 });
+      await this.repo.touchCourse(tx, course.id);
+      await this.audit.record(tx, {
+        action: 'content.lesson.ai_text',
+        entityType: 'lesson',
+        entityId: lessonId,
+        after: { letters: input.body.length },
+      });
       return this.outlineItem(tx, updated);
     });
   }

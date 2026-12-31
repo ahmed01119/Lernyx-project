@@ -21,3 +21,4 @@ export * from '../modules/support/infrastructure/support.schema.js';
 export * from '../modules/learning/infrastructure/followup.schema.js';
 export * from '../modules/centers/infrastructure/centers.schema.js';
 export * from '../modules/family/infrastructure/family.schema.js';
+export * from '../modules/assistant/infrastructure/assistant.schema.js';

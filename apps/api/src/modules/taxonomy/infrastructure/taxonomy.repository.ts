@@ -59,6 +59,20 @@ export class TaxonomyRepository {
     return row !== undefined;
   }
 
+  /** The codes of a grade's system and stage, which never change. */
+  async stageOfGrade(
+    tx: Tx,
+    gradeLevelId: string,
+  ): Promise<{ system: string; stage: string } | undefined> {
+    const [row] = await tx
+      .select({ system: educationSystems.code, stage: educationStages.code })
+      .from(gradeLevels)
+      .innerJoin(educationStages, eq(educationStages.id, gradeLevels.stageId))
+      .innerJoin(educationSystems, eq(educationSystems.id, educationStages.systemId))
+      .where(eq(gradeLevels.id, gradeLevelId));
+    return row;
+  }
+
   async insert(tx: Tx, kind: TaxonomyKind, data: ItemData, parentId?: string): Promise<string> {
     const [row] =
       kind === 'stages'

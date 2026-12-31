@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
+import { AiModule } from '../ai/ai.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { PublicPageModule } from '../public-page/public-page.module.js';
@@ -41,6 +42,7 @@ import { MediaController } from './interface/media.controller.js';
     WorkspacesModule,
     BillingModule,
     PublicPageModule,
+    AiModule,
   ],
   controllers: [
     CoursesController,

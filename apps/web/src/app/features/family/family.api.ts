@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { ASSISTANT_CONSENT_VERSION, type ChildAssistant } from '@edu/shared';
 import type {
   ChildPage,
   ChildWeek,
@@ -49,6 +50,25 @@ export class FamilyApi {
   async week(id: string, from: string): Promise<ChildWeek> {
     const url = `${API}/family/children/${encodeURIComponent(id)}/weeks/${encodeURIComponent(from)}`;
     return (await firstValueFrom(this.http.get<{ data: ChildWeek }>(url))).data;
+  }
+
+  /** The student's assistant (M10.4a). */
+  async assistant(id: string): Promise<ChildAssistant> {
+    return (await firstValueFrom(this.http.get<{ data: ChildAssistant }>(this.assistantUrl(id))))
+      .data;
+  }
+
+  /** Turning it on says that both things on the page were confirmed. */
+  async setAssistant(id: string, on: boolean): Promise<ChildAssistant> {
+    const body = on
+      ? { on, guardian: true, age: true, version: ASSISTANT_CONSENT_VERSION }
+      : { on };
+    const url = this.assistantUrl(id);
+    return (await firstValueFrom(this.http.put<{ data: ChildAssistant }>(url, body))).data;
+  }
+
+  private assistantUrl(id: string): string {
+    return `${API}/family/children/${encodeURIComponent(id)}/assistant`;
   }
 
   async weekMessages(): Promise<WeekMessageSettings> {

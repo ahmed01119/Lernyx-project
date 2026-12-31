@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  type OnInit,
+  signal,
+} from '@angular/core';
 import type { VideoSettings } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
@@ -6,6 +13,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { AssistantSwitch } from '../assistant/assistant-switch';
 import { TeachingApi } from './settings.api';
 
 /**
@@ -16,7 +24,7 @@ import { TeachingApi } from './settings.api';
 @Component({
   selector: 'app-workspace-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, Icon, ErrorState, SkeletonRows],
+  imports: [TranslocoPipe, Icon, ErrorState, SkeletonRows, AssistantSwitch],
   template: `
     <div class="flex flex-col gap-5">
       <h1 class="m-0 text-title font-semibold">{{ 'settings.title' | transloco }}</h1>
@@ -107,13 +115,17 @@ import { TeachingApi } from './settings.api';
           </div>
         }
       </section>
+
+      <app-assistant-switch [isOwner]="isOwner()" />
     </div>
   `,
 })
 export class WorkspaceSettingsPage implements OnInit {
   private readonly api = inject(TeachingApi);
   private readonly auth = inject(AuthService);
-  protected readonly canEdit = inject(WorkspaceContext).can('workspace.settings.edit');
+  private readonly workspace = inject(WorkspaceContext);
+  protected readonly canEdit = this.workspace.can('workspace.settings.edit');
+  protected readonly isOwner = computed(() => !!this.workspace.access()?.workspace.isOwner);
 
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);

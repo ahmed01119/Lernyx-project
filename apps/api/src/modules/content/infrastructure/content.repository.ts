@@ -9,6 +9,8 @@ import {
   courseUnits,
   type LessonRow,
   lessons,
+  type LessonTextRow,
+  lessonTexts,
   type UnitRow,
 } from './content.schema.js';
 
@@ -303,6 +305,27 @@ export class ContentRepository {
       .from(lessons)
       .where(and(eq(lessons.id, id), kind ? eq(lessons.kind, kind) : undefined));
     return row;
+  }
+
+  async lessonText(tx: Tx, lessonId: string): Promise<LessonTextRow | undefined> {
+    const [row] = await tx.select().from(lessonTexts).where(eq(lessonTexts.lessonId, lessonId));
+    return row;
+  }
+
+  /** An empty text takes the row away. */
+  async saveLessonText(
+    tx: Tx,
+    row: Pick<LessonTextRow, 'lessonId' | 'workspaceId' | 'body' | 'updatedByUserId'>,
+  ): Promise<void> {
+    if (!row.body) {
+      await tx.delete(lessonTexts).where(eq(lessonTexts.lessonId, row.lessonId));
+      return;
+    }
+    const { body, updatedByUserId } = row;
+    await tx
+      .insert(lessonTexts)
+      .values(row)
+      .onConflictDoUpdate({ target: lessonTexts.lessonId, set: { body, updatedByUserId } });
   }
 
   async countLessons(tx: Tx, courseId: string): Promise<number> {

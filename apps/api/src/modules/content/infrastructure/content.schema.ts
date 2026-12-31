@@ -147,6 +147,27 @@ export const lessons = pgTable(
   ],
 );
 
+/**
+ * What the student's assistant explains a lesson from (M10.4, D122), written or pasted by the
+ * team. No row: the assistant is not offered on the lesson. Students never see it as it is.
+ */
+export const lessonTexts = pgTable(
+  'lesson_texts',
+  {
+    lessonId: uuid()
+      .primaryKey()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    body: text().notNull(),
+    updatedByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.workspaceId), index().on(t.updatedByUserId)],
+);
+
 export type CourseRow = typeof courses.$inferSelect;
 export type UnitRow = typeof courseUnits.$inferSelect;
 export type LessonRow = typeof lessons.$inferSelect;
+export type LessonTextRow = typeof lessonTexts.$inferSelect;

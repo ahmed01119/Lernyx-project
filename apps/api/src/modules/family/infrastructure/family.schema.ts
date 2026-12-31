@@ -59,6 +59,41 @@ export const studentGuardians = pgTable(
 );
 
 /**
+ * A parent's leave for a student to use the assistant (M10.4a, D122): one live row for a student,
+ * ended and never deleted, so who agreed, when and to which words stays known. Row-level security
+ * shows it to its two people only.
+ */
+export const assistantConsents = pgTable(
+  'assistant_consents',
+  {
+    id: primaryId(),
+    studentUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    guardianUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Which words they agreed to (`ASSISTANT_CONSENT_VERSION`). */
+    wordsVersion: smallint().notNull(),
+    endedAt: timestamptz(),
+    endedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('assistant_consents_live')
+      .on(t.studentUserId)
+      .where(sql`${t.endedAt} is null`),
+    index().on(t.studentUserId),
+    index().on(t.guardianUserId),
+    index('assistant_consents_ended_by')
+      .on(t.endedByUserId)
+      .where(sql`${t.endedByUserId} is not null`),
+    check('assistant_consents_two_people', sql`${t.studentUserId} <> ${t.guardianUserId}`),
+    check('assistant_consents_ended', sql`(${t.endedAt} is null) = (${t.endedByUserId} is null)`),
+  ],
+);
+
+/**
  * Parents who asked for the weekly summary on WhatsApp (M6.3). A row is their agreement; turning
  * it off deletes the row, and the audit log keeps both. Seen by its owner only.
  */
@@ -97,4 +132,5 @@ export const weekMessages = pgTable(
   ],
 );
 
+export type AssistantConsentRow = typeof assistantConsents.$inferSelect;
 export type StudentGuardianRow = typeof studentGuardians.$inferSelect;

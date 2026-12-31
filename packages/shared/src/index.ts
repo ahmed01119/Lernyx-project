@@ -58,3 +58,4 @@ export * from './support/help.schemas.js';
 export * from './support/reply-draft.schemas.js';
 export * from './family/family.schemas.js';
 export * from './family/week.js';
+export * from './assistant/assistant.schemas.js';

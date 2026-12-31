@@ -28,6 +28,7 @@ import { LearningModule } from './modules/learning/learning.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { BranchLookupModule } from './modules/centers/branch-lookup.module.js';
 import { LiveModule } from './modules/live/live.module.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { FamilyModule } from './modules/family/family.module.js';
 import { CentersModule } from './modules/centers/centers.module.js';
 
@@ -64,6 +65,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     ReportsModule,
     CentersModule,
     FamilyModule,
+    AssistantModule,
     HealthModule,
   ],
 })

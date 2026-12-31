@@ -23,10 +23,12 @@ import {
   outlineOrderSchema,
   unitSchema,
   updateCourseSchema,
+  saveLessonTextSchema,
   updateLessonSchema,
   type CourseDetail,
   type CourseList,
   type LessonOutline,
+  type LessonText,
 } from '@edu/shared';
 import { z } from 'zod';
 import {
@@ -199,6 +201,22 @@ export class CoursesController {
     @Body({ schema: updateLessonSchema }) body: z.output<typeof updateLessonSchema>,
   ): Promise<{ data: LessonOutline }> {
     return { data: await this.courses.updateLesson(id, body) };
+  }
+
+  /** What the student's assistant explains it from (M10.4a). */
+  @Get('lessons/:id/assistant-text')
+  @RequirePermission('content.course.edit')
+  async lessonText(@Param('id', { schema: idSchema }) id: string): Promise<{ data: LessonText }> {
+    return { data: await this.courses.lessonText(id) };
+  }
+
+  @Put('lessons/:id/assistant-text')
+  @RequirePermission('content.course.edit')
+  async saveLessonText(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: saveLessonTextSchema }) body: z.output<typeof saveLessonTextSchema>,
+  ): Promise<{ data: LessonOutline }> {
+    return { data: await this.courses.saveLessonText(id, body) };
   }
 
   @Delete('lessons/:id')

@@ -19,6 +19,7 @@ const SWITCH = {
   SUMMARY: 'studentSummaries',
   QUESTIONS: 'questionDrafts',
   REPLIES: 'replyDrafts',
+  ASSISTANT: 'studentAssistant',
 } as const;
 
 export interface AiRun {
@@ -38,7 +39,7 @@ export interface AiRun {
 export type AiRefusal = 'BUDGET' | 'MONTH' | 'OPEN';
 
 /**
- * The owners' switches, and what AI costs (M10, D119 to D121). Every run is saved here, with the
+ * The owners' switches, and what AI costs (M10, D119 to D122). Every run is saved here, with the
  * most it can cost, before anything is sent.
  */
 @Injectable()
@@ -51,6 +52,11 @@ export class AiLedger {
   /** For all workspaces together, in a month. */
   get limitUsd(): number {
     return this.env.AI_MONTHLY_LIMIT_USD;
+  }
+
+  /** The platform opened the student's assistant (M10.4). Until then nobody is offered it. */
+  get assistantOpen(): boolean {
+    return this.env.AI_MODE !== 'off' && this.env.AI_STUDENT_ASSISTANT === 'on';
   }
 
   async isOn(tx: Tx, workspaceId: string, feature: AiFeature): Promise<boolean> {

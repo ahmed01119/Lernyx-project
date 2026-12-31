@@ -286,6 +286,10 @@ export const ERROR_CODES = [
   'REPLY_DRAFT_FAILED',
   'REPLY_DRAFT_EXAM',
   'REPLY_DRAFT_ANSWERED',
+  // The student's assistant (M10.4a): the student's grade is not one it is for, or a student's own
+  // account cannot agree for another.
+  'ASSISTANT_GRADE',
+  'ASSISTANT_NOT_PARENT',
   // Complaints (M6.4): not found, a closed one, or too many open ones with one teacher.
   'COMPLAINT_NOT_FOUND',
   'COMPLAINT_CLOSED',

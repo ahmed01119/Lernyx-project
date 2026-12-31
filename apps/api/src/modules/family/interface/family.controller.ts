@@ -11,6 +11,8 @@ import {
   Put,
 } from '@nestjs/common';
 import {
+  assistantConsentSchema,
+  type ChildAssistant,
   type ChildPage,
   type ChildWeek,
   type FamilyPerson,
@@ -21,6 +23,7 @@ import {
   weekMessageSettingsSchema,
 } from '@edu/shared';
 import { z } from 'zod';
+import { AssistantConsentService } from '../application/assistant-consent.service.js';
 import { ChildPageService } from '../application/child-page.service.js';
 import { ChildWeekService } from '../application/child-week.service.js';
 import { FamilyService } from '../application/family.service.js';
@@ -37,6 +40,7 @@ export class FamilyController {
     private readonly pages: ChildPageService,
     private readonly weeks: ChildWeekService,
     private readonly messages: WeekMessageSettingsService,
+    private readonly assistants: AssistantConsentService,
   ) {}
 
   @Get('parents')
@@ -74,6 +78,23 @@ export class FamilyController {
   @Header('Cache-Control', 'no-store')
   async child(@Param('id', { schema: idSchema }) id: string): Promise<{ data: ChildPage }> {
     return { data: await this.pages.page(id) };
+  }
+
+  /** The student's assistant (M10.4a, D122): off until a parent turns it on. */
+  @Get('children/:id/assistant')
+  @Header('Cache-Control', 'no-store')
+  async assistant(
+    @Param('id', { schema: idSchema }) id: string,
+  ): Promise<{ data: ChildAssistant }> {
+    return { data: await this.assistants.read(id) };
+  }
+
+  @Put('children/:id/assistant')
+  async setAssistant(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: assistantConsentSchema }) body: z.output<typeof assistantConsentSchema>,
+  ): Promise<{ data: ChildAssistant }> {
+    return { data: await this.assistants.set(id, body.on) };
   }
 
   /** `from`: the week's Saturday. */

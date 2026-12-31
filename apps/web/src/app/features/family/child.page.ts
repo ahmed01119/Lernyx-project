@@ -14,6 +14,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { ChildAssistant } from './child-assistant';
 import { ChildMarks } from './child-marks';
 import { FamilyApi } from './family.api';
 
@@ -35,6 +36,7 @@ import { FamilyApi } from './family.api';
     EmptyState,
     ErrorState,
     SkeletonRows,
+    ChildAssistant,
     ChildMarks,
   ],
   template: `
@@ -171,6 +173,8 @@ import { FamilyApi } from './family.api';
             <app-child-marks [marks]="p.marks" />
           </section>
         }
+
+        <app-child-assistant [childId]="p.child.id" />
       } @else {
         <section class="rounded-card bg-card p-6 shadow-card">
           <app-skeleton-rows [rows]="5" />

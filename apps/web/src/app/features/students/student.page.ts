@@ -28,6 +28,7 @@ import { WorkspaceContext } from '../../core/workspace/workspace-context';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { StudentAssistant } from '../assistant/student-assistant';
 import { FollowupCard } from '../followup/followup-card';
 import { FollowupApi } from '../followup/followup.api';
 import { HelpStatusTag } from '../help/help-thread';
@@ -62,6 +63,7 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
     StudentMarks,
     StudentPerformanceCard,
     StudentNotes,
+    StudentAssistant,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -272,6 +274,8 @@ const DAY = { dateStyle: 'medium', timeZone: 'UTC' } as const;
                 [me]="me()"
               />
             </section>
+
+            <app-student-assistant [studentId]="p.student.id" [isOwner]="isOwner()" />
 
             @if (canHelp()) {
               <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">

@@ -54,6 +54,9 @@ const envSchema = z
     // What AI may cost in a calendar month, for all workspaces together. At the limit, drafting
     // waits for the next month.
     AI_MONTHLY_LIMIT_USD: z.coerce.number().min(0).max(100_000).default(20),
+    // The student's assistant (M10.4, D122), apart from AI_MODE: students under 18 talk to AI
+    // there, so it stays off until everything under "Before it opens" (requirements 10.79) is done.
+    AI_STUDENT_ASSISTANT: z.enum(['off', 'on']).default('off'),
 
     // Logs: readable lines locally, one JSON object per line on servers.
     LOG_FORMAT: z.enum(['pretty', 'json']).default('pretty'),
@@ -90,6 +93,13 @@ const envSchema = z
       require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
     }
     if (env.AI_MODE === 'claude') require('ANTHROPIC_API_KEY', 'AI_MODE=claude');
+    if (env.AI_STUDENT_ASSISTANT === 'on' && env.AI_MODE === 'off') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AI_STUDENT_ASSISTANT'],
+        message: 'The student assistant needs AI_MODE',
+      });
+    }
     if (env.OTP_EMAIL_MODE === 'resend') {
       require('RESEND_API_KEY', 'OTP_EMAIL_MODE=resend');
       require('EMAIL_FROM', 'OTP_EMAIL_MODE=resend');

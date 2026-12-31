@@ -17,6 +17,7 @@ import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { Notifier } from '../../notifications/application/notifier.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
+import { AssistantConsentRepository } from '../infrastructure/assistant-consent.repository.js';
 import { FamilyRepository } from '../infrastructure/family.repository.js';
 import type { StudentGuardianRow } from '../infrastructure/family.schema.js';
 
@@ -36,6 +37,7 @@ export class FamilyService {
   constructor(
     private readonly database: DatabaseService,
     private readonly repo: FamilyRepository,
+    private readonly consents: AssistantConsentRepository,
     private readonly accounts: AccountDirectory,
     private readonly notifier: Notifier,
     private readonly limiter: RateLimiter,
@@ -167,6 +169,8 @@ export class FamilyService {
   ): Promise<void> {
     const userId = currentUserId();
     await this.database.transaction(async (tx) => {
+      // The assistant's consent is given under the same lock, only by a parent still linked.
+      await this.repo.lock(tx, studentId);
       if (!(await this.repo.end(tx, studentId, guardianId, userId))) {
         throw otherId === studentId
           ? childNotFound()
@@ -177,6 +181,8 @@ export class FamilyService {
         entityType: 'user',
         entityId: otherId,
       });
+      // What this parent allowed ends with the link (M10.4a).
+      await this.consents.end(tx, studentId, userId, guardianId);
       const me = await this.accounts.find(tx, userId);
       await setUserScope(tx, otherId);
       await this.notifier.notify(tx, [otherId], null, {

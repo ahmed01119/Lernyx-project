@@ -2024,7 +2024,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - A page says in its route that its screen is secret (`data.screen` in `native.routes.ts`): lessons, the book reader, an exam while it is taken, its result, and live classes. `ScreenGuard` turns the block on before such a page is made and off after it is gone.
 - On Android this is the system's own flag (`FLAG_SECURE`, `PhoneScreenPlugin.java`): a screenshot, a recording, a mirrored screen and the card in the recent apps are all black. Other pages stay as they are, so a student can send a picture of a payment or a problem.
 - On iPhone nothing is blocked; the watermark (D10) is the answer there, as D124 says.
-- **On iPhone the screen may go dark in a class.** The page asks the phone to stay on, and the walk's own request was refused in the simulator ("Permission was denied"). A playing video usually keeps a screen on, a class with sound alone does not. To be settled in the app's own Swift code and on a real iPhone.
+- On iPhone the app's own code keeps the screen on in a class (`PhoneScreenPlugin.swift`), because WebKit refuses the web's wake lock there. The walk of 2026-12-31 asked the phone itself: on in a class, off again after it. Not yet tried on a real iPhone.
 
 **Live classes**
 - The room is the website's: the teacher's picture and voice, raising a hand, and the microphone once the teacher lets the student speak. The phone asks about the microphone at that moment; after a refusal the page says to allow it in the phone's settings.

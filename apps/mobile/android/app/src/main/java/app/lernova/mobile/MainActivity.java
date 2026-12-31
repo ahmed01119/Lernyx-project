@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PhoneScreenPlugin.class);
+        registerPlugin(PhoneCameraPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

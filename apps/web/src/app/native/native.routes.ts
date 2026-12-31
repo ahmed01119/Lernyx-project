@@ -3,6 +3,7 @@ import { type CanActivateFn, Router, type Routes } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
 import { Landing, signedInGuard, signedOutGuard } from '../core/auth/guards';
 import { NotInAppPage, WebsiteOnlyPage } from './native-pages';
+import type { ScreenData } from './screen-guard';
 
 /** The app opens on the signed-in person's own pages, else on signing in. */
 const start: CanActivateFn = () =>
@@ -12,6 +13,11 @@ const start: CanActivateFn = () =>
 
 const shell = () => import('./native-shell').then((m) => m.NativeShell);
 const held = () => import('./held.page').then((m) => m.HeldPage);
+
+/** Videos, books, exams and their answers: no screenshots (D124 rule 11). */
+const secret: ScreenData = { screen: { secret: true } };
+/** A class: the same, and the screen stays on, also while only the teacher's voice is heard. */
+const live: ScreenData = { screen: { secret: true, awake: true } };
 
 const accountRoute = {
   path: 'account',
@@ -140,10 +146,12 @@ export const nativeRoutes: Routes = [
       { path: 'b/:bookId', loadComponent: held },
       {
         path: 'b/:bookId/read',
+        data: secret,
         loadComponent: () => import('../features/reader/reader.page').then((m) => m.ReaderPage),
       },
       {
         path: 'c/:courseId/l/:lessonId',
+        data: secret,
         loadComponent: () => import('../features/learn/lesson.page').then((m) => m.LessonPage),
       },
       {
@@ -152,10 +160,12 @@ export const nativeRoutes: Routes = [
       },
       {
         path: 'c/:courseId/e/:examId/a/:attemptId',
+        data: secret,
         loadComponent: () => import('../features/take/attempt.page').then((m) => m.AttemptPage),
       },
       {
         path: 'c/:courseId/e/:examId/r/:attemptId',
+        data: secret,
         loadComponent: () => import('../features/take/result.page').then((m) => m.ResultPage),
       },
       {
@@ -165,11 +175,13 @@ export const nativeRoutes: Routes = [
       },
       {
         path: 'c/:courseId/live/:liveId',
+        data: live,
         loadComponent: () =>
           import('../features/live/student-live.page').then((m) => m.StudentLivePage),
       },
       {
         path: 'g/:groupId',
+        data: live,
         loadComponent: () =>
           import('../features/live/student-group-live.page').then((m) => m.StudentGroupLivePage),
       },

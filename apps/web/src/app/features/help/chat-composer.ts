@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Icon } from '../../shared/ui/icon';
+import { PhotoButton } from '../../shared/ui/photo-button';
 import type { ComposedMessage } from './message-composer';
 
 /** The counter shows once a message gets this close to the limit. */
@@ -33,7 +34,7 @@ const MAX_BOX_PX = 168;
 @Component({
   selector: 'app-chat-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, LxNumberPipe, Alert, Icon],
+  imports: [RouterLink, TranslocoPipe, LxNumberPipe, Alert, Icon, PhotoButton],
   host: { class: 'flex flex-col gap-2' },
   template: `
     @if (pickError(); as e) {
@@ -140,6 +141,12 @@ const MAX_BOX_PX = 168;
             (change)="pick($any($event.target))"
           />
         </label>
+        <app-photo-button
+          round
+          [disabled]="busy()"
+          (photo)="take($event)"
+          (refused)="pickError.set($event)"
+        />
       }
 
       <div class="relative min-w-0 flex-1">
@@ -277,7 +284,10 @@ export class ChatComposer {
   protected pick(field: HTMLInputElement): void {
     const file = field.files?.[0];
     field.value = '';
-    if (!file) return;
+    if (file) this.take(file);
+  }
+
+  protected take(file: File): void {
     if (!file.type.startsWith('image/')) return this.pickError.set('help.pictureType');
     if (file.size > HELP_LIMITS.pictureBytes) return this.pickError.set('help.pictureTooLarge');
     this.pickError.set(null);

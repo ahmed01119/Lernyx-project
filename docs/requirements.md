@@ -1963,7 +1963,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 **Limits**
 - The iPhone project is written and synced, but **has not been built or run**: that needs a Mac with Xcode 27 (M11.5).
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
-- Live classes and the camera were not tried on a phone yet (M11.4).
+- Live classes and the camera: see 10.84.
 
 ### 10.82 Implementation Notes (M11.2: deleting an account)
 
@@ -2016,6 +2016,28 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - If the worker stops between sending and writing it down, one can come twice; it takes the first one's place on the phone.
 - An Android phone without Google's services gets none.
 - The privacy policy must name Google (Firebase) and Apple as what they pass through.
+
+### 10.84 Implementation Notes (M11.4: the screen, live classes and the camera on the phone)
+
+**Screenshots**
+- A page says in its route that its screen is secret (`data.screen` in `native.routes.ts`): lessons, the book reader, an exam while it is taken, its result, and live classes. `ScreenGuard` turns the block on before such a page is made and off after it is gone.
+- On Android this is the system's own flag (`FLAG_SECURE`, `PhoneScreenPlugin.java`): a screenshot, a recording, a mirrored screen and the card in the recent apps are all black. Other pages stay as they are, so a student can send a picture of a payment or a problem.
+- On iPhone nothing is blocked; the watermark (D10) is the answer there, as D124 says.
+
+**Live classes**
+- The room is the website's: the teacher's picture and voice, raising a hand, and the microphone once the teacher lets the student speak. The phone asks about the microphone at that moment; after a refusal the page says to allow it in the phone's settings.
+- The screen stays on in a class, also while only the voice is heard. A playing lesson video keeps it on by itself.
+- The back button leaves full screen first, then the class.
+
+**The camera**
+- "Take a photo" is beside the file field in a hand-in, a question or complaint, and a reply. It is only in the Android app: there the file field opens the phone's files alone, while browsers and iPhones offer the camera themselves.
+- A photo is made at most 2400 pixels long, as JPEG, before it is sent. What the camera left in the app's folder is deleted at the app's next start.
+
+**Limits**
+- **Tried on an Android emulator only**, with a local meeting server. A real phone is still needed: other makers' camera apps, sound through earphones, a call during a class, a weak network. The iPhone's part is written and not built (M11.5).
+- Nothing stops a second phone's camera, nor a changed Android system.
+- Leaving the app during a class: after 20 seconds away the student was still in it. How long the phone keeps it going is the phone's decision, and it may silence the microphone meanwhile.
+- When the phone closes the app while its camera is open, to free memory, the photo has to be taken again.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2452,6 +2474,7 @@ work it reuses.
 | M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app is not built yet (M11.5) |
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 | M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
+| M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 

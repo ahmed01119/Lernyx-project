@@ -1,11 +1,15 @@
 import { KeychainAccess, SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { App } from '@capacitor/app';
 import { AppLauncher } from '@capacitor/app-launcher';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import type { AppPlatform } from '@edu/shared';
 import type { NativeApp } from '../core/native/native-app';
 import { phonePush } from './phone-push';
+import { phoneScreen } from './phone-screen';
+
+/** apps/mobile/android, PhoneCameraPlugin.java. */
+const PhoneCamera = registerPlugin<{ allowed(): Promise<{ allowed: boolean }> }>('PhoneCamera');
 
 const TOKEN = 'refresh-token';
 const DEVICE = 'device-id';
@@ -52,6 +56,9 @@ export async function readPhone(
     readToken: () => SecureStorage.getItem(TOKEN),
     saveToken: (token) =>
       token ? SecureStorage.setItem(TOKEN, token) : SecureStorage.removeItem(TOKEN),
+    setScreen: phoneScreen(platform),
+    // Only Android's own button asks (PhotoButton).
+    cameraAllowed: async () => platform !== 'ANDROID' || (await PhoneCamera.allowed()).allowed,
     openOutside: async (url) => {
       await AppLauncher.openUrl({ url });
     },

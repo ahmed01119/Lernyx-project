@@ -17,6 +17,7 @@ import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { PhotoButton } from '../../shared/ui/photo-button';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { HandInApi } from '../assignments/assignments.api';
 import { HandInFiles } from '../assignments/hand-in-files';
@@ -42,6 +43,7 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
   selector: 'app-student-assignment-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PhotoButton,
     RouterLink,
     TranslocoPipe,
     LxCountPipe,
@@ -389,6 +391,11 @@ const ACCEPTED = new Set(HAND_IN_ACCEPT.split(','));
                   (change)="pick($any($event.target))"
                 />
               </label>
+              <app-photo-button
+                [disabled]="sending() || picked().length >= limits.files"
+                (photo)="add([$event])"
+                (refused)="pickError.set($event)"
+              />
 
               @if (picked().length) {
                 <ul class="m-0 flex list-none flex-col gap-2 p-0">
@@ -549,9 +556,13 @@ export class StudentAssignmentPage {
   }
 
   protected pick(field: HTMLInputElement): void {
-    this.pickError.set(null);
     const chosen = [...(field.files ?? [])];
     field.value = '';
+    this.add(chosen);
+  }
+
+  protected add(chosen: File[]): void {
+    this.pickError.set(null);
     const room = ASSIGNMENT_LIMITS.files - this.picked().length;
     if (chosen.length > room) this.pickError.set('assignments.take.tooMany');
     const fits: Picked[] = [];

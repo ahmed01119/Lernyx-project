@@ -19,8 +19,20 @@ export interface NativeApp {
   /** The refresh token, in the phone's secure storage. */
   readToken(): Promise<string | null>;
   saveToken(token: string | null): Promise<void>;
+  /**
+   * `secret`: not in screenshots, recordings or the list of recent apps. Android only: an iPhone
+   * has no such thing, and the watermark (D10) is the answer there. `awake`: it does not go dark.
+   */
+  setScreen(ask: PhoneScreen): Promise<void>;
+  /** Whether the phone lets the app use its camera. */
+  cameraAllowed(): Promise<boolean>;
   /** Opens an address outside the app: the browser, or the app that owns it. */
   openOutside(url: string): Promise<void>;
+}
+
+export interface PhoneScreen {
+  secret: boolean;
+  awake: boolean;
 }
 
 /** The phone's own notifications, through Firebase. */

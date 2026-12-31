@@ -27,6 +27,8 @@ function phone(token: string | null) {
     saveToken: (t) => Promise.resolve(void (store.token = t)),
     openOutside: () => Promise.resolve(),
     push: null,
+    setScreen: () => Promise.resolve(),
+    cameraAllowed: () => Promise.resolve(true),
   };
   TestBed.configureTestingModule({
     providers: [

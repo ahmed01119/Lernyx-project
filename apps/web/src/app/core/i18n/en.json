@@ -5506,7 +5506,10 @@
       "blocked": "Blocked in the phone's settings. Open the phone's settings, then Lernova, and allow notifications.",
       "turnOn": "Turn on notifications",
       "turnOff": "Turn off notifications"
-    }
+    },
+    "takePhoto": "Take a photo",
+    "micBlocked": "The microphone could not start. Allow Lernova to use it in the phone's settings, then try again.",
+    "cameraBlocked": "The camera could not open. Allow Lernova to use it in the phone's settings, then try again."
   },
   "deleteAccount": {
     "title": "Delete a Lernova account",

@@ -399,9 +399,10 @@ export class LiveRoom implements OnInit {
       .map((p) => p.name),
   );
 
+  private readonly native = inject(NATIVE_APP);
   /** Not from the phone app (D124 rule 12). */
   protected readonly canShareScreen =
-    !inject(NATIVE_APP) && 'getDisplayMedia' in (navigator.mediaDevices ?? {});
+    !this.native && 'getDisplayMedia' in (navigator.mediaDevices ?? {});
   protected readonly canFullscreen = document.fullscreenEnabled;
 
   protected readonly recorder = inject(LiveRecorder);
@@ -559,7 +560,8 @@ export class LiveRoom implements OnInit {
     } catch (error) {
       // Closing the browser's "choose a screen" window is not a problem.
       if (what === 'screen' && (error as Error).name === 'NotAllowedError') return;
-      this.problem.set(`live.room.problem.${what}`);
+      // In the app the phone's settings decide, not a browser's.
+      this.problem.set(this.native ? 'app.micBlocked' : `live.room.problem.${what}`);
     }
   }
 

@@ -14,6 +14,7 @@ import { LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { PhotoButton } from '../../shared/ui/photo-button';
 
 export interface ComposedMessage {
   body: string;
@@ -27,7 +28,7 @@ export interface ComposedMessage {
 @Component({
   selector: 'app-message-composer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxNumberPipe, Alert, Button, Icon],
+  imports: [TranslocoPipe, LxNumberPipe, Alert, Button, Icon, PhotoButton],
   host: { class: 'flex flex-col gap-3' },
   template: `
     <div class="flex flex-col gap-1">
@@ -99,6 +100,11 @@ export interface ComposedMessage {
             (change)="pick($any($event.target))"
           />
         </label>
+        <app-photo-button
+          [disabled]="busy()"
+          (photo)="take($event)"
+          (refused)="pickError.set($event)"
+        />
       }
       <ng-content />
     </div>
@@ -126,7 +132,10 @@ export class MessageComposer {
   protected pick(field: HTMLInputElement): void {
     const file = field.files?.[0];
     field.value = '';
-    if (!file) return;
+    if (file) this.take(file);
+  }
+
+  protected take(file: File): void {
     if (!file.type.startsWith('image/')) return this.pickError.set('help.pictureType');
     if (file.size > HELP_LIMITS.pictureBytes) return this.pickError.set('help.pictureTooLarge');
     this.pickError.set(null);

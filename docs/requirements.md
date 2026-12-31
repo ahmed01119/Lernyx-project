@@ -1962,7 +1962,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
 
 **Limits**
-- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31): and since then a student's walk passes there whole: signing in, the library, a course, a lesson's video, a book, a hand-in, an exam, a live class with the microphone heard by the teacher, questions, the account, and staying signed in after a restart. A real iPhone has not been tried. How to: `docs/guides/iphone-build.md`.
+- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31), and a student's walk passes there whole: signing in, the library, a course, a lesson's video, a book, a hand-in, an exam, a live class with the microphone heard by the teacher, questions, the account, and staying signed in after a restart. A real iPhone has not been tried. How to: `docs/guides/iphone-build.md`.
 - If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
 - Live classes and the camera: see 10.84.
 
@@ -2517,6 +2517,7 @@ work it reuses.
 | M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
 | M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
 | M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |
+| M11.5 | The iPhone app, built and walked through in a simulator on GitHub's Mac (D124, see 10.81 and 10.84) | Built 2026-12-31; a student's walk passes whole; waits for an Apple developer account and a real iPhone |
 | M11.6 | Publishing (D124; D125; rules in 10.85) | Built 2026-12-31: store file, Apple's privacy file, guide, policy and terms pages, deleting by age, the reviewers' code. Waits for the operator's name and address, the store accounts, the domain, a live server and screenshots |
 
 ### 16.3 Pending List: External Accounts & Subscriptions

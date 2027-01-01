@@ -30,13 +30,11 @@
         !e.disabled &&
         `${e.innerText ?? ''} ${e.getAttribute('aria-label') ?? ''}`.includes(words),
     );
+  // Counts the looks, not the clock: the time a busy Mac stands still is not the app's.
   async function until(what, get, seconds = 15) {
-    for (const end = Date.now() + seconds * 1000; ;) {
-      // Looked at once more after the time is up: a busy Mac may have slept through the end.
-      const late = Date.now() > end;
+    for (let i = 0; i < seconds * 5; i++) {
       const found = get();
       if (found) return found;
-      if (late) break;
       await wait(200);
     }
     throw new Error(`Waited ${seconds} s for ${what} at ${location.pathname}`);

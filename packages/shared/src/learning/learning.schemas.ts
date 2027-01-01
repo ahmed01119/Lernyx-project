@@ -160,6 +160,8 @@ export interface LearnLesson {
 
 export interface PlayTicket {
   url: string;
+  /** In several qualities (HLS), once that copy is made; `url` if it does not open. */
+  streamUrl: string | null;
   sessionId: string;
   durationSeconds: number;
   /** Where to offer to continue from; 0 for the start. */

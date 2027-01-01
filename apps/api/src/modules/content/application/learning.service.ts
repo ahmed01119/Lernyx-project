@@ -37,6 +37,7 @@ import { CourseOrder, type CoursePlace, orderLocked } from './course-order.servi
 import { EXAM_ITEMS, type ExamItems } from './exam-items.port.js';
 import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
 import { stored } from './media.service.js';
+import { VideoStreams } from './video-streams.js';
 
 /** Same life as other play addresses (M1.2). */
 const FILE_URL_TTL_SECONDS = 3 * 3600;
@@ -74,6 +75,7 @@ export class LearningService {
     private readonly limiter: RateLimiter,
     private readonly holdings: AccessLookup,
     private readonly order: CourseOrder,
+    private readonly streams: VideoStreams,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     @Inject(EXAM_ITEMS) private readonly exams: ExamItems,
   ) {}
@@ -217,6 +219,7 @@ export class LearningService {
       const position = progress?.positionSeconds ?? 0;
       return {
         url: await this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS),
+        streamUrl: await this.streams.addressOf(tx, asset.id, FILE_URL_TTL_SECONDS),
         sessionId: session.id,
         durationSeconds: duration,
         resumeAt:

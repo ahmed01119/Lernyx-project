@@ -21,6 +21,7 @@ import { toApiError } from '../../core/api/api-error';
 import { LxDurationPipe } from '../../core/i18n/format.pipes';
 import { NATIVE_APP } from '../../core/native/native-app';
 import { Icon } from '../../shared/ui/icon';
+import { VideoSource } from '../../shared/video/video-source';
 import { LearnApi } from './learn.api';
 import { WatchTracker } from './watch-tracker';
 
@@ -311,6 +312,7 @@ export class VideoPlayer {
     : null;
   protected readonly markAt = signal(MARK_PLACES[0]);
 
+  private readonly source = new VideoSource(() => this.onError());
   private timer: ReturnType<typeof setInterval> | undefined;
   private hideTimer: ReturnType<typeof setTimeout> | undefined;
   private markTimer: ReturnType<typeof setInterval> | undefined;
@@ -325,6 +327,7 @@ export class VideoPlayer {
       clearTimeout(this.hideTimer);
       clearInterval(this.markTimer);
       void this.report(true);
+      this.source.close();
     });
   }
 
@@ -341,7 +344,7 @@ export class VideoPlayer {
       const ticket = await this.api.play(this.slug(), this.video().id);
       this.ticket.set(ticket);
       // Set here, not bound in the template, so play() below already has the file.
-      this.player().nativeElement.src = ticket.url;
+      await this.source.open(this.player().nativeElement, ticket);
       this.duration.set(ticket.durationSeconds || this.video().durationSeconds);
       this.started.set(true);
       this.timer = setInterval(() => void this.report(), HEARTBEAT_SECONDS * 1000);
@@ -415,7 +418,7 @@ export class VideoPlayer {
   }
 
   protected onError(): void {
-    if (!this.ticket()) return;
+    if (!this.ticket() || this.source.recover()) return;
     this.playing.set(false);
     this.errorKey.set('learn.videoError');
   }

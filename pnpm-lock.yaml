@@ -266,6 +266,9 @@ importers:
       express:
         specifier: ^5.1.0
         version: 5.3.0(supports-color@8.1.1)
+      hls.js:
+        specifier: 1.7.5
+        version: 1.7.5
       livekit-client:
         specifier: ^2.26.3
         version: 2.26.3(@types/dom-mediacapture-record@1.0.22)
@@ -4383,6 +4386,9 @@ packages:
   hasown@2.0.4:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
+
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   hookified@1.15.1:
     resolution: {integrity: sha512-MvG/clsADq1GPM2KGo2nyfaWVyn9naPiXrqIe4jYjXNZQt238kWyOGrsyc/DmRAQ+Re6yeo6yX/yoNCG5KAEVg==}
@@ -9895,6 +9901,8 @@ snapshots:
   hasown@2.0.4:
     dependencies:
       function-bind: 1.1.2
+
+  hls.js@1.7.5: {}
 
   hookified@1.15.1: {}
 

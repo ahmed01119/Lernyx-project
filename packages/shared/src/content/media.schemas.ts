@@ -78,6 +78,8 @@ export interface UploadTicket {
 /** A short-lived address to play or open a file. */
 export interface MediaUrl {
   url: string;
+  /** A video in several qualities (HLS), once that copy is made; `url` if it does not open. */
+  streamUrl: string | null;
   expiresAt: string;
 }
 

@@ -2162,6 +2162,18 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - It knows what has been seen before. A new or well hidden piece of malware can pass, and so can one inside a file too complicated to open fully.
 - Tried against a real ClamAV 1.4.7 with a harmless signature of our own. Its container has not run yet.
 
+**M12.3c as built (2027-01-01): videos on Bunny Stream.**
+- **A video still arrives here**, is checked, and plays at once. The worker then sends it to Bunny Stream (`worker/video-sender.ts`, every minute, in a queue of its own), and when its qualities are made the player moves to them. The teacher does nothing and waits for nothing. This also covers class recordings, whose size is not known at the start, and every video uploaded before.
+- **We keep the original** (rule 7 let it go). It moves to the bucket after a day and is in the nightly copy, so losing the Bunny account loses no video, and another company can take its place (D18). The price is keeping each video twice.
+- Before a copy plays, its length and, when Bunny says it, its SHA-256 are compared with ours. A bad copy is deleted and sent again, three times at most; then the video stays on our file.
+- **If Bunny is down or a copy does not open, the player goes back to our own file by itself.**
+- The address is signed for one video for 3 hours, and holds for each of its pieces. It is not tied to an internet address, since phones change theirs. Bunny is sent our id of the video as its title, and no names.
+- The player follows the connection, and never takes a quality larger than the frame it is shown in (11.4). Students do not choose a quality by hand yet. iPhones too old for hls.js play the copy by themselves. hls.js is 100 KB and loads with the first such video only.
+- A video deleted here is deleted there within minutes. Bunny says it may still play for a while after.
+- The watermark is still drawn by the page. The privacy policy names Bunny.
+- `BUNNY_STREAM_HOST` goes to the web server too, for the page policy. Setting up: `docs/guides/videos-setup.md`.
+- **Tried** against a stand-in that answers as Bunny's documents say, with signatures compared with Bunny's own example, and in a real browser under the page policy. **Not yet with a real account**, which must show: that a site on another address may read the videos (CORS, which the documents do not mention), a 4 GB upload, and an iPhone.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2476,7 +2488,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1, M12.2, M12.3a and M12.3b built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1, M12.2 and M12.3 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)
@@ -2615,7 +2627,7 @@ Nothing here blocks development: every external service sits behind an adapter w
 | 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |
 | 5 | DigitalOcean (Frankfurt): app platform / droplets, managed PostgreSQL + Redis, Spaces (S3 storage) | M0.7 staging | Docker Compose, local disk storage | D59 | Pending |
 | 6 | Cloudflare (DNS, CDN, firewall) | M0.7 | — | Needs item 1 | Pending |
-| 7 | Bunny Stream (video) | M1 | Local disk storage behind `MediaStorage` (M1.2, see 10.9) | D18 | Pending |
+| 7 | Bunny Stream (video) | M1 | Our own files behind `MediaStorage` (M1.2, see 10.9). Built in M12.3c (10.86): needs an account | D18 | Pending |
 | 8 | Payment gateway with split payments | M8 | — | D3. Compared 2026-12-30 (10.68); suggested: Paymob, once its sales team confirms the points listed there | Pending |
 | 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
 | 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |

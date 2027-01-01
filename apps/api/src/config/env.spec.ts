@@ -152,4 +152,22 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...base, SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
     expect(parseEnv({ ...base, SENTRY_DSN: '' }).SENTRY_DSN).toBeUndefined();
   });
+
+  it('wants all of the video service or none of it (M12.3c)', () => {
+    const videos = {
+      BUNNY_STREAM_LIBRARY_ID: '42',
+      BUNNY_STREAM_API_KEY: 'a',
+      BUNNY_STREAM_HOST: 'vz-1a-2b.b-cdn.net',
+      BUNNY_STREAM_TOKEN_KEY: 'b',
+    };
+    expect(parseEnv({ ...base, ...videos }).BUNNY_STREAM_HOST).toBe('vz-1a-2b.b-cdn.net');
+    const empty = Object.fromEntries(Object.keys(videos).map((key) => [key, '']));
+    expect(parseEnv({ ...base, ...empty }).BUNNY_STREAM_LIBRARY_ID).toBeUndefined();
+    for (const key of Object.keys(videos).slice(1)) {
+      expect(() => parseEnv({ ...base, ...videos, [key]: '' })).toThrow(key);
+    }
+    expect(() =>
+      parseEnv({ ...base, ...videos, BUNNY_STREAM_HOST: 'https://vz-1.b-cdn.net' }),
+    ).toThrow('BUNNY_STREAM_HOST');
+  });
 });

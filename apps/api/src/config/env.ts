@@ -78,6 +78,22 @@ const envSchema = z
     FILES_S3_ACCESS_KEY_ID: z.string().optional(),
     FILES_S3_SECRET_ACCESS_KEY: z.string().optional(),
 
+    // Bunny Stream (M12.3c): the worker sends it each video, and it plays from there in several
+    // qualities. No library: videos play from our own files. docs/guides/videos-setup.md.
+    BUNNY_STREAM_LIBRARY_ID: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.string().regex(/^\d+$/).optional(),
+    ),
+    BUNNY_STREAM_API_KEY: z.string().optional(),
+    BUNNY_STREAM_HOST: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z
+        .string()
+        .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'A host name alone, without https://')
+        .optional(),
+    ),
+    BUNNY_STREAM_TOKEN_KEY: z.string().optional(),
+
     // ClamAV (M12.3b): the server the worker sends files to for scanning. Unset: files open unscanned.
     CLAMAV_HOST: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
     CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
@@ -180,6 +196,11 @@ const envSchema = z
       require('FILES_S3_ENDPOINT', 'FILES_S3_BUCKET is set');
       require('FILES_S3_ACCESS_KEY_ID', 'FILES_S3_BUCKET is set');
       require('FILES_S3_SECRET_ACCESS_KEY', 'FILES_S3_BUCKET is set');
+    }
+    if (env.BUNNY_STREAM_LIBRARY_ID) {
+      require('BUNNY_STREAM_API_KEY', 'BUNNY_STREAM_LIBRARY_ID is set');
+      require('BUNNY_STREAM_HOST', 'BUNNY_STREAM_LIBRARY_ID is set');
+      require('BUNNY_STREAM_TOKEN_KEY', 'BUNNY_STREAM_LIBRARY_ID is set');
     }
     if (env.REVIEW_ACCOUNTS.length > 0) require('REVIEW_CODE', 'REVIEW_ACCOUNTS is set');
     else if (env.REVIEW_CODE) {

@@ -16,6 +16,7 @@ sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(secret)/" \
   -e "s/^OTP_PEPPER=.*/OTP_PEPPER=$(secret)/" \
   -e "s/^DATA_ENCRYPTION_KEY=.*/DATA_ENCRYPTION_KEY=$(secret)/" \
   -e 's/^HTTP_PORT=.*/HTTP_PORT=8080/' \
+  -e 's/^HTTPS_PORT=.*/HTTPS_PORT=8443/' \
   -e "s/^BACKUP_PASSWORD=.*/BACKUP_PASSWORD=$(secret)/" \
   -e 's#^BACKUP_REPOSITORY=.*#BACKUP_REPOSITORY=/state/repo#' \
   infra/deploy/.env.example > "$ENV"

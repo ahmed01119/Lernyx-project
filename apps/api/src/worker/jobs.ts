@@ -23,6 +23,7 @@ import { BookingSweeper } from '../modules/centers/application/booking-sweeper.j
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
 import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
+import { VideoSender } from './video-sender.js';
 import { BackupWatch } from './backup-watch.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
@@ -35,6 +36,9 @@ const FILES_EVERY_MS = 1_800_000;
 /** A teacher opens a hand-in moments after it comes: it is scanned by then (M12.3b). */
 export const SCANS_QUEUE = 'scans';
 const SCANS_EVERY_MS = 5_000;
+/** Sending a long video takes minutes, and nothing else should wait for it (M12.3c). */
+export const VIDEOS_QUEUE = 'videos';
+const VIDEOS_EVERY_MS = 60_000;
 
 const HOURLY = { every: 3_600_000 };
 
@@ -94,6 +98,7 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
     @InjectQueue(PUSH_QUEUE) private readonly push: Queue,
     @InjectQueue(FILES_QUEUE) private readonly files: Queue,
     @InjectQueue(SCANS_QUEUE) private readonly scans: Queue,
+    @InjectQueue(VIDEOS_QUEUE) private readonly videos: Queue,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -111,6 +116,11 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
       SCANS_QUEUE,
       { every: SCANS_EVERY_MS },
       { name: SCANS_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+    await this.videos.upsertJobScheduler(
+      VIDEOS_QUEUE,
+      { every: VIDEOS_EVERY_MS },
+      { name: VIDEOS_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
     );
     for (const [name, repeat] of Object.entries(SCHEDULES)) {
       await this.queue.upsertJobScheduler(name, repeat, {
@@ -213,5 +223,17 @@ export class ScansProcessor extends WorkerHost {
 
   process(): Promise<number> {
     return this.scanner.run();
+  }
+}
+
+/** Videos on their way to Bunny Stream (M12.3c). */
+@Processor(VIDEOS_QUEUE)
+export class VideosProcessor extends WorkerHost {
+  constructor(private readonly sender: VideoSender) {
+    super();
+  }
+
+  process(): Promise<number> {
+    return this.sender.run();
   }
 }

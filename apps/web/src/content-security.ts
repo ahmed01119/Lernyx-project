@@ -39,6 +39,13 @@ function reportSource(dsn: string | undefined): string[] {
 export interface OutsideServices {
   livekitUrl?: string;
   sentryDsn?: string;
+  /** The video service's host name (M12.3c). */
+  videoHost?: string;
+}
+
+/** A host name alone: anything else would let pages reach more than the videos. */
+function videoSource(host: string | undefined): string[] {
+  return host && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? [`https://${host}`] : [];
 }
 
 /** The Content-Security-Policy of every page. */
@@ -50,9 +57,10 @@ export function contentSecurityPolicy(scripts: string[], outside: OutsideService
     'style-src': ["'self'", "'unsafe-inline'"],
     // blob: a picture chosen but not sent yet, and pictures only a signed-in person may fetch.
     'img-src': ["'self'", 'data:', 'blob:'],
-    'media-src': ["'self'", 'blob:'],
+    'media-src': ["'self'", 'blob:', ...videoSource(outside.videoHost)],
     'connect-src': [
       "'self'",
+      ...videoSource(outside.videoHost),
       ...liveSources(outside.livekitUrl),
       ...reportSource(outside.sentryDsn),
     ],

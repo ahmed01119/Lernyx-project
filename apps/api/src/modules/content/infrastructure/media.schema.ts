@@ -21,8 +21,8 @@ export const mediaKind = pgEnum('media_kind', ['VIDEO', 'DOCUMENT']);
 export const mediaStatus = pgEnum('media_status', ['UPLOADING', 'PROCESSING', 'READY', 'FAILED']);
 
 /**
- * One stored file. `provider` names the storage that holds it (`LOCAL` disk now; Bunny Stream for
- * videos and S3-compatible storage for files later) and `provider_ref` its key there. Removed files
+ * One stored file. `provider` names the storage that holds it (`LOCAL`: our own, on the
+ * disk or moved since to the bucket) and `provider_ref` its key there. Removed files
  * keep their row (`deleted_at`) for the audit trail; the bytes are deleted.
  */
 export const mediaAssets = pgTable(
@@ -109,6 +109,42 @@ export const fileScans = pgTable(
   ],
 );
 
+export const videoStreamState = pgEnum('video_stream_state', [
+  'SENDING',
+  'ENCODING',
+  'READY',
+  'FAILED',
+]);
+
+/**
+ * A video's copy at the video service (M12.3c, D18), made in several qualities from the file we
+ * keep. Only the worker writes here; a video without a READY copy plays from our own file.
+ */
+export const videoStreams = pgTable(
+  'video_streams',
+  {
+    mediaAssetId: uuid()
+      .primaryKey()
+      .references(() => mediaAssets.id, { onDelete: 'restrict' }),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    /** The service's own id; null before there is a copy, and after a bad one was deleted. */
+    videoId: uuid(),
+    state: videoStreamState().notNull().default('SENDING'),
+    tries: smallint().notNull().default(0),
+    /** SHA-256 of the bytes sent, to compare with what the service says it received. */
+    sha256: text(),
+    sentAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    index('video_streams_encoding')
+      .on(t.sentAt)
+      .where(sql`${t.state} = 'ENCODING'`),
+    index().on(t.workspaceId),
+  ],
+);
+
+export type VideoStreamRow = typeof videoStreams.$inferSelect;
 export type FileScanRow = typeof fileScans.$inferSelect;
 export type MediaAssetRow = typeof mediaAssets.$inferSelect;
 export type LessonMediaRow = typeof lessonMedia.$inferSelect;

@@ -57,7 +57,11 @@ const indexFiles = [
 ].filter((file) => existsSync(file));
 const pagePolicy = contentSecurityPolicy(
   [...indexFiles.flatMap((file) => inlineScripts(readFileSync(file, 'utf8'))), STYLESHEET_SWITCH],
-  { livekitUrl: process.env['LIVEKIT_URL'], sentryDsn: process.env['SENTRY_DSN_WEB'] },
+  {
+    livekitUrl: process.env['LIVEKIT_URL'],
+    sentryDsn: process.env['SENTRY_DSN_WEB'],
+    videoHost: process.env['BUNNY_STREAM_HOST'],
+  },
 );
 if (indexFiles.length > 0) {
   app.use((_req, res, next) => {

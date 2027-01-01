@@ -17,6 +17,8 @@ import { LxBytesPipe, LxDurationPipe } from '../../core/i18n/format.pipes';
 import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
+import { PlayVideo } from '../../shared/video/play-video';
+import type { VideoAddress } from '../../shared/video/video-source';
 import { MediaApi } from './media.api';
 import { UploadQueue } from './upload-queue';
 
@@ -27,7 +29,7 @@ import { UploadQueue } from './upload-queue';
 @Component({
   selector: 'app-lesson-media',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoPipe, LxBytesPipe, LxDurationPipe, Alert, Button, Icon],
+  imports: [TranslocoPipe, LxBytesPipe, LxDurationPipe, Alert, Button, Icon, PlayVideo],
   host: { class: 'flex flex-col gap-2.5 border-t border-line pt-3' },
   template: `
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -162,12 +164,12 @@ import { UploadQueue } from './upload-queue';
               </button>
             </div>
           }
-          @if (playing() === item.id && videoUrl()) {
+          @if (playing() === item.id && address(); as at) {
             <video
               class="aspect-video w-full rounded-row bg-black"
               controls
               preload="metadata"
-              [src]="videoUrl()"
+              [appPlayVideo]="at"
               [attr.aria-label]="item.fileName"
             ></video>
           }
@@ -258,7 +260,7 @@ export class LessonMedia implements OnInit {
   protected readonly confirming = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly playing = signal<string | null>(null);
-  protected readonly videoUrl = signal<string | null>(null);
+  protected readonly address = signal<VideoAddress | null>(null);
 
   constructor() {
     // The storage line follows every upload of this lesson that ends.
@@ -294,12 +296,11 @@ export class LessonMedia implements OnInit {
   protected async toggleVideo(item: MediaSummary): Promise<void> {
     if (this.playing() === item.id) {
       this.playing.set(null);
-      this.videoUrl.set(null);
+      this.address.set(null);
       return;
     }
     try {
-      const { url } = await this.api.url(item.id);
-      this.videoUrl.set(url);
+      this.address.set(await this.api.url(item.id));
       this.playing.set(item.id);
     } catch (e) {
       this.notice.set(toApiError(e).messageKey);

@@ -55,6 +55,7 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                                                                                        |
 | `FILES_S3_*`                                     | A private S3-compatible bucket files move to once they are a day old (M12.3). Empty: they stay on this server's disk. The key needs to read, write, delete and list in that bucket only. |
 | `CLAMAV_HOST`                                    | `clamav`, with `scan` in `COMPOSE_PROFILES`: files are scanned before anyone but their sender opens them (M12.3b). The server needs 3 GB of memory more.                                 |
+| `BUNNY_STREAM_*`                                 | Videos in several qualities (M12.3c): `docs/guides/videos-setup.md`. Empty: they play from our own files.                                                                                |
 | `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                                                                                        |
 
 Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES` has `backup`

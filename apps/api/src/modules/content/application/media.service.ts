@@ -24,6 +24,7 @@ import { ContentRepository } from '../infrastructure/content.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
 import { MEDIA_STORAGE, type MediaStorage, type StoredFile } from './media-storage.port.js';
+import { VideoStreams } from './video-streams.js';
 
 type CreateUpload = z.output<typeof createUploadSchema>;
 
@@ -46,6 +47,7 @@ export class MediaService {
     private readonly audit: AuditLogWriter,
     private readonly books: BookRepository,
     private readonly scans: FileScans,
+    private readonly streams: VideoStreams,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
@@ -157,10 +159,18 @@ export class MediaService {
   }
 
   async url(mediaId: string): Promise<MediaUrl> {
-    const asset = await this.database.transaction((tx) => this.found(tx, mediaId));
+    const { asset, streamUrl } = await this.database.transaction(async (tx) => {
+      const found = await this.found(tx, mediaId);
+      const address =
+        found.kind === 'VIDEO'
+          ? await this.streams.addressOf(tx, found.id, FILE_URL_TTL_SECONDS)
+          : null;
+      return { asset: found, streamUrl: address };
+    });
     if (asset.status !== 'READY') throw new AppError('MEDIA_NOT_READY', HttpStatus.CONFLICT);
     return {
       url: await this.storage.fileUrl(stored(asset), FILE_URL_TTL_SECONDS),
+      streamUrl,
       expiresAt: new Date(Date.now() + FILE_URL_TTL_SECONDS * 1000).toISOString(),
     };
   }

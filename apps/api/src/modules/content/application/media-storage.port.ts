@@ -14,7 +14,8 @@ export interface StoredFile {
 /**
  * Where lesson media is kept (D18, D77). Uploads go from the browser straight to the storage in
  * chunks (section 9.6); the API never carries the file. Locally this is a folder on disk; on
- * servers, Bunny Stream (videos) and S3-compatible storage (files) implement the same port.
+ * servers, files a day old move to an S3-compatible storage (M12.3a), and videos also get a copy at
+ * Bunny Stream to play from (M12.3c, `VideoStreams`).
  */
 export interface MediaStorage {
   /** Stored in `media_assets.provider`. */

@@ -72,7 +72,7 @@ import { MediaController } from './interface/media.controller.js';
     TeachingInsightsService,
     LearningRepository,
     LocalMediaStorage,
-    // Local disk until Bunny Stream / S3 storage are set up (D77).
+    // Videos play from Bunny Stream once the worker has sent them (M12.3c).
     { provide: MEDIA_STORAGE, useExisting: LocalMediaStorage },
   ],
   // Receipts are kept in the same private storage (M2.3), outside the teacher's plan storage.

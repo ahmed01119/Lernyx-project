@@ -37,6 +37,7 @@
     "@jsverse/transloco": "^8.4.1",
     "@sentry/angular": "~11.27.0",
     "express": "^5.1.0",
+    "hls.js": "1.7.5",
     "livekit-client": "^2.26.3",
     "pdfjs-dist": "^6.5.438",
     "qrcode-generator": "^2.0.4",

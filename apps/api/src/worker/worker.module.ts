@@ -81,6 +81,7 @@ import { AccountErasureModule } from './account-erasure.module.js';
 import { BackupWatch } from './backup-watch.js';
 import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
+import { VideoSender } from './video-sender.js';
 import {
   FILES_QUEUE,
   FilesProcessor,
@@ -91,6 +92,8 @@ import {
   ScheduleProcessor,
   ScheduleRegistrar,
   SCHEDULES_QUEUE,
+  VIDEOS_QUEUE,
+  VideosProcessor,
 } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -123,7 +126,7 @@ export function redisConnection(url: string) {
     AccountErasureModule,
     MailModule,
     FarStorageModule,
-    // Storage used, and what is to be scanned.
+    // Storage used, what is to be scanned, and videos' copies.
     MediaUsageModule,
     BullModule.forRootAsync({
       inject: [ENV],
@@ -134,6 +137,7 @@ export function redisConnection(url: string) {
       { name: PUSH_QUEUE },
       { name: FILES_QUEUE },
       { name: SCANS_QUEUE },
+      { name: VIDEOS_QUEUE },
     ),
   ],
   providers: [
@@ -148,6 +152,9 @@ export function redisConnection(url: string) {
     // Malware scans (M12.3b).
     FileScanner,
     ScansProcessor,
+    // Videos in several qualities (M12.3c).
+    VideoSender,
+    VideosProcessor,
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,

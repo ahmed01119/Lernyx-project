@@ -42,4 +42,19 @@ describe('content security policy', () => {
       "'self' https://o1.ingest.de.sentry.io",
     );
   });
+
+  it('lets videos come from the service that sends them, by its host name only', () => {
+    const videos = (videoHost?: string) => {
+      const policy = contentSecurityPolicy([], { videoHost });
+      return [rule(policy, 'media-src'), rule(policy, 'connect-src')];
+    };
+    expect(videos()).toEqual(["'self' blob:", "'self'"]);
+    expect(videos('vz-1a2b-3c4.b-cdn.net')).toEqual([
+      "'self' blob: https://vz-1a2b-3c4.b-cdn.net",
+      "'self' https://vz-1a2b-3c4.b-cdn.net",
+    ]);
+    for (const wrong of ['*', 'a.b *', 'https://a.b', '*.b-cdn.net']) {
+      expect(videos(wrong)).toEqual(["'self' blob:", "'self'"]);
+    }
+  });
 });

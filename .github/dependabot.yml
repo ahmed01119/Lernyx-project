@@ -12,6 +12,20 @@ updates:
     groups:
       small-updates:
         update-types: [minor, patch]
+      # These only work when their packages move together.
+      vitest:
+        patterns: [vitest, '@vitest/*']
+        update-types: [major]
+      fonts:
+        patterns: ['@fontsource/*']
+        update-types: [major]
+    ignore:
+      # Angular accepts one TypeScript version at a time; it moves with an Angular update.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # Follows the Node version the servers run (24).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

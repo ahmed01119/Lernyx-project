@@ -32,7 +32,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@edu/shared": "workspace:*",
-    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@nestjs/bullmq": "^12.1.0",
     "@nestjs/common": "^12.0.1",

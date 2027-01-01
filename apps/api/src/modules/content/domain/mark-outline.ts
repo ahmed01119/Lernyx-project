@@ -11,8 +11,8 @@ export interface MarkOutline {
 }
 
 const FONTS = {
-  arabic: '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff',
-  latin: '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff',
+  arabic: '@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-600-normal.woff2',
+  latin: '@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2',
 } as const;
 type Script = keyof typeof FONTS;
 

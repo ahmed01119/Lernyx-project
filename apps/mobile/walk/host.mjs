@@ -96,6 +96,13 @@ const answers = {
   '/teacher.html': () => readFileSync(join(import.meta.dirname, 'teacher.html')),
   '/livekit.js': () => readFileSync(livekit),
   '/ticket': () => JSON.stringify(ticket),
+  // Only when the student comes to the class: its sound and picture take much of a small Mac, and
+  // slowed the sign-in down.
+  '/teach': async () => {
+    openTeacher();
+    await within(signal('on-air').promise, 60, 'the teacher');
+    console.log('The class is on.');
+  },
   '/on-air': () => signal('on-air').resolve(),
   '/hears': (body) => (heard ||= body.toString() === 'audio'),
   '/trouble': (body) => signal('trouble').reject(new Error(`The teacher's page: ${body}`)),
@@ -330,15 +337,13 @@ signal('trouble').promise.catch(() => undefined);
 try {
   await db.connect();
   plan = await seed(readFileSync(join(import.meta.dirname, 'lesson.mp4')));
-  openTeacher();
-  await within(signal('on-air').promise, 60, 'the teacher');
-  console.log('The class is on. Opening the app.');
+  console.log('Opening the app.');
 
   phone.ready();
   phone.start();
   await within(signal('end-1').promise, 420, 'the walk');
   // The class is over; what it took goes to the phone.
-  teacher.kill();
+  teacher?.kill();
   phone.start();
   await within(signal('end-2').promise, 240, 'the second start');
 } catch (e) {

@@ -30,10 +30,13 @@
         !e.disabled &&
         `${e.innerText ?? ''} ${e.getAttribute('aria-label') ?? ''}`.includes(words),
     );
-  async function until(what, get, seconds = 20) {
-    for (let i = 0; i < seconds * 5; i++) {
+  async function until(what, get, seconds = 15) {
+    for (const end = Date.now() + seconds * 1000; ;) {
+      // Looked at once more after the time is up: a busy Mac may have slept through the end.
+      const late = Date.now() > end;
       const found = get();
       if (found) return found;
+      if (late) break;
       await wait(200);
     }
     throw new Error(`Waited ${seconds} s for ${what} at ${location.pathname}`);
@@ -100,7 +103,9 @@
       await type('input[autocomplete=username]', plan.student);
       await type('input[type=password]', plan.password);
       (await until('the button', () => find('button[type=submit]'))).click();
+      const pressed = Date.now();
       await until('the code page', () => location.pathname === '/auth/verify');
+      const took = ((Date.now() - pressed) / 1000).toFixed(1);
       await wait(1000);
       const { code } = await (await ask(`/code?for=${plan.student}`)).json();
       await type('input', code);
@@ -108,6 +113,7 @@
       if (location.pathname === '/auth/verify') find('button[type=submit]')?.click();
       await until('the first page', () => location.pathname === '/learn');
       await settled();
+      return `the code page in ${took} s`;
     });
     if (failed) return;
     await part('library', () => open('/learn/library'));
@@ -133,6 +139,8 @@
       await wait(1500);
     });
     await part('class', async () => {
+      const taught = await ask('/teach', {});
+      if (!taught.ok) throw new Error(`The teacher did not come: ${await taught.text()}`);
       await open(`${course}/live/${plan.live}`);
       await press('ادخل الحصة', 'button');
       const size = await moves(

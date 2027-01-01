@@ -73,7 +73,11 @@ export class LocalMediaController {
 
   /** Plays or opens a file; supports range requests (video seeking). */
   @Get('file/:token')
-  async file(@Param('token') token: string, @Res() res: Response): Promise<void> {
+  async file(
+    @Param('token') token: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
     const claims = await this.storage.verifyFile(token);
     if (!claims) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
     res.setHeader('Content-Type', claims.contentType);
@@ -90,9 +94,7 @@ export class LocalMediaController {
       res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
     }
     res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.sendFile(this.storage.pathOf(claims.ref), (error) => {
-      if (error && !res.headersSent) res.status(HttpStatus.NOT_FOUND).end();
-    });
+    await this.storage.send(claims, req, res);
   }
 
   private async uploadClaims(token: string) {

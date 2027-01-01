@@ -41,19 +41,20 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 
 ## Settings that matter on a server
 
-| Variable                                         | Why                                                                                                                           |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `SITE_ADDRESS`, `SITE_HOSTS`, `PUBLIC_URL`       | Public host name. A name (not `:80`) makes Caddy fetch an HTTPS certificate. Without a domain: `<ip-with-dashes>.sslip.io`.   |
-| `COOKIE_SECURE=true`                             | Auth cookies need HTTPS.                                                                                                      |
-| `TRUST_PROXY`                                    | Proxy hops in front of the API: 1 with Caddy, 2 once Cloudflare is added. Wrong values break per-IP rate limits.              |
-| `APP_ENV=staging`                                | Allows console OTP delivery; `production` refuses it.                                                                         |
-| `SENTRY_DSN_API`, `SENTRY_DSN_WEB`               | Error reports; empty means off.                                                                                               |
-| `APP_MIN_VERSION_ANDROID`, `APP_MIN_VERSION_IOS` | The oldest phone app still served, e.g. `1.2.0`; empty means every version. Raise it only once the newer app is in the store. |
-| `SUPPORT_EMAIL`                                  | Where people write to Lernova; shown on `/delete-account`. Set it before publishing the app.                                  |
-| `OPERATOR_NAME`, `OPERATOR_ADDRESS`              | Who answers for Lernova. `/privacy` and `/terms` exist only once these and `SUPPORT_EMAIL` are set.                           |
-| `REVIEW_ACCOUNTS`, `REVIEW_CODE`                 | Only while a store reviews the app: accounts whose new devices take a fixed code. Empty both afterwards.                      |
-| `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                             |
-| `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                             |
+| Variable                                         | Why                                                                                                                                                                                      |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SITE_ADDRESS`, `SITE_HOSTS`, `PUBLIC_URL`       | Public host name. A name (not `:80`) makes Caddy fetch an HTTPS certificate. Without a domain: `<ip-with-dashes>.sslip.io`.                                                              |
+| `COOKIE_SECURE=true`                             | Auth cookies need HTTPS.                                                                                                                                                                 |
+| `TRUST_PROXY`                                    | Proxy hops in front of the API: 1 with Caddy, 2 once Cloudflare is added. Wrong values break per-IP rate limits.                                                                         |
+| `APP_ENV=staging`                                | Allows console OTP delivery; `production` refuses it.                                                                                                                                    |
+| `SENTRY_DSN_API`, `SENTRY_DSN_WEB`               | Error reports; empty means off.                                                                                                                                                          |
+| `APP_MIN_VERSION_ANDROID`, `APP_MIN_VERSION_IOS` | The oldest phone app still served, e.g. `1.2.0`; empty means every version. Raise it only once the newer app is in the store.                                                            |
+| `SUPPORT_EMAIL`                                  | Where people write to Lernova; shown on `/delete-account`. Set it before publishing the app.                                                                                             |
+| `OPERATOR_NAME`, `OPERATOR_ADDRESS`              | Who answers for Lernova. `/privacy` and `/terms` exist only once these and `SUPPORT_EMAIL` are set.                                                                                      |
+| `REVIEW_ACCOUNTS`, `REVIEW_CODE`                 | Only while a store reviews the app: accounts whose new devices take a fixed code. Empty both afterwards.                                                                                 |
+| `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                                                                                        |
+| `FILES_S3_*`                                     | A private S3-compatible bucket files move to once they are a day old (M12.3). Empty: they stay on this server's disk. The key needs to read, write, delete and list in that bucket only. |
+| `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                                                                                        |
 
 Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES=backup`
 and the `BACKUP_*` settings are filled. `ALERT_EMAIL` hears when a copy was not made.

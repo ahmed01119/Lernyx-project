@@ -43,6 +43,11 @@ x-api-env: &api-env
   RESEND_API_KEY: ${RESEND_API_KEY:-}
   EMAIL_FROM: ${EMAIL_FROM:-}
   ALERT_EMAIL: ${ALERT_EMAIL:-}
+  FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+  FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+  FILES_S3_REGION: ${FILES_S3_REGION:-}
+  FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+  FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
 
 services:
   proxy:
@@ -99,7 +104,7 @@ services:
     restart: unless-stopped
     environment:
       <<: *api-env
-      # Lesson media on the server's disk until Bunny Stream / S3 storage (D77).
+      # New files land here; with FILES_S3_BUCKET the worker moves them there after a day.
       MEDIA_STORAGE_DIR: /app/storage
     volumes:
       - media-data:/app/storage
@@ -148,6 +153,11 @@ services:
       AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY:-}
       MEDIA_STORAGE_DIR: /files
+      FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+      FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+      FILES_S3_REGION: ${FILES_S3_REGION:-}
+      FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+      FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
       BACKUP_STATE_DIR: /state
     volumes:
       - media-data:/files

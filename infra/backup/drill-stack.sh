@@ -50,7 +50,8 @@ same 'the account that stayed' stays@example.com \
 same 'the account that left is erased again' t \
   "$(sql "select email is null and deleted_at is not null from users where id = '01900000-0000-7000-8000-000000000002'")"
 same 'the file' kept "$(stack exec -T api cat /app/storage/drill/file.txt)"
-stack exec -T api sh -c 'echo new > /app/storage/drill/new.txt'
+same 'a new file after it' new "$(stack exec -T api sh -c \
+  'mkdir /app/storage/after && echo new > /app/storage/after/file.txt && cat /app/storage/after/file.txt')"
 curl -fsS --retry 10 --retry-all-errors http://localhost:8080/api/v1/health/ready
 echo
 echo 'Everything came back.'

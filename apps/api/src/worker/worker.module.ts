@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 import { DatabaseModule } from '../database/database.module.js';
+import { FarStorageModule } from '../common/storage/far-storage.module.js';
 import { MailModule } from '../common/mail/mail.module.js';
 import { RedisModule } from '../redis/redis.module.js';
 import { ExamItemsAdapter } from '../modules/assessment/application/exam-items.adapter.js';
@@ -78,7 +79,10 @@ import { PushMessenger } from '../modules/notifications/application/push-messeng
 import { pushSenderFromEnv } from '../modules/notifications/infrastructure/push.senders.js';
 import { AccountErasureModule } from './account-erasure.module.js';
 import { BackupWatch } from './backup-watch.js';
+import { FileMover } from './file-mover.js';
 import {
+  FILES_QUEUE,
+  FilesProcessor,
   PUSH_QUEUE,
   PushProcessor,
   ScheduleProcessor,
@@ -115,11 +119,16 @@ export function redisConnection(url: string) {
     AccessLookupModule,
     AccountErasureModule,
     MailModule,
+    FarStorageModule,
     BullModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ connection: redisConnection(env.REDIS_URL), prefix: 'lx-bull' }),
     }),
-    BullModule.registerQueue({ name: SCHEDULES_QUEUE }, { name: PUSH_QUEUE }),
+    BullModule.registerQueue(
+      { name: SCHEDULES_QUEUE },
+      { name: PUSH_QUEUE },
+      { name: FILES_QUEUE },
+    ),
   ],
   providers: [
     // Deleting by age (M11.6).
@@ -127,6 +136,9 @@ export function redisConnection(url: string) {
     AuditLogKeeper,
     // Whether the nightly copy was made (M12.2).
     BackupWatch,
+    // Files a day old go to the far storage (M12.3).
+    FileMover,
+    FilesProcessor,
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,

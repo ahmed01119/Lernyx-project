@@ -117,6 +117,19 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...base, ALERT_EMAIL: '' }).ALERT_EMAIL).toBeUndefined();
   });
 
+  it('takes the far storage whole or not at all', () => {
+    const far = { ...base, FILES_S3_BUCKET: 'files', FILES_S3_ENDPOINT: 'https://s3.example.com' };
+    expect(() => parseEnv(far)).toThrow(/FILES_S3_ACCESS_KEY_ID/);
+    expect(
+      parseEnv({ ...far, FILES_S3_ACCESS_KEY_ID: 'a', FILES_S3_SECRET_ACCESS_KEY: 'b' }),
+    ).toMatchObject({ FILES_S3_BUCKET: 'files', FILES_S3_REGION: 'us-east-1' });
+    // As compose passes what is not set.
+    expect(
+      parseEnv({ ...base, FILES_S3_BUCKET: '', FILES_S3_ENDPOINT: '', FILES_S3_REGION: '' })
+        .FILES_S3_BUCKET,
+    ).toBeUndefined();
+  });
+
   it('allows console OTP delivery on staging, which runs the production build', () => {
     const env = parseEnv({ ...base, NODE_ENV: 'production', APP_ENV: 'staging' });
     expect(env).toMatchObject({ APP_ENV: 'staging', OTP_WHATSAPP_MODE: 'console' });

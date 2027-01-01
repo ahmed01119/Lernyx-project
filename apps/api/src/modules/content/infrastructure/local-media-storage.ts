@@ -1,9 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
 import { jwtVerify, SignJWT } from 'jose';
+import type { Request, Response } from 'express';
 import { API_PREFIX } from '../../../app.setup.js';
+import { FAR_STORAGE, type FarStorage } from '../../../common/storage/far-storage.module.js';
+import { KEPT, KeptFiles } from '../../../common/storage/kept-files.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import type { MediaStorage, StoredFile } from '../application/media-storage.port.js';
@@ -12,8 +13,7 @@ import type { ReadBytes } from '../domain/file-format.js';
 const UPLOAD_AUDIENCE = 'lx-media-upload';
 const FILE_AUDIENCE = 'lx-media-file';
 const UPLOAD_TTL_SECONDS = 24 * 3600;
-// `<workspace uuid>/<file uuid>`: anything else never reaches the disk (no path tricks).
-const REF_PATTERN = /^[0-9a-f-]{36}\/[0-9a-f-]{36}$/;
+const REF_PATTERN = KEPT.media.ref;
 
 export interface UploadClaims {
   ref: string;
@@ -27,20 +27,17 @@ export interface FileClaims {
 }
 
 /**
- * Lesson media in a folder on the API's disk (D77): for local development and a single server.
- * Upload and file addresses carry a signed, expiring token instead of the user's session, the way
- * Bunny Stream and S3 signed URLs do, so switching storage changes no other code.
+ * Lesson media in a folder on the API's disk (D77), and in the far storage once a file is a day old
+ * (M12.3). Upload and file addresses carry a signed, expiring token instead of the user's session.
  */
 @Injectable()
 export class LocalMediaStorage implements MediaStorage {
   readonly provider = 'LOCAL';
-  private readonly root: string;
+  private readonly files: KeptFiles;
   private readonly key: Uint8Array;
 
-  constructor(@Inject(ENV) env: Env) {
-    this.root = isAbsolute(env.MEDIA_STORAGE_DIR)
-      ? env.MEDIA_STORAGE_DIR
-      : resolve(process.cwd(), env.MEDIA_STORAGE_DIR);
+  constructor(@Inject(ENV) env: Env, @Inject(FAR_STORAGE) far: FarStorage) {
+    this.files = new KeptFiles(env, 'media', far);
     // Its own key, derived from the token secret, so a media token is never an access token.
     this.key = createHash('sha256').update(`lx-media:${env.JWT_SECRET}`).digest();
   }
@@ -96,40 +93,32 @@ export class LocalMediaStorage implements MediaStorage {
     }
   }
 
+  /** Where chunks of an upload are added. */
   pathOf(ref: string): string {
-    if (!REF_PATTERN.test(ref)) throw new Error(`Invalid media ref: ${ref}`);
-    return join(this.root, ...ref.split('/'));
+    return this.files.pathOf(ref);
   }
 
-  async storedBytes(ref: string): Promise<number> {
-    try {
-      return (await stat(this.pathOf(ref))).size;
-    } catch {
-      return 0;
-    }
+  send(claims: FileClaims, req: Request, res: Response): Promise<void> {
+    return this.files.send(claims.ref, req, res, {
+      contentType: claims.contentType,
+      fileName: claims.fileName,
+      cacheControl: 'private, max-age=3600',
+    });
+  }
+
+  storedBytes(ref: string): Promise<number> {
+    return this.files.size(ref);
   }
 
   reader(ref: string): ReadBytes {
-    const path = this.pathOf(ref);
-    return async (offset, length) => {
-      const handle = await open(path, 'r');
-      try {
-        const buffer = new Uint8Array(length);
-        const { bytesRead } = await handle.read(buffer, 0, length, offset);
-        return buffer.subarray(0, bytesRead);
-      } finally {
-        await handle.close();
-      }
-    };
+    return (offset, length) => this.files.read(ref, offset, length);
   }
 
-  async write(ref: string, bytes: Uint8Array): Promise<void> {
-    const path = this.pathOf(ref);
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, bytes);
+  write(ref: string, bytes: Uint8Array): Promise<void> {
+    return this.files.write(ref, bytes);
   }
 
-  async remove(ref: string): Promise<void> {
-    await rm(this.pathOf(ref), { force: true });
+  remove(ref: string): Promise<void> {
+    return this.files.remove(ref);
   }
 }

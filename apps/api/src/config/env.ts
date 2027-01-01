@@ -64,9 +64,19 @@ const envSchema = z
     // rate limits and audit logs. 0 locally; each proxy hop adds one.
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 
-    // Lesson media on local disk (D77) until Bunny Stream and S3 storage are set up. Relative paths
+    // Files on this disk (D77), until they are a day old if there is a far storage. Relative paths
     // start from the API's working folder.
     MEDIA_STORAGE_DIR: z.string().min(1).default('./storage'),
+    // The far storage (M12.3): a private S3-compatible bucket the worker moves files to. No bucket:
+    // they stay on the disk.
+    FILES_S3_BUCKET: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+    FILES_S3_ENDPOINT: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+    FILES_S3_REGION: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.string().default('us-east-1'),
+    ),
+    FILES_S3_ACCESS_KEY_ID: z.string().optional(),
+    FILES_S3_SECRET_ACCESS_KEY: z.string().optional(),
 
     // Live classes (M7.1): the LiveKit server's `wss://` address and its API key. All unset or
     // empty: classes are not offered. docs/guides/live-classes-setup.md.
@@ -161,6 +171,11 @@ const envSchema = z
     if (env.LIVEKIT_URL) {
       require('LIVEKIT_API_KEY', 'LIVEKIT_URL is set');
       require('LIVEKIT_API_SECRET', 'LIVEKIT_URL is set');
+    }
+    if (env.FILES_S3_BUCKET) {
+      require('FILES_S3_ENDPOINT', 'FILES_S3_BUCKET is set');
+      require('FILES_S3_ACCESS_KEY_ID', 'FILES_S3_BUCKET is set');
+      require('FILES_S3_SECRET_ACCESS_KEY', 'FILES_S3_BUCKET is set');
     }
     if (env.REVIEW_ACCOUNTS.length > 0) require('REVIEW_CODE', 'REVIEW_ACCOUNTS is set');
     else if (env.REVIEW_CODE) {

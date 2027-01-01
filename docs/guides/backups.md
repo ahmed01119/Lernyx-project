@@ -19,6 +19,7 @@ What is copied, when, and why: requirements 10.86, "M12.2 as built".
 
    On staging, set `BACKUP_IMAGE` to the image CI pushed (`ghcr.io/<owner>/lernova-backup:staging`).
 4. **Keep a copy of the whole `.env` away from the server**, in a password manager that two people can open. `BACKUP_PASSWORD` opens the copies, and nobody can recover it. `DATA_ENCRYPTION_KEY` opens some of what is inside them.
+   If files are in a bucket (`FILES_S3_*`), it must be another bucket than this one, with a key of its own, and `BACKUP_REPOSITORY` must begin with `s3:https://`.
 5. Start it. The first copy is made at once, and the first trial restore right after:
 
    ```sh

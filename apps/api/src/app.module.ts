@@ -15,6 +15,7 @@ import { PublicPageModule } from './modules/public-page/public-page.module.js';
 import { PublicCacheModule } from './modules/public-page/public-cache.module.js';
 import { MediaUsageModule } from './modules/content/media-usage.module.js';
 import { CourseTeachingModule } from './modules/content/course-teaching.module.js';
+import { FarStorageModule } from './common/storage/far-storage.module.js';
 import { MailModule } from './common/mail/mail.module.js';
 import { AccessLookupModule } from './modules/commerce/access-lookup.module.js';
 import { ReviewLookupModule } from './modules/reviews/review-lookup.module.js';
@@ -39,6 +40,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     DatabaseModule,
     RedisModule,
     MailModule,
+    FarStorageModule,
     AdminModule,
     StaffRolesModule,
     NotificationsModule,

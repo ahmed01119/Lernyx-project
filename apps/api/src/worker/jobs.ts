@@ -21,12 +21,16 @@ import { GroupClassWatch } from '../modules/centers/application/group-class-watc
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
+import { FileMover } from './file-mover.js';
 import { BackupWatch } from './backup-watch.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
 /** Apart from the others: a class that started does not wait behind a long job (M11.3). */
 export const PUSH_QUEUE = 'push';
 const PUSH_EVERY_MS = 10_000;
+/** Apart too: a long video on its way does not hold up a class's reminder (M12.3). */
+export const FILES_QUEUE = 'files';
+const FILES_EVERY_MS = 1_800_000;
 
 const HOURLY = { every: 3_600_000 };
 
@@ -84,6 +88,7 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
   constructor(
     @InjectQueue(SCHEDULES_QUEUE) private readonly queue: Queue,
     @InjectQueue(PUSH_QUEUE) private readonly push: Queue,
+    @InjectQueue(FILES_QUEUE) private readonly files: Queue,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -91,6 +96,11 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
       PUSH_QUEUE,
       { every: PUSH_EVERY_MS },
       { name: PUSH_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+    await this.files.upsertJobScheduler(
+      FILES_QUEUE,
+      { every: FILES_EVERY_MS },
+      { name: FILES_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
     );
     for (const [name, repeat] of Object.entries(SCHEDULES)) {
       await this.queue.upsertJobScheduler(name, repeat, {
@@ -169,5 +179,17 @@ export class PushProcessor extends WorkerHost {
 
   process(): Promise<number> {
     return this.messenger.run();
+  }
+}
+
+/** Files on their way to the far storage (M12.3). */
+@Processor(FILES_QUEUE)
+export class FilesProcessor extends WorkerHost {
+  constructor(private readonly mover: FileMover) {
+    super();
+  }
+
+  process(): Promise<number> {
+    return this.mover.run();
   }
 }

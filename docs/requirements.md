@@ -2128,7 +2128,7 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **What a page may run.** The web server sends the policy with every page (`apps/web/src/content-security.ts`): scripts from our own files only, plus two inline ones known by their hash, one in `index.html` and one Angular adds. No `eval`. A page connects to our own address, the live class server and the error reports, and nothing else, and no site can frame it. Inline *styles* stay allowed, because Angular writes them.
 - So the web server is now told `LIVEKIT_URL`, its address only. **Without it, live classes do not connect in production.**
 - Two things were switched off for it: Angular's incremental hydration, which we do not use and which wrote a different script into each page, and Zod's faster code, which needs `eval`. A press on a button in the first moment of a public page, before the page is ready, is no longer kept and repeated. Links work from the start.
-- **The storage of M12.3 must add its addresses to the policy**, or videos and files will not open.
+- Files keep coming from our own address (M12.3a). **Bunny Stream must add its addresses to the policy**, or videos will not open.
 - HSTS for a year, in `Caddyfile`. It does not cover subdomains, since each teacher's platform sends its own.
 - The API's own answers may load and run nothing. The files it sends keep the policy they had.
 - **Every route** (`every-route.int-spec.ts`). The test reads the routes from the running app and fills two workspaces with one of everything. Each route is asked without signing in, by somebody outside the team, by a teacher at the platform team's door, with another workspace's ids in the address and inside the body, and by a student of another teacher. Another workspace's id must get the same answer as one that never existed, and the other workspace's rows must be unchanged. A new route or a new id field that the test does not know fails it, and so does a new public route that is not on its list. **No route gave anything away.**
@@ -2143,6 +2143,14 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **The email** goes from the worker to `ALERT_EMAIL`, so a backup service that is down is noticed too: no copy for 26 hours, a copy, list or trial that failed, or no trial for 33 days. Once a day for each. Production does not start without `ALERT_EMAIL`. **If the whole server is down nobody is told**: that is the uptime check of M12.5.
 - Not copied: Redis (waiting jobs and sign-in limits), and the server's own `.env`. **`DATA_ENCRYPTION_KEY` is in it, and without that key some of what a restored database holds cannot be read**, so the owner keeps the `.env` with the backup key.
 - The steps for whoever runs the server are in `docs/guides/backups.md`. The privacy policy says both things of rule 6, dated 2027-01-01.
+
+**M12.3a as built (2027-01-01): files in an S3-compatible storage.** Built in three parts: M12.3a this, M12.3b scanning with ClamAV, M12.3c videos on Bunny Stream.
+- **A new file still lands on the server's disk**, so a hand-in does not wait for another company. Once it is 25 hours old, when nothing can add to it any more, the worker copies it to the bucket, reads it back, compares, and only then deletes the one on the disk (`worker/file-mover.ts`, every half hour, in a queue of its own).
+- This is also what moves the files uploaded before, so **there is no command to run** (rule 7 spoke of one).
+- Whoever reads a file does not know where it is (`common/storage/kept-files.ts`). It still goes through the API with the same signed address, so the watermark, the addresses and the page policy did not change, and the bucket stays private with no CORS. The price is that files pass through our server. Until M12.3c that includes videos.
+- Nothing moves until the five `FILES_S3_*` settings are set. The API and the worker must share the disk, so more than one server needs a shared one.
+- **Backups:** the bucket is copied every night as well, encrypted, and what is deleted from it stays in the copy for 30 days. The monthly trial compares up to 20 files.
+- It uses `@nestjs/storage`, tried against a real S3 server on a developer's machine, not yet against a company's.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -2458,7 +2466,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1 and M12.2 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1, M12.2 and M12.3a built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

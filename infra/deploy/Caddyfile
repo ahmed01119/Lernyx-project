@@ -1,0 +1,35 @@
+# Reverse proxy for staging (and a local production-like run): one address for the whole site.
+# /api goes to the API, everything else to the web server, so the browser sees a single origin
+# (auth cookies and CSRF work without CORS).
+#
+# SITE_ADDRESS ":80" serves plain http (local test). A host name, e.g. 203-0-113-5.sslip.io or
+# staging.example.com, makes Caddy obtain and renew an HTTPS certificate automatically.
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		# Browsers keep to https for a year; they ignore this on a plain http address.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(self), microphone=(self), display-capture=(self), geolocation=()"
+		-Server
+	}
+
+	handle /api/* {
+		# Each copy of the API in turn (API_REPLICAS); one that just stopped is skipped.
+		reverse_proxy {
+			dynamic a api 3000 {
+				refresh 5s
+			}
+			lb_policy round_robin
+			lb_try_duration 5s
+		}
+	}
+
+	handle {
+		reverse_proxy web:4000
+	}
+}

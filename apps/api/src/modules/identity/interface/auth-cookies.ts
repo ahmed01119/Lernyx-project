@@ -6,8 +6,8 @@ import { safeEqual } from '../infrastructure/secrets.js';
 
 // Web clients keep the refresh token in an httpOnly cookie limited to the auth endpoints, plus a
 // readable CSRF cookie that must be echoed in a header (double submit, section 14.2).
-export const REFRESH_COOKIE = 'lernyx_rt';
-export const CSRF_COOKIE = 'lernyx_csrf';
+export const REFRESH_COOKIE = 'lernova_rt';
+export const CSRF_COOKIE = 'lernova_csrf';
 export const CSRF_HEADER = 'x-csrf-token';
 const REFRESH_PATH = '/api/v1/auth';
 

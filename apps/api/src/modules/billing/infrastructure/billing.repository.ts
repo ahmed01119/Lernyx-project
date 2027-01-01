@@ -49,11 +49,12 @@ export class BillingRepository {
     return version ? { plan, version } : undefined;
   }
 
-  async findTrialPlan(tx: Tx) {
+  /** The free trial for teachers or for centers (M5.1, D96). */
+  async findTrialPlan(tx: Tx, audience: PlanRow['audience']) {
     const [row] = await tx
       .select({ id: platformPlans.id })
       .from(platformPlans)
-      .where(eq(platformPlans.isTrial, true))
+      .where(and(eq(platformPlans.isTrial, true), eq(platformPlans.audience, audience)))
       .orderBy(asc(platformPlans.sortOrder))
       .limit(1);
     return row ? this.findPlan(tx, row.id) : undefined;
@@ -61,7 +62,7 @@ export class BillingRepository {
 
   async insertPlan(
     tx: Tx,
-    data: Pick<PlanRow, 'code' | 'nameAr' | 'nameEn' | 'sortOrder'>,
+    data: Pick<PlanRow, 'code' | 'nameAr' | 'nameEn' | 'sortOrder' | 'audience'>,
   ): Promise<PlanRow> {
     const [row] = await tx.insert(platformPlans).values(data).returning();
     return row;
@@ -115,6 +116,20 @@ export class BillingRepository {
       )
       .innerJoin(platformPlans, eq(platformPlans.id, platformPlanVersions.planId))
       .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
+      .orderBy(desc(workspaceSubscriptions.startsAt));
+    return rows.map((r) => ({ ...r.sub, version: r.version, plan: r.plan }));
+  }
+
+  /** Every workspace's subscriptions with their plan, newest first (Super Admin scope). */
+  async listAllSubscriptions(tx: Tx): Promise<SubscriptionWithPlan[]> {
+    const rows = await tx
+      .select({ sub: workspaceSubscriptions, version: platformPlanVersions, plan: platformPlans })
+      .from(workspaceSubscriptions)
+      .innerJoin(
+        platformPlanVersions,
+        eq(platformPlanVersions.id, workspaceSubscriptions.planVersionId),
+      )
+      .innerJoin(platformPlans, eq(platformPlans.id, platformPlanVersions.planId))
       .orderBy(desc(workspaceSubscriptions.startsAt));
     return rows.map((r) => ({ ...r.sub, version: r.version, plan: r.plan }));
   }

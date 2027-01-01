@@ -1,5 +1,8 @@
 * text=auto eol=lf
 *.ico binary
 *.png binary
+*.jar binary
+*.bat text eol=crlf
 *.jpg binary
 *.woff2 binary
+*.mp4 binary

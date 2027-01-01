@@ -42,6 +42,7 @@ export class PlansService {
           nameAr: input.nameAr,
           nameEn: input.nameEn,
           sortOrder: input.sortOrder,
+          audience: input.audience,
         });
         const version = await this.addVersion(tx, plan, 1, input);
         await this.audit.record(tx, {
@@ -121,6 +122,10 @@ export class PlansService {
       maxStudents: input.maxStudents,
       maxStorageGb: input.maxStorageGb,
       maxAssistants: input.maxAssistants,
+      ownPlatform: input.ownPlatform,
+      // Only centers have branches (D96).
+      maxBranches: plan.audience === 'CENTER' ? input.maxBranches : 0,
+      maxTeachers: plan.audience === 'CENTER' ? input.maxTeachers : 0,
       trialMonths: input.trialMonths ?? null,
       prices: input.prices,
       createdByUserId: requestContext.get()?.userId ?? null,
@@ -134,6 +139,9 @@ function versionData(v: PlanVersionRow) {
     maxStudents: v.maxStudents,
     maxStorageGb: v.maxStorageGb,
     maxAssistants: v.maxAssistants,
+    ownPlatform: v.ownPlatform,
+    maxBranches: v.maxBranches,
+    maxTeachers: v.maxTeachers,
     trialMonths: v.trialMonths,
     prices: v.prices,
   };
@@ -147,6 +155,7 @@ function toSummary(plan: PlanRow, version: PlanVersionRow, active: number): Plan
     nameEn: plan.nameEn,
     isTrial: plan.isTrial,
     isActive: plan.isActive,
+    audience: plan.audience,
     sortOrder: plan.sortOrder,
     version: version.version,
     versionId: version.id,
@@ -154,6 +163,9 @@ function toSummary(plan: PlanRow, version: PlanVersionRow, active: number): Plan
       maxStudents: version.maxStudents,
       maxStorageGb: version.maxStorageGb,
       maxAssistants: version.maxAssistants,
+      ownPlatform: version.ownPlatform,
+      maxBranches: version.maxBranches,
+      maxTeachers: version.maxTeachers,
     },
     trialMonths: version.trialMonths,
     prices: version.prices,

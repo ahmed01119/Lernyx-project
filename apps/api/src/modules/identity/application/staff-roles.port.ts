@@ -7,6 +7,8 @@ import type { Tx } from '../../../database/database.service.js';
  */
 export interface StaffRolesLookup {
   rolesOf(tx: Tx, userId: string): Promise<{ isTeacher: boolean; isAssistant: boolean }>;
+  /** Owns a teacher's or center's workspace that is open, stopped, or waiting for review. */
+  ownsWorkspace(tx: Tx, userId: string): Promise<boolean>;
 }
 
 export const STAFF_ROLES_LOOKUP = Symbol('STAFF_ROLES_LOOKUP');

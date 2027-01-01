@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOCALE, LOCALE_DIRECTION, resolveLocale } from './locale.js';
+import { DEFAULT_LOCALE, LOCALE_DIRECTION } from './locale-codes.js';
+import { resolveLocale } from './locale.js';
 
 describe('resolveLocale', () => {
   it('falls back to Arabic when nothing is given', () => {

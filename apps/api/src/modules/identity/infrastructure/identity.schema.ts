@@ -34,6 +34,8 @@ export const users = pgTable(
     passwordHash: text().notNull(),
     preferredLocale: localeEnum().notNull().default('ar'),
     status: userStatus().notNull().default('PENDING_VERIFICATION'),
+    // Closed by its owner (M11.2): signs nobody in, and is erased 30 days later unless they return.
+    closedAt: timestamptz(),
     deletedAt: timestamptz(),
     ...timestamps,
   },
@@ -45,7 +47,13 @@ export const users = pgTable(
     uniqueIndex('users_email_unique')
       .on(t.email)
       .where(sql`${t.deletedAt} is null`),
-    check('users_has_identifier', sql`${t.phone} is not null or ${t.email} is not null`),
+    check(
+      'users_has_identifier',
+      sql`${t.phone} is not null or ${t.email} is not null or ${t.deletedAt} is not null`,
+    ),
+    index('users_closed')
+      .on(t.closedAt)
+      .where(sql`${t.closedAt} is not null and ${t.deletedAt} is null`),
   ],
 );
 
@@ -65,6 +73,17 @@ export const studentProfiles = pgTable(
       .where(sql`${t.gradeLevelId} is not null`),
   ],
 );
+
+/**
+ * 1:1 with users: accounts that sign up as a parent, or follow a child (M6.1, D107). The links
+ * themselves belong to the family module.
+ */
+export const parentProfiles = pgTable('parent_profiles', {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'restrict' }),
+  ...timestamps,
+});
 
 export const consentDocument = pgEnum('consent_document', ['TERMS', 'PRIVACY']);
 
@@ -149,6 +168,7 @@ export const sessionRevokeReason = pgEnum('session_revoke_reason', [
   'REUSE_DETECTED',
   'PASSWORD_RESET',
   'DEVICE_REMOVED',
+  'ACCOUNT_CLOSED',
 ]);
 
 /**

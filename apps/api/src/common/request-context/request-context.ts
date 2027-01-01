@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import type { AppPlatform } from '@edu/shared';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
@@ -15,8 +16,19 @@ export interface RequestContext {
   /** Member id and effective permissions in the active workspace, set by the workspace guard. */
   memberId?: string;
   permissions?: readonly string[];
+  /** Teacher workspace or center (M5.1), set by the workspace guard with the member. */
+  workspaceType?: 'TEACHER' | 'CENTER';
+  /** A center's teacher (M5.2), set by the workspace guard with the member. */
+  isTeacher?: boolean;
   /** Set by AdminGuard once the user is a Super Admin with a verified TOTP for this session. */
   platformAdmin?: boolean;
+  /**
+   * The teacher's own platform the request came through (M2.5b), found from its host name by the
+   * public page module. Student lists then show that teacher's content only.
+   */
+  platform?: { workspaceId: string; name: string };
+  /** Set when the call comes from the phone app (M11.1), by its headers. */
+  app?: { platform: AppPlatform; version: string };
   ip?: string;
   userAgent?: string;
 }
@@ -32,6 +44,12 @@ export const requestContext = {
     return storage.getStore();
   },
 };
+
+/** True when a student list should show this workspace: always, except on another teacher's platform. */
+export function shownOnPlatform(workspaceId: string): boolean {
+  const platform = storage.getStore()?.platform;
+  return !platform || platform.workspaceId === workspaceId;
+}
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 

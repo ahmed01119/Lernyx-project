@@ -37,6 +37,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'student',
   'students',
   'lernyx',
+  'lernova',
   'www',
   'mail',
   'status',
@@ -138,12 +139,16 @@ export interface WorkspaceSummary {
   status: WorkspaceStatus;
   rejectionReason: string | null;
   isOwner: boolean;
+  /** Whether the user is a center's teacher there (M5.2); false for the owner. */
+  isTeacher?: boolean;
 }
 
 /** The signed-in user's access inside the active workspace (`X-Workspace-Id`). */
 export interface WorkspaceAccess {
   workspace: WorkspaceSummary;
   memberId: string;
+  /** A center's teacher (M5.2): sees the courses linked to them only. */
+  isTeacher: boolean;
   permissions: Permission[];
   /** Subscription state: the web app shows warnings and hides selling when it is EXPIRED. */
   subscription: { state: 'TRIAL' | 'ACTIVE' | 'GRACE' | 'EXPIRED' | 'NONE'; endsAt: string | null };
@@ -164,10 +169,19 @@ export interface MemberSummary {
   fullName: string;
   email: string | null;
   isOwner: boolean;
+  /** A center's teacher (M5.2): counted against the teachers limit, not the staff one. */
+  isTeacher: boolean;
   roles: { id: string; name: string; presetKey: PresetRoleKey | null }[];
   extraPermissions: string[];
   joinedAt: string;
   lastActiveAt: string | null;
+}
+
+/** Assistant places of the plan (M4.1): open invitations hold a place until answered (D68). */
+export interface StaffSeats {
+  used: number;
+  pending: number;
+  limit: number;
 }
 
 export interface InvitationSummary {
@@ -201,7 +215,11 @@ export interface StaffOverviewEntry {
   topActions: { action: string; count: number }[];
 }
 
-export const slugQuerySchema = z.object({ slug: z.string().max(100) });
+export const slugQuerySchema = z.object({
+  slug: z.string().max(100),
+  // The application the address is for: the user's own one keeps its address when edited.
+  type: z.enum(['TEACHER', 'CENTER']).default('TEACHER'),
+});
 
 /** The signed-in teacher's own application (one per account, D65). */
 export interface TeacherApplication {

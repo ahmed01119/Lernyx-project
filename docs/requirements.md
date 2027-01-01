@@ -1,4 +1,4 @@
-# Lernyx — Requirements & Design Document
+# Lernova — Requirements & Design Document
 
 > Living document: updated after every agreed decision.
 > Status: **Approved — implementation in progress. M0.1–M0.5 done; next: M0.6 (waits for the UI design direction).**
@@ -68,8 +68,8 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D44 | Data access | **Drizzle ORM** + SQL migrations for RLS, exclusion constraints, partitions | 2026-12-07 |
 | D45 | Repository | **Monorepo, pnpm workspaces** (`apps/api`, `apps/web`, `packages/shared`) | 2026-12-07 |
 | D46 | Jobs / cache | **Redis + BullMQ**; separate `api` and `worker` processes | 2026-12-07 |
-| D47 | UI kit | **PrimeNG + Tailwind CSS** (RTL support to be verified with a prototype before final adoption) | 2026-12-07 |
-| D48 | Rendering | **SSR for public pages only**; CSR behind login | 2026-12-07 |
+| D47 | UI kit | ~~PrimeNG + Tailwind CSS~~ — **superseded by D72** | 2026-12-07 |
+| D48 | Rendering | **SSR for public pages only**; CSR behind login. The home page is rendered per request since M2.5b (on a teacher's own platform it is that teacher's page), no longer prerendered at build time | 2026-12-07 |
 | D49 | Frontend app | **Single Angular app** with lazy role-based areas | 2026-12-07 |
 | D50 | Removing a student from a workspace | Affects **only that workspace**: `workspace_students` status → `REMOVED`; the student account and all other workspaces stay intact. If the student has no other active workspace, they still log in but see an empty state explaining they were removed. History (payments, grades, attendance) is kept, not deleted. **Paid access that is still valid stays visible until it expires.** The teacher chooses **remove** (student may rejoin later by buying / redeeming) or **remove + ban** (student cannot buy, redeem, or rejoin until unbanned). Before removal the teacher sees a warning listing the student's active paid access | 2026-12-07 |
 | D51 | Auth details | AU1 email verified by OTP code; AU2 any workspace where the student is active may remove a device (audited); AU3 TOTP 2FA mandatory for Super Admin, optional for workspace owners; AU4 student sessions 60 days sliding. Section 10 approved | 2026-12-07 |
@@ -82,7 +82,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D58 | Testing & deployment | Section 15 approved | 2026-12-07 |
 | D59 | Hosting & source control | **DigitalOcean (Frankfurt)** + **Cloudflare**; **GitHub** + GitHub Actions | 2026-12-07 |
 | D60 | Lint tooling | **ESLint** (flat config, typescript-eslint, angular-eslint), one root config; replaces the oxlint default from the NestJS scaffold because Windows Application Control blocks its unsigned native binary | 2026-12-07 |
-| D61 | Platform name | **Lernyx** — written in Latin letters in both Arabic and English UI; no other education product found with this exact name (similar: Lernx, Lernix AI) | 2026-12-07 |
+| D61 | Platform name | **Lernova** — written in Latin letters in both Arabic and English UI; no other education product found with this exact name (similar: Lernx, Lernix AI) | 2026-12-07 |
 | D62 | Database roles | Two roles: schema owner for migrations, restricted `edu_app` (no BYPASSRLS, owns nothing) for the API and worker; tenant scope via `set_config(..., true)` per transaction (section 8.5) | 2026-12-07 |
 | D63 | M0.3 identity details | Student signup collects full name, phone **or** email, password, preferred language and terms acceptance (grade chosen after M0.5). Staff sessions **14 days** sliding (students 60, D51). Password: **min 8 characters**, not on the common-password list, no composition rules. OTP caps: **5 per phone/email per day**, **20 per IP per day**. Students **cannot remove their own devices** (D20) but can see them. A second identifier (phone/email) can be added later from the account page after OTP verification | 2026-12-07 |
 | D64 | M0.4/M0.5 proposals | All proposals for M0.4 and M0.5 accepted except where D65–D67 say otherwise; OTP resend cooldown is per purpose (daily caps across all purposes) | 2026-12-15 |
@@ -90,6 +90,64 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D66 | Staff access model | Fine-grained permission catalog covering every module. **Least privilege**: a staff member sees and does only what their permissions allow. A member can hold **several roles**; effective permissions = union of their roles + individual extra permissions. Workspaces get editable preset roles. A member who manages others can never grant a permission they do not hold. Invitations are sent **by email** until WhatsApp is enabled (7-day validity) | 2026-12-15 |
 | D67 | Staff supervisor | A **Supervisor** role (preset, permissions `staff.activity.view`, `staff.performance.view`) follows the other assistants' work: per-member activity log, last activity, action counts. Work-quality metrics (response times, pending items per assistant) are added as the modules that produce them land (M2 receipts, M4 tickets/alerts). Supervisors see assistants' activity, not the owner's | 2026-12-15 |
 | D68 | M0.5 implementation choices | Super Admin TOTP check lasts **12 hours per signed-in device**; 5 wrong codes lock for 15 minutes; admin routes answer 404 to everyone else. Buying a plan **bigger** than the current one (more students) starts at once; the same or smaller starts when the current one ends, **including during the trial** (no trial days lost). An upgrade cancels queued subscriptions (refunds handled by hand). Open invitations count toward the assistant limit. The plan guard blocks adding staff now; content and sales routes get it in M1/M2. Seeded taxonomy: General (KG, primary, preparatory, secondary), Azhar, Egyptian Baccalaureate, British (IGCSE), American, 27 subjects, year 2026/2027; which grade studies which subject is set by the admin | 2026-12-15 |
+| D69 | UI copy & digits | Arabic UI copy in **Modern Standard Arabic** (plain, no hype, no exclamation marks); **Western digits (0–9)** in both languages, formatted with `Intl.NumberFormat` (`ar-EG` with `numberingSystem: "latn"`). Palette candidates for the design come from the reference videos (`docs/design/inspiration.md`) | 2026-12-16 |
+| D70 | UI design direction & tokens | **Round 6** (reference style V9) chosen; closes D16. One font family: **IBM Plex Sans Arabic** (Arabic) + **IBM Plex Sans** (Latin, digits), weights 400/500/600 only, tabular digits. Fixed type scale, spacing, radius and light/dark colour tokens as listed in section 13.1 | 2026-12-16 |
+| D71 | Data-backed UI | Every card, metric or element on screen must come from real project data and answer a question its user actually has; no decorative or placeholder figures. Each backend feature ships with its UI part in the same milestone step (vertical slice), and the step is done only when both work. Round 6 cards are visual references only: each appears when its feature is built. Screens without data show a clear empty state with the next action | 2026-12-16 |
+| D72 | UI kit (replaces D47) | **No third-party component kit.** Angular CDK and `@angular/aria` (Angular team, MIT) for accessible behaviour (bidi, listbox, focus), plus our own small components styled with **Tailwind CSS** v4 on the section 13.1 tokens (button, input, password field, OTP input, segmented control, alert, empty/error/skeleton states). Reason: PrimeNG 22 requires a paid PrimeUI licence for commercial use and shows a licence banner without one; our own components also cut the initial bundle from 689 kB to 394 kB | 2026-12-17 |
+| D73 | Fixed top bar direction; auth screens | The top bar (app and auth screens) keeps the Arabic right-to-left arrangement in both languages; only its labels change. Everything below it, including the side rail and the auth form/panel split, follows the language. Tailwind `rtl:`/`ltr:` use `:dir()` so content inside a fixed frame takes its own direction. Sign-in and sign-up fit one screen without scrolling (form without a card; the side panel follows light/dark) | 2026-12-17 |
+| D74 | Logo & top-bar tools | **Logo (renamed 2026-12-28, D99):** the supplied «LERNOVA» logo, traced to SVG and recoloured to the D70 tokens: the mark (an open book, a reader with a raised arm and a star) in the accent, the letters in the text colour. **Arabic logo:** the mark beside «لـيـرنُفـــا» set in IBM Plex Sans Arabic Bold, in the text colour. The logo follows the UI language and light/dark mode; the icon is the mark alone on an ink tile (favicon, app icon). Files in `docs/brand/`. **Language and theme switches:** no background until hovered; the language as a two-letter label (EN / AR), the theme as an icon | 2026-12-17 |
+| D75 | Landing page & feature announcements | Public landing page at `/` for visitors (prerendered, D48); signed-in users go to their home. It lists only features that are live, newest first, marked New for 30 days. Each feature has one entry in `apps/web/src/app/features/landing/feature-catalogue.ts` with its AR/EN copy, and the step that ships a feature adds its entry in the same change (part of that step's definition of done). No invented figures, testimonials or prices (D71) | 2026-12-17 |
+| D76 | Staging | **Staging deploys from `develop`** (every green CI run builds the images); `main` is for production later, with manual approval. Staging runs the production build with `APP_ENV=staging`, which may print OTP codes to its log until real sending is set up; `APP_ENV=production` refuses that. No domain yet (not buying now): staging can use the server IP through sslip.io with an automatic HTTPS certificate. Hosting shape (one server with Docker Compose vs managed services) is decided in M0.7b. **Postponed (2026-12-17):** work stays local until the product is complete; M0.7b, hosting and accounts come then | 2026-12-17 |
+| D77 | M1 content plan | M1 is built in six steps, each with its screens (M1.1 course structure, M1.2 video and files, M1.3 publishing and free previews, M1.4 teacher public page, M1.5 watching and progress, M1.6 books). While work is local, videos and files are stored on the local disk behind `VideoProvider` and a storage adapter, and play for real; Bunny Stream replaces the local provider later without other changes. Until purchases exist (M2), students watch only free preview lessons; staff of the workspace see everything. The optional watermark (D10) is drawn over the video in M1.5; watermarking PDFs comes with book sales in M2 | 2026-12-17 |
+| D78 | Super Admin screens | The admin API from M0.5 gets its web screens before M1.3, in six steps (A1 sign-in and dashboard, A2 teacher applications and workspaces, A3 workspace subscriptions and payments, A4 plans, A5 taxonomy, A6 audit log). They live in the same app under `/admin`. Everyone who is not a Super Admin sees "page not found" there, at the same address. A Super Admin with no active workspace lands there after sign-in; one who also runs a workspace gets an "Admin" item in the console bar. Admin screens are internal, so they get no landing-page announcement (D75 covers what teachers and students see) | 2026-12-18 |
+| D79 | Teacher-attracting ideas go into the future plan | Seven ideas aimed at what teachers pay for (more income, less work, protected content) are recorded in 16.7 as future work. None is scheduled yet; each gets its own decision and milestone before it is built. We have not researched the market, so none is claimed as unique | 2026-12-18 |
+| D80 | Ratings on public pages | Ratings come with purchases (M2), not before (D71: nothing shown without real data). A student may rate a course only after buying it and watching part of it (for example 3 lessons): 1–5 stars and an optional comment. A course shows its rating once it has at least 5. The teacher may reply to a rating but not delete it; only the Super Admin removes abusive ones | 2026-12-18 |
+| D81 | M2 sales plan | M2 is built in four steps, each with its screens: **M2.1** prices, access terms and access grants (manual grants, lessons open for holders, students list, plan student limit); **M2.2** access codes; **M2.3** manual-transfer receipts; **M2.4** the student's "my courses and books" page, the book reader with a PDF watermark, ratings (D80) and an optional one-stream-at-a-time setting (SEC1). Every way of paying ends in one access grant (D38). Access terms per course or book: until a day, a number of days from buying, or always; new prices default to the end of the current academic year. Uploading a receipt needs a signed-in student. The monthly student subscription (D32) is deferred until after M2. Refunds are handled by the teacher by hand (revoke access); coupons, instalments and online payment come in M8 | 2026-12-19 |
+| D82 | Paying by transfer (M2.3) | (1) Only the workspace owner adds, edits or closes transfer accounts. (2) The operation number is required with every receipt. (3) Receipt pictures are private, opened by short-lived links, not counted in the teacher's storage, pictures only, up to 5 MB. (4) `sharp` reads and re-encodes the pictures. (5) One table, `payment_requests`, holds transfer payments now; the `orders` and `payments` tables of section 8 arrive with online payment in M8. Not included: notifications (M4), refunds (by hand), paying the platform's own subscription | 2026-12-21 |
+| D83 | The book reader (M2.4b) | (1) One watermark switch for videos and books, off by default. (2) Books cannot be downloaded, for every book. (3) The free sample opens in the same reader, without signing in and without a mark. (4) New libraries: `pdfjs-dist` (web, loaded only when a book opens) and `fontkit` (API, lays out the name). (5) A book is cut into pages in private storage at upload; the cut copy is not counted in the teacher's storage. | 2026-12-21 |
+| D84 | A teacher's own platform (white label) | The same deployment and database, shown under the teacher's name, logo and colour when opened from the teacher's address; no copy per teacher. Students there see only that teacher's courses, books and payments, and codes are sent in the teacher platform's name. The teacher asks for it in the console (name, address, logo, colour, preview) and the Super Admin accepts or refuses with a reason. (1) The address is a subdomain of the Lernova domain; a custom domain (F6 in 17.2) comes later. (2) One student account behind all of them: an existing Lernova account signs in with the same details. (3) A small "Powered by Lernova" line; hiding it is a higher paid option. (4) Highest plan only, and every request is approved by hand. (5) When the teacher's subscription ends, the address redirects to the teacher's normal page; no student loses access. (6) Colours come from a ready set tested in light and dark. | 2026-12-21 |
+| D85 | Ratings and one video at a time (M2.4c) | (1) A student's name is shown as the first name and the first letter of the next. (2) Courses only; books are not rated. (3) Students given access by hand may rate. (4) A rating stays, and can be edited, after access ends. (5) The teacher replies, and may give the permission to an assistant. (6) One video at a time (SEC1) is a workspace setting, off by default. | 2026-12-21 |
+| D86 | A teacher's own platform, details (M2.5) | (1) The feature is a switch on each plan version ("own platform"), set by the Super Admin, not tied to the most expensive plan. (2) Once live, the logo and the colour change at once; a new name or address waits for review while the old one keeps working, and a changed address forwards to the new one for 90 days. (3) Students sign in separately on each address, with the same account details. (4) A student of that teacher still sees the teacher's courses in "My courses" on Lernova itself. (5) Hiding "Powered by Lernova" is not built now; it may come later as a paid option. (6) The feature gets a landing section once the address itself works (M2.5b). (7) When the subscription no longer includes the platform, or the Super Admin stops it, the address does not forward to the teacher's page: every page there says the platform is no longer available (not found for search engines), tells students who already had a Lernova account to sign in there as usual and those who signed up on the platform that the same details work on Lernova, with a button to Lernova (decided 2026-12-22, replacing D84's forward to the teacher's page). Only the workspace owner manages it (owner-only permission `workspace.own_platform.manage`). | 2026-12-22 |
+| D87 | Exams and assignments (M3) | (1) An exam lives inside a course unit, next to the lessons, and opens to students who hold the course; selling an exam on its own comes with online payment (M8). (2) With several attempts, the highest mark counts. (3) Right answers show after the exam closes by default; the teacher may choose right after submitting, or never. (4) A teacher may make an exam free, open to any signed-in account, like a free lesson. (5) An exam does not lock the lessons after it; that comes with required tasks (M4). (6) Equations are written as text or pictures; an equation editor comes later. (7) An assignment takes up to 5 files of up to 10 MB each, counted in the teacher's storage. (8) Late hand-ins are accepted and marked late; the teacher may close them. M3 comes after M2.5. | 2026-12-22 |
+| D88 | Course order, exams after a video, assignments of two kinds (M3, changes D87 decision 5) | (1) A teacher may switch on a fixed order for a course: each lesson or exam opens only after the one before it is finished. Off by default; the team is never held back. (2) A lesson is finished at 90% of its videos watched, or by "I finished" when it has only files; an exam is finished when submitted, and when the teacher sets an optional pass mark (in percent), only when that mark is reached; written answers waiting for the teacher do not hold the student back. (3) An exam stays an outline item; the teacher may tie it to one video of the lesson before it, and it then shows in the lesson page after that video (with the fixed order, the next video waits for it). Its place in the outline otherwise says what it follows: a lesson, the end of a unit, or the end of the course. (4) A lesson already takes several videos (M1.2). (5) An assignment is either questions (an exam without time, with a due time) or an answer sheet the student uploads as pictures or PDF (for work in the book), with D87 decisions 7 and 8. Steps: M3.3 marking and results with the pass mark, M3.4 the order and exams after a video, M3.5 assignments. | 2026-12-22 |
+| D89 | Assignments, details (M3.5) | (1) An assignment is an outline item inside a unit, like an exam: it shares the order, release rules and free switch. (2) With a fixed order an assignment holds no one back; it may itself wait for what comes before it. (3) A questions assignment may be changed and sent again until its due time, as long as it is not marked; right answers show only after the due time. (4) Hand-ins are marked both on the assignment's page and on the marking page, in a tab of their own. (5) Built in two steps: M3.5a the answer sheet (files, late hand-ins, marking), M3.5b questions assignments and assignment results for the student and on the student's card. | 2026-12-23 |
+| D90 | Right answers on request, questions assignments' marks (M3.5b, changes D87 decision 3) | (1) A new exam's right answers show when the student asks for them, the default in place of "right after submitting"; once asked, the student starts that exam no more. The mark shows right after submitting. The teacher may still choose "after the exam closes" or "never"; after the exam closes they show without asking. (2) A questions assignment's mark and right answers show after its due time, so answers sent again cannot be tried against the mark. (3) Without a due time a questions assignment is sent once, and its mark and right answers show at once. | 2026-12-23 |
+| D91 | M4 steps and choices (support & follow-up) | (1) Five steps: M4.1 the team (invitations, roles, access, the supervisor's view); M4.2 in-app notifications; M4.3 help requests; M4.4 student follow-up (rule alerts, follow-up, private notes, an extra attempt for a student); M4.5 reports, Excel export and dashboards. (2) Notifications are in-app only for now; WhatsApp and SMS wait for M6, email stays for invitations and codes. (3) A help request takes one picture up to 5 MB, not counted in the teacher's storage. (4) Alerts are preset rules whose numbers the teacher sets, not a rule builder. (5) Required tasks with due dates (`learning_tasks`) are postponed; the fixed order and due times cover most needs. (6) Exports are Excel (xlsx). (7) Invitations go by email through the existing sender: until it is switched on (Resend, `OTP_EMAIL_MODE`), emails are written to the API log, and the invitation still reaches the invitee's account when they sign in with that email. | 2026-12-23 |
+| D92 | Help requests (M4.3) | (1) Two steps: M4.3a asking and answering; M4.3b assigning, handing over to the teacher, saved replies and the request history. (2) A student has at most 3 open requests with one teacher. (3) A request the team answered closes on its own after 7 days without a reply from the student. (4) The team may attach one picture to an answer, on the same terms as the student. (5) Pictures are deleted 6 months after their request closes; the words stay. | 2026-12-24 |
+| D93 | Help requests: the team's tools (M4.3b) | (1) Two steps: M4.3b-1 taking and giving requests, handing over to the teacher, team notes and the history lines; M4.3b-2 saved replies and the student's past requests. (2) The first member to answer a free request takes it. (3) The student sees that their question went to the teacher, without the assistant's name. (4) Team notes can be written at any time, not only when handing over; the student never receives them (row-level security). (5) Saved replies are managed by the teacher and holders of `support.ticket.assign`, with no new permission; everyone who answers uses them. | 2026-12-26 |
+| D94 | Student follow-up (M4.4) | (1) Two steps: M4.4a alert rules, the morning job, the follow-up list with taking, calls and closing, and help requests waiting too long; M4.4b the student's page, private notes and an extra attempt. (2) Five preset rules with numbers the teacher sets: stopped watching (7 days), behind on lessons (3), missed an exam with a closing time (no number), low mark (under 50%), access ending (5 days). (3) Worked out once a day at 7:00 Cairo time, not hourly; one alert per student and case, closed by itself when the cause goes. (4) A help request waiting for the team is a notification after 24 hours (to its holder, or the team), not a row in the follow-up list. (5) Private notes (M4.4b) are seen by the whole team with `students.view` and written with `students.notes.manage`. (6) An extra attempt (M4.4b) gets its own new permission, added to the Student affairs preset. | 2026-12-26 |
+| D95 | Reports and dashboards (M4.5) | (1) Three steps: M4.5a the teacher's reports (students, marks, sales) with Excel sheets; M4.5b console cards by permission, the assistant's "my work today" and the student's "coming up" card; M4.5c platform reports for the Super Admin, with charts. (2) Sheets download at once, up to 10,000 rows (`REPORT_TOO_LARGE` above that); background jobs wait until needed. (3) Codes used and access given by hand count at the course or book's current price, shown apart from approved transfers (money received). (4) Dashboard numbers are counted when the page opens, kept 60 seconds in Redis, instead of summaries the worker works out ahead (section 11.2 updated). (5) Charts are simple bars drawn by the app, no chart library, one per report. (6) The Super Admin's audit log (A6) stays; M4.5c adds reports of everything happening on the platform. (7) M4.5b runs in two steps: M4.5b-1 the console cards and "your work today", M4.5b-2 the student's "coming up" card. (8) "Your work today" is counted on every visit, never cached, so a finished task drops at once; only the figure cards are kept 60 seconds. It shows to the owner too. (9) The team's deadlines card looks 7 days ahead; the student's "coming up" card 14 days. (10) M4.5c runs in two steps: M4.5c-1 growth, activity and the teachers table with its sheet; M4.5c-2 platform subscriptions, their payments, renewals and the payments sheet. (11) The Super Admin sees teachers' sales to their students only as platform totals (approved transfers, codes used), never per teacher (M4.5c-2). (12) Platform reports are kept 5 minutes in Redis per report and period; they read across every workspace. (13) A student is active in a period when they watched a lesson, sent an exam or an assignment, or asked for help; signing up alone does not count. (14) Platform revenue counts payments by the paid date recorded, not the day they were entered. (15) A renewal is a paid subscription for a workspace that had a paid subscription before it; a workspace's first paid subscription after its trial is a new paid subscription. (16) Renewals list workspaces whose paid time or trial ends within a fixed 30 days, and those in grace days, with no choice of span; they are counted on every visit, never cached, and a workspace with a renewal already scheduled is left out. (17) The payments sheet leaves out the payment notes, which may be internal. | 2026-12-28 |
+| D96 | Centers (M5) | (1) Eight steps: M5.1 centers, branches and rooms; M5.2 teachers in centers and center roles (moved here from M8); M5.3 groups and schedules; M5.4 enrolment, waitlist and transfers; M5.5 attendance with a QR card; M5.6 cancellations and make-ups; M5.7 cash collections; M5.8 Excel import, the center's reports and its public page. (2) Reception can register a student's account at once; the student confirms it by OTP later. (3) A plan sets how many branches a center keeps open (`maxBranches`); an archived branch does not count. (4) Online groups run in the platform's own meeting room (M7, LiveKit), not an outside link; until M7, an online group has no join button. (5) A room or teacher booked twice at the same time is refused, not only warned. (6) A student's balance and dues wait for M8. (7) One account may own one teacher workspace and one center. (8) Plans are for teachers or for centers, set when the plan is created and never changed; a center buys only center plans, and more branches also count as an upgrade. (9) Centers get their own free trial: 3 months, 300 students, 20 GB, 3 staff, 2 branches. (10) Branches and rooms are archived, never deleted; a branch has a name, governorate (one of the 27), area, address, phone and map link; a room has a name and its seats (1–500), up to 50 rooms a branch. (11) A center's platform under its own address waits until after M5. | 2026-12-28 |
+| D97 | Teachers in centers and center roles (M5.2) | (1) A center starts with four preset roles instead of the teacher ones: Manager (everything staff can hold), Teacher, Reception and Accountant; all editable. Centers made before keep any teacher preset someone holds. (2) "Only their own groups" is a permission: without `centers.group.view_all` a member sees the groups they teach (applies from M5.3). (3) Teachers have their own plan limit (`maxTeachers`), apart from the staff limit; open teacher invitations hold a place; the centers' trial has 5. More teachers count as an upgrade. (4) A center's course stays the center's and can be linked to several of its teachers (R3); a linked teacher edits it, a teacher creating a course is linked to it, and only the center's staff (not its teachers) change the links. A suspended teacher's courses stay. (5) Teachers are suspended, never removed; a suspended teacher cannot enter the center, comes back from the teachers page if the plan has room, and is not invited again. (6) Invitations by email only until WhatsApp (D66). (7) No revenue split between center and teacher in M5; it waits for M8. Also: new permissions `centers.teacher.manage`, `centers.group.view_all`, `centers.student.register`, `centers.payment.collect`, `centers.payment.view`; a switcher in the top bar lists the account's workspaces, and an account with several lands in the one opened last. | 2026-12-28 |
+| D98 | Groups and timetables (M5.3); the center's own platform | (1) A group has a name (suggested from subject, grade and teacher, editable), one active teacher of the center, a subject and grade, a branch and usual room, a capacity, a mode (in person, online, both; online has no room) and a payment type: monthly or per session with a price, or free with one of the center's courses. Prices are kept now and collected at the desk later. Groups belong to the current academic year and are archived, never deleted. (2) Weekly slots (day, start, length, room) make the sessions, on Cairo's clock, until the end of the academic year. (3) A room or a teacher booked twice at once is refused by the database itself (exclusion constraints), so two saves at the same moment cannot both pass; the answer names the clashing group and time. Teachers are checked within one center only. (4) More students than a room's seats is a warning, not a refusal. (5) Changing slots, teacher or room changes the sessions to come only; past sessions stay. (6) Reception gets `centers.group.manage` and `centers.schedule.manage`; without `centers.group.view_all` a member sees the groups they teach, and a center's teacher sees the exams, files and books of their own courses only. (7) The center's own platform and public page become M5.4 (replacing D96 point 11): like a teacher's (D84, D86), requested from the console, approved by the Super Admin, on plans with `ownPlatform`; the public page at `/c/<slug>` shows the center's branches, teachers, subjects, courses and groups with their times and free places, and the platform shows the center's content only. M5 now has nine steps: M5.4 own platform and public page, M5.5 enrolment, waitlist and transfers, M5.6 attendance, M5.7 cancellations and make-ups, M5.8 cash collections, M5.9 Excel import and the center's reports. | 2026-12-28 |
+| D99 | Platform name | The platform is renamed Lernova («ليرنُفا» in Arabic) with a new logo (D74). Only what people see changes: cookies, token issuer, the access-code lookup key, the WhatsApp template and image names keep their old internal names. The domain is not chosen yet. | 2026-12-28 |
+| D100 | The center's public page (M5.4a) | (1) A center's page is at `/c/<address>`; its address under `/t/` forwards there (302), while its course and book pages keep the `/t/<address>/…` form. (2) It shows the center's page details, open branches (with WhatsApp, call and map), the teachers it shows, its listed groups of the current academic year with their weekly times and prices, and its live courses and books. (3) A teacher's page inside the center is `/c/<address>/teachers/<id>`: their groups and linked courses; no link to the teacher's own page, so the visitor stays with the center. (4) Every group has a "show on the public page" switch, on by default; the center orders its teachers and may hide some, and a hidden or suspended teacher's groups do not show. A group shows only with an open branch and at least one slot. (5) Free places and booking wait for enrolment (M5.5); until then each group has an "ask" button to the branch's WhatsApp (the center's number when the branch has none). (6) Teachers show with their initial, not a photo, as the center holds none. | 2026-12-28 |
+| D101 | A center's own platform (M5.4b) | The same feature as a teacher's (D84, D86), with no separate rules: requested by the center's owner from "My public page", approved by the Super Admin, on center plans whose version has "own platform" switched on (the center trial does not). Its home is the center's page; students there see the center's courses, books, payments and codes only; other teachers' pages, including the personal pages of the center's own teachers, are "not found" there. The Super Admin's list marks each platform as a teacher's or a center's. | 2026-12-28 |
+| D102 | Teacher directory for students (pulled forward from M9's marketplace discovery, R1) | The student home lists "Teachers on the platform": every active teacher and center that is listed and has a live course, a published book or a listed group, with photo, name, subjects, grades, counts and the rating over its courses. The student's own teachers (anything held, now or before) come first, then the larger pages, then by name. Filters: subject, grade (the student's own grade to begin with) and name search that ignores the ways Arabic letters are typed; 12 cards a page. Centers show in the same list with a "Center" tag. "Show in the teacher directory" in "My public page" is on by default and the owner can turn it off. On a center's own platform the list is the center's shown teachers, each opening their page inside the center; on a teacher's own platform it is not shown. | 2026-12-29 |
+| D103 | A center's students in groups (M5.5a) | The desk (`centers.student.register`) registers a student in a group by Egyptian mobile. The center keeps one record per phone: the record it has, else the platform's student account whose phone was confirmed (its name is used and the record is linked), else a new record under the typed name, for a student with no account. When such a student later signs up and confirms that phone, the record becomes theirs the first time they open "My groups". A group never takes more students than its capacity, and its capacity cannot go below the students it has. A center's plan student limit counts the students with a place in any group, each once. Another group of the student at an overlapping weekly time is a warning, not a refusal. Whoever sees a group sees its students; the student sees their groups across centers on their home (only that center's on its own platform). Waitlists (M5.5b, D104), transfers, withdrawals and booking from the center page follow in M5.5b–d. | 2026-12-29 |
+| D104 | Group waitlists (M5.5b) | When a group is full (its students plus the places held for offers reach its capacity), the desk adds a student to the group's waitlist by phone, in the same way as registering (D103). A freed place (a higher capacity, a restored group, a declined or ended offer, later a withdrawal or transfer) is offered automatically to the first one waiting and held for them for 24 hours; nobody else can take it meanwhile. A student with an account is notified and accepts or declines from their home; for a student with no account the desk is notified to call them and gives the place itself. The desk can also give an offered place or take anyone off the list at any time. An offer not answered in 24 hours ends and the place moves to the next; a worker checks every 10 minutes, and the group's pages check whenever they open. Whoever sees a group sees its waitlist. | 2026-12-29 |
+| D105 | Moving students and ending places (M5.5c) | The desk (`centers.student.register`) moves a student to another open group of the center, or ends their place with a required reason (schedule, money, moved away, other) and an optional note. A move takes the new place and ends the old one in one step, so the student is never in both groups or in neither; it follows the new group's capacity and clash warnings like registering (D103). A full group refuses the move; the desk can put the student on its waitlist instead, and they keep their current place until offered one. Groups of the same subject and grade are offered first; another subject or grade is allowed with a warning. An ended place stays as history (dates, reason, note, the group moved to), shown on the group's page as former students to whoever sees the group. The freed place goes to the waitlist at once (D104). A student with an account is notified of a move and of an ended place. A student who left can be registered again. | 2026-12-29 |
+| D106 | Booking from the center page (M5.5d) | Each group listed on a center's page shows how full it is as a badge only: places available, few places (3 or fewer) or full; never the number. A signed-in student asks for a place in a listed group, or for its waitlist when it is full; a guest signs in first and returns to the page. A request holds no place: the desk (`centers.student.register`) sees the requests oldest first, calls the student, then confirms a place under the usual rules (capacity, plan, clash warning; D103), puts them on the waitlist (D104) when the group is full, or declines with an optional reason sent to the student. The student sees their open requests on their home and may cancel one; a request nobody answers ends after 7 days. One open request per student and group, at most 3 per center. The center works by phone: the account's confirmed phone, else the phone typed with the request; on confirmation the center's record for that phone joins the account. The desk is notified of each request and the student of each answer. A center can stop taking requests in its page settings (on by default). | 2026-12-29 |
+| D107 | Parents (M6) | (1) M6 has four steps: M6.1 parent accounts, linking and the child's page; M6.2 the weekly summary, in the app; M6.3 the summary on WhatsApp; M6.4 complaints. (2) M6 starts before M5 is finished: attendance joins the child's page and the summary once M5.6 is built. (3) A student links a parent by a code from their account page: 8 characters, works once, for 48 hours, and a new code replaces it. The teacher does not link parents. (4) A parent sees the child's courses and books with progress, coming dates and marks, with every teacher, read only; not help requests, payments, team notes or alerts. (5) Either side may end the link at any time, and the other is told. (6) At most 4 parents per student and 10 children per parent. (7) A parent signs up with a phone or an email, as a student does; any existing account may follow a child too. (8) The parent's area is on Lernova only, not on a teacher's or center's own platform. (9) Complaints (M6.4) have two steps: M6.4a a student, or a parent about their child, complains to a teacher or center that gave them a course or book; M6.4b one that was not settled goes to Lernova. (10) The owner reads all complaints; a member needs the new permission `support.complaint.manage`, which no teacher preset has and a center's Manager has. (11) A complaint about someone on the team is read by the owner alone. (12) The child is not shown what a parent sent about them. (13) At most 3 open complaints with one teacher or center; an answered one closes after 7 days without a reply. (14) The sender may take a complaint to Lernova once: after 3 days without an answer, or within 30 days of the team or the timer closing it. The Super Admin then reads the whole conversation, answers both sides and closes it for good; the team may still answer but not close it. Lernova sees no other complaint. (15) The summary on WhatsApp is off until the parent turns it on, needs a phone confirmed by a code, and is sent once per child and week, also when the child did nothing that week. | 2026-12-30 |
+| D108 | Live classes (M7) | (1) teachers' classes inside courses come first; center groups use the same room in a later step. (2) LiveKit Cloud carries sound and picture at launch, `livekit-server` on a developer's machine until then. (3) Recording is a later step of M7. (4) M7 has four steps: M7.1 the class and its room; M7.2 join and leave tracking, the attendance list and reminders; M7.3 recordings that become a lesson's video; M7.4 center groups' online sessions. (5) A class is an outline item inside a unit, like an exam: it shares the release rules and the free switch, so a free class is open to any signed-in student. (6) Students see it once it has a time. (7) Whoever may edit the course may give the class. They open it from an hour before its time, end it for everyone, and may open it again if it was ended by mistake; its time is fixed once opened. (8) A class left open counts as over 6 hours after it was last opened. (9) Students watch and listen; they raise a hand and may open their microphone only after the teacher lets them, never a camera. (10) One seat per student: joining from a second page closes the first. (11) In a course with a fixed order a class waits for nothing and holds no one back: it has its time, not its turn. (12) No written chat in M7.1. | 2026-12-30 |
+| D109 | Recording live classes (M7.3) | (1) A class is recorded in the teacher's own browser, not on LiveKit's servers: no recording fee, but it uses the teacher's computer and upload, and works in Chrome and Edge on a computer only. (2) The teacher chooses for each class: with "Record the class" on, recording starts when they enter; a button in the room starts and stops it either way. Everyone in the room sees that it is on. (3) The recording becomes a hidden lesson right after the class; the teacher checks it, then shows it. (4) The team permission "manage live classes" (`live.session.manage`) is enough to give, end and record a class; who may edit the course still can (changes D108-7). | 2026-12-30 |
+| D110 | Center groups online (M7.4) | (1) A session of an online group is given in the platform's own room, at the time its weekly slots set; nothing is added by hand. (2) A group that meets both ways stays at the branch until its teacher opens the session online; only then are its students told and let in. A group in person only has no online room. (3) The group's teacher gives its sessions without any extra permission; another member needs to see every group and hold "manage live classes" (`live.session.manage`). (4) A session opens from an hour before its time until an hour after its end; later it counts as missed. Reminders, attendance and closing a session left open work as for classes (D108). (5) Whoever sees the group sees who came. (6) Group sessions are not recorded yet: a recording becomes a course's lesson (D109), and most groups have no course. (7) Cancelling a session and make-ups wait for M5.6; the official attendance with its QR card too, and what is noted here will feed it. | 2026-12-30 |
+| D111 | Discount coupons (M8.1) | (1) A coupon is one code many students may type while paying by transfer; it takes off a percent (1 to 99) or an amount, for one course or book or for everything the teacher sells. It never makes anything free: that is access given by hand (M2.1b). (2) Optional limits: a number of uses and a last day; once per student by default. (3) What is left to pay is rounded down to a whole pound. (4) A receipt waiting or accepted is a use; a refused or withdrawn one gives its place back. (5) A coupon that stopped working after the student saw its price does not stop the receipt, since the money may already have moved: the reviewer is told and decides. (6) The code, discount and target cannot change once made; limits can, and a coupon is stopped, never deleted. (7) Making coupons needs `commerce.coupon.manage`, which no preset role of a teacher holds. | 2026-12-30 |
+| D112 | Bundles (M8.2) | (1) A bundle is 2 to 20 courses and books of one teacher or center, at one price, with one access rule for all of them (D29's three kinds). (2) Students see it only while it is on sale and everything in it is published; drafts may be put in ahead of time. It is stopped, never deleted; up to 100 for each workspace. (3) What a student gets is what was in the bundle when the receipt was sent, whatever changes afterwards; if the bundle changed while the page was open, the student is told before the receipt is taken. (4) Accepting one receipt opens everything: time is added to what the student holds, and what they already hold for as long is left as it is, with no price cut for it. A bundle that would add nothing cannot be paid for. (5) A coupon for everything works on bundles too, and a coupon can be for one bundle; a coupon for a course does not work on a bundle with that course. (6) Paid for by transfer only: no prepaid codes for bundles. (7) Managed with `commerce.product.manage` | 2026-12-30 |
+| D113 | Installments (M8.3) | (1) A teacher may let the price of a course, book or bundle be paid in 2 to 6 parts, one every 7 to 90 days. The parts add up to the price, in whole pounds, with what is left over on the first; there is no extra charge for paying this way. It is offered only while the last part would be due before access ends. (2) Each part is an ordinary transfer receipt the team accepts. The first opens the content, and the due days count from the day it is accepted. (3) Access runs until 3 days after the next part is due. A late part therefore stops it by itself; it returns when the part is accepted, with progress and marks kept. The last part gives the whole period of the price, counted from the first. Time the student holds for another reason is never cut. (4) A student with parts left pays by the terms they started with, even if the price changes or is taken off sale, and cannot buy the same thing again until they are done. Coupons are for paying at once only. (5) Those who accept receipts see who pays in parts, may put off the next part (the ones after it move as many days) and may stop a plan: the student then keeps what is already open until its last day, and nothing more is asked for. (6) Students are reminded 3 days before a part is due and again when it is late. (7) Not included: paying the rest at once, and marking a part as paid in cash. | 2026-12-30 |
+| D114 | Gifts (M8.4) | (1) The teacher or center decides for each price of a course, book or bundle whether it may be bought as a gift; it is off until they turn it on. Turning it off stops new gifts only. (2) A student or a parent pays the same price by transfer, at once: never in installments; coupons work, and count as the payer's use. (3) Accepting the receipt opens nothing for the payer: it makes a code that works once, for whoever uses it from a student account. The payer sees it and sends it; the team sees its last four characters only. (4) The access counts from the day the code is used; a price that ends on a fixed day ends then, used or not. A gift has no other last day. (5) A bundle's code opens what was in it when it was paid for; what the student holds for as long is left as it is. (6) A gift is not offered while the plan has no place for a new student; a code that cannot be used now stays usable. (7) Those who accept receipts see who paid for each gift and who used it, and may stop one not used yet; the payer is told, and the money is between them and the teacher. The payer is also told when the code is ready and when it is used, without the name of who used it. (8) A course or book with a gift not used yet cannot be deleted. (9) Not included: gifts of a center group's sessions or months, which are paid at the center and not on the platform. | 2026-12-30 |
+| D115 | Referrals (M8.5) | (1) The teacher or center turns "invite a friend" on and sets the reward; it is off until then. The reward is a discount coupon from the teacher's own price, a percent or an amount: no money and no balance is held (a wallet needs a legal review). (2) Each student who ever got access from the teacher has a link of their own; the browser that opens it remembers it for 30 days, and the first link counts. (3) A friend counts when they are new to the teacher and pay by transfer; a gift paid for, a prepaid code and access given by hand do not count. (4) The inviter gets the coupon when the friend's first receipt is accepted; with installments, the first part. The friend gets nothing. (5) The coupon works once, on anything the teacher sells, for its owner alone, until the last day the teacher's number of days gives; as any coupon, not with installments. (6) The reward is the one in force when the friend's first receipt was sent: changing or turning the program off does not take back what was promised or earned. (7) The teacher may limit the coupons one student earns; past it, or when the inviter is banned, an invitation earns none. (8) Whoever manages coupons (`commerce.coupon.manage`) sees who invited whom and may stop a coupon not used yet. The inviter sees numbers only, never the friend's name. | 2026-12-30 |
+| D116 | Question bank (M9.1) | (1) The bank holds the workspace's own questions, each with a grade, a subject, usual points and, if wanted, a topic in the teacher's words and a level (easy, medium, hard). (2) Adding a bank question to an exam or a questions assignment makes a copy, picture included. Changing or deleting either one never changes the other, so exams students have taken stay as they were. (3) A question already copied into an exam is not added to it a second time. (4) A question written in an exam can be saved to the bank, once, under its course's grade and subject. (5) The bank needs `assessment.question.manage`; copying to or from an exam also needs `content.course.edit`. The Content preset of a teacher does not have the first until the owner adds it. (6) In a center, a teacher sees and uses only the questions they wrote; the owner and staff with the permission see all. (7) Students never see the bank. (8) Adding to it or from it stops with the plan, like other adding (D26); editing and deleting stay open. | 2026-12-30 |
+| D117 | Book editions (M9.2) | (1) Replacing a book's file corrects the edition on show, for everybody who reads it. A new edition is a separate step: a PDF with an optional name and what is new in it; it takes the last one's place, at the book's price, as soon as the file is read. (2) For each edition the teacher or center must say who gets it: everybody who holds the book, without paying and with a notification, or only those who get the book from then on. (3) Who was not given it keeps reading the edition they have, for the time they have, and may pay the full price again or use a code for the new one, even when their access never ends; the last day then stays unless the price makes it later. Such a payment is not taken in installments unless it also adds time. A student already paying in parts keeps the edition they started with. (4) The edition can be given to earlier holders later; it cannot be taken back. (5) An older file is kept, and counts in the storage, only while the book has holders who were not given the new one; the team can open it. (6) The book's page shows the edition's number, name and what is new once there is more than one | 2026-12-30 |
+| D118 | Exploring the platform (M9.3, completes R1's marketplace discovery) | (1) `/explore` finds courses, books, and teachers and centers across the platform, for any visitor without signing in, and is rendered for search engines. (2) It shows what is already public: published courses and books of active teachers and centers, with the price, the rating once shown (D80) and what is free. (3) One switch, in "My public page", keeps a teacher or center out of it and out of the students' directory (D102), with all their courses and books; it is on by default, and only its owner's team changes it. (4) The order is newest first, or best rated, or lowest price as the visitor picks; nobody pays for a place. Teachers are ordered by how much they show, or by rating. (5) It is linked from the landing page and the student's home, not from a teacher's own pages, so nobody's visitors are sent to others; on a teacher's or center's own platform it does not exist. (6) Ratings stay for courses only (D85): books are not rated | 2026-12-30 |
+| D119 | AI (M10) and common questions (M10.1) | (1) M10 has four steps: M10.1 common questions gathered from help requests; M10.2 a student's performance in words, for the team; M10.3 the teacher's assistant (drafts of questions and replies); M10.4 the student's assistant, last, since students under 18 would talk to the AI themselves. Each has its own rules, agreed before it is built. (2) Common questions work without AI: the team writes them by hand. Drafting them with AI is off until the owner of the workspace turns it on. (3) Once a week, and only when at least 20 more help requests were answered, the AI groups those that ask the same thing and drafts one question and one answer for each group of 3 or more. (4) The answer comes only from what the team already answered. Where the answers disagree or do not settle it, the draft has no answer and says why. (5) Nothing reaches students by itself: the team opens the requests behind a draft, edits, then publishes or dismisses it. (6) What is sent: the words of help requests and their answers, and the titles of the course and lesson. Never sent: pictures, complaints, team notes, marks, account details. The names of the student and the team, phone numbers, emails and links are taken out first; a name somebody typed in another form may remain, and the switch says so. (7) Students see published questions on the course and lesson, and before they send a new help request about it. (8) Managed by the owner and holders of `support.ticket.assign`. (9) The platform pays, within a monthly limit in dollars for everyone and at most 300 requests in a run; at the limit, drafting waits for the next month and everything else works. | 2026-12-30 |
+| D120 | A student's performance in words (M10.2) | (1) On the student's page, for one course at a time: first the facts, worked out by the platform without AI (is the marks' direction up or down, where marks were lost, lessons left, exams missed, live classes attended, how long since the last watch). (2) A button then has AI put those facts into a few plain sentences: what goes well, where the difficulty is, what changed, and up to three things the team could do. Only when somebody asks, never by itself. (3) AI works out no number: every number is the platform's, and the facts stay beside the words. With too little to go on (fewer than three marks), only the facts show. (4) For the team only, to those who may see both the student and marks. Never shown or sent to the student or a parent, and nothing is decided or changed by it. (5) It speaks of the work, never of the person: no guess about intelligence, health, family or character, no prediction of a final mark, and no comparison with a named student. (6) Sent: titles of the course, lessons and exams, marks and dates, the class average, the wording and topics of questions the student lost marks on, watching and attendance. Never sent: the student's name, phone or picture, their written answers, help requests, complaints, the team's notes, payments. (7) Off until the owner turns it on, with a switch apart from common questions. (8) The last summary of a student and course is kept with its date and who asked, and says when newer marks came in; a new one replaces it, only when something changed. Deleted after 90 days. (9) The platform pays, within the same monthly limit as D119, and at most 50 summaries a month for one workspace. | 2026-12-30 |
+| D121 | The teacher's assistant (M10.3) | (1) Two steps: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests. No open chat with the AI in either. (2) Everything is a draft: a person reads it, edits it and saves or sends it. Nothing reaches a student, an exam or the bank by itself. **Questions:** (3) In the question bank, a member with `assessment.question.manage` picks the grade, subject, topic, kind and level, up to 10 questions at a time, and may paste a text of theirs to draw them from. (4) Each draft shows its right answer and a short reason, to check it by. Drafts are accepted one by one, never all at once; those left are deleted after 7 days. An accepted question is the teacher's like any other, marked in the bank as begun with AI. (5) Sent: the choices above, the pasted text, and the wording of the bank's questions on the same topic so they are not repeated. Nothing about students. **Replies:** (6) On a help request, whoever may answer it can ask for a draft, which lands in the reply box and is sent only by them. (7) Dates, prices, access and marks come only from the course's published common questions and the saved replies; where those do not say, the draft leaves a gap to fill in. An explanation of the subject itself may come from the AI, and the draft then says so to the team. (8) No drafts for complaints, nor for requests about an exam or assignment whose answers the student may not see yet. (9) Sent: the words of that request and its answers, titles and description of the course and lesson, its published common questions, the saved replies. Never sent: pictures (the draft says there is one it did not see), names, phones, emails, links, marks, payments, team notes. (10) The student is not told that a reply began as a draft, as a person checked and sent it; the team's activity log shows it. **Both:** (11) Off until the owner turns them on, with a switch for each. (12) The platform pays, within the monthly limit of D119, and at most 30 requests for questions and 100 drafts of replies a month for one workspace. | 2026-12-31 |
+| D122 | The student's assistant (M10.4) | (1) Two steps: M10.4a the parent's consent, the switches and the lesson texts; M10.4b the assistant itself. **Who:** (2) Secondary grades only to begin with (in the British system, Year 10 and up; in the American, Grade 9 and up). (3) For each student, a linked parent (D107) turns it on first, after reading what is sent, to whom and who reads it, and confirming that they are the guardian and that the child is 15 or older. Without a linked parent it stays off, also for a student who says they are 18. The parent may turn it off at any time; what was said is then deleted within a day. This is an exception to D57, for this feature only. (4) The owner turns it on for the workspace, and may stop it for one student. **What it does:** (5) It explains one lesson, on that lesson's page, to a student who may open the lesson. Not an open chat: it declines what is not about the lesson. (6) Only on lessons where the team wrote or pasted a text to explain from, up to 8,000 characters. It explains from that text; what it adds of its own knowledge is marked as such. (7) It never solves an exam or an assignment: it is closed while the student has an exam attempt open with that teacher, and a question worded like one in an exam or assignment whose answers they may not see yet gets the idea and another example, not the answer. (8) It gives no dates, prices, access or marks, no opinion of the student or the teacher, and no advice on health, family or law; it points to the team instead. (9) Words only: no pictures, voice, links or tools. **Safety:** (10) The top of every conversation says that this is an AI, that it makes mistakes, and that the team can read what is written. It never claims to be a person or the teacher, and does not play a character or a friend. (11) Each message is checked before it is answered. Abuse, self-harm, danger or sexual content gets a fixed text written by us, not by AI: it points to an adult they trust and to the child helpline (16000), and closes the conversation. The owner is told (changed by D123); the parent is not told automatically, since the parent may be the cause. (12) A button under every answer reports it as wrong or unsuitable, and another passes the question to the team as a help request. (13) The team reads the conversations of its own workspace: the owner and holders of `support.ticket.reply`. The parent sees whether it is on and how much it is used, not the words. **Data:** (14) Sent: the student's messages in that conversation, titles of the course and lesson, the lesson text and its published common questions. Never sent: names, phones, emails, links, age, grade, marks, watching, help requests, payments. (15) Conversations are deleted after 90 days; one closed under (11) is kept for a year. **Limits:** (16) 10 questions a day for a student, 500 letters each, 10 in one conversation, and 300 a month for a workspace. The platform pays, within a monthly limit of its own, so that it cannot use up the other AI features. (17) Not opened to real students before everything in the list "Before it opens" of 10.79 is done. | 2026-12-31 |
+| D123 | Words of danger reach Lernova (changes rules 11 and 13 of D122) | (1) Every conversation closed for danger also reaches Lernova, whoever it is about. (2) The owner and the team are not told, and do not see the conversation, when the student may be speaking of the teacher or somebody on the team, or when abuse, a threat or sexual content is written and it is not clear who is behind it. Self-harm with nobody else in it, and what clearly comes from outside the team, still reaches the owner as well. (3) Who it is about is said by the model in the same check. Our own phrase list cannot tell, so what it finds of abuse or threats counts as not clear. When in doubt the conversation is held back. (4) Lernova may show a held conversation to the owner. That is a person's decision, and it cannot be undone. (5) In Lernova only the Super Admin reads them, on a page of their own in the admin area. Each opening is written in the platform's activity log. They see the conversation, the student's name, and the teacher or center; not marks, payments or other conversations. (6) A new case shows in the admin menu and sends an email to an address set on the server. The email says only that there is a case, with no name and no words. (7) A case is new, then handled, with a note of what was done. The owner is never shown the note. (8) The parent is still not told automatically. Lernova may decide to call. (9) The student is told that Lernova knows, and that nobody watches this at every hour, so in danger they should call the helpline now. The text no longer says that the owner knows, unless the owner was told. (10) What parents agree to and what owners read before turning it on say all this, and `ASSISTANT_CONSENT_VERSION` becomes 2: consents given to version 1 no longer count. (11) Kept for a year, as now. | 2026-12-31 |
+| D124 | Mobile apps (M11) | (1) One app, "Lernova", for students and parents, from the same Angular code with Capacitor (D22); teachers, centers and the Super Admin keep the website. (2) Nothing is sold in it, and it links to nothing that is: no prices, receipts, access codes, coupons, installments, gifts, bundles or invitations; exploring and teachers' public pages stay on the website. (3) **Android and iPhone are built together from the first step**, with the same abilities, on the same API and database as the website. (4) The pages are inside the app; the API can refuse a version that is too old. (5) The app is a device of its own (D9), its refresh token in the phone's secure storage. (6) Push through Firebase names no student, mark or written word. (7) Screenshots are blocked on Android. (8) No screen sharing, no offline use, no ads or tracking, and no student's assistant for now. (9) An account can be deleted from its page, on the website and in the app. Full rules and order in 10.80 | 2026-12-31 |
+| D125 | Publishing the app (M11.6) | Privacy policy and terms pages, deleting by age (SEC2), and a fixed code for the stores' reviewers. Rules in 10.85 | 2026-12-31 |
+| D126 | Ready to launch (M12) | Rules in 10.86: what sections 11, 14 and 15 promise and the code does not have yet, in six steps, before the public launch. Files are scanned with ClamAV from the start; teachers launch first, centers when M5 is done | 2027-01-01 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -142,12 +200,12 @@ An education platform connecting tutoring centers, independent teachers, and stu
 - [x] UX states → D55.
 - [x] Security → D56, D57.
 - [x] Testing & deployment → D58, D59.
-- [ ] UI design direction (D16) — **deferred by the user**; must be chosen before the UI step of M0 (M0.6). Current candidates: G / H / G+H (section 13).
+- [x] UI design direction (D16) — **Round 6 chosen (D70)**; tokens in section 13.1, data-backed rule D71.
 - [x] Platform name → D61.
 - [x] Multi-tenancy & data isolation → D36.
 - [x] Academic year rollover → P-1 approved with the final summary.
 - [x] Notification channels → P-2 approved with the final summary.
-- [ ] Assignments details → detailed in M3 requirements.
+- [x] Assignments details → D87 (M3).
 - [x] Expected user volume → D54.
 - [x] Minors' privacy / PDPL → D57.
 - [x] Admin approval for teachers → D23.
@@ -297,7 +355,7 @@ Each feature folder mirrors a backend module and owns its routes, pages, compone
 **UX states (section 12):** standard skeleton, empty, and error components used by every list/page.
 
 ### 7.4 Frontend Choices
-U1 PrimeNG + Tailwind, U2 SSR for public pages, U3 single app — all approved.
+U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeNG), U2 SSR for public pages, U3 single app — all approved.
 
 ## 8. Database Design (ERD, Tables, Constraints, Indexes)
 
@@ -346,22 +404,27 @@ U1 PrimeNG + Tailwind, U2 SSR for public pages, U3 single app — all approved.
 - `courses` — `kind` (`REGULAR`, `REVISION`, …), subject, grade, status.
 - `course_teachers` — course ↔ teacher (M:N, for center courses).
 - `course_units` → `lessons` (publish schedule, free-preview flag) → `lesson_assets` (→ `media_assets`).
-- `books` → `book_versions` (→ `media_assets`, changelog).
+- `books` → `book_editions` (M9.2: number, name, what is new, whether holders got it; an older one keeps its file → `media_assets` while needed). `access_grants.edition` is the edition a student was given.
 
 **Commerce & access (M2, M8)**
 - `products` — type (`COURSE`, `BOOK`, `STUDENT_SUBSCRIPTION`, `BUNDLE`, `EXAM`, `LIVE_TICKET`, `GROUP_MONTHLY`, `SESSION_PACK`), access duration.
 - `product_items` — what a product unlocks (typed FKs: course / book / lesson / exam / group).
 - `product_prices` — price history.
-- `orders` → `order_items`; `payments` (method, status, gateway refs, commission amount); `payment_receipts` (→ `media_assets`, reviewer); `refunds`.
-- `access_code_batches` → `access_codes` (hashed code, status, redeemed by/at). Gift codes reuse this.
+- `orders` → `order_items`; `payments` (method, status, gateway refs, commission amount); `refunds`. All M8 (D82).
+- `transfer_accounts` → `payment_requests` (M2.3): a transfer to the teacher, its receipt picture, reviewer and resulting grant.
+- `access_code_batches` → `access_codes` (hashed code, status, redeemed by/at). A gift's code (M8.4) belongs to its payment instead of a batch.
 - **`access_grants`** — single source of truth: student × target (typed FKs) × `starts_at`/`ends_at`, source (order, code, subscription, manual, group).
 - `student_subscriptions` — monthly student subscription periods.
 - `workspace_payment_accounts` — gateway sub-merchant info for split payments (M8).
-- `coupons` → `coupon_redemptions`; `installment_plans` → `installments`; `referral_codes` → `referrals` → `referral_rewards` (M8).
+- `bundles` → `bundle_items` (M8.2): the bundle's price is a row of `products`, as for a course or book; `payment_request_items` keeps what a paid bundle held and the grant each item got.
+- `installment_plans` → `installments`, `installment_plan_items` (M8.3): a price one student is paying in parts, the parts with their due days, and the last day each course or book reaches once all is paid. Each part paid is a row of `payment_requests`.
+- `coupons` (M8.1): their uses are the `payment_requests` made with them, so there is no table of redemptions. One with an owner was earned by a referral.
+- `referral_programs`, `referral_codes`, `referrals` (M8.5): what a teacher gives for an invitation, each student's code, and each friend who came with one, up to the coupon it earned.
 - `session_credit_ledger` (prepaid session packs) and `student_ledger_entries` (post-paid dues) (M5).
 
 **Assessment (M3, M9)**
-- `questions` (workspace-owned, ready for a question bank) → `question_options`.
+- `questions` (workspace-owned) → `question_options`. Each belongs to one exam or to the bank.
+- `bank_questions` (M9.1): what the bank keeps about a question of its own. A copy in an exam points back with `questions.bank_question_id`.
 - `exams` → `exam_questions` (→ `questions`, points, order).
 - `exam_attempts` → `attempt_answers` (grading, graded by).
 - `assignments` → `assignment_submissions` (→ `media_assets`, score, feedback).
@@ -389,7 +452,10 @@ U1 PrimeNG + Tailwind, U2 SSR for public pages, U3 single app — all approved.
 - `import_jobs` → `import_rows` (Excel import).
 
 **Live (M7)**
-- Live sessions are `class_sessions` with delivery mode `LIVE` + `live_session_details` (provider, meeting id, recording → `media_assets`) + `live_attendance_events` (join/leave).
+- `live_classes` (M7.1): a course's class, keyed by its outline item: start time, length, opened and ended times.
+- `live_visits` (M7.2): a student's visit to a class's room, from the server's join time to the last minute they were seen.
+- `live_recordings` (M7.3): a recording sent from a host's browser (→ `media_assets`); finished ones are videos of the class's recording lesson.
+- `group_sessions` (M7.4) also carries its online room's times (`live_started_at`, `live_opened_at`, `live_ended_at`), and `group_session_visits` a student's visits to it.
 
 **Marketplace & reviews (M9)**
 - `reviews` → `review_replies`. Discovery uses workspace public fields + search index.
@@ -447,7 +513,7 @@ erDiagram
 ### 8.4 Modelling Choices to Approve
 - **C1** Help requests and complaints share one `tickets` table (type field).
 - **C2** Revisions are courses with `kind = REVISION` (no separate revision tables).
-- **C3** Questions are workspace-owned from day one, so the question bank (M9) needs no migration.
+- **C3** Questions are workspace-owned from day one. The question bank (M9.1) adds a table beside them and changes no question already written.
 - **C4** `product_items` uses typed nullable FKs + exactly-one CHECK.
 - **C5** `student_number` is per workspace (each center/teacher numbers its own students).
 - **C6** Attendance/grade corrections tracked via `audit_logs`, not dedicated tables.
@@ -591,6 +657,7 @@ Server-Sent Events (SSE) for in-app notifications and live counters (one-way, si
 - Staff accounts (teacher, assistant, admin): no device cap; new-device login triggers a notification.
 - Known limitation: on the web, clearing browser data creates a "new device"; native apps are more reliable. This is why device removal exists.
 - Removal by teacher/assistant (with permission) or Super Admin; scope for multi-workspace students: AU2. Every removal is audited.
+- **Where (2026-12-31):** the team removes a device on the student's page (`students.device.view` to see the list, `students.device.remove` to remove). The Super Admin finds any account by its email or number under `/admin/devices`. Both ask once more before removing. The device is signed out at once and needs a code to sign in again.
 
 ### 10.3 Authorization (four layers)
 1. **Platform:** `platform_admins` → Super Admin endpoints.
@@ -649,8 +716,8 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
   - **later**: the session is revoked (`REUSE_DETECTED`) and the event is audited.
 
 **Web vs mobile**
-- **Web** (`device.platform = WEB`): the refresh token goes in the `lernyx_rt` cookie, which is httpOnly, SameSite=Strict and limited to path `/api/v1/auth`.
-- Web refresh and logout must also send header `X-CSRF-Token` equal to the readable `lernyx_csrf` cookie (double submit).
+- **Web** (`device.platform = WEB`): the refresh token goes in the `lernova_rt` cookie, which is httpOnly, SameSite=Strict and limited to path `/api/v1/auth`.
+- Web refresh and logout must also send header `X-CSRF-Token` equal to the readable `lernova_csrf` cookie (double submit).
 - **Mobile**: the refresh token is returned in the body and sent back in the body.
 
 **One-time codes**
@@ -720,14 +787,14 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 
 **Permissions (D66, D67)**
 - Catalog: `packages/shared/src/workspaces/permissions.ts`, codes `module.resource.action` for every module of the full scope.
-- `billing.manage` and `ownership.transfer` are owner-only and cannot be granted.
+- `billing.manage`, `ownership.transfer` and `commerce.transfer_account.manage` (D82) are owner-only and cannot be granted.
 - Effective permissions: the owner holds all of them; a member holds the union of their roles and extra permissions.
 - Preset roles are created with each workspace and stay editable: Support, Finance, Grading, Content, Student affairs, Supervisor.
 - Least privilege, checked on the server:
   - a member can grant only permissions they hold (`CANNOT_GRANT_UNHELD_PERMISSION`);
   - a member can edit or remove only staff whose whole current access they hold;
   - nobody can change their own access or the owner's (`OWNER_IMMUTABLE`).
-- The default roles table in 10.3 (MANAGER, RECEPTIONIST, ...) is superseded by these presets for teacher workspaces; center roles come with M8.
+- The default roles table in 10.3 (MANAGER, RECEPTIONIST, ...) is superseded by these presets for teacher workspaces; centers get their own presets since M5.2 (D97).
 
 **Invitations**
 - By email until WhatsApp is enabled (D66). The email is bilingual (Arabic and English) and links to `APP_URL/invitations`.
@@ -753,7 +820,7 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 ### 10.7 Implementation Notes (M0.5)
 
 **Super Admin (D51 AU3, D68)**
-- Created only from the command line: `pnpm admin:create <email>`. The account must already exist with a verified email.
+- Created only from the command line: `pnpm admin:create <email>`. The account must already exist with a verified email. The command builds into `apps/api/dist-cli`, so a running API (`dist`) is not disturbed.
   - The command prints a new TOTP key for an authenticator app. Running it again replaces the key (lost phone).
   - No endpoint can grant admin rights.
 - The key is stored encrypted (AES-256-GCM) with `DATA_ENCRYPTION_KEY`. Never change that variable once data exists.
@@ -780,7 +847,8 @@ Contracts are Zod schemas in `@edu/shared`. Error codes are in `@edu/shared` `ER
 | GET · POST · PATCH | `/plans` · `/plans/:id` | Plans: names, order, offered or not |
 | PUT | `/plans/:id/version` | New limits and prices; running subscriptions keep their version (W7) |
 | GET · POST · PATCH | `/taxonomy`, `/taxonomy/:kind`, `/taxonomy/:kind/:id` | kind = systems, stages, grades, subjects; deactivate instead of delete |
-| PUT · POST | `/taxonomy/grades/:id/subjects` · `/taxonomy/academic-years` | |
+| PUT · POST | `/taxonomy/grades/:id/subjects` · `/taxonomy/academic-years` | Subjects of a grade (none means every subject shows); a new school year |
+| POST | `/taxonomy/academic-years/:id/current` | Makes that year the current one (A5) |
 
 Other endpoints:
 
@@ -820,11 +888,1324 @@ Other endpoints:
 - Scheduled reminders before trial or subscription end (notifications module).
 - Payment gateway for teachers (Pending List).
 
+### 10.8 Implementation Notes (M1.1: course structure)
+
+**Data (migration `0006_content`)**
+- `courses`: kind (`REGULAR`, `REVISION`, C2), status (`DRAFT`, `PUBLISHED`, `ARCHIVED`; publishing in M1.3, see 10.10), title, description, grade, subject, `version`, `created_by_user_id`, `deleted_at`.
+- `course_units` and `lessons` keep their order in `position`. A lesson also stores `course_id`, for course-wide queries.
+- All three tables are row-level secured by workspace, with the Super Admin policy. Students and public pages get their own policies in M1.3–M1.5.
+- A removed course is kept (`deleted_at`, audited). Units and lessons are deleted for real for now: nothing refers to them yet. Once watching starts (M1.5), removing a watched lesson will be revisited.
+
+**Rules**
+- A course's grade and subject must be active in the taxonomy. If the Super Admin has listed a grade's subjects, the subject must be one of them; a grade without a list accepts every subject.
+- Editing a course or a lesson sends the `version` the client read. A different version answers 409 `VERSION_CONFLICT` with `currentVersion`, and the web app shows the latest copy (section 9.5).
+- Every change to a course's outline locks the course row, so the owner and an assistant editing at once are applied one after the other.
+- Reordering sends the whole order at once (`PUT /workspace/courses/:id/outline`), which can also move lessons between units. If the list does not match the course's current units and lessons exactly, the API answers 409 `OUTLINE_CHANGED`.
+- Limits per course: 100 units, 500 lessons (`COURSE_LIMIT_REACHED`).
+- Adding a course, unit or lesson needs an active plan (D26). Editing and removing do not.
+
+**Endpoints** (inside the workspace, `X-Workspace-Id`)
+
+| Method | Path | Permission |
+|---|---|---|
+| GET · POST | `/workspace/courses` (cursor list, newest first) | `content.course.view` · `content.course.create` |
+| GET · PATCH · DELETE | `/workspace/courses/:id` (detail includes the outline) | view · edit · `content.course.delete` |
+| PUT | `/workspace/courses/:id/outline` | `content.course.edit` |
+| POST | `/workspace/courses/:id/units`, `/workspace/courses/:id/lessons` | `content.course.edit` |
+| PATCH · DELETE | `/workspace/units/:id`, `/workspace/lessons/:id` | `content.course.edit` |
+
+**Screens**
+- A "Courses" item in the console navigation, shown only with `content.course.view`.
+- Course list, new-course form, and the outline page. On the outline page, units and lessons are added, renamed, edited and deleted in place, and reordered by dragging (Angular CDK). On larger screens, arrow buttons do the same for keyboards.
+- The console home shows the three latest courses (D71). The landing page announces "Course building" (D75).
+- Counts follow Arabic plural forms (درس واحد، درسان، 3 دروس، 11 درسًا) through `lxCount`.
+
+### 10.9 Implementation Notes (M1.2: lesson videos and files)
+
+**Data (migration `0007_media`)**
+- `media_assets`: one uploaded file. Kind (`VIDEO`, `DOCUMENT`), status (`UPLOADING`, `PROCESSING`, `READY`, `FAILED`), provider and its reference, file name, content type, size, video length in seconds, who uploaded it, `deleted_at`.
+- `lesson_media`: which lesson holds a file, in order. A file belongs to exactly one lesson.
+- Both tables are row-level secured by workspace, with the Super Admin policy.
+
+**Storage**
+- Everything goes through the `MediaStorage` port (D18, D77). While work is local, `LocalMediaStorage` keeps files under `MEDIA_STORAGE_DIR` (default `./storage`; a `media-data` volume in the deploy stack). Bunny Stream (videos) and object storage (files) replace it later without changes elsewhere (item 7 in 16.3).
+- Upload and playback addresses are signed and expire: an upload address works for 24 hours, a play or open address for 3 hours. The API serves local files with range requests, so a video can be skipped through.
+
+**Rules**
+- Videos: MP4, MOV or M4V, up to 4 GB. Files: PDF, up to 100 MB. At most 20 files per lesson (`MEDIA_LIMIT_REACHED`).
+- The plan's storage (`maxStorageGb`) counts every file that is not deleted, including refused ones until they are deleted. Starting an upload that does not fit answers 409 `STORAGE_LIMIT_REACHED` with the used and allowed bytes. The billing page shows the same figure.
+- Files are sent in 8 MiB pieces with their position (`Upload-Offset`). After a dropped connection the web app asks the storage how much it holds and continues from there (up to 4 tries per piece). A piece sent at the wrong position answers 409 `UPLOAD_OFFSET_MISMATCH` with `receivedBytes`.
+- When the last piece arrives, the API checks the file by its content, not its name: a PDF must start with `%PDF-`, a video must be an ISO media file with a readable length. The length comes from the movie header, or, for fragmented MP4 (screen recorders, browsers), from the fragments. A file that fails stays in the lesson as refused, with the reason, and its bytes are removed (422 `MEDIA_INVALID_FILE`).
+- Uploading needs `content.media.upload` and an active plan; watching and opening need `content.course.view`. Uploads and deletions are audited (`content.media.upload`, `content.media.delete`).
+- Deleting a lesson, unit or course deletes its files.
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/workspace/lessons/:id/media` (opens an upload, returns its address) | `content.media.upload` |
+| POST | `/workspace/media/:id/complete` | `content.media.upload` |
+| GET | `/workspace/media/:id/url` (signed address, 3 hours) | `content.course.view` |
+| DELETE | `/workspace/media/:id` | `content.media.upload` |
+| GET | `/workspace/media/usage` | `content.media.upload` |
+| GET · PUT | `/media/local/upload/:token` (local storage only) | signed address |
+| GET | `/media/local/file/:token` (local storage only) | signed address |
+
+**Screens**
+- Lesson files panel on the outline page, under the lesson's title and description: upload buttons for a video and a PDF, each file's size, length and state, an inline player, opening a PDF in a new tab, and deleting with confirmation. Uploads show their progress and can be cancelled. The panel ends with the storage used.
+- Each lesson row shows its total video length, its number of PDF files, refused files, and an upload in progress.
+- Uploads continue while the teacher moves around the console, and the browser warns before the tab is closed during one.
+- The landing page announces "Videos and PDF files" (D75).
+
+### 10.10 Implementation Notes (M1.3: publishing and free previews)
+
+**Data (migration `0008_publishing`)**
+- `courses.publish_at`: when a published course goes live. A check keeps it empty exactly while the course is a draft. A published course whose time is still ahead shows as **scheduled**; nothing runs at that time, because the state is worked out whenever the course is read (`courseState` in `@edu/shared`).
+- `lessons.visibility` (`WITH_COURSE`, `SCHEDULED`, `HIDDEN`; default `WITH_COURSE`), `lessons.release_at` (set exactly when the lesson is `SCHEDULED`), `lessons.is_free_preview`. `isLessonReleased` in `@edu/shared` says whether a lesson shows: with the course, once its own time has passed, or never while hidden. An archived course still counts as released for those who have it.
+- Times are stored in UTC and typed and shown on Egypt's clock (`Africa/Cairo`, summer time included), wherever the teacher's device is set.
+
+**Rules**
+- Publish now, or at a time up to 365 days ahead (`MAX_SCHEDULE_DAYS`). A time already passed means now; further than a year answers `VALIDATION_FAILED` with `publishAt: TOO_LATE`.
+- A course needs at least one lesson to be published (409 `COURSE_EMPTY`). Lessons without a ready video or file are only a warning on the screen.
+- Moves: draft → published or scheduled; scheduled → publish now, a new time, or back to draft; published → back to draft or archived; archived → published again. Any other move answers 409 `COURSE_STATUS_CONFLICT` with `currentState`. Every move checks the course's `version`.
+- **For M2:** once a course has purchases it cannot go back to draft, only be archived, so buyers keep it.
+- A lesson's time may be in the past (it simply shows). A lesson can be free to watch before buying; until M2 students watch only free lessons (D77).
+- Publishing moves and lesson settings need `content.lesson.publish`; publishing also needs an active plan. They are audited (`content.course.publish`, `content.course.unpublish`, `content.course.archive`, `content.lesson.release`).
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| POST | `/workspace/courses/:id/publish` (`{ version, publishAt? }`) | `content.lesson.publish` + active plan |
+| POST | `/workspace/courses/:id/unpublish`, `/workspace/courses/:id/archive` (`{ version }`) | `content.lesson.publish` |
+| PUT | `/workspace/lessons/:id/release` (`{ version, visibility, releaseAt?, isFreePreview }`) | `content.lesson.publish` |
+
+**Screens**
+- A "Publishing" card on the course page shows the state in words (draft, goes live at a time, live since a time, archived) and the moves the state allows: publish now, publish at a time (date and time on Egypt's clock, tomorrow 19:00 to start with), change the time, cancel the schedule, back to draft, archive, publish again. Going back to draft and archiving ask first. The card warns when the course has no lessons, or when some lessons have no video or file yet.
+- The course chip shows draft, scheduled, published or archived, on the course page and in the list.
+- In a lesson's edit panel: when it shows (with the course, at a time, hidden) and whether it is free. Lesson rows show small chips: free, hidden, shows on a date (icons only on phones).
+- A lesson being edited cannot be dragged, so clicks inside its panel are not taken as the start of a drag.
+- The audit log names the four new actions. The landing page announces "Publish on schedule" (D75).
+
+### 10.11 Implementation Notes (M1.4a: public page settings)
+
+M1.4 comes in two parts: **M1.4a** (done) lets the teacher fill in the page; **M1.4b** shows it at `/t/:slug`, server-rendered, with a page per course (course address by id), a WhatsApp "contact the teacher" button until purchases arrive in M2, and the landing-page announcement (D75).
+
+**Data (migration `0009_public_page`, module `public-page`)**
+- `workspace_profiles`: one row per workspace, made on the first save. Headline (up to 80 characters), bio (up to 600), photo key, WhatsApp number (E.164, Egyptian mobiles), Facebook, YouTube, TikTok and Telegram addresses, `version`. Row-level secured by workspace, with the Super Admin policy; a check repeats the length and number rules.
+- Empty fields are stored as nothing and are not shown on the page.
+
+**Rules**
+- Links are checked against each network's addresses (for example `facebook.com`, `fb.com`; `youtube.com`, `youtu.be`; `tiktok.com`; `t.me`) and stored cleaned: `https`, no `www.`. A bare site, another site or a link with a user name is refused with `INVALID_LINK`. Numbers typed with Arabic digits or spaces are accepted.
+- The photo is cropped square in the browser (drag and zoom, or arrow keys) and sent as a 512 px WebP, or JPEG where the browser cannot write WebP. The picked picture may be JPG, PNG or WebP up to 5 MB; the API accepts at most 1 MB and checks the type from the first bytes (`PHOTO_INVALID`, `PHOTO_TOO_LARGE`). Bodies up to 8 MB are read to the end before refusing, so the browser gets the error instead of a cut connection.
+- Pictures are kept by the `PhotoStorage` port, local disk for now (`<MEDIA_STORAGE_DIR>/public`), and served without a session at `/public/photos/:workspace/:file`. Every change gets a new address, so it is cached for a year (`immutable`); the old picture is deleted after the change is saved. The photo is not counted against the plan's storage.
+- Saving checks the page's `version` (409 `VERSION_CONFLICT`). A photo change also moves the version, and the screen follows it, so saving text after a photo works.
+- Needs `workspace.public_page.edit`. Changes are audited (`workspace.public_page.update`, `workspace.public_page.photo`).
+
+**Endpoints**
+
+| Method | Path | Permission |
+|---|---|---|
+| GET · PUT | `/workspace/public-page` (`{ version, headline, bio, whatsapp, links }`) | `workspace.public_page.edit` |
+| PUT · DELETE | `/workspace/public-page/photo` (PUT body: the picture, `image/webp`, `image/jpeg` or `image/png`) | `workspace.public_page.edit` |
+| GET | `/public/photos/:workspaceId/:file` | public |
+
+**Screens**
+- "My public page" in the console navigation (`/w/:slug/public-page`): photo with crop, headline and bio with character counts, WhatsApp number and the four links, then Save. Beside it (below it on phones), a preview of the top of the page built from what is typed, and the page address.
+
+Ratings: decided in D80 (they come with purchases in M2).
+
+### 10.12 Implementation Notes (M1.4b: public teacher and course pages)
+
+**What shows**
+- `/t/:slug`: the teacher's photo, name, headline, bio, the subjects and grades of their live courses, a WhatsApp button (a first message already typed) and their links, then their live courses as cards (kind, free lesson count, grade and subject, unit and lesson counts).
+- `/t/:slug/c/:courseId`: the course's grade, subject, description and counts, its units and the lessons that show now (free ones marked, the rest locked), and a card with the teacher and "Ask about joining" on WhatsApp, with the course name in the message. Free lessons link to the lesson page (M1.5a); buying comes in M2.
+- Only **active** workspaces have a page; others answer 404 like an unknown address. Only **live** courses show (published and their time has come; drafts, scheduled and archived courses do not). Inside a course, hidden lessons and lessons whose time has not come are left out, and so is a unit with nothing to show. Counts count only what shows.
+- No private data leaves: no emails, owner, plan or anything about drafts.
+
+**Server**
+- `GET /public/teachers/:slug` and `GET /public/teachers/:slug/courses/:id`, without a session, 240 requests a minute per address (`public-read-ip`). The workspace is found by its address, then the rest is read in a transaction scoped to it, so the row-level rules stay the same.
+- Answers are cached in Redis (section 11) under a per-workspace generation. Any change through the course or public page settings endpoints moves the generation, so the page is current at once. A cached answer lives at most 5 minutes, and never past the next scheduled course or lesson, so scheduled content appears on time without a worker.
+
+**Rendering (D48)**
+- Both pages are rendered on the server per request (`RenderMode.Server`), with their title, description and link-preview tags (`og:title`, `og:description`, `og:image` with the photo). An unknown page answers HTTP 404 with `noindex`. In the browser the page is redrawn in the visitor's language (as the landing page).
+- While rendering, the web server calls the API directly at `API_INTERNAL_URL` (default `http://localhost:3000`; `http://api:3000` in the deploy stack) and passes the visitor's `X-Forwarded-For`, so the API's per-address limit counts visitors, not the web server. The answer travels to the browser with the page, so the browser does not ask again.
+
+**Screens**
+- The settings page gains "Open my page", "Copy link" and "Send on WhatsApp".
+- The landing page announces "Your public page" (D75).
+
+### 10.13 Implementation Notes (M1.5a: watching and progress)
+
+M1.5 comes in two parts: **M1.5a** (done) is the player, progress and the watch log; **M1.5b** adds the optional watermark (D10), per-lesson watch counts in the editor, a warning before deleting a watched lesson, and "continue where you stopped" on the student home.
+
+**Who watches what**
+- Watching needs a signed-in account, even for a free lesson. A student opens free lessons of live courses (released, not hidden); a locked lesson answers `LESSON_LOCKED` (403) and a lesson that does not show answers 404. Purchases open the rest in M2 (D77).
+- The teacher's team (anyone with `content.course.view` in the workspace) opens every lesson as a **preview**: a banner says so, and nothing they watch counts toward progress. Their sessions are still logged, marked as staff.
+- The course editor has a preview link on each lesson; the public course page links each free lesson ("Watch free").
+
+**Progress (approved: completion at 90% actually watched)**
+- A video is cut into 5-second pieces. The player reports the stretches that really played every 15 seconds, on pause, at the end and when the page closes. A piece counts once it was half covered; watching a part again adds nothing, and a jump (seek) adds nothing.
+- A report cannot claim more than the time since the last one allows at 2× (the fastest speed) plus 5 seconds; a larger claim is not counted (the position still is).
+- A lesson's percent is the watched time of its ready videos over their total length. It is done at 90% and stays done. A lesson with files and no video is finished with "I finished this lesson"; one with a video cannot be (`LESSON_HAS_VIDEO`, 409).
+- The player offers to continue from the last position when it is at least 5 seconds in and more than 5 seconds before the end.
+
+**Server**
+- `learn/t/:slug/...`: `GET lessons/:id`, `POST lessons/:id/complete`, `POST media/:id/play` (a signed file address for 3 hours and a watch session), `GET media/:id/url` (a file), `POST sessions/:id/heartbeat`. Limits per user: 30 plays and 40 reports a minute.
+- Tables (migration 0010): `media_progress` (pieces, watched seconds, position per user and video), `lesson_progress` (percent, done time, last video), `watch_sessions` (user, video, sign-in session, address, browser, staff flag, watched seconds, start and last report). All row-level secured by workspace; deleting a lesson removes its progress.
+
+**Player**
+- Own controls (no download menu or picture-in-picture): play, back 10 seconds, sound, speeds 0.75× to 2×, full screen; keys Space/K, arrows (±10 s), M, F. The lesson page has the course outline with ticks, files, and previous/next among the lessons the viewer can open. Rendered in the browser (it needs the session).
+- The landing page announces "Watch lessons and track progress" (D75).
+
+### 10.14 Implementation Notes (M1.5b: watermark, watch counts, continue)
+
+**Watermark (D10; approved: the student's name and the last 4 digits of their number)**
+- Off by default. The owner turns it on in the new **Settings** page (`/w/:slug/settings`, "Video protection"), which saves at once and shows a sample frame. Stored in the workspace's `settings` document (`watermark`); audited as `workspace.settings.video`.
+- The play answer carries the text when it is on. An account with no phone number shows the start of its email instead (`sar***@example.com`), so a recording still names it.
+- The player draws it faintly over the video, inside the frame (so it stays in full screen), and moves it to another place every 20 seconds. The team sees it in previews too.
+- This is a visible mark drawn by the page; it deters and names leakers of screen recordings but is not burned into the file. A mark in the video stream itself needs the video provider (Bunny, later).
+
+**Watch counts**
+- `GET /workspace/courses/:id/watch-stats`: per lesson, students who opened it (any counted progress) and who finished it. The team is never counted.
+- The course editor shows "Watched N · finished M" on each watched lesson, and deleting a watched lesson warns that N students' progress in it will be removed.
+
+**Continue where you stopped**
+- `GET /learn/continue`: for the newest three courses the student watched, the last lesson if not done, else the next lesson they can open; with lessons done out of those they can open. A student reads their own progress across teachers through a read-only row-level policy (migration 0011); everything else stays scoped to the teacher's workspace.
+- The student home shows these as cards ("Continue" or "Start"); with nothing watched it keeps the empty state.
+- The landing page announces "A watermark on videos" (D75).
+
+### 10.15 Implementation Notes (M1.6a: books for teachers)
+
+**What a book is**
+- A PDF with a title, grade, subject, description, an optional cover, a number of free sample pages (0 to 20), an "also available printed" mark, and up to 20 linked courses (shown later on each course page as "the course's book").
+- States: draft, published, archived. Publishing needs the file; archiving hides it from the public page and keeps it for the team. Deleting is soft and gives back the storage.
+- A workspace holds up to 200 books. Book files count toward the plan's storage, as lesson files do (M1.2).
+
+**Permissions**
+- `content.book.view` (new) to see books in the console; the existing `content.book.manage` for every change. Roles and members that already had `manage` were given `view` in migration 0012.
+
+**The file and the sample**
+- The PDF is uploaded through the same upload queue as lesson files (the book is the owner). On completion the server reads it (`pdf-lib`): an unreadable or empty file is refused, and so is a password-protected one, each with its own message; the upload is removed.
+- The server counts the pages and cuts the first N pages into a separate sample file. Changing N cuts a new sample. Students never get the full file; the team opens it through a short-lived link.
+- Reading for students (sample without sign-in, the full book after purchase) uses the platform's own reader since M2.4b (10.23).
+
+**Cover**
+- Picked and cropped in the browser to 3:4 (600 by 800 pixels), stored like the public page photo.
+
+**Screens**
+- "Books" in the console menu: a grid of covers; a new-book form (the course form with book labels); the book editor with cover, details, publishing, the file, and "On your page" (sample pages, printed mark, linked courses).
+- Audited: `content.book.create`, `.update`, `.file`, `.cover`, `.publish`, `.unpublish`, `.archive`, `.delete`.
+- Publishing a book at a set time (as courses, M1.3) is not part of this step.
+- The public showing of books and the landing page item come in M1.6b.
+
+### 10.16 Implementation Notes (M1.6b: books on the public pages)
+
+**Where books show**
+- The teacher's page (`/t/:slug`) has a "Books" section with the published books as covers, newest first, marked "free sample" and "also printed" where that applies. The section is left out when there are no published books. Subjects and grades at the top now come from the courses and the books.
+- Each published book has its page, `/t/:slug/b/:bookId`, rendered on the server: cover, title, grade, subject, page count, description, the "also printed" mark, the live courses it goes with, and the teacher with "Ask about the book" on WhatsApp (the message names the book). The cover is the link preview picture.
+- A live course's page shows its linked books in the side card as "The course's book".
+- Drafts and archived books show nowhere; a linked course that is not live is left off the book's page.
+
+**The free sample**
+- "Read the sample for free" opens the first N pages in the browser's PDF viewer, without signing in.
+- The link is the same each time (`GET /public/teachers/:slug/books/:id/sample`); the server sends each visit on to a freshly signed, short-lived file address, so cached pages never hold an expired link. Rate limited with the other public reads. Only the sample is ever served this way; the full file stays with the team (and with buyers in M2).
+
+**Reads**
+- `GET /public/teachers/:slug/books/:id`; the teacher and course answers carry `books`. Cached like the other public answers and dropped on any book change.
+
+**Other**
+- Page counts use proper Arabic plural forms ("3 صفحات", "صفحتان") in the console and on the public pages.
+- The landing page announces "Teachers' books on their page" (D75).
+
+### 10.17 Implementation Notes (M2.1a: prices and access terms)
+
+**Products**
+- New `commerce` module. A course or a book offered for sale is a row in `products` (one per course or book): price in piasters (1 to 100,000 pounds), and access terms.
+- Access terms (D29, D81): `UNTIL_DATE` (a day on Egypt's calendar, not in the past when set), `DAYS` (1 to 1095, counted from buying) or `FOREVER`.
+- Removing a price keeps the row with `on_sale` false, so sales made at it keep pointing at it; setting a price again puts it back on sale. Changes use the version read (section 9.5).
+- A price may be set while the course or book is a draft. Courses and books are soft-deleted, so a priced one is never removed from under its price.
+
+**API**
+- `GET|PUT|DELETE /workspace/courses/:id/price` and `/workspace/books/:id/price`. Reading needs the course or book view permission; setting or removing needs `commerce.price.edit`; setting also needs an active plan (D26). DELETE takes `?version=`.
+- Audited as `commerce.price.set` and `commerce.price.remove`. Changes drop the public page cache.
+
+**Screens**
+- A "Price and access" card in the course and book editors: price in whole pounds, and the access period as a three-way choice. "Until a day" starts at the end of the current academic year.
+- The public pages show the price on course and book cards, and the price with its access terms on course and book pages. A price whose last day has passed is not shown.
+- Not yet announced on the landing page: buying arrives with access codes and receipts (M2.2, M2.3).
+
+### 10.18 Implementation Notes (M2.1b: access given by hand)
+
+**Access grants**
+- One table, `access_grants`, records what a student holds: a course or a book, a last day on Egypt's calendar (or none, for always), the source (`MANUAL` now; codes and receipts in M2.2 and M2.3) and the product it was sold at, if any. Every way of paying will end here (D38).
+- A grant is current while it is not revoked and its last day is today or later. Taking access back sets `revoked_at` and keeps the row. A student holds at most one current grant for the same course or book (`ACCESS_EXISTS`, with the grant's id); an ended grant may be given again.
+- Giving access finds the student by phone or email among active student accounts (`STUDENT_NOT_FOUND` on the field otherwise) and enrols them in the workspace. Grants for one workspace are taken one at a time (an advisory lock), so the plan's student limit holds.
+- An active student (plan limit, billing, Super Admin view) is now a student holding current access, counted through the `STUDENT_USAGE` port that `commerce` provides to `workspaces` (section 7.1).
+- Holding a course opens all its lessons, and they show in "continue watching". A course or book that students hold cannot go back to draft or be deleted (`COURSE_HAS_BUYERS`, `BOOK_HAS_BUYERS`); it can be archived.
+- Book grants open the book in the reader (M2.4b, 10.23).
+
+**API**
+- `GET /workspace/access` (`students.view`): students with their grants, newest first (500 at most). `GET /workspace/access/targets` (`students.access.manage`): courses and books to choose from, with their access terms, so a finance member needs no course permission.
+- `POST /workspace/access`, `PUT /workspace/access/:id` (last day, with version) and `POST /workspace/access/:id/revoke` (version) need `students.access.manage`; the first two also need an active plan. Audited as `commerce.access.grant`, `.update` and `.revoke`.
+- New permission `students.access.manage`, in the owner's set and the Finance preset (migration 0014 adds it to existing Finance roles).
+- `GET /learn/t/:slug/courses/:id/access`: what the signed-in student holds for a course.
+
+**Screens**
+- A "Students" page in the workspace menu: a search, every student with what they hold and until when (ended grants marked), and for managers: give access (phone or email, course or book, until a day or always, a private note), change the last day, take access back. The last day starts from the item's price terms, else the end of the current academic year.
+- The public course page shows a signed-in student who holds the course "You have access to this course" with its last day and a start button, and every lesson opens.
+- Landing item "Teachers open courses for their students" (D75).
+
+**Also in this step**
+- Landing page layout: main features (`spotlight` in `feature-catalogue.ts`) get a section of their own, each with its own look and moving picture (abstract shapes, D71) and three points; the rest share a row that slides sideways, with arrows, and cards that lift under the mouse. A new main feature adds a new look. Sections fade in on scroll in the browser only; motion stops under reduced motion.
+- Development sign-up codes: besides the API log, the development code sender writes the latest 30 codes, newest first, to `dev-otp-codes.txt` at the repository root (gitignored; never in tests or production, where the sender is refused).
+
+### 10.19 Implementation Notes (M2.2a: making and printing access codes)
+
+**Codes**
+- A batch (`access_code_batches`) is for one course or book: a name to tell batches apart, the access a code gives (D29 terms; from the item's price terms by default, changeable per batch, so one course can sell month and term cards), an optional last day to use the codes, and 1 to 500 codes. The price in force is recorded when there is one.
+- A code (`access_codes`) is 12 characters from a 31-character alphabet without look-alikes (no 0/O, 1/I/L), printed `XXXX-XXXX-XXXX` (about 59 bits). It is never stored in the clear (section 14): `code_hash` is a keyed HMAC, unique across the platform, to find a typed code; `code_sealed` is AES-256-GCM (SecretBox) to print it again; `tail` keeps its last four characters for the screen. Both keys come from `DATA_ENCRYPTION_KEY`, the HMAC key derived from it under its own label, so no new secret is needed.
+- A code is `AVAILABLE`, `REDEEMED` (M2.2b) or `DISABLED`. Lost codes are disabled one by one or all the unused codes of a batch at once; rows are never deleted.
+- A course or book with codes that can still be used is not deleted (`COURSE_HAS_CODES`, `BOOK_HAS_CODES`); codes past their last day to use do not count.
+
+**API**
+- `GET /workspace/code-batches` and `GET /workspace/code-batches/:id` (`commerce.code.view`): batches with counts; a batch's codes by their tail, with who used each.
+- `GET /workspace/code-batches/targets` and `POST /workspace/code-batches` (`commerce.code.generate`; making also needs an active plan, D26).
+- `GET /workspace/code-batches/:id/export` (`commerce.code.export`, `no-store`): the codes in full, audited as `commerce.codes.export`.
+- `POST /workspace/code-batches/:id/disable` and `POST /workspace/access-codes/:id/disable` (`commerce.code.generate`, with version). Audited as `commerce.codes.generate`, `commerce.codes.disable`, `commerce.code.disable`.
+
+**Screens**
+- A "Codes" page in the workspace menu: batches with used, available and stopped counts, and the form to make one; a batch page with its codes by tail, stopping codes, printing and a file.
+- Printing gives A4 cut-out cards, three across and seven down, for the codes not used yet: teacher, course or book, the code, its access, its last day to use, the address to use it, and a QR to `/redeem?code=…` (drawn in the page; the QR library loads only when printing). The file is a CSV of every code with its state (UTF-8 with BOM, for Excel in Arabic).
+- No landing item yet: students use codes in M2.2b, which adds it.
+
+### 10.20 Implementation Notes (M2.2b: using access codes)
+
+**Rules**
+- A student account types a code on `/learn/redeem` (printed cards link to `/redeem?code=…`, which leads there) or on a course or book page. The code itself names the teacher. A card's code is filled in, never sent by itself, and the page says whose account gets the access.
+- Without access, the code gives a grant with source `CODE`: the batch's fixed day, that many days from today, or always. With current access, the same grant gets longer: days are added after its last day, a later fixed day replaces it. `access_codes.grant_id` points at the grant either way.
+- Refused without using up the code: `CODE_ADDS_NOTHING` (the access held is already as long), `CODE_NOT_OPEN` (the course or book is not published now: draft, scheduled or archived), `TEACHER_UNAVAILABLE` (the plan is full for a new student (D25), ended (D26), or the workspace is not active; the student is only told to contact the teacher), `STUDENT_BANNED` (D50), `STUDENT_ACCOUNT_REQUIRED`.
+- Otherwise `CODE_USED`, `CODE_DISABLED`, `CODE_EXPIRED`. The same student sending a used code again gets the same answer, so a lost response does no harm.
+- Wrong codes: 5 per account and 5 per device (any account on it) in 15 minutes, then `CODE_TRIES_EXCEEDED` with `Retry-After`. Only a code that exists nowhere counts; a malformed one is refused before it counts. Tries are counted first and taken back when they were not wrong, so requests sent together cannot pass the limit.
+- Uses in one workspace run one at a time (the grants' advisory lock, then the code's row), so a code is used once and the plan's limit holds.
+
+**Finding a code across workspaces**
+- The teacher is unknown until the code is found, so row-level security gets one more read-only policy (migration 0016): a row of `access_codes` shows when its `code_hash` equals the hash in the transaction's scope (`app.access_code_hash`). The rest runs in the scope of the code's workspace.
+
+**API**
+- `POST /access-codes/redeem` (signed in, no workspace header). Audited in the teacher's workspace as `commerce.code.redeem`.
+- `GET /learn/t/:slug/books/:id/access`: what the student holds for a book, like the one for courses.
+- `GET /workspace/access/usage` (`students.view`) and `GET /workspace/code-batches/usage` (`commerce.code.view`): active students against the plan's limit.
+
+**Screens**
+- "Use a code" in the student menu and on an empty student home; "I have a code" on course and book pages. A visitor's code survives signing in and signing up (`next` now passes through sign-up too).
+- The students and codes pages warn from 80% of the plan's students, and say at the limit that new students' codes are refused.
+- Cards and batches say days count "from the day the code is used", and "last day to use".
+- Landing: the main feature "Open a course with a code from your teacher", with a look of its own (a card scratched open).
+
+### 10.21 Implementation Notes (M2.3: paying by transfer)
+
+**Transfer accounts**
+- InstaPay address or Vodafone Cash number, with the holder's name (D82: owner only). An account is closed, not deleted: receipts keep pointing at it. Without an open one, students are not offered a transfer.
+
+**Sending a receipt**
+- The page `/learn/pay/:slug/:kind/:targetId` shows the price, the access terms and the accounts before any money moves. If the plan is full (D25) or ended (D26), or the student is banned, it says not to transfer and hides the accounts.
+- Required: picture, operation number, sender. Price and terms are fixed on the request when it is sent. A price that changed since the page was opened gives `PRICE_CHANGED`, and the student sees the new one.
+- One pending request per student for each course or book (`PAYMENT_PENDING`), and 10 uploads an hour per student. The student may withdraw a pending one.
+- A receipt is taken even if the plan filled up or the account closed after the page was opened: the money may already have moved. It waits in the queue until there is room.
+
+**Pictures**
+- `sharp` turns the picture upright, limits it to 2400 px and saves it as JPEG without its metadata (location, device). Links last 15 minutes.
+
+**Duplicates**
+- An operation number already accepted by the same teacher is refused at upload (`RECEIPT_REFERENCE_USED`), and a partial unique index keeps two such requests from both being accepted.
+- The same number on another request, or a near-identical picture, is a warning to the reviewer with a link; it never decides. Pictures are compared by a fingerprint of their marks with the workspace's latest 2000 receipts, so a resized or re-saved copy is still found.
+- The platform cannot see the teacher's bank account. The review page says to check that the money arrived.
+
+**Review**
+- Waiting receipts, oldest first, with their count in the menu. Accepting gives a grant with source `RECEIPT`, days counted from acceptance; current access is extended from its last day. Reviews in one workspace run one at a time.
+- Accepting is refused, and the receipt keeps waiting, when the plan is full, or when it would add nothing (`PAYMENT_ADDS_NOTHING`: a fixed day that passed, or longer access already held).
+- A receipt may be accepted for a course that is not published now, because it was already paid for.
+- Refusing needs a reason: `AMOUNT_SHORT`, `UNCLEAR`, `NOT_RECEIVED` or `OTHER` (with a note). The student sees it and may send another.
+- A course or book with waiting receipts cannot be deleted (`COURSE_HAS_RECEIPTS`, `BOOK_HAS_RECEIPTS`).
+- Audited: `commerce.transfer_account.create|update`, `commerce.payment.submit|cancel|approve|reject`.
+
+**API**
+- `GET|POST /workspace/transfer-accounts`, `PUT /workspace/transfer-accounts/:id`.
+- `GET /workspace/receipts?state=waiting|answered`, `/summary`, `/:id`; `POST /workspace/receipts/:id/approve|reject`.
+- `GET /learn/t/:slug/courses|books/:id/checkout`, `POST /learn/t/:slug/payments` (multipart, file field `receipt`).
+- `GET /learn/payments`, `/:id/image`, `POST /learn/payments/:id/cancel`.
+
+**Screens**
+- "Pay by transfer" on course and book pages, "My payments" in the student menu (all teachers), "Receipts" and "Transfer accounts" for the teacher.
+- Landing: a main feature with a look of its own (a receipt printed, then stamped).
+- Switching the language now waits for its texts, so labels computed in code never show raw keys.
+
+### 10.22 Implementation Notes (M2.4a: my courses and books)
+
+- `GET /learn/library`: every course and book the student holds or held with any teacher, once each, however it was given. What the teacher took back is left out.
+- States: `OPEN`; `SOON` (held, opens to students at `opensAt`); `UNAVAILABLE` (draft, or the workspace is not active); `ENDED` (can be renewed from its public page while it has one). Archived courses stay `OPEN` to their holders.
+- Order: opened last, then given last; ended ones at the end. `next` is the lesson to open: where the student stopped, else one not done, else the first.
+- Row-level security: students read their own grants across teachers (migration 0018), only outside a workspace scope. Inside one, queries keep seeing that workspace's grants alone, so another teacher's access never counts towards plan limits or held courses.
+- Screens: "My courses" in the student menu (`/learn/library`); the student home also lists held courses and books not started yet, and says "no courses yet" only when that is true. With five sections, the phone menu shows icons with their names under them.
+- Held books show their access, and since M2.4b a read button and the page reached (10.23).
+
+### 10.23 Implementation Notes (M2.4b: the book reader)
+
+- Pages: `/t/:slug/b/:bookId/read` (signed in: holders, and the team as a preview) and `/t/:slug/b/:bookId/sample` (anyone).
+- API: `GET /learn/t/:slug/books/:id/read` (page sizes, where the reader stopped), `GET .../pages/:number?file=` (one page as a PDF of its own, `private, no-store`), `PUT .../position`.
+- **Protection:** access is checked with every page, and no address of the whole file is ever given. Each page is cut out alone: links and shared pictures or fonts it does not use are removed, so links inside a PDF do not work in the reader. At most 60 pages a minute and 600 an hour for one student; the reader waits and carries on by itself. No download button, and printing gives an empty sheet. A screenshot is still possible: the mark is there to tell who took it.
+- **Mark:** when the workspace's switch is on, the server prints the name and the last 4 digits (or the hidden email) on the page as shapes, with the platform's own fonts (`@fontsource/ibm-plex-sans*` in the API). It is never sent as text the browser could hide.
+- **Bundles:** `book_bundles` holds one private file with all the pages of a book, made at upload, or on first read for books uploaded earlier. It is deleted with the file it came from.
+- A new file reaches readers at once: an open reader gets `BOOK_FILE_CHANGED`, opens the new file and says so. When access ends it gets `BOOK_LOCKED` and closes with a link to the book's page.
+- `reading_progress` keeps the last page of each student, on all devices; previews and samples save nothing.
+- The web keeps about 10 pages drawn and the bytes of 30, so long books stay light on phones. pdf.js files are served from `/pdfjs` (copied from the package by `angular.json`).
+- Not included: search inside a book, highlights and notes, offline reading, reading statistics for the teacher.
+
+### 10.24 Implementation Notes (M2.4c: ratings, one video at a time)
+
+- **Who may rate:** a student who holds or held the course and finished 3 of its lessons (all of them in a shorter course). The team never rates. One rating per course (`course_reviews`), 1 to 5 stars and an optional comment of 500 characters.
+- **Shown to anyone** from the 5th visible rating (`RATING_MIN_SHOWN`): average, spread and comments on the course page, average on the teacher's page. Hidden ratings are not counted, so an average can disappear again.
+- API: `GET/PUT/DELETE /learn/t/:slug/courses/:id/review` (own), `GET /public/teachers/:slug/courses/:id/reviews` (more comments), `/workspace/reviews` (list, summary, reply, report; permission `reviews.reply`), `/admin/reviews` (reports, decide).
+- **Teacher** (`/w/:slug/reviews`): sees the short name only, like everyone, so students can write freely. One editable reply each; cannot delete; reports with a reason.
+- **Super Admin** (`/admin/reviews`): sees the full name, hides with a reason (shown to the student and the teacher) or keeps it; may change the decision later. A hidden rating cannot be edited or deleted by its student. A dismissed report can be made again only after the comment changes. Replies, reports and decisions are in the audit log.
+- **One video at a time:** when the setting is on, a player's report (every 15 seconds) learns that a newer watch session of the same account plays a video of the same teacher, and stops with "continue here", which makes this device the newest. Previews by the team do not count. It is a deterrent: the check is made by the player's own reports.
+- Not included: a screen to give `reviews.reply` to an assistant (staff screens, M4), ratings of books or teachers.
+
+### 10.25 Implementation Notes (M2.5a: own platform, request and review)
+
+- Owner's page `/w/:slug/public-page/platform`, linked from "My public page": name, address `<address>.<domain>` (the domain comes from `APP_URL`: `localhost:4200` locally), a square logo (cropped in the browser, kept as a 512 px PNG, at least 256 px, no SVG), one of 8 tested colours (`PLATFORM_COLORS`), and a live preview in the current theme.
+- API: `GET/PUT /workspace/own-platform`, `GET /workspace/own-platform/address?address=` (free or not while typing), `PUT /workspace/own-platform/logo`; Super Admin `GET /admin/platforms?state=pending|live|all`, `GET /admin/platforms/summary`, `POST /admin/platforms/:workspaceId/decide`, `POST /admin/platforms/:workspaceId/suspend`.
+- `own_platforms` (one row per workspace): what is live, the waiting request, colour, logo, suspension. `platform_addresses`: who holds each address (LIVE, REQUESTED or OLD until a date); the address is the key, so two teachers can never hold one. Anyone may read it, like page addresses. Another teacher's page address (`/t/<slug>`) can never become an address.
+- A refused request gives its address back. Approving a new address keeps the old one as OLD for 90 days (forwarding comes in M2.5b). A suspended platform cannot be changed until resumed.
+- Audit actions: `platform.logo`, `platform.color`, `platform.request`, `platform.approve`, `platform.reject`, `platform.suspend`, `platform.resume`.
+- Not included yet: the address itself (M2.5b), telling the teacher of a decision by email or WhatsApp (the page shows it).
+
+### 10.26 Implementation Notes (M2.5b: the platform at its own address)
+
+- The host name decides the site. `GET /public/platform?host=` answers MAIN (Lernova, or any host that is not `<address>.<domain>`; `www` and the other reserved names count as Lernova), PLATFORM (name, colour, logo, the teacher's page address), MOVED (an old address: to the new one with the same path), ENDED (suspended, or a plan that no longer includes it or has run out: every page says so, D86 decision 7), or UNKNOWN (also when the workspace is no longer active). Answers are kept in Redis for 60 seconds; every change to a platform drops them at once, so only a plan running out waits up to a minute.
+- ENDED pages are rendered on the server with status 404 where the route is server-rendered (the home page, teacher pages); pages that render in the browser show the same message.
+- The web server forwards MOVED with a 302 before drawing anything (not 301: an old address is given back after 90 days). The browser asks the same question on start-up and applies the colour (the accent tokens of styles.css, light and dark), the tab title and the tab icon; on the server they are written into the page, so the teacher's page is rendered with them for search engines and link previews.
+- On a platform: the home page is the teacher's page; other teachers' pages, payments to them, the landing page, consoles and the admin area are "not found"; sign-up is for students only; the logo and name replace the Lernova wordmark; "Powered by Lernova" stands at the foot and links to Lernova. A teacher or assistant signed in there sees a link to their console on Lernova.
+- Sign-in is per address with the same account (D86 decision 3): the session cookie belongs to the host. The browser's device id is kept per site too, so a first sign-in on a platform asks for a code like a new device; a second code within a minute (for example Lernova right after the platform) waits for the usual resend pause.
+- The API sees the platform from the Host header of the browser's calls (one origin per site) and narrows the student's own lists to that teacher: my courses and books, continue watching, my payments, and codes (another teacher's code there counts as a wrong code). On Lernova nothing changes (D86 decision 4).
+- The sign-in and reset email names the platform ("كود الدخول لمنصة …"); WhatsApp authentication templates take no added text and stay as they are.
+- Teacher course and book addresses on a platform keep the `/t/<page address>/…` form.
+- Deployment needs a wildcard DNS record and certificate: infra/deploy/README.md.
+
+### 10.27 Implementation Notes (M3.1: building an exam)
+
+- An exam is an outline item: `lessons.kind` is `LESSON` or `EXAM`. It shares the unit order, drag and drop, release rules and the free switch with lessons, and counts towards the 500 items a course holds. Its settings live in `exams` (keyed by the item), its questions in `questions` → `question_options`, placed through `exam_questions` with their points, as in 8.2.
+- The assessment module owns those tables. The content module reaches them only through the `EXAM_ITEMS` port (outline counts, creating the settings row, removing questions with an item or unit), provided by a global module; assessment uses the content module's `OutlineItems` service for the item's title, place and lock. Exam edits lock the course row like outline edits.
+- Question kinds: one right choice, several right choices, true or false, and written answers marked by the teacher (M3.3). Choices: 2 to 6. Points: whole numbers from 1 to 100 per question; up to 200 questions per exam. Time: none, or 1 to 300 minutes; attempts 1 to 10. The window and its times are on Cairo's clock in the console.
+- A question's picture is stored as a WebP of at most 1600 px in the public photo storage (from a file of up to 5 MB), like covers: its address is long and random. It is removed with its question, its exam or its unit.
+- Until M3.2, exams stayed out of everything students see. Since M3.2 they show in the student outline and on the public course page (10.28); my courses progress, continue watching, lesson counts and rating rules still count lessons only. An exam takes no video or file uploads.
+- The console shows exams in the outline with their question count, marks and time; the exam page has three parts: questions, settings (with the release panel), and the exam as students see it, without the right answers.
+
+### 10.28 Implementation Notes (M3.2: taking an exam)
+
+- Students see an exam once it is released (the lesson release rules) and has at least one question. Holders of the course sit it; a free exam is open to any signed-in account (D87 decision 4); others see its page with a lock. The teacher's team sees the page as a preview and cannot start an attempt. Routes: `learn/t/:slug/exams/:id`, `exams/:id/attempts`, `attempts/:id` (resume), `attempts/:id/answers`, `attempts/:id/away`, `attempts/:id/submit`, `attempts/:id/result`.
+- Attempts live in `exam_attempts` (one row per attempt, numbered per student), answers in `attempt_answers` (one row per question, replaced on every change). A partial unique index allows one open attempt per student and exam, and starts are serialised per student and exam with a transaction-level advisory lock, so two taps or two tabs get the same attempt. Each attempt keeps its question and choice order, shuffled at the start when the teacher asked for it.
+- The server keeps the time: the deadline is the start plus the duration, or the closing time if that comes first. Answers that arrive up to 60 seconds after the deadline still count, for a student who lost the connection near the end; later ones are refused (`ATTEMPT_FINISHED`). An attempt left open past its deadline and grace is closed and marked the next time it or its exam page is read, with no background job.
+- Marking on submit: a one-choice or true-or-false question earns its points when right; a several-choice question earns them only when exactly the right choices are picked (no part marks). A written answer waits for the teacher (M3.3) when it is not empty, and earns 0 when empty. The highest attempt counts (D87 decision 2).
+- Right answers and explanations leave the server only in a result, and only when the reveal rule allows: at once (after submitting), after the closing time, or never. Before that the result holds the mark alone.
+- Leaving the exam's tab adds 1 to the attempt's away count, for the teacher (shown in M3.3); there is no penalty.
+- The student's attempt page saves every choice at once. Answers not yet confirmed wait in the browser's local storage, survive a reload, and are sent again every 5 seconds and when the connection comes back; the clock follows the server's time and submits by itself at zero.
+- Changing questions or points after students have sat the exam applies to new attempts only; the exam page in the console says how many attempts were submitted.
+- The landing page announces exams with a section of its own (D75).
+
+### 10.29 Implementation Notes (M3.3a: marking)
+
+- An exam may have a pass mark in percent of its total (1 to 100, optional; D88). The marks needed are rounded up. A finished attempt passed once its marks reach them, failed once nothing is left to mark and they fall short, and is undecided while written answers wait. The student sees the rule on the exam page, and passed or failed on each attempt and its result.
+- Written answers wait in one queue per workspace (`workspace/grading`, permission `assessment.grade`, held by the owner and the preset Marking role): submitted attempts only, oldest first, filtered by exam, 20 a page; a second list holds the marked ones. Answers of attempts still going on, empty written answers (0 at once) and questions since removed from the exam are not in it.
+- Marks are whole numbers from 0 to the question's points, with an optional note of up to 1000 characters. Marking adds the difference to the attempt's marks and leaves one fewer waiting; marking again replaces the earlier marks. Each marking is in the audit log, with who marked it and when.
+- The note shows in the student's review with the question, under the same reveal rule as the right answers; the marks themselves count at once.
+
+### 10.30 Implementation Notes (M3.3b: results)
+
+- Results count each student's best finished attempt (the later one on a tie); an attempt left open past its time is finished first, as when the student returns. Written answers still waiting count 0 until marked and are shown as waiting.
+- Per exam (`workspace/results/exams/:id`, permission `assessment.result.view`, a Results tab in the exam editor): how many sat it out of the students who can reach it now, the average of best marks (one decimal), lowest and highest, how many reached the pass mark, written answers waiting (linking to marking), the spread of best marks in tenths of the total, each question's share of marks earned over all finished attempts (a blank counts 0, a waiting written answer is left out), each student's best mark, attempts, times away and last hand-in, and who can reach the exam but has not sat it.
+- Per student (`workspace/results/students/:id`): the best mark of every exam the student sat with this teacher, opened from the student's card in the students list.
+- "My results" (`learn/results`, a page in the student's area): the best mark of every exam the student sat, with every teacher whose platform is still shown, newest first (at most 300), each opening the review of that attempt. The student reads only their own attempts across workspaces; titles are read inside each teacher's workspace.
+- Charts use one colour for amounts and keep green and red for passed and not passed; every bar has its number and a hover label.
+
+### 10.31 Implementation Notes (M3.4a: course order)
+
+- A course has a fixed order switch (`courses.fixed_order`, off by default), set from the course page by those who edit the course.
+- A lesson is finished when its videos are 90% watched or, with no video, by "I finished". An exam is finished when an attempt is submitted; with a pass mark, when an attempt reached it or still waits for written answers to be marked.
+- With the order on, an item opens for a student only once every earlier item they may open is finished. Items not released yet, items they cannot open (paid ones for someone who has not bought the course) and lessons with no ready video or file hold no one back. The team is never held back.
+- The server refuses a locked item with `ORDER_LOCKED` (403) and names the item to finish first (`before`): the lesson page, its videos and files, "I finished" and starting an exam. An attempt already going on may always be resumed. The student outline marks locked items, and finished exams as done; the exam page says what to finish first.
+- A student who used every attempt without reaching the pass mark stays held at that exam; giving extra attempts is not built yet.
+
+### 10.32 Implementation Notes (M3.4b: exams after a video)
+
+- In the exam settings the teacher may choose one video of the lesson before the exam (`exams.after_media_id`): the nearest lesson above it in its unit, over other exams. Only those videos are accepted. Without a choice, the exam follows the whole lesson.
+- A tie holds only while the video is still in that lesson; if the exam or the video moves, or the video is removed, the exam follows the lesson again. The course outline shows the part an exam follows.
+- The lesson page shows each exam after its video, with its state (waiting, open, done), and in the list of parts.
+- With the fixed order, the lesson splits at those videos: the exam opens once the videos up to it are watched (90% each), and the later videos wait for the exam (`ORDER_LOCKED` when played). A part counts as watched once the whole lesson is finished. The lesson page opens as before, and the items after the lesson wait for all of it.
+
+### 10.33 Implementation Notes (M3.5a: answer-sheet assignments)
+
+- An assignment is an outline item (`lessons.kind = 'ASSIGNMENT'`) with its settings in `assignments` (keyed by the item): its type (`UPLOAD` now, `QUESTIONS` in M3.5b), marks (1 to 1000), an optional due time on Cairo's clock, and whether hand-ins after it are taken. Its title and what to do are the item's title and description. The console outline adds it with "Add assignment", shows its marks, due time and hand-ins waiting, and opens its page: settings with the release panel, and its hand-ins.
+- A student sends 1 to 5 files of up to 10 MB each in one request (`learn/t/:slug/assignments/:id/hand-in`, multipart `files`). A PDF is kept as it is (checked by its first bytes); a picture is read with `sharp` and kept as an upright JPEG of at most 2400 px without hidden data; anything else is refused (`HAND_IN_FILE_INVALID`). Files are named by their place (`page-1.jpg`, `file-2.pdf`), not by the name sent.
+- One hand-in per student and assignment (`hand_ins`, sends serialised per student with an advisory lock). Sending again replaces the files and counts the sends, until the teacher marks it (`HAND_IN_MARKED`). `late` says whether the last send came after the due time; once the teacher closes late hand-ins, sending after it is refused (`ASSIGNMENT_CLOSED`). Holders of the course hand in; a free assignment is open to any signed-in account; the team sees the page as a preview and cannot send. With a fixed order an assignment holds no one back, and counts as finished once sent.
+- The files are files of the teacher's workspace in the private media storage (`media_assets`, linked through `hand_in_files`), so they count in its storage (D87 decision 7). A hand-in is never refused because that storage is full: a student is not held back by the teacher's plan. They are opened by links that last 15 minutes, by the student who sent them and by the team with the marking permission. Sending again, or deleting the assignment, its unit or its course, removes them.
+- Marking (`workspace/hand-ins`, permission `assessment.grade`): waiting hand-ins oldest first, marked ones newest first, filtered by assignment, 20 a page; the marking page has a tab for them next to written answers, and the assignment's page lists its own. Marks are whole numbers from 0 to the assignment's marks with an optional note of up to 1000 characters; marking carries the version the teacher saw, so a hand-in sent again meanwhile is not marked by mistake (`VERSION_CONFLICT`). Each marking is in the audit log. The student sees the marks and the note at once.
+- The lesson page outline and the public course page list assignments with the lessons; they open on their own page (`t/:slug/c/:courseId/h/:id`, rendered in the browser). The landing page announces them (D75).
+
+### 10.34 Implementation Notes (M3.5b: questions assignments, right answers on request)
+
+- A questions assignment keeps its questions in an exam row keyed by the same outline item (`exams.lesson_id`), edited through the exam's question routes; its exam settings are not used (`PATCH workspace/exams/:id` refuses it). Its marks are its questions' points. The type is chosen in the assignment's settings and stays once anything is handed in (`ASSIGNMENT_TYPE_LOCKED`). Students do not see it before it has questions, like an exam.
+- Students answer it on the exam's answering page, with one attempt per student and the teacher's order. Sending again before the due time opens the same attempt with what was saved (`number` counts the sends); it then ends at the due time, when what is saved is sent. First answers end at the due time when late ones are closed; a late start has no end. A written answer marked by the teacher stops changes (`HAND_IN_MARKED`). Without a due time the send is final. With the fixed order it counts as finished once sent.
+- Before the due time the result hides the mark (`scoreHidden`); after it, the mark and right answers show. Late means sent after the due time. Written answers wait in the marking queue with exam answers. The assignment's page has questions, a preview and results like an exam's, with late sends marked and no times-away column.
+- Marks per student (the student's card and My results) list assignments too: answer sheets with their marks (or waiting) and questions assignments, with a questions assignment's mark held back from the student until its due time (`hiddenUntil`).
+- Right answers on request (D90): `answer_reveal` is `ON_REQUEST`, `AFTER_CLOSE` or `NEVER`; existing `AFTER_SUBMIT` exams became `ON_REQUEST`. `POST learn/t/:slug/attempts/:id/answers-request` records `answers_seen_at` on the attempt and returns the review; it is refused while an attempt is going on (`ATTEMPT_IN_PROGRESS`), and starting after it is refused (`EXAM_ANSWERS_SEEN`). The result says how many attempts asking gives up, and the student confirms first when some are left. The landing page announces both (D75).
+
+
+### 10.35 Implementation Notes (M4.1: the team)
+
+- The console has a Team page (`/w/:slug/team`, `members.view`) with members, invitations, roles and, for `staff.activity.view` or `staff.performance.view`, the assistants' activity. Everything uses the M0.5 routes; the only new one is `GET workspace/members/seats` (members, open invitations and the plan's assistant limit), shown above the lists.
+- Inviting takes an email, roles and extra permissions. Only what the acting member holds is offered (D66): a role holding more cannot be ticked, and a member or role is changed only by someone holding all of its access. "Send again" sends a new invitation with the same access, replacing the open one. Permissions whose screens are not built yet are marked "coming soon".
+- Preset roles keep their stored English names (`PRESET_ROLE_NAMES` in the shared package) and are shown translated while the name is unchanged; a name the owner writes is shown as written.
+- The invitation email links to `/invitations`, where the signed-in user accepts or declines invitations sent to their verified email. A user with no console and open invitations lands there after signing in. Accepting opens the console with the chosen access; the student account stays.
+- The activity view lists, per assistant, last activity, actions in 7 and 30 days and the most frequent ones, and every action newest first with a filter by assistant. The owner's own actions are not shown (D67).
+
+### 10.36 Implementation Notes (M4.2: in-app notifications)
+
+- Notifications are rows in `notifications`, one per person, written in the same transaction as the change they tell about through the global `Notifier`, so a change and its notification are saved together or not at all. RLS lets a person read only their own; the worker writes with the platform scope. The weekly summary on WhatsApp keeps its own list of what was sent (M6.3, 10.62); a general outbox for outside channels waits for a second use.
+- Students hear about: a receipt approved or rejected (with the reason), content opened for them by hand, access ending in 3 days, new lessons, exams and assignments in a course they hold, an assignment marked, and an exam whose written answers are all marked. The team hears about receipts waiting (those holding `commerce.receipt.approve`) and answers waiting to be marked (`assessment.grade`). A person also hears about a team invitation sent to their existing account and, for teachers and assistants, a sign-in from a new device.
+- Notifications of one kind fold into one while unread ("3 new receipts"); the count goes up and it moves to the top. Some arrive once ever (an access ending, an invitation).
+- The worker process (D46) now exists: `src/worker.ts`, BullMQ on Redis, started with `pnpm dev:worker` (production: `start:worker:prod`). It runs two clock jobs: `release-watch` every minute (lessons that became visible because their course was published or their release time came; an empty exam or assignment waits until it has questions) and `ending-watch` every hour. Lessons visible when the migration ran were marked as announced, so nothing old is sent.
+- The web app shows a bell in the side rail (in the header on phones) with the unread count, asked every minute while the tab is open and on moving between pages. It opens the latest 8; each area has a full list at `<area>/notifications` with "mark all as read". Opening one marks it read and goes to its page.
+- BullMQ needs Redis 5 or later. On a machine where an older Redis already holds port 6379, the worker needs a `REDIS_URL` that reaches the project's Redis.
+
+### 10.37 Implementation Notes (M4.3a: help requests)
+
+- A student asks from a lesson page ("A question about this lesson?"), from an exam or assignment result (about the whole exam), or under one question of the review once the right answers show. A request takes words (up to 2000 characters) and one picture (up to 5 MB, made into a JPEG on the server). It needs the lesson to be watchable or the attempt to be the student's own; the teacher's team cannot ask its own teacher.
+- What a request is about is kept with it as it was when asked (`tickets.about`): the course and lesson or exam title, and for a question its text, the student's answer and the right answer. The team reads the context without opening the exam.
+- Pictures are kept in the lesson-media storage with no media file row, so they do not count in the teacher's storage (D91). The message row keeps the key and size.
+- Statuses: NEW waits for the team, ANSWERED waits for the student, CLOSED is final. A student's reply makes it NEW again. Either side may close it; the worker's hourly `help-watch` closes answered requests left for 7 days and deletes pictures of requests closed 6 months ago (D92).
+- The team's page (`/w/:slug/help`, `support.ticket.view`) lists new requests oldest first, those waiting for students, and closed ones, filtered by course, with the number waiting on the menu. Answering needs `support.ticket.reply`, closing `support.ticket.close`; both are recorded in the audit log, so they show in the assistants' activity.
+- The student's list is "My questions" (`/learn/help`) across teachers. Notifications: `HELP_WAITING` to the team (folded), `HELP_REPLIED` to the student.
+- A request reads as a chat on both sides: the title, status and closing on top, what it is about folded under them, the messages in their own scrolling area (the reader's on the end side, a separator between days, the name once per run), and a writing bar at the bottom. With a keyboard and mouse Enter sends and Shift+Enter starts a new line; on a phone the button sends. A sent message shows at once while on its way, and comes back to the bar if it fails.
+- While a request is open and the page is seen, the web app asks `GET …/help/:id/updates?after=<messages it has>` every 15 seconds and gets the status and the new messages only, so the other side's reply shows without reloading. It is polling, not a live socket: enough for a help chat, with no new service (a socket can come later if needed).
+
+### 10.38 Implementation Notes (M4.3b-1: the team's tools for help requests)
+
+- A request may be held by one member (`tickets.assignee_user_id`). "Take it" needs `support.ticket.reply` for a free request, and `support.ticket.assign` to take one from another member; a holder of `support.ticket.assign` gives it to any member who can answer, or puts it back (`null`), and the receiver is told (`HELP_ASSIGNED`). The first member to answer a free request takes it (D93).
+- The team's queue has a "Mine" tab: the open requests the member holds, with its count; every open row shows who holds it or that nobody took it. A student's reply to a held request tells its holder only; a free one still tells the whole team.
+- "Hand over to the teacher" (any member who answers, except the owner) gives the request to the owner, marks it (`escalated_at`), tells the owner (`HELP_ESCALATED`) and may carry a note. The student sees one line: their question went to the teacher, no names.
+- Team notes are messages with `internal = true`: they change neither the status nor the counts, take no picture, and show as dashed bubbles marked "team only". Row-level security keeps them from the request's student even in a transaction scoped to the teacher's workspace (asking and replying run there), and the queries filter them as well.
+- `ticket_events` keeps the history: taken, given, put back, handed over, closed (by a person or the timer). It is written once and never changed; only the handing-over line reaches the student (`for_student`, also enforced by RLS). The conversation shows the lines between the messages; at the same moment a line comes before the message written with it.
+- The open conversation's updates also carry the holder, the handing-over mark and the new history lines (`?after=<messages>&events=<lines>`), so a member sees a request taken or given without reloading. Taking, giving and handing over are recorded in the audit log (`support.ticket.assign`, `support.ticket.escalate`).
+
+### 10.39 Implementation Notes (M4.3b-2: saved replies and past requests)
+
+- Saved replies (`canned_responses`) belong to the teacher's workspace: a title (up to 80 characters) and the words (up to 2000), at most 100 per teacher. The team reads them at `/w/:slug/help/replies` (`support.ticket.view`); the teacher and holders of `support.ticket.assign` add, change and delete them, and each change is in the audit log (`support.saved_reply.save` / `.delete`) (D93).
+- In a request, a member who answers opens the saved replies from the writing bar (the lightning button), searches them by title or words, and picks one: it is put in the box, not sent, with `{الاسم}` / `{name}` replaced by the student's first name (`fillSavedReply`), to be read over and edited first. The button is not there for team notes.
+- Past requests: the team's conversation shows "Past requests (n)" when the student has other requests with this teacher (`others` on the detail); opening it lists them, newest first (up to 20), each linking to its conversation.
+
+### 10.40 Implementation Notes (M4.4a: alert rules and the follow-up list)
+
+- A new `learning` module owns `alert_rules` (one row per teacher and rule; a missing row means the defaults), `student_alerts`, `student_followups` (who follows a student, the next call) and `followup_contacts` (calls, written once). RLS keeps all three student tables from the student they are about, even in a transaction scoped to the teacher's workspace.
+- The rules page (`/w/:slug/followup/rules`, `learning.alert.manage`) switches each preset rule on or off and sets its number within its range (`ALERT_RULE_LIMITS`). All rules start on with their defaults.
+- The worker runs `alert-watch` every day at 7:00 Cairo time (a BullMQ cron with the Cairo zone), each workspace in its own transaction and scope. Watching comes from the content module (`StudySignals`: lessons out with a ready video or file, the last progress), marks and missed exams from the assessment module (`MarkSignals`), access from commerce (`AccessLookup.activeCourses`); the learning module reads none of their tables (section 7.1).
+- How each rule counts: stopped watching, when lessons are left and nothing was watched for X days (since the course was given if never); behind, lessons the student could watch for at least 3 days and has not finished; missed exam, an exam with questions that closed in the last 30 days while the student held the course and could see it, never started; low mark, the best fully marked attempt or marked hand-in of the last 30 days under X%; access ending, the last day of a live course grant within X days.
+- One open alert per student and case (rule with course or item). It closes by itself when the cause goes. Closed by a member, it stays closed while the cause lasts (`cause_gone`), and a new one opens only once the cause went and came back. A rule switched off closes its open alerts the next morning.
+- When the morning opens new alerts, holders of `learning.alert.view` get one folded notification (`FOLLOWUP_ALERTS`, "3 new students need following up").
+- The follow-up page (`/w/:slug/followup`, `learning.alert.view`) lists each student once with their open alerts, last watch, holder, next call and last contact; due calls first, then students with no call set (newest alert first), then calls set for later. Tabs All, Mine, Due; filters by rule and course; WhatsApp link and copying the number.
+- With `learning.followup.manage`: take a student (only the teacher takes one another member follows), let go (the holder or the teacher), write a call (how, result, note, next call within a year; a student nobody follows becomes the writer's; leaving the next call out clears it), close alerts as dealt with or set aside with a reason. Each is in the audit log (`learning.followup.*`, `learning.alert.close`, `learning.alert.rules`).
+- The worker's hourly `followup-watch` tells the member who set a next call once it is due (`FOLLOWUP_DUE`).
+- Help requests waiting too long (`HELP_WAITING`, 24 hours by default): the hourly `help-watch` tells the holder, or everyone with `support.ticket.reply` when nobody holds it (`HELP_LATE`, folded), once per wait (`tickets.late_told_at`); a new student message starts a new wait. With the rule off, nobody is told.
+- The preset Student affairs role now holds `learning.alert.view` (its follow-up permission needs the list); existing workspaces got it where the role keeps its preset name. The team picker no longer marks the follow-up and help-request permissions as coming soon.
+
+### 10.41 Implementation Notes (M4.4b: the student's page, private notes and extra attempts)
+
+- The student's page (`/w/:slug/students/:id`, `students.view`) gathers one student with this teacher: how to reach them (WhatsApp and copying the phone), each course with lessons finished out of those out now (a ready video or file), books, marks with extra attempts given, the follow-up card opened (with `learning.alert.view`; "no alerts" when the student never had one), help requests (with `support.ticket.view`) and the team's notes. A student of this teacher is anyone given a course or book here, ended grants included; anyone else is a 404 (`STUDENT_NOT_FOUND`). The name opens the page from the students list, the follow-up card and a help request.
+- The learning module builds the page through other modules' services: grants from commerce (`AccessLookup.studentGrants`), progress from content (`StudySignals.progress`), help requests from support (`GET /workspace/help/students/:id`) and extra attempts from assessment.
+- Private notes (`student_notes`): the team reads them with `students.view` and writes with `students.notes.manage`. Only the author changes the words (marked edited); the author or the teacher deletes; anyone who writes notes pins one on top. At most 200 per student (`STUDENT_NOTE_LIMIT`). RLS hides them from the student they are about. Adding, changing and deleting a note go to the team's activity.
+- Extra attempts (`extra_attempts`, `assessment.attempt.grant`, added to the Student affairs preset where the role keeps its preset name): 1 to 5 attempts at a time, at most 10 for one student and exam (`EXTRA_ATTEMPT_LIMIT`), with a required reason. Only for a student who holds the course (`EXTRA_ATTEMPT_NOT_HELD`). Refused once the student asked for the right answers (D90, `EXTRA_ATTEMPT_ANSWERS_SEEN`). A closed exam needs a closing time of the student's own, ahead and within 90 days (`EXTRA_ATTEMPT_NEEDS_CLOSE`). The student is told (`EXTRA_ATTEMPT`, linking to the exam) and the team's activity keeps it with the reason.
+- For that student the exam's attempts are its own plus all the extra ones, and its closing time is the latest own closing time when that is later than the exam's (`withExtraAttempts`). An exam with no closing time stays open. Showing the right answers "after closing" follows the student's own closing time.
+- The button "Extra attempt" sits beside each exam in the marks on the student's page and on missed-exam and low-mark alerts about an exam in the follow-up card (`FollowupAlert.itemId`).
+
+### 10.42 Implementation Notes (M4.5a: the teacher's reports and Excel sheets)
+
+- A new `reports` module builds the reports from figures the other modules export (section 7.1): commerce's `CommerceFigures` (holders, new students, ended access, sales), content's `StudySignals` (lessons out, finished, watched in the last 7 days, the course list) and assessment's `MarkSignals` (marks in a period, a course's sheet, averages). Periods are Cairo days, both ends included, at most a year; up to 62 days the bars are days, longer periods months, with zero for days or months with nothing.
+- The reports page (`/w/:slug/reports`, `reports.view`) has three tabs, a period (7 days, 30 days, this month, or two dates) and a course filter. Students: holding something now, new in the period (first given anything here), new students per day, and per course holders, new, watched in the last 7 days, average progress (lessons finished out of those out now) and access ended in the period. Marks: each exam or assignment sent in the period with how many sent it, the average best mark, who passed (with a pass mark), who missed it (exams that closed in the period, among holders now) and what waits to be marked. Sales (`reports.financial.view`): approved transfers (money received), codes used and access given by hand (worth at the current price), sales per day (transfers and codes), and per course or book.
+- Excel sheets (exceljs, built in the API): the students list (`students.export`: name, phone, email, what they hold, last day, progress, last watch, average mark), a course's marks sheet (`reports.export`: one row per holder, one column per exam or assignment in the outline's order, the best mark) and sales (`reports.export` and `reports.financial.view`: one row per sale). Right to left with Arabic headers, or English; header row bold and frozen, with filters; at most 10,000 rows. Each download is kept in the team's activity (`reports.export.students`, `.marks`, `.sales`).
+- The chart (`app-bar-chart`) is plain HTML bars: thin rounded bars on faint guide lines, whole steps for counts, the hovered or focused bar in the accent with its value, arrow keys to move, and a hidden table for screen readers. Time runs left to right in both languages.
+- The team picker no longer marks `reports.view`, `reports.export`, `reports.financial.view` and `students.export` as coming soon.
+
+### 10.43 Implementation Notes (M4.5b-1: the console home)
+
+- `GET workspace/dashboard` is open to every member and fills each part only for the member's permissions: students now, new in the last 7 days and a bar per day (`reports.view`); engagement, the holders who watched a lesson in the last 7 days (`reports.view`); approved transfers this month against the same days of last month (`reports.financial.view`); exams closing and assignments due in the next 7 days, in published courses, with how many holders sent each (`assessment.grade`, `assessment.result.view` or `learning.alert.view`).
+- The figures are kept 60 seconds in Redis per workspace (`dash:<workspace>:<part>`, the day in the key where it matters); Redis being down only means no cache.
+- "Your work today" is counted on every visit and lists only kinds with something waiting, each with since when the oldest waits: help requests the member holds and new ones nobody holds (`support.ticket.view`), transfers to review (`commerce.receipt.approve`), written answers and hand-ins to mark (`assessment.grade`), students the member follows up who need contact and students with alerts nobody follows up (`learning.alert.view`). It is null, and hidden, for a member with none of these rights.
+- The counts come from what the other modules export (section 7.1): support's `HelpWork`, learning's `FollowupWork`, commerce's `CommerceFigures.pendingTransfers`, assessment's `MarkSignals.waitingWork` and `deadlines`.
+- Each row links where the work is done; the help desk and follow-up pages open on "mine" with `?tab=MINE`, marking on hand-ins with `?kind=handIns`. A deadline opens its exam or assignment for members who may see courses.
+- The home shows the work first, then the figure cards (students with a short bar chart, an engagement ring, transfers), the deadlines and the latest courses; the empty state shows only when the member may see none of them.
+
+### 10.44 Implementation Notes (M4.5b-2: the student's "coming up" card)
+
+- `GET learn/coming-up` gives the signed-in student what needs them in the next 14 days, across every teacher they hold something from now (on a teacher's own platform, only that teacher's; teachers not active are left out), soonest first, at most 8 items. Each teacher's items are read in that teacher's scope.
+- The rules (`reports/domain/coming-up.ts`, unit-tested): an exam the student never sent that closes in the window while open, or opens in it; an assignment due in the window with nothing sent; an extra attempt the teacher gave that is still unused while the exam is open for the student (with no closing time it still shows, last); and access to a course or book whose last day falls in the window. The item must be out for the student by then (published course, item not hidden, released). Seeing the answers ends an exam for the student, so it leaves the card.
+- The data comes from what the other modules export (section 7.1): commerce's `AccessLookup.everythingOf`, assessment's `MarkSignals.ofStudent`, content's `StudySignals.titles` and `OutlineItems.workspaceById`.
+- The card shows at the top of the student home only when it has something; it never stops the home from loading. Each row opens the exam, the assignment, or the course or book page to renew; what closes within a day, or access ending within two days, reads in the accent.
+
+### 10.45 Implementation Notes (M4.5c-1: the Super Admin's platform reports)
+
+- `/admin/reports` (Super Admin) has three tabs and the period controls of the teacher's reports. `GET admin/reports/growth|activity|teachers?from&to` and `GET admin/reports/sheets/teachers?from&to&lang`.
+- Growth: student accounts now (accounts with a student profile, not deleted), opened in the period with a bar per day or month, and active in it (D95 decision 13); teacher applications received, approved and rejected in the period; workspaces by state now.
+- Activity: per day or month, one chart at a time picked above it: students who watched (watch sessions, team members left out; a student counts once a day, and once in the period's total), exams sent, assignments sent, help requests opened and reviews written.
+- Teachers: every teacher workspace (deleted ones left out) with its owner, state, holders now, students first given something in the period, active students, storage used against the plan's limit (in the accent from 90 percent), the plan in force (or the latest) and the last student action in the period. The table sorts by its number columns, searches by teacher, owner or address, and shows 50 rows at a time; a row opens the workspace's admin page. The sheet has the same columns, right to left in Arabic, and is kept in the platform's activity (`admin.reports.export.teachers`).
+- Each report is kept 5 minutes in Redis (`admrep:<report>:<from>:<to>`); the page says so. The numbers come from what the other modules export (section 7.1): identity's `AccountDirectory.studentSignups`, the workspaces repository's `teacherDirectory` and `applications`, billing's `SubscriptionsService.plansOf`, commerce's `CommerceFigures.holdersByWorkspace`, content's `StudySignals.platformWatching` and `storageByWorkspace`, assessment's `MarkSignals.platformExams` and `platformHandIns`, support's `HelpWork.platformOpened` and reviews' `ReviewLookup.platformWritten`. They share one helper (`activityOf` in `database/period.ts`) that counts a module's events per day or month and lists who acted where.
+- No landing page item: the catalogue speaks to teachers and students, and this screen is the Super Admin's.
+
+### 10.46 Implementation Notes (M4.5c-2: platform revenue and renewals)
+
+- Two more tabs on `/admin/reports`. `GET admin/reports/revenue?from&to` (kept 5 minutes like the others), `GET admin/reports/renewals` (no period, never cached) and `GET admin/reports/sheets/payments?from&to&lang`.
+- Revenue: what teachers paid the platform in the period by the paid date recorded (D95 decision 14), with its count and a bar per day or month; new paid subscriptions and renewals (decision 15); by plan (paid in the period, and teacher workspaces on it now in paid time or grace; the free trial plan is left out, the states card counts it; five plans first, the rest behind a button); by payment method; and approved teacher workspaces by their subscription's state now.
+- Teachers' sales to their students, as platform totals only (decision 11): approved transfers (money received), codes used and access given by hand (worth at the current price), transfers waiting for review now, and one chart of approved transfers.
+- Renewals (decision 16): grace days first (marked in the accent, with the days of grace left), then by end date with the days left; 50 rows at a time; a row opens the workspace's admin page, where the payment is recorded. Workspaces with a renewal scheduled are left out, so recording one takes a workspace off the list at once.
+- The payments sheet: date, teacher, account owner, plan, months, new or renewal, amount, method, reference and who recorded it, newest first; no notes (decision 17). Kept in the platform's activity (`admin.reports.export.payments`).
+- From the other modules (section 7.1): billing's new `BillingFigures.payments` and `SubscriptionsService.renewalsDue` (and `plansOf` now gives the plan's id and whether it is the trial), commerce's `CommerceFigures.sales`, `pendingTransfers` and new `receiptSeries`.
+
+### 10.47 Implementation Notes (M5.1: centers, branches and rooms)
+
+- The center application: `POST|GET|PATCH /center-application` beside the teacher's, on the same page (`/center`, route data `kind`), with the governorate and a required phone. `GET workspaces/slug-availability` takes `type`. A center waiting for review, with no teacher application, lands on `/center`; the account page lists every workspace of the account, which is the way between a teacher console and a center console.
+- Review: the Super Admin's workspace list filters by teachers or centers (`?type=`), shows a center's tag, governorate and open branches; approving starts the trial plan of the workspace's kind (`CENTER_TRIAL`, seeded by migration 0035). The decision texts speak of the owner, not the teacher.
+- Plans: `audience` (`TEACHER` | `CENTER`) on the plan, `maxBranches` on its version (0 for teacher plans). The plans page shows each plan's kind; the billing card shows branches used against the limit; recording a payment offers the workspace's kind of plans only and the API refuses another kind.
+- Tables `branches` and `rooms`, row-level secured per workspace; a room points at (branch, workspace), so it cannot sit in another center's branch. Open branch names are unique per center, open room names per branch (case ignored).
+- Routes under `workspace/`: `branches` (list, `?archived=`, with usage), `branches/:id`, `branches/:id/archive|restore`, `branches/:id/rooms`, `rooms/:id`, `rooms/:id/archive|restore`. Every member of a center reads them; `centers.branch.manage` changes them; adding and bringing back need a plan that allows writes and room under `maxBranches`. A teacher's workspace answers `CENTER_ONLY`. The workspace guard now keeps the workspace's type with the member.
+- The console shows "Branches" to centers only: cards with rooms and seats, open or archived, and a page per branch with its details, map link and rooms. A landing item announces it (D75).
+
+### 10.48 Implementation Notes (M5.2: teachers in centers and center roles)
+
+- A teacher is a member of the center with `is_teacher`, the subjects and grades they teach there (`teacher_subject_ids`, `teacher_grade_level_ids`) and a status that can be `SUSPENDED` (new value of `member_status`, with `suspended_at`). Teacher invitations carry `as_teacher` and the same profile; accepting creates the teacher membership with the center's Teacher preset role. Migration 0036 also adds `max_teachers` to plan versions (5 for `CENTER_TRIAL`) and replaces, in existing centers, the teacher presets nobody holds with the center presets.
+- Limits: staff counts and the assistant limit leave teachers out; the teacher limit counts active teachers and open teacher invitations. Inviting or bringing back past the limit answers `PLAN_LIMIT_REACHED` with `resource: teachers`.
+- Routes under `workspace/teachers` (`centers.teacher.manage`, centers only, else `CENTER_ONLY`): list with usage, invite, `invitations/:id/revoke`, `:memberId` (detail with linked courses), `PATCH :memberId` (subjects and grades), `:memberId/suspend`, `:memberId/restore`. Managing a teacher follows least privilege: the actor must hold the teacher's whole access and cannot act on themselves. Audit actions `centers.teacher.invite|join|update|suspend|restore`.
+- Course teachers: table `course_teachers` (course, teacher user), row-level secured; `PUT workspace/courses/:id/teachers` (`content.course.edit`, not by a teacher) accepts active teachers of the center, and keeps a suspended one already linked. Course summaries carry `teachers` with their names. For a member flagged as teacher, the course list shows linked courses only, and the course, unit and lesson operations of the courses service answer not found for any other course. Exams, media and books keep their own permission checks; scoping them per teacher follows with the groups (M5.3).
+- `GET workspace` and `GET me/workspaces` tell whether the user is a teacher there (`isTeacher`). The web console has a teachers page (active, invited, suspended) and a page per teacher; the course editor of a center shows its teachers; the team page tags teachers; plans and the billing card show the teacher limit. The name in the top bar opens the account's workspaces (owner, teacher or staff in each); switching loads the other workspace afresh, and the last one opened is remembered on the browser. A landing item announces it (D75).
+
 ### 10.4 Questions
 - **AU1** Email verification by OTP code (same flow as phone) instead of a link.
 - **AU2** Device removal for a student active in several workspaces: any of those workspaces may remove (audited) vs Super Admin only in that case.
 - **AU3** TOTP two-factor mandatory for Super Admin, optional for workspace owners.
 - **AU4** Student session lifetime: 60 days sliding.
+
+### 10.49 Implementation Notes (M5.3: groups and timetables)
+
+- Tables `study_groups`, `group_slots` and `group_sessions` (migration 0037), row-level secured by workspace. Groups, slots and sessions point at `(room, workspace)` and `(group, workspace)`, so nothing crosses centers. Sessions copy the teacher and room; `btree_gist` exclusion constraints refuse overlapping sessions in one room (`group_sessions_room_free`) or for one teacher in one center (`group_sessions_teacher_free`). Ranges are half-open, so back-to-back sessions are fine.
+- Sessions are made in SQL from the slots: each slot's weekday on every date from today (Cairo) to the end of the group's academic year, at its time in `Africa/Cairo` (summer time included). Saving slots, editing the group or bringing it back first drops the sessions still to come, checks the planned ones against other groups' sessions (the first clash is returned as `SCHEDULE_CONFLICT` with `kind`, `groupName`, `startsAt`), then inserts them. Timetable changes in a center take an advisory lock; a clash that still reaches the database answers `SCHEDULE_CONFLICT` without details. Archiving drops the sessions to come.
+- Routes under `workspace` (centers only): `GET groups` (filters: branch, teacher, subject, grade, archived), `GET groups/options` (active teachers with their subjects and grades, and courses, for holders of `centers.group.manage` or `centers.group.view_all`), `POST groups`, `GET/PATCH groups/:id`, `PUT groups/:id/slots` (`centers.schedule.manage`), `groups/:id/archive` and `/restore`, `GET timetable` (week from Saturday, filters: branch, room, teacher, `mine`). Members without `centers.group.view_all` get their own groups and sessions whatever they ask.
+- A center teacher's scope, read from the request context so student routes are unaffected: exam and assignment items of other courses answer not found, lesson files and book files only within their courses, and the books list shows books going with their courses.
+- Web: groups page (cards, filters, add form with suggested name and seat warning), group page (details, weekly slots editor, coming sessions, archive), weekly timetable (Saturday to Friday, week navigation, branch, room and teacher filters, "my timetable" for teachers). Nav items "Groups" and "Timetable" for centers; landing item `centerGroups`.
+
+### 10.50 Implementation Notes (M5.4a: the center's public page)
+
+- `GET /public/centers/:slug` (not found for a teacher's workspace) gives the page in one answer: the page details, `branches`, `teachers` (their place in the center, name, subjects and grades), `groups` (subject, grade, branch, mode, payment, price, the live course of a free group, slots from Saturday), and the courses with their shown `teacherIds`. The teacher route reports `kind` (`TEACHER` or `CENTER`), which the web uses to forward `/t/` and to link back to the right page.
+- New columns: `study_groups.listed` (default true) and, on `workspace_members`, `public_hidden` and `public_position` (migration 0038). `GET/PUT /workspace/teachers/on-page` (`workspace.public_page.edit`) reads and saves the order and the hidden teachers; unknown ids are refused. Audit action `centers.teacher.page`.
+- The public page cache moved to a global module (`PublicCacheModule`), so branch, room, group, slot and teacher changes drop the center's cached page at once, as course changes do.
+- Web: `/c/:slug` and `/c/:slug/teachers/:teacherId` are rendered on the server, with schema.org `EducationalOrganization` data listing the branches; filters by branch, subject and grade show only when they narrow something. The course and book cards are shared by the teacher and center pages. "My public page" shows the `/c/` address for centers and the teachers' order; the group form has the "show on the public page" switch, and an unlisted group is tagged on its page.
+- The landing page announces "A public page for your center" (D75).
+
+### 10.51 Implementation Notes (M5.4b: a center's own platform)
+
+- No new tables: `own_platforms` and `platform_addresses` already work per workspace. `GET /public/platform` now gives `workspaceType` with the brand, and `GET /admin/platforms` gives the workspace `type`.
+- Web: on a center's platform the home route (`onCenterPlatform`) renders the center page with the platform's address as its slug; `/c/<address>` and its teacher pages work there too, and "back to the center" goes to the home page. Everything else (sign-in per address, narrowing of the student's lists, the platform name in codes, ended and moved addresses) is the teacher platform's code, unchanged.
+- Wording that named only teachers (plan switch, Super Admin list, address taken, platform not found) now fits both. The landing page announces "An own platform for your center" (D75).
+
+### 10.52 Implementation Notes (D102: the students' teacher directory)
+
+- `workspace_profiles.in_directory` (boolean, default true) is the listing switch, saved with the rest of the public page.
+- `GET /learn/teachers?subject&grade&q&cursor` (signed in). Subjects and grades go by their Arabic name; without `grade` the student's grade applies, an empty `grade` means all; the answer says which grade it applied and the options over the whole directory.
+- The directory is built from the cached public pages of each listed active workspace (so row-level security stays per workspace), then kept 5 minutes in one Redis key (`pub:dir`). Saving the public page or changing its photo drops it at once; new courses and ratings show within 5 minutes. Fine for the pilot's size; since M9.3 the explore page reads the same list (10.75).
+- Web: `TeacherDirectorySection` at the end of the student home, also when the student holds nothing yet. The landing page announces it (D75).
+
+### 10.53 Implementation Notes (M5.5a: students in groups)
+
+- Tables: `center_students` (workspace, full name, E.164 phone unique per center, optional `user_id`) and `group_enrollments` (group, student, `ACTIVE` | `ENDED`, one active place per student and group by a partial unique index; ended places stay as history for M5.5c).
+- Row-level security: per workspace as usual; outside a workspace a student reads their own records (`user_id`), and claims the unclaimed records of their confirmed phone through `app.user_phone`, set by the API only for that step (like `app.user_email` for invitations).
+- Endpoints: `GET /workspace/center-students/lookup?phone`, `GET|POST /workspace/groups/:id/students`, `GET /learn/groups`. Places are taken under the center's timetable lock, which group changes also take, so capacity holds against two saves at once.
+- `GroupSummary.enrolledCount`; the group form refuses a capacity below it (`BELOW_ENROLLED`). New errors: `ALREADY_ENROLLED`, `GROUP_FULL`.
+- Web: the group page lists its students with a phone-first form (a known name shows; a new phone asks for one), group cards show seats taken, and "My groups" sits on the student home. The landing page announces it (D75).
+
+### 10.54 Implementation Notes (M5.5b: group waitlists)
+
+- Table `group_waitlist` (group, student, status `WAITING` | `OFFERED` | `ENROLLED` | `DECLINED` | `EXPIRED` | `REMOVED`, offer time and end, who added). One open entry (waiting or offered) per student and group by a partial unique index; closed entries stay as history. A check keeps the offer times together.
+- Capacity counts the active places plus the offers not yet ended; a student's own offer does not count against them when they take it. Every change runs under the center's timetable lock (10.53).
+- `WaitlistEngine.fill` ends the due offers, then offers each free place to the next one waiting. It runs after a group's capacity rises or it is restored, after a decline or a removal, when the group's students or waitlist are read, and in the worker job `waitlist-watch` (every 10 minutes). The worker finds the due groups across centers, then handles each in that center's own scope, so the desk notification reaches that center's team only.
+- Notifications: `GROUP_PLACE_OFFERED` to the student, `WAITLIST_CALL` to members with `centers.student.register` when the student has no account.
+- Endpoints: `GET|POST /workspace/groups/:id/waitlist`, `POST /workspace/waitlist/:id/enroll`, `POST /workspace/waitlist/:id/remove`, `GET /learn/group-offers`, `POST /learn/group-offers/:id/accept|decline`. `GroupStudents.held` gives the held places. New errors: `ALREADY_WAITING`, `GROUP_HAS_PLACES`, `OFFER_ENDED`, `WAITLIST_ENTRY_NOT_FOUND`.
+- Web: on a full group the add button becomes "Add to waitlist"; the waitlist shows under the students with positions, the offer's end, a call hint for students with no account, and give or remove for the desk. "Places offered to you" sits above "My groups" on the student home. The landing page announces it (D75).
+
+### 10.55 Implementation Notes (M5.5c: moving students and ending places)
+
+- `group_enrollments` gains `end_reason` (`SCHEDULE` | `MONEY` | `MOVED_AWAY` | `OTHER` | `TRANSFER`), `end_note` (up to 200 characters), `ended_by_user_id` and `transferred_to_group_id`. A check ties them to the status: an ended place has an end time and a reason, and only a transfer has a group moved to.
+- `TransfersService`: a move first takes the new place through the same checks as registering (capacity with held offers, already there, plan limit), then ends the old one, under the center's timetable lock. After a move or an ending, `WaitlistEngine.fill` offers the freed place.
+- Notifications to the student: `GROUP_TRANSFERRED` (from, to) and `GROUP_PLACE_ENDED`.
+- Endpoints: `GET /workspace/groups/:id/transfer-targets` (other open groups, same subject and grade first, places left), `POST /workspace/enrollments/:id/transfer`, `POST /workspace/enrollments/:id/withdraw`. `GroupStudents.former` lists the latest 50 ended places. New error: `ENROLLMENT_NOT_FOUND`; a move to the same group is a field error (`SAME_GROUP`).
+- Web: each student row has "Move" and "End place" for the desk, opening a form under the row; a full target offers "Add to its waitlist". Former students fold under the list. The landing page announces it (D75).
+
+### 10.56 Implementation Notes (M5.5d: booking from the center page)
+
+- Table `group_bookings` (group, account, name, E.164 phone, kind `PLACE` | `WAITLIST`, status `PENDING` | `CONFIRMED` | `WAITLISTED` | `DECLINED` | `CANCELLED` | `EXPIRED`, decline reason, who decided and when, end time). One pending request per group and account by a partial unique index. Row-level security per workspace, plus the student's own requests outside a workspace (read only). `workspace_profiles.accepts_bookings` (default on) is the page setting.
+- `GET /public/centers/:slug/places` gives the badges, counted on each request (not cached; the page itself stays cached), for the groups the page lists. `PublicCenter.acceptsBookings` comes with the page.
+- Student: `GET|POST /learn/bookings`, `POST /learn/bookings/:id/cancel`. The request names the center by its address; only a group listed on that page, of a center taking requests, can be asked for (`BOOKINGS_CLOSED`). Refused: a phone already with a place or waiting (`ALREADY_ENROLLED`, `ALREADY_WAITING`), a second request (`ALREADY_REQUESTED`), a fourth open one (`TOO_MANY_BOOKINGS`), no phone (`phone`/`REQUIRED`).
+- Desk: `GET /workspace/bookings`, `GET /workspace/bookings/waiting` (the menu number), `POST /workspace/bookings/:id/confirm` (`as`: `PLACE` | `WAITLIST`), `POST /workspace/bookings/:id/decline`. Answered or ended requests: `BOOKING_ENDED`. Confirming runs under the center's timetable lock and reuses registering (`place`) and the waitlist (`addStudent`).
+- Notifications: `BOOKING_REQUESTED` to the team; `BOOKING_CONFIRMED`, `BOOKING_WAITLISTED`, `BOOKING_DECLINED`, `BOOKING_EXPIRED` to the student. The worker job `booking-watch` (hourly) ends requests past 7 days, each center in its own scope.
+- Web: badges and the booking button on the center page's group cards (a phone field only for an account without a confirmed phone); "Booking requests" on the student home with cancel; the desk's "Bookings" page with its menu number; the page setting. The landing page announces it (D75).
+
+### 10.57 Implementation Notes (M6.1: parents and the child's page)
+
+- A new `family` module owns `parent_codes` (one unused code per student, HMAC only, deleted once used) and `student_guardians` (ended, never deleted; row-level security shows a link to its two people only). `parent_profiles` belongs to identity and gives the `PARENT` role.
+- The student's side: `GET family/parents`, `POST family/parents/code`, `DELETE family/parents/:id`. The parent's side: `GET|POST family/children`, `GET|DELETE family/children/:id`. Someone who does not follow the student gets 404 (`CHILD_NOT_FOUND`).
+- Five wrong codes in 15 minutes stop the account (`CODE_TRIES_EXCEEDED`). A code refused for another reason (own code, a limit, already linked) stays usable.
+- The child's page checks the link, then reads in the child's own scope, so it shows what the child sees and no more: courses and books held now (`AccessLookup`, `StudySignals`), coming dates (`ComingUpService.of`) and marks (`ResultsService.ofStudentEverywhere`). A questions assignment's mark waits for its due time, as for the student.
+- Linking and ending are in the audit log (`family.link`, `family.unlink`) and told to the other side (`FAMILY_LINKED`, `FAMILY_ENDED`).
+- Signing up again before verifying now keeps the kind of account picked last; before, someone who first picked "student" stayed a student.
+- Web: "Parent" on the sign-up page, the parents section on the student's account page, and `/family` with a page per child. The landing page announces it (D75).
+
+### 10.58 Implementation Notes (M6.2: the weekly summary)
+
+- A week runs Saturday to Friday on Cairo's clock. `GET family/children/:id/weeks/:from` (`from`: its Saturday) works it out when opened, for the last 8 full weeks; other days answer 404. No table is added.
+- It shows video minutes and lessons finished per teacher (`StudySignals.watchedIn`), exams and assignments sent in the week with their marks, and what was missed: an exam that closed or an assignment that was due with nothing sent, in a course the child holds and already held then. An exam begun, or given extra attempts, is not missed.
+- The worker's `family-week` job tells each parent of each child who holds something now (`FAMILY_WEEK`), Saturday at 9:00, and again on Sunday in case the worker was down; one notification per child and week.
+- **M5 is not finished:** the summary says nothing about attendance or groups, and shows no empty place for them. Once attendance (M5.6) is recorded, it joins `ChildWeek` and the child's page as a part of its own.
+
+### 10.59 Implementation Notes (M6.4a: complaints)
+
+- Complaints are `tickets` rows of type `COMPLAINT` (C1) with a topic (`CONTENT`, `PAYMENT`, `STAFF`, `OTHER`) and, from a parent, `child_user_id`; `course_id` and `about` belong to help requests only (check `tickets_type_fields`). `student_user_id` is whoever sent the row, a parent too, so row-level security shows it to the sender and not to the child.
+- Help requests and complaints never mix: every list, count and lookup of help requests names its type, so the support team, "your work today", late notices and the platform reports do not see complaints.
+- `GET me/complaints/places` lists where a person may complain: active teachers and centers that gave them, or a child they follow, a course or book (ended ones too), leaving out teams they are on. Sending checks the same list. A student who is only in a center's groups can complain once M5 ties enrolment to accounts.
+- The team's side is `workspace/complaints` (`support.complaint.manage`). `STAFF` complaints answer 404 to everyone but the owner, and only the owner is told about them.
+- Messages, pictures, the 7-day closing and the 6-month picture clean-up are those of help requests. Notifications: `COMPLAINT_WAITING` to the team, `COMPLAINT_REPLIED` and `COMPLAINT_CLOSED` to the sender. Replying and closing are audited.
+
+### 10.60 Implementation Notes (M6.4b: complaints taken to Lernova)
+
+- `POST me/complaints/:id/escalate` adds the sender's reason, sets `escalated_at` and opens a closed complaint again. The 3 days run from the first message the team has not answered, so writing again does not start them over (`mayEscalate`). The sender's page shows the button only while `canEscalate` is true.
+- From then on the status says whether it is Lernova's turn: `NEW` after a message of either side, `ANSWERED` after Lernova's. The timer leaves these alone, and the team's close answers `COMPLAINT_WITH_PLATFORM`.
+- The Super Admin's side is `admin/complaints`, with the waiting count in the menu; a complaint not taken to Lernova is a 404 there. Lernova's messages have `from_platform` and reach the others without the writer's name. A `STAFF` complaint stays the owner's alone in the team.
+- Lernova's changes run in the complaint's workspace scope, not the platform scope, where the list of who to tell would hold every workspace's members.
+- Notifications: `COMPLAINT_ESCALATED` to the team, `COMPLAINT_PLATFORM_REPLIED` and `COMPLAINT_PLATFORM_CLOSED` to both sides.
+
+### 10.61 Implementation Notes (navigation on small screens)
+
+- An area with more than five sections shows four of them with their names and "More", which lists the rest (`app-phone-nav`). It applies below 768 px, and below 1280 px with more than ten sections, where the names do not fit side by side.
+- The four are the ones with the lowest `phone` number in the shell's list that the member may see, then the first of the others (`splitForPhone`). Teacher: home, courses, students, receipts. Center: home, timetable, students, receipts. A new section goes under "More" by itself.
+- "More" is highlighted when the open page is in it, and carries the sum of the counts waiting there.
+
+### 10.62 Implementation Notes (M6.3: the weekly summary on WhatsApp)
+
+- The parent's home has a card, once they follow a child: `GET|PUT family/week-messages` (`{ on }`). An account without a confirmed phone adds one there (`me/identifiers`), and confirming it turns the messages on. A row in `week_message_optins` is the agreement; turning it on and off is audited.
+- The worker's `family-week-messages` job runs every 5 minutes from 9:00 to 20:55 on Saturday and Sunday, at most 200 messages a run so other jobs are not held up. `week_messages` has one row per parent, child and week, claimed before sending, so two workers never send it twice. A refused message is tried again an hour later, three times in all; one cut off by a crash is left. A child who holds nothing now is skipped.
+- The message is a template with six values (`weekMessage`): child, days, minutes watched, lessons finished, marks and missed work (three titles, then a count), and a button to the week's page. It is worked out by `WeekSummary`, the same as the page. "Sent" means Meta accepted it; whether it arrived is not followed.
+- `WHATSAPP_WEEK_TEMPLATE` names the approved template (`docs/guides/whatsapp-setup.md`, part 3). With `OTP_WHATSAPP_MODE=console` messages are printed in the worker's terminal; with real sending and no template the card is hidden and nothing is sent.
+- The landing page does not announce it until real sending works (D75).
+- `StudentMarks` was taken out of `ResultsService`, so the worker reads marks without the attempts service.
+
+### 10.63 Implementation Notes (M7.1: live classes in courses)
+
+- A class is an outline item (`lessons.kind = 'LIVE'`) with its times in `live_classes` (keyed by the item, migration 0048). Its state (no time, scheduled, live, ended, missed) is not stored: `liveState` in the shared package works it out from the times.
+- The outline reads classes through the same `EXAM_ITEMS` port as exams and assignments. A class without a time counts as "empty" there, so the course page, the lesson outline and the release notifications all leave it out.
+- The teacher: `workspace/live/:id` (read, settings), `/start`, `/end`, `/join` (a host's ticket) and `/students/:userId/mic`. The student: `learn/t/:slug/live/:id`, `/join` and `/hand`. The room is opened at the meeting server before the class is marked open; ending marks it over first, so it ends even when that server does not answer.
+- `LIVE_ROOMS` is the port, `LiveKitRooms` its adapter (`livekit-server-sdk`). A ticket is a signed token for one room, one person and 5 minutes. Who is a host, whose hand is up and who may speak are set by the API only: a browser cannot change them, and people send each other no data. The team may listen in from the student's page, on a seat beside the host's.
+- The web room (`features/live/live-room.ts`) loads `livekit-client` on joining, not with the page. The student's page asks again every 20 seconds around the class's time and every minute inside the room, so the way in appears by itself and a class that is over takes everyone out.
+- The reverse proxy now allows camera, microphone and screen sharing for the site itself (`Permissions-Policy`).
+- `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` switch it on (`docs/guides/live-classes-setup.md`); without them "Add live class" is hidden. The landing page announces it once the LiveKit account is set up (D75).
+- Attendance, reminders and closing a class left open came with M7.2 (10.64).
+
+### 10.64 Implementation Notes (M7.2: attendance, reminders and classes left open)
+
+- The worker's `live-watch` job runs every minute. It asks the meeting server who is in each open room instead of waiting for the server's messages (webhooks): nothing to open to the internet or set up in LiveKit, the same on a developer's machine, and a missed look costs a minute. A visit shorter than a minute may not be noted.
+- `live_visits` (migration 0049) has a row per connection: the server's join time and when it was last seen. A student's time is the sum of their visits, one minute at least. Ending a class takes a last look first. Hosts and the team listening in are not noted.
+- `GET workspace/live/:id/attendance` needs `students.progress.view`, not the right to edit the course. "Absent" is who holds the course now and has no visit, so a student who bought it after the class shows as absent; a visitor of a free class, or a student whose access has ended, shows among those who came, marked so.
+- Reminders: `LIVE_SOON` once for each time set, up to 30 minutes before; `LIVE_STARTED` the first time the class is opened, not when it is opened again. Both go to the course's students, only when the class is visible to them. They are notifications inside the platform; nothing is sent by phone or email.
+- "Coming up" on the student's home, and on the parent's page of the child, shows classes of the next 14 days and one open now, first.
+- A class with no host in its room for 30 minutes ends by itself, or 6 hours after its last opening (D108-8); its room is closed at the server and the audit log says it ended by itself (`byItself`). If the meeting server does not answer, nothing is concluded and it is asked again a minute later.
+- The worker needs the same `LIVEKIT_*` variables as the API. Without a worker there is no attendance (except the last look), no reminder and no closing.
+- To confirm: the 30 minutes before a class and the 30 minutes without a host are proposals (`LIVE_LIMITS`).
+
+### 10.65 Implementation Notes (M7.3: recording live classes)
+
+- `ClassMixer` (web, `features/live`) draws the screen (the camera small in its corner) or the camera, 1280×720 at 15 frames a second, and mixes every microphone and the screen's sound; `MediaRecorder` makes it MP4 (H.264, AAC), about 700 MB an hour. The teacher's page is often behind the window they show, where animation frames, timers and canvas streams stop: a worker keeps the time, frames are read with `MediaStreamTrackProcessor` and written with `MediaStreamTrackGenerator`. Only Chromium browsers have these, so elsewhere the button is hidden and the room says why when the class is set to be recorded.
+- The recording is sent while it is made, a part every 4 seconds, through the same resumable upload as lesson videos (`GrowingUpload`). A lost connection holds the parts back in memory and goes on later. `LiveRecorder` lives outside the page, so the last part is sent after the teacher leaves the room; closing the tab before that asks first.
+- `POST workspace/live/:id/recordings` opens one (class open, 100 MB of the plan's storage left, one recording at a time) and answers an upload address good for what is left of the storage, 4 GB at most. `/recordings/:recordingId/finish` checks that all of it arrived, reads its length and links it to the class's recording lesson, made hidden after the class the first time. Recording again adds a part to the same lesson.
+- A page that closes in the middle loses the last few seconds only: every part plays without the ones after it. The worker's `live-watch` counts arriving bytes against the plan every minute and finishes a recording that has not grown for 10 minutes. If the browser was only offline and finishes later, the rest is taken in.
+- The room's mark is the attribute `recording` on the host, set by the API only; the worker sets it again for a host who reconnected. The student's page says beforehand that the class will be recorded and that their voice is in it.
+- `RequireAnyPermission` is new: one of the listed permissions is enough. A helper also needs "view courses" to reach the class's page.
+- When Bunny Stream replaces the local storage (D18), its adapter needs an upload whose size is not known at the start.
+
+### 10.66 Implementation Notes (M7.4: center groups' online sessions)
+
+- A session keeps its online times itself (`group_sessions`, migration 0051); `sessionState` works out the state with the same `liveState` as classes. Visits are in `group_session_visits`. The rooms, tickets, limits and closing rule (`LIVE_ROOMS`, `closesAt`) are the live module's.
+- The center: `workspace/group-sessions/:id` (read), `/start`, `/end`, `/join`, `/attendance` and `/students/:userId/mic`. `GroupClassesService` checks who may, since it depends on whose group it is; a teacher who does not teach the group gets 404. The group's page shows the way to a session within a day of its time. The student: `learn/t/:slug/groups/:groupId/live`, `/:id/join` and `/:id/hand`, with a place in the group now.
+- The student's page is the group's (`/t/:slug/g/:groupId`), not the session's: it shows the session open now or the next one, so a changed timetable breaks no link or notification. It is reached from "My groups", "coming up" and the notifications.
+- Changing a group used to delete its sessions to come and make them again. Now only those its slots no longer make are deleted, so the rest keep their ids and reminders. A session opened early stays, whatever becomes of its slot, until it ends.
+- The worker's `group-class-watch` runs every minute: `LIVE_SOON` for online groups, who is in each room, and sessions left open. A group that meets both ways gets no reminder and is not in "coming up" until it is open.
+- Attendance compares visits with the students who had a place at the session's time. One registered at the desk without an account is listed as absent, marked so.
+
+### 10.67 Implementation Notes (M8.1: discount coupons)
+
+- `coupons` (migration 0052). A payment keeps the coupon's id, its code and `discount_piasters`; `price_piasters` is still what the student was to send, so sales figures and reports show the money actually paid without any change.
+- `domain/coupon-terms.ts` works out the price and why a coupon does not work; `CouponCheck` joins it to the uses. A coupon that would leave less than 1 pound does not apply (`COUPON_NOT_FOR_THIS`).
+- The student: `POST learn/t/:slug/coupon` (30 tries an hour) answers the lowered price and keeps nothing. The receipt is sent with the code and the amount the student saw; another amount gives `PRICE_CHANGED`. The box shows only when some coupon works for this student on this item (`TransferCheckout.coupons`), above the accounts, so it is used before any money is sent.
+- When the receipt arrives after the coupon was stopped, expired or used up, or the same student used it twice, `coupon_issue` says which, and the review page shows it. Uses are counted under the workspace's grants lock, one receipt at a time.
+- A refused receipt can be sent again with its coupon even after the coupon stopped working; the page fills it in by itself.
+- The team: `GET|POST workspace/coupons`, `PUT workspace/coupons/:id`, `GET workspace/coupons/targets`; the page is "Coupons" in the menu. Making one needs an active plan (D26); stopping one does not. Up to 300 for each workspace. Audited: `commerce.coupon.create|update`.
+- Coupons do not touch prepaid codes, cash at a center or access given by hand.
+
+### 10.68 Payment Gateways Compared (M8, before online payment)
+
+From the gateways' own public pages, read 2026-12-30. "Not stated" means the page does not say, not that it is not offered.
+
+| | Paymob | Kashier | PayTabs Egypt | FawryPay |
+|---|---|---|---|---|
+| Taking a commission out of a student's payment to a teacher (D3) | "Split Amount", for "platforms taking commissions": `split_amounts` (a merchant id and an amount each) when the payment is made; Paymob switches it on | "Connected accounts" pay another Kashier merchant as a whole; no commission stated | "Split Payout" to bank accounts, but only for merchants signed up through their bank | Documentation could not be opened |
+| What a teacher needs | A Paymob merchant id by the look of it; papers not stated | Own Kashier account: commercial register and tax card, or a freelancer's licence | Bank account details; papers not stated | — |
+| Card fee | Not seen (the page refuses automated reading) | 2.75% + EGP 2 | 2.5% to 2.7% + EGP 2 to 3; EGP 1,000 a month on one plan | — |
+| Money arrives | Not stated for split payments | 3 working days | Not stated | — |
+| Methods in Egypt | Cards, wallets, bank instalments, kiosks, pay later | Cards, Meeza, wallets, InstaPay, instalments | Cards, Meeza, instalments | — |
+
+**Suggested: Paymob**, the only one whose pages describe D3 as it is. To ask its sales team before signing: (1) what papers a teacher without a commercial register needs, (2) fees for cards and wallets, and who pays them on a split, (3) whether splitting works with wallets and kiosks too, (4) when each side receives its money, (5) how a refund of a split payment is divided. If (1) rules most teachers out, transfers stay their way of being paid.
+
+### 10.69 Implementation Notes (M8.2: bundles)
+
+- Migration 0053. `products` and `payment_requests` have a `bundle_id` and use a new enum, `sale_kind` (COURSE, BOOK, BUNDLE); grants and codes keep `product_kind`, since a grant is always for one course or book.
+- Sending a receipt writes the bundle's items to `payment_request_items`. Accepting it reads them from there, makes or extends one grant for each item that gains time, and keeps the grant's id on the item; `payment_requests.grant_id` stays empty for a bundle.
+- A receipt carries `bundleVersion`, the bundle as the student saw it; another version gives `BUNDLE_CHANGED` and the page reads the bundle again. Changing a bundle takes the workspace's grants lock, as sending a receipt does.
+- A course or book in a bundle with a receipt waiting cannot be deleted (`COURSE_HAS_RECEIPTS`, `BOOK_HAS_RECEIPTS`). Hiding or deleting one otherwise only takes the bundle off the public page; the team sees which item is missing.
+- The team: `GET|POST workspace/bundles`, `PUT workspace/bundles/:id`, `GET workspace/bundles/targets`; the page is "Bundles" in the menu («باقات البيع» in Arabic, to tell them from the platform's plans, «الباقات»). Making one needs an active plan (D26). Audited: `commerce.bundle.create|update`.
+- Everyone: bundles show on the teacher's or center's page; `GET public/teachers/:slug/bundles/:id` is the page `/t/:slug/p/:id`. "Instead of" shows only when every item has its own price and together they cost more.
+- Reports: a bundle is one sale under its own name. Its money is not divided between its courses, so a report asked for one course leaves bundles out.
+
+### 10.70 Implementation Notes (M8.3: installments)
+
+- Migration 0054. `products` keep the terms offered (`installment_count`, `installment_days`); a receipt for a part keeps its number and, for the first, the terms it was sent under. Accepting the first makes the plan (`InstallmentEngine.start`); the later ones carry `installment_plan_id` (`InstallmentEngine.pay`).
+- Access is an ordinary grant whose last day is 3 days past the next due day (never past the end bought), so nothing has to run for it to stop. Each accepted part only moves that day forward. A part accepted late still opens at least 3 days.
+- `installment_plan_items` hold the last day bought for each course or book, worked out when the first part is accepted. When all of them have passed, the plan counts for nothing: the student may buy anew, which closes it.
+- One plan at a time for each student and item (unique indexes). While there is one, the checkout's `price` is its next part and `plan` says where it stands; a receipt for any other part or amount gives `PRICE_CHANGED`.
+- The team: `GET workspace/installments?state=active|closed` (`commerce.receipt.view`), `POST workspace/installments/:id/postpone|cancel` (`commerce.receipt.approve`), the page "Installments" in the menu. A plan with a receipt waiting cannot be stopped (`INSTALLMENT_RECEIPT_WAITING`). Audited: `commerce.installment.postpone|cancel`. Students: `GET learn/installments`, shown on "My payments".
+- The worker's `installment-watch` (hourly) sends `INSTALLMENT_DUE` and `INSTALLMENT_LATE`, once for each part and due day, and none while a receipt waits. `ending-watch` leaves out access that ends only because the next part is not paid yet.
+- Reports count each part's money on the day it was accepted. The number of times a bundle was sold counts only first parts.
+
+### 10.71 Implementation Notes (M8.4: gifts)
+
+- Migration 0055. `products.giftable` (off by default) is set with the price; `payment_requests.gift` marks a receipt paid for somebody else. `access_codes` belongs to a batch or, for a gift, to its payment (`gift_payment_id`, one code each).
+- Paying: `GET learn/t/:slug/<kind>/:id/checkout?gift=true`, the field `gift` on the receipt and on `coupon`. What the payer holds or pays in parts does not matter; one receipt of their own and one gift may wait for the same thing at once. A parent's account may pay for gifts only.
+- Accepting makes the code (`GiftEngine.make`), kept as prepaid codes are: a keyed hash and an encrypted copy. `StudentPayment.gift` shows it to the payer while it can be used.
+- `RedeemService` reads what a code gives from its batch or its gift's payment, so both follow the same rules (tries, plan limit, unpublished content). A bundle's grants are kept in `payment_request_items`.
+- The team: `GET workspace/gifts?state=open|closed` (`commerce.receipt.view`), `POST workspace/gifts/:id/stop` (`commerce.receipt.approve`), the page "Gifts" in the menu. Audited: `commerce.gift.stop`. Payers: "My payments", for parents under `/family/payments`.
+- The menu on wide screens is set in two rows when it has more than 16 names (`AppShell.rows`).
+- Notifications to the payer: `GIFT_READY`, `GIFT_USED`, `GIFT_STOPPED`. Reports count the money on the day the receipt was accepted, never again when the code is used.
+
+### 10.72 Implementation Notes (M8.5: referrals)
+
+- Migration 0056: `referral_programs` (one per workspace), `referral_codes` (one per student and workspace), `referrals` (one per friend and workspace, with a copy of the reward in force) and `coupons.owner_user_id`.
+- The link is `/t/:slug?ref=CODE`. The route guard `keepReferral` puts the code in the browser's storage, on every public page of a teacher or center; the receipt carries it as `referral`. A code that means nothing never stops a receipt.
+- `ReferralEngine.note` writes the referral when the receipt is sent, `reward` settles it when one is accepted, in the same transaction and under the workspace's lock. A refused receipt leaves it waiting for the next one.
+- An earned coupon is a row of `coupons` with an owner: `CouponCheck` answers `COUPON_NOT_FOUND` to anybody else, and the team's coupon list, its limit and its edits leave it out.
+- The team: `GET workspace/referrals`, `PUT workspace/referrals/program`, `POST workspace/referrals/:id/stop`; the page opens from "Coupons". The student: `GET learn/invites`, the page "Invite a friend". Audited: `commerce.referral.program`, `.reward`, `.stop`. Notification: `REFERRAL_REWARD`.
+
+### 10.73 Implementation Notes (M9.1: question bank)
+
+- Migration 0057: `bank_questions` (keyed by the question: grade, subject, topic, difficulty, points) and `questions.bank_question_id`, set on an exam's question copied from the bank or saved to it, and emptied when the bank's question is deleted.
+- Copies, not shared rows: attempts, marking and results read `questions` through `exam_questions`, and deleting an exam deletes its questions. A picture is copied too (`PhotoStorage.copy`), before the course is locked.
+- The bank: `GET, POST workspace/questions`, `PUT, DELETE workspace/questions/:id`, `PUT, DELETE …/:id/image`; 20 a page, newest first, filtered by text, grade, subject, topic, kind and difficulty. Exams: `POST workspace/exams/:id/questions/from-bank` (up to 200 at once, within the exam's 200) and `POST …/questions/:questionId/bank`. Assignments of questions use the same calls.
+- The console: the page "Question bank", and in the questions of an exam or assignment "Add from the question bank", which opens on the course's grade and subject, and "Save to the bank".
+- Audited: `assessment.bank.delete`. New error: `QUESTION_IN_BANK`.
+
+### 10.74 Implementation Notes (M9.2: book editions)
+
+- Migration 0058: `book_editions`, `books.edition` (the one on show, whose file stays on the book) and `access_grants.edition` (books only; existing grants get 1). Rows are written when a second edition comes out, the first one's included, so a book with one edition has none.
+- A student reads the later of the edition on their grant and the last edition given to holders (`editionFor`). Giving an edition to everybody therefore changes one row, not each grant. The reader, its place kept and the library count pages by that edition.
+- A grant takes the edition on show when it is made, paid for again, extended by a code or given by the team; not when its last day is moved by hand, nor by later installment parts. It reads the book `FOR SHARE`, so it waits for an edition being released, which decides by the grants it sees whether the older file is still needed.
+- `AccessRepository.after` answers what a price or code adds: a later last day, or the new edition alone. Checkout and receipts, codes and gifts use it. Installments still need added time: checkout leaves them out, and a receipt for a first part gets `PAYMENT_ADDS_NOTHING`.
+- API: `POST workspace/books/:id/file/:mediaId/complete` takes an optional `edition` (`label`, `changes`, `giveToHolders`); `POST workspace/books/:id/editions/give` with the version; `GET workspace/books/:id/editions/:number/file-url`. `BookDetail.editions` counts the students reading each.
+- Audited: `content.book.edition`, `content.book.edition_give`. New error: `BOOK_EDITION_GIVEN`. New notification: `BOOK_EDITION`, to holders of an older edition when they get the new one.
+
+### 10.75 Implementation Notes (M9.3: exploring the platform)
+
+- `GET /public/explore?kind&q&subject&grade&free&sort&cursor` (anyone, limited per address like the public pages): one kind's cards, 24 at a time, with the totals of all three kinds for the same filters. 404 on an own platform. No migration.
+- Every word typed must be found in the title, the teacher's name, the subject or the grade, ignoring the ways Arabic letters are typed (`domain/explore.ts`).
+- It reads what the directory (10.52) already collects from the cached public pages; that now keeps the course and book cards too, without their descriptions. The list is fresh for 5 minutes, then shown for up to 5 more while one process rebuilds it, so no visitor waits for a rebuild. Changing the switch or the photo moves to a new generation, so an older build is never shown again.
+- The whole list is one Redis value read per request. This fits hundreds of teachers; with thousands, move it to a table with a search index.
+- Web: `ExplorePage`, with the words and filters in the address. `TeacherCard` is shared with the directory, and the public course and book grids name the teacher on each card.
+- Reviewed for this step and found complete: course ratings (10.24), with replies, reports and the Super Admin's decisions.
+
+### 10.76 Implementation Notes (M10.1: common questions)
+
+- **Provider:** the Claude API behind a `FaqDrafter` port, so another provider can take its place. Egypt is on its list of supported countries, and data sent through the API is not used for training by default (both checked 2026-12-30). Prices of other providers were not compared: the search gave no reliable current figures.
+- **Model:** Claude Opus 5.6 through the Batch API (half price, an answer within 24 hours, which suits a weekly job), with a fixed answer format. This model keeps what it is sent for 30 days. Before launch, compare it with Sonnet 5.6 and Haiku 5.5 on real Arabic requests: they cost less, and grouping may not need more.
+- **Cost, estimated and not measured.** Assumed: 600 tokens for a request with its answers, 8,000 for the instructions and the questions already published in each run, 6,000 out. A busy teacher with 50 new answered requests a week; as nothing is grouped the first time a pattern starts, a request is read a second time in the next run, so up to 100 requests in each:
+
+| Model (batch price in / out per million tokens) | One run | A month (4 runs) | 100 such teachers, a month |
+|---|---|---|---|
+| Opus 5.6 ($2 / $10) | $0.20 | $0.78 | $78 |
+| Sonnet 5.6 ($1 / $5) | $0.10 | $0.39 | $39 |
+| Haiku 5.5 ($0.05 / $0.25) | $0.005 | $0.02 | $2 |
+
+- The largest run (300 requests) is about $0.44 on Opus 5.6. The monthly limit starts at $20 (`AI_MONTHLY_LIMIT_USD`), about 25 such teachers.
+- **Students under 18:** Anthropic has extra requirements for products in which minors use the AI directly. M10.1 does not do that; M10.4 would, so its rules must cover them. The privacy policy has to name the provider before the first real run.
+- Text in help requests is data, never instructions: the drafter has no tools, and its answer is checked against the format and the requests it was given (`readDrafts`): each request joins one draft, a draft stays in one course, and fewer than three is dropped.
+- **Tables:** `faqs`, `faq_requests` (the requests behind a draft), `ai_settings` (the owner's switch), `ai_usage` (every run with its state, tokens and cost), and `tickets.faq_reads`.
+- **The team:** `/w/:slug/help/faqs`, API `workspace/faqs`. A question belongs to a course, and may be put on one of its lessons or exams. Deleting one that AI drafted keeps it as refused, so the same question is not drafted again. At most 500 kept in a workspace.
+- **Students:** `GET /learn/t/:slug/faqs` with one of `courseId`, `lessonId` and `attemptId`; on the course page for holders, on the lesson page and the result page right above the link that asks for help. A question on an exam or an assignment may give its answers away, so it shows only beside a result whose right answers show, never on the course page. Drafts from requests about an exam always stay on that exam.
+- **The worker** (`FaqWatch`, every hour): collects what came back, then sends for workspaces whose last run was a week ago (a day after a failed one) and that have 20 new answered requests, from the last 90 days. A run is saved with the most it can cost before it is sent, and that counts toward the month until the real cost is known. A run cut off while sending is given up after an hour and one without an answer after two days, both still counted. Turning the switch off drops what is on its way.
+- **Taken out before sending** (`hidePeople`): links, emails, account names, phone numbers (also in Arabic digits), and the names of the student and everyone on the team, also from the titles. Besides what D119 lists, the questions already kept for these courses are sent, so that they are not drafted again. A student who writes a friend's name, or a nickname, still sends it.
+- **Settings:** `AI_MODE` is `off` by default (the switch is not shown); `sample` is a stand-in that sends nothing anywhere, refused in production; `claude` needs `ANTHROPIC_API_KEY`, on the worker as well as the API.
+
+
+### 10.77 Implementation Notes (M10.2: a student's performance in words)
+
+- **Where:** the student's page (10.41). Everything needs `students.view` and `assessment.result.view`; a team member who is also a student there is refused on their own page. API: `GET workspace/students/:id/courses/:courseId/performance`, `POST …/performance/summary`, and `PUT workspace/student-summaries` for the owner's switch.
+- **The facts** (`learning/domain/performance.ts`, worked out on each request): the last 20 marks, their average, the direction (the newer marks against the older, from three marks on; steady when they are less than 10 points apart), the 10 questions that lost the most, topics, missed exams, lessons finished, the last watch, live classes of the course attended. An exam counts once it is fully marked. The class average shows only when at least five students have a mark. Center group sessions and offline attendance join after M5.6, like the weekly summary (10.58).
+- **Weak spots:** the points lost by question. A topic is known only for questions kept in the bank (D116), so without topics the summary goes by the wording of the questions.
+- **Table:** `student_summaries`, one row for a student and course, which row-level security hides from the student. It keeps a fingerprint of the facts it was written from: when they change, the page says so and a new one can be asked for. The worker (`SummaryKeeper`, daily at 04:00 Cairo time) deletes those older than 90 days.
+- **Module `ai`:** what M10.1 and M10.2 share: `ai_settings` (a switch for each feature), `ai_usage`, `AiLedger` (reserves the most a run can cost before it is sent, one at a time across the platform, so the limit cannot be passed by two at once), the Claude helpers and `hidePeople`.
+- **Why on request:** a summary for every student every week would cost about as many times more as there are students nobody opens.
+- **Cost, estimated and not measured.** Somebody is waiting, so no batch price. Assumed: 4,000 tokens in, 1,500 out with thinking.
+
+| Model (price in / out per million tokens) | One summary | 50 a month (one workspace's most) | Summaries in $20 |
+|---|---|---|---|
+| Opus 5.6 ($4 / $20) | $0.046 | $2.30 | about 430 |
+| Sonnet 5.6 ($2 / $10) | $0.023 | $1.15 | about 870 |
+| Haiku 5.5 ($0.10 / $0.50) | $0.0012 | $0.06 | about 17,000 |
+
+- The $20 is shared with common questions (10.76). Nine workspaces using all 50 summaries on Opus 5.6 would reach it.
+- **Same frame as M10.1:** a port with Claude and a stand-in behind it, `AI_MODE`, a row in `ai_usage` with the most it can cost before sending, a fixed answer format. A failed summary shows an error and leaves the facts, and what it cost still counts. No other model is tried in its place.
+- **Made-up numbers:** the words are checked for numbers that are not among the facts, and a summary with one is refused. This catches an invented number, not a real one put in the wrong place, so the page asks the team to check the summary against the facts beside it.
+- **Taken out before sending:** titles and questions go through `hidePeople` with the names of the student and the team. Our ids are not sent.
+- **Without a name, not anonymous:** marks and dates are still about one student, most of them under 18. The privacy policy has to say so before the first real run.
+
+### 10.78 Implementation Notes (M10.3: the teacher's assistant)
+
+- **Same frame as M10.1 and M10.2:** a port with Claude and a stand-in for each step, `AiLedger`, `AI_MODE`, a fixed answer format. 
+
+**Drafts of questions (M10.3a)**
+- Migration 0061: `question_drafts` (row-level security keeps each to the member who asked for it; the owner does not see an assistant's), `bank_questions.from_ai` and `ai_settings.question_drafts`.
+- API: `GET, POST workspace/question-drafts`, `POST …/:id/accept` with the question as read and edited, `DELETE …/:id`, and `PUT …/switch` for the owner. Accepting deletes the draft and adds the question under the bank's own rules, in one transaction. Asking and accepting stop with the plan, like adding by hand.
+- `usableDrafts` keeps what fits `questionSchema`, gives a reason, has no repeated choice, and is not worded like a question on the same topic in the bank or in the member's drafts. It shuffles the choices, since a model tends to put the right one in the same place. When fewer are left than were asked for, the page says so.
+- The reason becomes the question's explanation, which students read with the right answer; for an essay it is the model answer.
+- Limits besides D121: at most 40 drafts may wait for one member, and one request at a time. A failed request that cost something counts toward the 30.
+- The member picks the language of the questions: Arabic, English, French or German.
+- The pasted text is sent as it is, not through `hidePeople`: taking out the team's names would spoil a history or a literature text. The page asks to leave students' details out.
+- The answer is waited for, up to four minutes, and is not asked for again by itself. The drafts are kept even if the member leaves the page.
+- The worker (`QuestionDraftKeeper`, daily at 04:10 Cairo time) deletes drafts older than 7 days.
+
+**Drafts of replies (M10.3b)**
+- Migration 0062: `ai_settings.reply_drafts` and the `REPLIES` kind of AI use. A draft is kept nowhere: it goes back to whoever asked and lands in the reply box.
+- API: `GET workspace/reply-drafts` (is it on, how many are left), `POST …/:ticketId`, and `PUT …/switch` for the owner. The first two need `support.ticket.reply`. The switch is on the saved replies page.
+- Only a request that waits for an answer gets a draft, one at a time for each request. A request about an exam or assignment waits until its answers show to the student, by the same rules as their result page (`StudentWork.answersShow`).
+- Sent of a long conversation: its latest 6,000 letters. Of what the team keeps: up to 12,000 letters of published common questions, those on the same lesson first, then saved replies in the room left (at least 4,000). Common questions on other exams are left out.
+- For a request about one question of an exam, the question's words are not sent, since D121 does not list them; the team is told so, as with a picture.
+- Gaps show as `[…]`. The page does not send a reply that still has one. Besides what the model is told, `readReply` turns sums of money, times and dates into gaps when their numbers appear nowhere in what the team wrote. It catches the usual ways of writing them, not days of the week, numbers in words, or a number the team wrote about something else.
+- The activity log records a reply that began as a draft as `support.ticket.reply_draft`. The page says so when it sends; deleting everything in the box clears it. Asking for a draft without sending is counted in AI use, not in the log.
+- A failed draft that cost something counts toward the 100. The answer is waited for, up to a minute and a half, and is not asked for again by itself.
+
+**Both steps**
+- **What no check catches:** a question whose marked answer is wrong. That is why drafts show a reason and are accepted one by one.
+- **Text to draw from:** pasted text only, up to 8,000 characters. Reading a lesson's PDF or a video's words is not included; it costs more and needs its own rules.
+- **A student's words are data, never instructions (M10.3b):** they go through `hidePeople`; the drafter of replies has no tools, reads one request only, and a person reads its draft before it is sent.
+- **Cost, estimated and not measured.** Somebody is waiting, so no batch price. Assumed: 3,000 tokens in for both; 4,000 out for ten questions and 1,000 for a reply, with thinking.
+
+| Model (price in / out per million tokens) | Ten questions | One reply | One workspace's most in a month (30 and 100) |
+|---|---|---|---|
+| Opus 5.6 ($4 / $20) | $0.092 | $0.032 | $5.96 |
+| Sonnet 5.6 ($2 / $10) | $0.046 | $0.016 | $2.98 |
+| Haiku 5.5 ($0.10 / $0.50) | $0.0023 | $0.0008 | $0.15 |
+
+- With summaries (10.77) the most is $8.26 on Opus 5.6, before common questions, so three busy workspaces could use up the $20 everyone shares. Before launch, compare the models on real Arabic requests and set the monthly limit by the number of workspaces.
+
+### 10.79 Implementation Notes (M10.4: the student's assistant)
+
+The rules are in D122. Both steps are built and closed: no real student uses it, and the real model was never tried.
+
+**Consent, switches and lesson texts (M10.4a)**
+- **Closed until opened:** `AI_STUDENT_ASSISTANT` is `off` by default and apart from `AI_MODE`, so turning on the other AI features never opens this one. While it is off, neither parents nor teams see any of it. Turning things off, and removing a text, still works.
+- Migration 0063: `assistant_consents`, `assistant_stops`, `lesson_texts`, `ai_settings.student_assistant` and the `ASSISTANT` kind of AI use.
+- **A parent's consent:** `GET/PUT family/children/:id/assistant`, on the child's page. One live row for a student, ended and never deleted: who agreed, when, to which version of the words, and who ended it. Any linked parent may end it; it also ends with the link of the parent who gave it. It counts only while the student's grade is secondary and the words are the current ones (`ASSISTANT_CONSENT_VERSION`, raised when their meaning changes). Row-level security lets only a parent add a row, never the student.
+- **Added to rule 3:** an account opened as a student's cannot give consent, even when linked as a parent, so a classmate cannot stand in for one. Somebody can still open a second account as a parent.
+- **Grades** are matched by the codes of system and stage (`assistantFits`). A system or stage added later is out until it is written there.
+- **The owner's switches:** `GET/PUT workspace/assistant` on the settings page, and `GET/PUT workspace/students/:id/assistant` on the student's page.
+- **A lesson's text:** `GET/PUT workspace/lessons/:id/assistant-text` for those who edit the course, in the lesson's editor; lessons only, not exams or assignments. It may be written before the owner turns the assistant on. An empty text removes it.
+- **Rules 3 and 15 met:** turning the assistant off deletes conversations within a day, but one closed for safety is kept for its year all the same, so that nobody can erase it by turning the assistant off. The words parents agree to say so. M10.4b has to follow this.
+- The words parents agree to describe M10.4b as D122 has it. If it is built otherwise, change them first.
+
+**The assistant itself (M10.4b)**
+- Migration 0064: `assistant_conversations` and `assistant_questions`. The lesson's page asks `GET learn/t/:slug/lessons/:lessonId/assistant`, then `POST …/questions`, `…/questions/:id/report` and `…/questions/:id/pass`. The team reads at `workspace/assistant/conversations`, on `/w/:slug/help/assistant`.
+- **When it answers:** all the conditions of D122 are read again at every question (`AssistantService.stateOf`). A student who only lacks a parent's consent is told so; in every other case nothing shows. The team does not get it as a preview.
+- **The check for danger is made twice.** Plain words of it said of oneself, in Arabic and English, are found by us (`spotDanger`): these are never sent, and are heard also when the AI is down, the day's questions are used up or the month is spent. Everything else is checked by the model in the same request, ahead of its answer; with a concern its words are dropped. The student sees our words and the helpline (`CHILD_HELPLINE`).
+- When the owner is told (D123), they get a notification with none of the student's words. Reports go to holders of `support.ticket.reply`.
+- **Our words, not AI's,** also answer what is off the lesson and what only the team knows. The model only says which of the two it is.
+- **Own knowledge** comes back apart from what is in the lesson's text, and shows under a heading of its own.
+- **Exam questions:** `StudentWork.hiddenQuestions` gives the wording of every question of that workspace whose answer the student may not see yet, also in exams not open so far, and what upload assignments ask for. `isExamLike` compares words. The match is made here: those questions are not sent, only that there is one. It then holds for the rest of the conversation.
+- An exam attempt left open closes the assistant with that teacher, also one with no time limit left for days. Attempts at assignments do not.
+- **Names** are taken out of what the student wrote. In what the team published (titles, the lesson's text, common questions) only links, emails and numbers are: a history lesson about Muhammad Ali has to keep him for a student called Mohamed. The student's own name there, if a teacher wrote it, would be sent.
+- **Limits:** a question that failed is not kept and does not count for the student, but its cost does; 20 tries an hour stop a loop. The day counts all teachers together.
+- **Money:** `AI_ASSISTANT_MONTHLY_LIMIT_USD` (10 by default) is its own. It and `AI_MONTHLY_LIMIT_USD` no longer count each other's spending.
+- **Deletion:** the worker's `assistant-keeper`, every hour. The 90 days run from the start of a conversation. A new consent, also one replacing older words, does not save what was said under the one before. A question passed to the team is a help request from then on, and is kept as one.
+- **Not on the landing page:** nothing is listed there before students can use it (D75). Its entry is added when it opens.
+- **Who hears of danger** was changed by D123, below.
+
+**Why it is stricter than M10.1 to M10.3:** there, a person reads everything AI wrote before a student does. Here nobody does, and nearly every student is under 18, as all grades on the platform are school grades.
+
+**What Anthropic asks** (read 2026-12-31)
+- Its [Usage Policy](https://www.anthropic.com/legal/aup) counts anyone under 18 as a minor, and says that products serving minors "must comply" with its [guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors).
+- Those name age verification, filtering, monitoring and reporting, and guidance for minors on safe use; a child-safety system prompt that Anthropic may provide; and saying publicly that the platform follows the laws on children's data. Users must be told that they are talking to an AI. Anthropic may audit this, and may close an account that does not follow it.
+- Its page for developers sets no minimum age. The start at 15 is our choice.
+
+**Egypt's data protection law (151/2020)**
+- Law firms' summaries say that children's data is sensitive and needs a guardian's consent, and that the executive regulations ask for explicit written consent, on paper or electronic, under 15 ([CMS](https://cms.law/en/are/legal-updates/egypt-s-pdpl-executive-regulations-issued-one-year-compliance-countdown-begins), [Legal 500](https://www.legal500.com/firms/15843-ibrachy-dermarkar/c-egypt/news-and-developments/overview-of-the-executive-regulations-of-the-egyptian-personal-data-protection-law)). The official text was not read, and how consent works from 15 to 18 was not confirmed.
+- **Wider than M10.4:** if this is right, it also touches the rest of the platform, which takes students of every grade with no guardian's consent (D57), and M10.1 to M10.3, which send students' words or marks to Anthropic. D57 accepted going without a lawyer before this was known; it needs a new decision.
+
+**What the rules do not guarantee**
+- The platform does not know ages: a student picks their own grade, and could open a second account and link it as a parent. The consent page can make this harder, not impossible.
+- The likeness check in rule 7 compares wording. A question put in other words, or from another teacher's homework, gets through; the instructions to the model are then all that is left.
+- The safety check can miss, or stop a harmless message. A history or biology lesson speaks of war and the body, so it needs trying on real lessons.
+- It can explain wrongly with confidence, and nobody has read it first. That is why it keeps to a text from the team and has a report button.
+
+**Cost, estimated and not measured.** Assumed: 4,000 tokens in (the lesson text and the conversation), 800 out with thinking, the safety check in the same request.
+
+| Model (price in / out per million tokens) | One question | 300 a month (one workspace's most) |
+|---|---|---|
+| Opus 5.6 ($4 / $20) | $0.032 | $9.60 |
+| Sonnet 5.6 ($2 / $10) | $0.016 | $4.80 |
+| Haiku 5.5 ($0.10 / $0.50) | $0.0008 | $0.24 |
+
+- 300 a month is 10 a day for the whole workspace, so a few busy students could use it up. Raising it is a question of money, and of the model picked.
+
+**Words of danger reach Lernova (D123)**
+- Migration 0065: `assistant_conversations.held`, and `assistant_cases` for what Lernova did; a case with no row there is new. Row-level security hides a held conversation from its workspace, except from the student, and `assistant_cases` from every workspace.
+- **Who it is about:** the model says `who` next to `concern` (nobody, outside, team, unclear). `isHeld` decides, and `namesTeam` corrects it: when a word for a teacher or a center, or a name of the team, comes up anywhere in the student's messages of that conversation, it is held whatever the model says. So "my teacher noticed that I am sad" is held too: on purpose.
+- What was asked earlier in a conversation was open to the team until it closed. A held one then goes from their list, with any report on it.
+- **At Lernova:** `admin/safety-cases` (list, `summary`, `:id`, `:id/show`, `:id/handle`), on `/admin/safety`. The list shows no words, so that reading them always leaves a line in the log. The log lines belong to no workspace, because an owner may read the log of theirs.
+- **The email** goes to `SAFETY_EMAIL`, which production asks for when `AI_STUDENT_ASSISTANT` is on. It is sent after the conversation is saved; if it fails, the error is logged and the case is still in the menu.
+- **Added to rule 9:** while a conversation is held, the student also reads that it did not reach the teacher or their team, since the top of every conversation says that the team can read it. If Lernova shows it to the owner, the text changes, and the admin is told so before confirming.
+- The page has no phone number of the student or the parent (rule 5), so whoever decides to call under rule 8 has to find it elsewhere.
+- **What this does not solve:** the model can be wrong about who is meant; somebody at Lernova has to read the cases, and nobody is named yet; what the law asks of Lernova once it knows of abuse is a question for the lawyer.
+
+**Before it opens to real students**
+1. The privacy policy names Anthropic and says what students write is sent, and the site says which rules on children's data the platform follows.
+2. A lawyer, or a decision that takes the place of D57, settles the guardian's consent.
+3. Anthropic is asked for its child-safety system prompt.
+4. The helpline's number and hours are confirmed with the National Council for Childhood and Motherhood.
+5. A test set in Egyptian Arabic is passed with the real model: wrong explanations, attempts to get exam answers, attempts to change its instructions, and messages about danger and abuse. A teacher reads the explanations.
+6. One teacher who agrees tries it with a few students, and reads every conversation.
+7. Somebody at Lernova is named to read the cases of D123, and to read them every day; `SAFETY_EMAIL` is theirs.
+
+### 10.80 Rules (M11: mobile apps)
+
+**Approved 2026-12-31 (D124)**, with one change to the order: the iPhone app is written together with the Android one from M11.1 on, with the same abilities, and both use the website's API and database. D22 already settles the way: the same Angular code, wrapped with Capacitor. These rules say what the app is, what it leaves out, and in which order it is built.
+
+**What the stores ask** (read 2026-12-31)
+- **Google Play** ([payments policy](https://support.google.com/googleplay/android-developer/answer/9858738), [explained](https://support.google.com/googleplay/android-developer/answer/10281818)): digital content paid for in the app must go through Google's own billing, and an app may not lead to another way of paying, also not through a page it opens. An app may be "consumption-only": people sign in and use what they paid for elsewhere. The exceptions named there are the EEA, the US, India and South Korea; Egypt is not among them.
+- **Apple** ([guidelines](https://developer.apple.com/app-store/review/guidelines/)): 3.1.1 also forbids unlocking content with the app's own means, "such as license keys" and QR codes, which is what our access codes are. 3.1.3(b) lets people use what they bought on the web when the same can be bought in the app too. 3.1.3(a) needs no purchase in the app, for "books, audio, music, and video"; whether a course with exams counts as one is for Apple's reviewer. 4.2 refuses "a repackaged website".
+- **Both** want an account made in the app to be deletable in it; [Google](https://support.google.com/googleplay/android-developer/answer/13327111) also wants a web page to ask for it. We do not have either yet.
+- **Google** asks a personal developer account to run a test with [12 people for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465) before publishing. The page speaks of personal accounts only, so an account in a company's name should avoid it.
+- **Children:** Google's [Families policies](https://support.google.com/googleplay/android-developer/answer/9893335) apply when the declared ages include children, and the declaration has to be true. We take every school stage (D11), so children under 13 use it.
+
+**Who it is for, and what is in it**
+1. One app, "Lernova", for students and parents to begin with. Teachers, centers and the Super Admin keep the website; if they sign in, the app says so. Their screens are long tables and forms, and hold most of what the stores refuse.
+2. In it, for a student: their courses, lessons, videos and books, exams and assignments, live classes, results, groups, help requests, complaints, notifications and the account. For a parent: the children's pages and the weekly summary.
+3. **Nothing is sold in it.** No prices, transfer payments and receipts, access codes, coupons, installments to pay, gifts, bundles or invitations, and no link to them. Everything bought on the website is there as soon as the student signs in. A course they do not hold says only that it is not in their account. The same on Android and iPhone, though Google would allow a line saying to buy on the website.
+4. Exploring courses and teachers' public pages stay on the website, since they show prices and lead to buying.
+5. A teacher's own platform (D86) has no app of its own (F5). Its students use the Lernova app with the same account.
+6. The student's assistant (M10.4) is not in the app until it opens on the website, and joining it is decided then.
+
+**How it works**
+7. The pages are inside the app, not loaded from the website, so it opens quickly and Apple's rule 4.2 is easier to meet. A change on the website reaches the app only with a new version in the store.
+8. The API can ask for a version: an app that is too old says that it needs an update, and does nothing else.
+9. The app signs in as a device of its own, and counts among the student's 4 (D9). Its refresh token is kept in the phone's secure storage (section 10), never in the page's storage.
+10. **Notifications on the phone** through Firebase, for the kinds the app already has. The message holds the kind and the name of the teacher or center only: no names of students, no marks, no words anybody wrote, since it passes through Google and Apple and shows on a locked screen. Asked for after signing in, and turned off from the account page.
+11. **Screenshots and screen recording** are blocked on Android in videos, books, exams and live classes, for every teacher. On iPhone they cannot be fully blocked; the watermark (D10) stays the answer there. A second phone's camera is not stopped by anything.
+12. A live class works with camera and microphone, without sharing the screen.
+13. No watching or reading without internet in the first version (W11 stays open).
+14. No ads and no tracking. Errors go to Sentry as on the website.
+
+**Deleting an account** (website and app)
+15. From the account page, with the password. The account closes at once and signs out everywhere; signing in within 30 days brings it back; after that, name, phone, email and photo are erased (SEC2). Payments, marks and the activity log stay without them.
+16. The page says what is lost before it asks. The owner of a teacher's or center's account cannot delete it while the workspace is open, since students paid for what is in it; they are told to write to Lernova.
+17. A public page says how to ask for it without the app, as Google wants.
+
+**Order of building**
+
+| Step | What | What it needs |
+|---|---|---|
+| M11.1 | The app for both phones: signing in, the student's and the parent's pages, nothing sold, going back, outside links, a version check | Nothing from outside; Android tried on an emulator, the iPhone project written but not built (M11.5) |
+| M11.2 | Deleting an account, on the website and in the app | Nothing |
+| M11.3 | Notifications on the phone | A Firebase project (free) |
+| M11.4 | Blocking screenshots, live classes, and files and the camera on the phone | A real phone to be sure of it |
+| M11.5 | Building and trying the iPhone app | A Mac with Xcode 27, and an Apple developer account |
+| M11.6 | Publishing | Google and Apple accounts, the domain, a privacy policy, a live server |
+
+**What stays open**
+- **Apple may still refuse it.** An app that opens paid courses and says nothing of buying may be turned down under 3.1.1 or 3.1.3(b). If so, the choices are to sell through Apple, who takes a share, or to stay on Android and the website. That is why Android is published first.
+- **Children under 13** in a store app, with no guardian's consent (D57), is one more question for the lawyer, before publishing.
+- **Android tools here:** Capacitor 9 asks for Android Studio 2026.1.4 and this computer has 2025.3.2. The app is built from the command line, after downloading Google's Android 37 package; opening it in Android Studio needs the newer version.
+
+### 10.81 Implementation Notes (M11.1: the app for both phones)
+
+**Where it is**
+- `apps/web/src/main.app.ts` starts the app instead of the website, with `src/app/native/` (routes, frame, bottom tabs, pages of its own) around the website's own feature pages. `ng run web:app` builds it into `dist/app`, and `pnpm --filter web build` builds both, so CI sees a page that breaks either.
+- `apps/mobile` is the Capacitor project: `android/`, `ios/` and `scripts/web.mjs`. `pnpm --filter mobile sync` builds the pages, writes `app-config.js` (`APP_API_ORIGIN`, `APP_ENV`, `SENTRY_DSN_WEB`, `SUPPORT_EMAIL`; the API on this computer by default) and copies them into both projects.
+- The version is written once, in `apps/mobile/package.json`: 1.2.3 is Android's build 10203 and the iPhone's marketing version.
+- The app's id is `app.lernova.mobile`. It can change until the first publishing, never after.
+
+**How it differs from the website**
+- `nativeRoutes` is a list of its own, not the website's with pages hidden: what is not in it is not in the app. Addresses are the same, so links and notifications work in both.
+- Pages ask for `NATIVE_APP` (null on the website) and leave out buying, the assistant and screen sharing. The API leaves out `SELLING_NOTIFICATIONS` for the app, from the list and from the unread count.
+- The app says what it is in `x-app-platform` and `x-app-version`. Below `APP_MIN_VERSION_ANDROID` / `APP_MIN_VERSION_IOS` the API answers 426 `APP_UPDATE_REQUIRED`, and the app shows only that.
+- CORS is open to the two app origins (`https://localhost`, `capacitor://localhost`) without cookies; the refresh token goes in the request.
+- Without internet at the start, the app says so and stays signed in. Only 400, 401 or 403 ends a session.
+
+**Found while trying it on a phone, and fixed on the website too**
+- A code pasted whole, or offered by the phone's keyboard, was wiped instead of accepted.
+- The video in full screen was cut off on screens wider than 16:9. Where a phone has no full screen for pages, the player fills the page itself, so the watermark (D10) stays on it.
+
+**Limits**
+- The iPhone app **is built and opened in a simulator** on GitHub's Mac since M11.5 (2026-12-31), and a student's walk passes there whole: signing in, the library, a course, a lesson's video, a book, a hand-in, an exam, a live class with the microphone heard by the teacher, questions, the account, and staying signed in after a restart. A real iPhone has not been tried. How to: `docs/guides/iphone-build.md`.
+- If the phone loses the answer to a refresh, its next one after 30 seconds is refused and the student signs in again, as on the website.
+- Live classes and the camera: see 10.84.
+
+### 10.82 Implementation Notes (M11.2: deleting an account)
+
+**Closing**
+- "Delete account" is the last part of the account page, on the website and in the app. It says what is lost, by the person's roles, before it asks for the password. `POST /me/closure` sets `users.closed_at`, ends every session and makes waiting codes useless.
+- The owner of a workspace that is not refused (`REJECTED`) gets `ACCOUNT_OWNS_WORKSPACE`, and a platform admin `ACCOUNT_IS_ADMIN`. The page tells an owner to write to Lernova instead of asking.
+- Signing in to a closed account with the right password answers 403 `AUTH_ACCOUNT_CLOSED` with the date, and the page **asks** before opening it again, so nobody cancels a deletion by habit. On a new device it opens only after the code. A wrong password learns nothing.
+- While closed, the parent's weekly summary is not sent and the account cannot be found by its phone or email.
+
+**Erasing**
+- The worker's `account-keeper` runs every hour and erases accounts closed for 30 days (`ACCOUNT_CLOSURE_DAYS`), each in its own transaction, with `user.erase` in the activity log.
+- Each module erases what it holds behind `PersonalDataHolder`, since modules do not read each other's tables. **A new table that holds a name, phone or email needs its holder**; the test in `account-closure.int-spec.ts` searches the text columns of the whole database, but only finds what the test itself put there.
+- The name becomes «حساب محذوف»; phone, email and password go; the phone and email can register again. Access to courses and books, seats, team membership, links with parents and running installment plans end.
+- Payments, marks, answers and the activity log stay, tied to that nameless account.
+
+**Asking without the app**
+- `/delete-account` is public and rendered on the server: how to delete, when, what is erased and what stays. This is the address to give Google Play. `SUPPORT_EMAIL` on the web server (and when building the app) adds where to write; without it the line is left out. **It must be set before publishing.**
+
+**Limits**
+- Lernova has no button to close an owner's workspace and account for them; that is done by hand when they write.
+- The name inside other people's notifications is replaced by matching the full name, since these hold no id: another person with exactly the same name is masked in old notifications too, anywhere on the platform.
+- The email an invitation was sent to stays in the activity log, which nothing can change.
+- A center's own desk record of the student loses the name and phone too.
+- What a person wrote inside a message or an answer, and the pictures of receipts, stay as they are.
+
+### 10.83 Implementation Notes (M11.3: notifications on the phone)
+
+**What is sent**
+- Of the bell's kinds, a student's, a parent's and an account's own go to the phone (`PUSH_TEXTS`). What is about paying, and what is a team's, does not.
+- The message is a fixed sentence for the kind, the teacher's or center's name (or Lernova), and the notification's id. The titles of courses and exams, names, marks and words anybody wrote stay in the app. Pressing it asks `POST /me/notifications/:id/open` where to go, which answers only its owner.
+- It is written in the language the app has on that phone.
+
+**How it is sent**
+- `Notifier` only marks the notification for phones (`notifications.push_at`), in the same transaction as the change. The worker takes what is marked every 10 seconds, in a queue of its own so that a long job does not hold it up.
+- When Firebase is busy it is tried three times, a minute apart. What was read meanwhile, or is an hour old, is not sent. On a phone that is off, a live class waits half an hour and the rest a day.
+- `push_devices` holds one phone per session of the app. Signing out, a removed device or a closed account ends the session, and so the notifications; an app removed from the phone is forgotten when Firebase says so.
+- Phones are named by Firebase's **installation id**: Google calls the older registration tokens deprecated.
+
+**In the app**
+- It asks for permission once, after signing in, if the server says that it sends them; after a refusal only the button in the account page asks. On and off is in the account page; blocked in the phone's settings, the page says how to allow them.
+- While the app is open nothing is shown over it; the bell's count goes up.
+- Signing out also takes the notifications off the phone's list.
+- Firebase's Analytics is not in the app.
+
+**Setting it up:** `docs/guides/phone-notifications-setup.md`. Without it (`PUSH_MODE=off`, or no Firebase file in the app) nothing is asked and nothing is sent.
+
+**Limits**
+- **Not tried with a real Firebase project yet.** Sending was tested against a stand-in, and pressing a notification on an Android emulator. The iPhone's part is built (M11.5) and not tried on a real one.
+- They come at any hour: a lesson set to open at midnight rings at midnight.
+- If the worker stops between sending and writing it down, one can come twice; it takes the first one's place on the phone.
+- An Android phone without Google's services gets none.
+- The privacy policy must name Google (Firebase) and Apple as what they pass through.
+
+### 10.84 Implementation Notes (M11.4: the screen, live classes and the camera on the phone)
+
+**Screenshots**
+- A page says in its route that its screen is secret (`data.screen` in `native.routes.ts`): lessons, the book reader, an exam while it is taken, its result, and live classes. `ScreenGuard` turns the block on before such a page is made and off after it is gone.
+- On Android this is the system's own flag (`FLAG_SECURE`, `PhoneScreenPlugin.java`): a screenshot, a recording, a mirrored screen and the card in the recent apps are all black. Other pages stay as they are, so a student can send a picture of a payment or a problem.
+- On iPhone nothing is blocked; the watermark (D10) is the answer there, as D124 says.
+- On iPhone the app's own code keeps the screen on in a class (`PhoneScreenPlugin.swift`), because WebKit refuses the web's wake lock there. The walk of 2026-12-31 asked the phone itself: on in a class, off again after it. Not yet tried on a real iPhone.
+
+**Live classes**
+- The room is the website's: the teacher's picture and voice, raising a hand, and the microphone once the teacher lets the student speak. The phone asks about the microphone at that moment; after a refusal the page says to allow it in the phone's settings.
+- The screen stays on in a class, also while only the voice is heard. A playing lesson video keeps it on by itself.
+- The back button leaves full screen first, then the class.
+
+**The camera**
+- "Take a photo" is beside the file field in a hand-in, a question or complaint, and a reply. It is only in the Android app: there the file field opens the phone's files alone, while browsers and iPhones offer the camera themselves.
+- A photo is made at most 2400 pixels long, as JPEG, before it is sent. What the camera left in the app's folder is deleted at the app's next start.
+
+**Limits**
+- **Tried on an Android emulator only**, with a local meeting server. A real phone is still needed: other makers' camera apps, sound through earphones, a call during a class, a weak network. The iPhone's part is built (M11.5) and not tried on a real one.
+- Nothing stops a second phone's camera, nor a changed Android system.
+- Leaving the app during a class: after 20 seconds away the student was still in it. How long the phone keeps it going is the phone's decision, and it may silence the microphone meanwhile.
+- When the phone closes the app while its camera is open, to free memory, the photo has to be taken again.
+
+### 10.85 Rules (M11.6: publishing)
+
+**Approved 2026-12-31 (D125).** What needed no decision is built: the signed file for Google Play, one build number for both phones, Apple's privacy file, and `docs/guides/app-publishing.md` with the stores' questions and our answers.
+
+**Found while preparing it**
+- Signing up asks to accept "the terms of use and the privacy policy", and **neither exists on the site**. What is recorded is the version `2026-12-draft`. Both stores ask for the policy's address, and Google also for a link inside the app.
+- SEC2 keeps watch events 12 months and logs 3 years, but **nothing deletes them yet**. The policy cannot promise what does not happen.
+- A new phone needs a code sent to the account's email or number. The stores' reviewers have neither, so they could not get in.
+
+**Privacy policy and terms**
+1. Two public pages, `/privacy` and `/terms`, in Arabic and English, rendered on the server. Linked from signing up, the site's footer, the app's account page and the stores.
+2. By D57 they are written from the usual templates and fitted to the platform, with no lawyer. They say only what the platform does.
+3. The policy says, in plain words: what is collected (account, study, messages, pictures sent, payments and receipts, devices, address on the internet while watching); what for; who sees it (the student's teacher or center, a linked parent, Lernova's team); which companies it passes through (hosting, WhatsApp by Meta, Resend, LiveKit, Google Firebase, Apple, Sentry, and Anthropic for what teachers draft with AI); that nothing is sold and there are no ads; how long it is kept; how to delete the account; and how to reach Lernova.
+4. It needs from the owner: the **name and address of the company or person responsible**, and `SUPPORT_EMAIL`. The pages are not published without them.
+5. **Deleting by age is built first:** watch sessions after 12 months (progress stays), and activity and security logs after 3 years. Payments stay 5 years, as SEC2 says.
+
+**Ages**
+6. The declared ages are the true ones: all school stages, so children under 13 too, and Google's Families policy applies. The app fits its main points as it is: no ads, no advertising id, no location, nothing sold, and a student writes only to their teacher or center, never to another student. The student's AI assistant stays off in the app.
+
+**The reviewers' account**
+7. One student account and one parent account on the live server, in a workspace of Lernova's own with a made-up course.
+8. They pass a new phone with a **fixed code set on the server** (`REVIEW_CODE`, for the accounts in `REVIEW_ACCOUNTS`), only there and only together with the right password. Without the two settings nothing of it exists, each use is in the activity log, it is taken out once the review ends, and an account with any role beyond student or parent is never accepted.
+
+**Order**
+9. Google first: internal test, then a closed test, then a part of the people. Apple after Google accepted it.
+10. An account in a company's name at both stores, if there is a company. A personal one at Google needs 12 testers for 14 days.
+11. Not before the outside penetration test of SEC3.
+
+**Built 2026-12-31** (rules 1 to 8, apart from making the reviewers' accounts)
+- `/privacy` and `/terms`, from `features/legal/legal.texts.ts`. They exist, and are linked to, only once `OPERATOR_NAME`, `OPERATOR_ADDRESS` and `SUPPORT_EMAIL` are set on the web server. Signing up and the account page open them over the page, in the app too, so what was typed stays.
+- The version is `POLICY_VERSION` in `@edu/shared`, a date, recorded at signing up. **Whoever adds something that collects, sends or deletes data changes the words and the date.**
+- The worker deletes watch sessions every night at 4:20, and at 4:30 the months of the activity log whose last day is over 3 years old, so a row there lives up to 3 years and a month. The database allows no other deleting: in `watch_sessions` only by the worker and only past 12 months, and in `audit_logs` only by the function `drop_old_audit_logs()`, which takes no arguments (migration 0068).
+- `REVIEW_ACCOUNTS` and `REVIEW_CODE`: a new device only. Signing up and changing a password still need the code that is sent.
+
+**Known limits**
+- Reports that count who watched (active students, minutes in a week) show less for days over 12 months ago, since that history is gone. Marks, sales and finished lessons are not affected.
+- A reviewer's account takes 4 devices like any student's. The team or the admin removes an old one (section 10.2).
+- Nothing deletes payments after 5 years, so the policy says "at least".
+- A changed policy is not announced to people who already signed up, and they are not asked again.
+
+### 10.86 Rules (M12: ready to launch)
+
+**Approved 2027-01-01 (D126).** M11 is the last milestone of the plan; after it comes the public launch. This milestone adds nothing for a teacher to see. It closes the gap between what sections 11, 14 and 15 promise and what is built.
+
+**Found by reading the code against the document (2027-01-01)**
+- **Nothing is backed up.** 15.5 asks for daily encrypted copies kept 30 days and a restore tried every month. There is no script for either.
+- **Videos and files live on the server's own disk.** `MediaStorage` has one implementation, the local folder. A video is sent as it was uploaded, in one quality, through our server; 11.5 says it never should be, and 11.4 asks for a low quality on a weak connection.
+- **No Content-Security-Policy and no HSTS** (14.2). `Caddyfile` sets the simpler headers only.
+- **Uploaded files are not scanned for malware** (14.1). Only their type is checked by content.
+- **No load test** (11.8, 15.1) and **no end-to-end browser tests in CI** (15.1). The browser walks so far were made by hand.
+- **CI has no static analysis and no automatic dependency updates** (14.2). It runs `pnpm audit` only. Secret scanning is there already: GitHub does it on the repository, and refuses a push that holds a known kind of key.
+- **No test goes over every endpoint** asking for another workspace's data (14.1). Modules test their own.
+- **Nobody can download their own data** (14.3).
+- **No alerts** for a burst of failed codes or an admin at odd hours (14.4), and no uptime check (15.6).
+
+**Rules**
+1. **Order:** what loses or leaks data first, then speed, then what needs accounts.
+2. **M12.1, locking up:** a strict Content-Security-Policy and HSTS on the site; a test that lists the API's routes by itself and asks each workspace route for another workspace's data, so a new route cannot be forgotten; CodeQL and Dependabot. Dependabot only opens pull requests, and a person merges them.
+3. **M12.2, backups:** every night the database and the files are copied, encrypted before they leave the server, to a place other than the server, and kept 30 days. A failed or missing copy sends an email. The key is kept apart from the copies, by the owner of the platform: **if it is lost, the copies are useless.**
+4. A restore is one written command, tried in full on an empty database before launch and every month after.
+5. A nightly copy alone can lose up to a day of exam answers and payments. So production uses a managed PostgreSQL that can go back to any minute of the last 7 days (15.4, 15.5), and ours is the second copy.
+6. An erased account stays in the copies up to 30 days more. After a restore, accounts erased since that copy are erased again before anyone gets in, so the list of erased account ids is kept apart from the database. The privacy policy says both, and its date changes.
+7. **M12.3, videos and files:** a second `MediaStorage` for S3-compatible storage (files and books), and one for Bunny Stream (videos, in several qualities). The local folder stays for development. A command moves what is already uploaded and checks each file before the old one goes. The watermark and signed addresses stay as they are.
+8. Files other people open (hand-ins, help pictures, receipts, lesson files) are scanned by ClamAV in the worker. A file is not shown to anyone but its sender until it passes; an infected one is deleted and its sender told. **Videos are not scanned.** ClamAV needs about 1.5 GB of memory more on the server.
+9. **M12.4, tests:** Playwright in CI, in Arabic and English, for the six flows in 15.1. k6 for the launch column of 11.8 (2,000 students starting one exam in two minutes, 1,000 watching), against a server like the real one and never against production. What misses the targets in 11.6 is fixed in this step.
+10. **M12.5, watching over it:** an email to the platform's team when something breaks: an uptime check, a job that did not run, a burst of failed codes, an admin signing in between 1 and 6 in the morning. No message carries a student's name or number.
+11. "Download my data" on the account page: a file with the person's own profile, courses, marks, payments and messages, after the password, once a day. Never the team's private notes, nor another person's data.
+12. **M12.6, going live:** production deploys from `main` after a person approves (D76), a written launch list, the closed pilot (D31) and the outside penetration test (SEC3). Nothing in this step is done without the owner of the platform.
+13. **M5 is not part of this.** Attendance, cash and Excel import for centers are built elsewhere. Teachers launch first, and centers when M5 is done.
+
+| Step | Contents | Needs from outside |
+|---|---|---|
+| M12.1 | Security headers, the test over every route, code scanning in CI | Nothing |
+| M12.2 | Backups, restore, erasing again after a restore | Nothing to build and try locally; a storage account and a safe place for the key to run |
+| M12.3 | S3 and Bunny Stream storage, moving files, malware scanning | S3 can be tried locally; a Bunny Stream account for videos |
+| M12.4 | Browser tests in CI, load tests and what they find | A server like the real one for the final numbers |
+| M12.5 | Alerts, uptime, downloading one's data | An address for the alerts |
+| M12.6 | Production, pilot, penetration test, launch | A server, a domain, 2 or 3 teachers, a security company |
+
+**Decided with it (2027-01-01):** files are scanned with ClamAV from the start (rule 8), and teachers launch before centers (rule 13).
+
+**M12.1 as built (2027-01-01)**
+- **What a page may run.** The web server sends the policy with every page (`apps/web/src/content-security.ts`): scripts from our own files only, plus two inline ones known by their hash, one in `index.html` and one Angular adds. No `eval`. A page connects to our own address, the live class server and the error reports, and nothing else, and no site can frame it. Inline *styles* stay allowed, because Angular writes them.
+- So the web server is now told `LIVEKIT_URL`, its address only. **Without it, live classes do not connect in production.**
+- Two things were switched off for it: Angular's incremental hydration, which we do not use and which wrote a different script into each page, and Zod's faster code, which needs `eval`. A press on a button in the first moment of a public page, before the page is ready, is no longer kept and repeated. Links work from the start.
+- Files keep coming from our own address (M12.3a). **Bunny Stream must add its addresses to the policy**, or videos will not open.
+- HSTS for a year, in `Caddyfile`. It does not cover subdomains, since each teacher's platform sends its own.
+- The API's own answers may load and run nothing. The files it sends keep the policy they had.
+- **Every route** (`every-route.int-spec.ts`). The test reads the routes from the running app and fills two workspaces with one of everything. Each route is asked without signing in, by somebody outside the team, by a teacher at the platform team's door, with another workspace's ids in the address and inside the body, and by a student of another teacher. Another workspace's id must get the same answer as one that never existed, and the other workspace's rows must be unchanged. A new route or a new id field that the test does not know fails it, and so does a new public route that is not on its list. **No route gave anything away.**
+- **What it showed:** with the database's row protection off, many of the workspace routes do answer with another workspace's data. That protection is the only lock there, as designed (D36), but nothing checked that it was on: a wrong `DATABASE_URL` would have removed it and everything would have looked fine. Now each new connection asks, and the API and the worker refuse to work through a user the protection does not apply to.
+- `codeql.yml` reads the code on every pull request and every Monday; `dependabot.yml` opens pull requests to `develop`. Both start once they reach GitHub, and Dependabot reads its file from `main` only.
+
+**M12.2 as built (2027-01-01)**
+- **The copies.** A `backup` service (`infra/backup/backup.sh`) copies the database, then the files, at 3 in the morning Cairo time with [restic](https://restic.net), which encrypts before sending. It needs a storage that is not on the server. Copies older than 30 days are deleted from the storage, not only from the list. It runs only with `COMPOSE_PROFILES=backup`.
+- **The list of accounts people closed** goes out every hour, ids and times only. A closing in the last hour before a loss can be missed.
+- **The restore** is `sh infra/deploy/restore.sh`. It stops the site, puts back the database and the files, closes the accounts closed since the copy and opens those that came back, erases again what is due, and only then opens the site. A database that is there already is renamed and not deleted.
+- **The trial.** Every 30 days the service restores its newest copy into a second database, counts, and deletes it. This proves the copy, not the command: `restore-drill.yml` tries the command on the whole stack, every month and when any part of it changes. GitHub runs the monthly one from the default branch only.
+- **The email** goes from the worker to `ALERT_EMAIL`, so a backup service that is down is noticed too: no copy for 26 hours, a copy, list or trial that failed, or no trial for 33 days. Once a day for each. Production does not start without `ALERT_EMAIL`. **If the whole server is down nobody is told**: that is the uptime check of M12.5.
+- Not copied: Redis (waiting jobs and sign-in limits), and the server's own `.env`. **`DATA_ENCRYPTION_KEY` is in it, and without that key some of what a restored database holds cannot be read**, so the owner keeps the `.env` with the backup key.
+- The steps for whoever runs the server are in `docs/guides/backups.md`. The privacy policy says both things of rule 6, dated 2027-01-01.
+
+**M12.3a as built (2027-01-01): files in an S3-compatible storage.** Built in three parts: M12.3a this, M12.3b scanning with ClamAV, M12.3c videos on Bunny Stream.
+- **A new file still lands on the server's disk**, so a hand-in does not wait for another company. Once it is 25 hours old, when nothing can add to it any more, the worker copies it to the bucket, reads it back, compares, and only then deletes the one on the disk (`worker/file-mover.ts`, every half hour, in a queue of its own).
+- This is also what moves the files uploaded before, so **there is no command to run** (rule 7 spoke of one).
+- Whoever reads a file does not know where it is (`common/storage/kept-files.ts`). It still goes through the API with the same signed address, so the watermark, the addresses and the page policy did not change, and the bucket stays private with no CORS. The price is that files pass through our server. Until M12.3c that includes videos.
+- Nothing moves until the five `FILES_S3_*` settings are set. The API and the worker must share the disk, so more than one server needs a shared one.
+- **Backups:** the bucket is copied every night as well, encrypted, and what is deleted from it stays in the copy for 30 days. The monthly trial compares up to 20 files.
+- It uses `@nestjs/storage`, tried against a real S3 server on a developer's machine, not yet against a company's.
+
+**M12.3b as built (2027-01-01): files are scanned for malware.**
+- **What:** lesson files, books and their samples, hand-ins, receipts and help pictures. Not videos (rule 8), nor public pictures (covers, teachers' photos, questions' pictures), which the rule does not name.
+- **The door** (`content/application/file-scans.ts`). Every file is noted in `file_scans` when it is recorded, and its address is checked when it is opened: until the scan, only its sender gets it, and everybody else reads that it is being checked, in the tab or in the picture's place. A book's pages open when the book does. The worker looks for new files every 5 seconds.
+- **Something found:** the file is deleted, its sender is told (`FILE_INFECTED`, on the phone too), and whoever opens it reads why it is gone. A lesson's file shows as failed to the team.
+- **A file from before the scanner** is scanned the first time somebody other than its sender opens it, so that first time they wait.
+- **While ClamAV is down files wait, they do not open unscanned.** M12.5 must send an email about that.
+- ClamAV runs beside the API (`clamav` in `compose.yml`), so no file goes to another company. **It needs about 1.5 GB of memory, and 2.4 GB for a minute a day** while it loads new signatures: more than rule 8 said. Production does not start without `CLAMAV_HOST`.
+- It knows what has been seen before. A new or well hidden piece of malware can pass, and so can one inside a file too complicated to open fully.
+- Tried against a real ClamAV 1.4.7 with a harmless signature of our own. Its container has not run yet.
+
+**M12.3c as built (2027-01-01): videos on Bunny Stream.**
+- **A video still arrives here**, is checked, and plays at once. The worker then sends it to Bunny Stream (`worker/video-sender.ts`, every minute, in a queue of its own), and when its qualities are made the player moves to them. The teacher does nothing and waits for nothing. This also covers class recordings, whose size is not known at the start, and every video uploaded before.
+- **We keep the original** (rule 7 let it go). It moves to the bucket after a day and is in the nightly copy, so losing the Bunny account loses no video, and another company can take its place (D18). The price is keeping each video twice.
+- Before a copy plays, its length and, when Bunny says it, its SHA-256 are compared with ours. A bad copy is deleted and sent again, three times at most; then the video stays on our file.
+- **If Bunny is down or a copy does not open, the player goes back to our own file by itself.**
+- The address is signed for one video for 3 hours, and holds for each of its pieces. It is not tied to an internet address, since phones change theirs. Bunny is sent our id of the video as its title, and no names.
+- The player follows the connection, and never takes a quality larger than the frame it is shown in (11.4). Students do not choose a quality by hand yet. iPhones too old for hls.js play the copy by themselves. hls.js is 100 KB and loads with the first such video only.
+- A video deleted here is deleted there within minutes. Bunny says it may still play for a while after.
+- The watermark is still drawn by the page. The privacy policy names Bunny.
+- `BUNNY_STREAM_HOST` goes to the web server too, for the page policy. Setting up: `docs/guides/videos-setup.md`.
+- **Tried** against a stand-in that answers as Bunny's documents say, with signatures compared with Bunny's own example, and in a real browser under the page policy. **Not yet with a real account**, which must show: that a site on another address may read the videos (CORS, which the documents do not mention), a 4 GB upload, and an iPhone.
+
+**M12.4 as built (2027-01-01): browser tests and load tests.** How to run both: `docs/guides/load-tests.md`.
+- **The browser tests are a package of their own, `apps/e2e`**: signing up with a code, the limit of 4 devices, redeeming a code, approving a receipt, watching a lesson, and taking an exam, each in Arabic and English. They run on the built site, with its page policy, on a database of their own. A page error or something the policy blocks fails the test. CI runs them on every pull request, and staging is not deployed without them.
+- They found one fault: files did not open (404) when the storage folder was under a folder whose name starts with a dot.
+- **The load tests are two k6 scripts** (`apps/e2e/load`), run together: 2,000 students start one exam within two minutes, save every 30 seconds and send it, while 1,000 others watch. The seed refuses a database with any real account in it.
+- **Result on a developer's computer, with the API, the database and k6 all on it:** 35,000 requests, none failed, and all 2,000 exams were submitted. 95 % of answers came within these times:
+
+| | Target | One copy of the API | Two copies |
+|---|---|---|---|
+| Opening the exam | 300 ms | 69 ms | 30 ms |
+| Starting, saving, sending | 500 ms | 239 ms | 54 ms |
+| Watching reports | 500 ms | 250 ms | 82 ms |
+
+- **What gives way first is the API's processor, not the database.** One copy of the API uses one core, and was at 79 % at the launch load. At about three times that load answers took up to 6 seconds with one copy and 3 with two, and every exam was still submitted. So the launch runs **two copies** (`API_REPLICAS=2`): Caddy sends requests to each in turn and skips one that stopped. The restore drill in CI runs with two.
+- **One fault found and fixed:** Node closes an idle connection after 5 seconds while Caddy keeps it for 2 minutes, so now and then a request met a closed connection and was lost. The API and the web server now wait longer than Caddy does.
+- **Not yet:** the same run against a server like the real one, which gives the final numbers (M12.6), and the numbers for after the first year.
+
+**M12.5 as built (2027-01-01): watching over the platform, and downloading one's data.** For whoever runs the server: `docs/guides/watching.md`.
+- **The watch is a job of its own in the worker, every minute, in its own queue**, so a job that hangs does not silence it. It emails `ALERT_EMAIL` about: a job whose last good run is too old (three missed runs and at least half an hour; 26 hours for a daily one); files waiting over 20 minutes for the malware scanner (rule 8); over 200 wrong access codes in an hour, or 40 from one internet address; and an admin who passed the second step between 1 and 6 in the morning in Cairo. One email a day for a problem that lasts. No message names a student or shows an address.
+- **The worker cannot tell about itself**, so it leaves a sign in Redis every minute and the API answers for it at `/health/worker`. An outside service asks for that, `/health/ready` and two pages. The team opens the account.
+- **Not watched:** many new devices at once (14.4). The limit of 4 devices and the code for each new one stand against it.
+- **"Download my data"** is on the account page, for everybody with an account and in the phone app too. After the password, once a day, it gives a link that works for 5 minutes and up to 5 times, since the phone hands it to its own browser. Each download is in the activity log.
+- **One web page that opens anywhere**, in the person's language: account, teachers, courses and books, lessons, marks, written answers, payments, messages, questions to the assistant, ratings, teams, devices, and what they agreed to.
+- **Left out on purpose:** the team's internal notes and follow-up, names of other people (a parent link is shown without the name), and the mark of a questions assignment before it is due (D90). Pictures and files are not in it, and the page says so. **Center groups and attendance are not in it yet:** M5 adds them when it is done (rule 13).
+- A test fails when a new table about a student is neither in the file nor listed as left out, with a reason.
+
+**M12.6 as built (2027-01-01): what going live needs from the code.** The steps for the owner, the pilot and the penetration test: `docs/guides/launch.md`.
+- **A person deploys.** A merge into `main` only builds the images. The `Deploy` workflow puts them on the server when somebody runs it and a reviewer approves. It refuses when production has no reviewers, when CI did not build that commit, and when the commit is not in `main`.
+- **`deploy.sh`** makes a backup, changes the database, starts the version and waits until the site, the API and the worker answer as that version. If they do not, the earlier version comes back by itself. The same command goes back to an older one. The database's changes stay (15.2). CI tries all of it on the whole stack, with a version that does not start among them.
+- Approval by GitHub works on a free plan only while the repository is public.
+- **The managed database of rule 5** is two addresses and a certificate in `.env`. All the migrations, the copy, its trial and a restore were run on a PostgreSQL set up like DigitalOcean's: an encrypted connection with its own certificate, and an owner who is not a superuser. The API and the worker are no longer given the owner's address.
+- **A page whose code did not arrive** left the person where they were with nothing said; after signing up that could look like a failure. Each page's code is a file of its own, lost when the connection drops or when a new version replaced it. Now it is asked for again, then the page is opened afresh, and if nothing answers the site says so with a button to try again (`core/navigation/page-recovery.ts`). A file that is gone answers 404, where it used to answer with a page that Cloudflare would have kept. The phone app has its files inside it, so this is for the website only.
+- **Left for the owner:** the server, the domain and the accounts; the load test on a server like the real one; the pilot; the penetration test.
 
 ## 11. Performance / Caching / Pagination (approved: D53)
 
@@ -847,8 +2228,8 @@ Never cached: exam answers, payments, OTPs, anything user-specific at the CDN. C
 ### 11.2 Hot Paths
 - **Exams at peak:** questions loaded once per exam into Redis at start; each answer auto-saved by a small idempotent upsert; the end time is computed and enforced by the server, not the client; grading runs in the worker; submission retried safely (idempotency key). Load-tested before the pilot.
 - **Video progress:** player heartbeat every ~15 s; `lesson_progress` upserted; raw `watch_events` queued and inserted in batches into a monthly-partitioned table.
-- **Dashboards & alerts:** precomputed summaries refreshed by the worker, not heavy queries per page load.
-- **Reports & exports:** large ones run as background jobs; user is notified with a download link.
+- **Dashboards & alerts:** dashboard numbers are counted on request with indexed queries and kept 60 seconds in Redis (D95); the member's "work today" counts are small indexed counts, never cached; alerts are worked out by the worker.
+- **Reports & exports:** the Super Admin's platform reports are kept 5 minutes in Redis, except the renewals list, counted on every visit (D95); sheets download at once up to 10,000 rows (D95); larger ones would run as background jobs with a download link in a notification, when needed.
 - **Plan usage counters:** maintained incrementally, not counted on demand.
 
 ### 11.3 Database
@@ -963,7 +2344,70 @@ Round 2 was also rejected. User's stated preference: **modern and simple, like N
 | G — Workspace (Notion-like) | Inter + IBM Plex Sans Arabic | White page, warm-gray sidebar `#F7F7F5`, text `#37352F`, accent `#2383E2`; dark `#191919` | Sidebar navigation, big page title, callout, simple table, pastel status tags, no shadows |
 | H — Polished (Apple-like) | Inter + IBM Plex Sans Arabic | Ground `#F5F5F7`, white cards, action blue `#0071E3`; dark pure black + `#1C1C1E` cards | Large titles, segmented control, soft-shadow cards, grouped lists with chevrons, pill buttons |
 
-_Selection pending (D16)._
+Round 3 was not chosen. Rounds 4 (calm, graphite) and 5 (lively, palette variants) were built from the reference videos (`docs/design/inspiration.md`) and not chosen.
+
+### 13.1 Chosen direction: Round 6 (D70, D71)
+
+Approved 2026-12-16. Style taken from reference video V9 (health-tracker dashboard): light grey canvas with white rounded cards, a floating dark icon rail, a top pill navigation with a dark active pill, a large page title followed by inline KPI chips, a dark emphasis card, and red used sparingly.
+
+Design canvas (round 6 page): https://claude.ai/artifact/4McRANgnT1xBVUWQ4kviHU
+
+**Font**
+
+- Arabic: IBM Plex Sans Arabic. Latin and digits: IBM Plex Sans.
+- Weights: 400 (body), 500 (light emphasis), 600 (titles, numbers). No other weights.
+- Digits are Western (D69) and tabular (`font-variant-numeric: tabular-nums`).
+- Arabic text: letter-spacing 0, line-height 1.6.
+
+**Type scale (px)**
+
+| Token | Size | Weight | Use |
+|---|---|---|---|
+| `display` | 46 | 600 | Big number inside a gauge |
+| `title` | 34 | 600 | Page title |
+| `kpi` | 20 | 600 | KPI chip numbers |
+| `heading` | 15 | 600 | Card title |
+| `body` | 14 | 400 | Default text |
+| `caption` | 12 | 400 | Secondary text, descriptions |
+| `tag` | 11 | 400–500 | Status pills, badges |
+
+**Spacing and shape**
+
+- Spacing on a 4 px grid; gap between cards and card padding: 20.
+- Radius: card 22, row inside a card 14, buttons/tabs/pills full (999), icon buttons circular.
+- Light shadow on cards: `0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04)`; none in dark mode.
+
+**Colour tokens**
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#ECEDED` | `#0F1010` | Page background |
+| `card` | `#FFFFFF` | `#1A1B1B` | Cards, nav container |
+| `row` | `#F5F6F6` | `#222323` | Rows inside a card |
+| `track` | `#EEEFEF` | `#2C2D2D` | Progress tracks, muted bars |
+| `text` | `#161818` | `#F1F2F2` | Main text |
+| `muted` | `#636868` | `#9A9E9E` | Secondary text |
+| `ink` | `#1D1F1F` | `#F1F2F2` | Icon rail, dark emphasis card, selected tab |
+| `on-ink` | `#FFFFFF` | `#111212` | Text on `ink` |
+| `accent` | `#E5383B` | `#FF5A5F` | Primary button, current value in charts, critical state, notification dot |
+| `accent-text` | `#C8262A` | `#FF5A5F` | Small red text (links, status pills) |
+| `positive` | `#14A05A` | `#3DD68C` | Improvement, done |
+
+`muted` and `accent-text` were adjusted from the round 6 canvas (`#6E7373`, `#E5383B`) so small text meets the 4.5:1 contrast ratio. Red stays rare: one primary action per screen, the current value in a chart, critical states and dots.
+
+**Motion** (all disabled under `prefers-reduced-motion`)
+
+- Theme switch: circular reveal from the click point (View Transitions).
+- Sliding indicator under the selected nav item or tab.
+- Count-up on KPI numbers and gauge fill on first load.
+- Easing `cubic-bezier(0.22, 1, 0.36, 1)`; 150 ms for hover, 360 ms for sliding indicators, about 1 s for count-up.
+
+**Data-backed rule (D71)**
+
+- A card or number appears only when its data source exists in the backend and answers a real question for the teacher, assistant or student.
+- Each milestone step builds the API and its screen or card together.
+- The round 6 cards (engagement gauge, weekly bars, live sessions, follow-up list, schedule, publishing heat grid) are references for look only. Each is added in the milestone that builds its data.
+- Every data view has loading, empty (with the next action) and error states.
 
 ## 14. Security & Scalability (approved: D56, D57)
 
@@ -1008,7 +2452,7 @@ Scalability: see 11.5 and 11.8.
 - External penetration test before public launch (SEC3).
 
 ### 14.5 Questions
-- **SEC1** Allow only **one video playing at a time** per student account (stops 4 friends sharing one account on 4 registered devices simultaneously).
+- **SEC1** Allow only **one video playing at a time** per student account (stops 4 friends sharing one account on 4 registered devices simultaneously). Built in M2.4c as a workspace setting, off by default (D85, 10.24).
 - **SEC2** Retention periods: raw watch events 12 months (aggregates kept); audit & security logs 3 years; deleted accounts anonymized after 30 days; financial records 5 years (to be confirmed legally).
 - **SEC3** External penetration test before public launch (paid service).
 
@@ -1029,7 +2473,7 @@ Scalability: see 11.5 and 11.8.
 ### 15.2 Source Control & CI/CD
 - Git on GitHub; trunk-based: short-lived branches → pull request → `main`.
 - CI (GitHub Actions) on every PR: lint, type-check, tests, build, dependency audit, static analysis.
-- Merge to `main` → automatic deploy to **staging**. Production deploy → manual approval.
+- Green CI on `develop` → images built and deployed to **staging** (D76). `main` → production, with manual approval.
 - Database migrations run automatically before deploy and are backward-compatible (expand → migrate → contract), so a deploy never breaks the running version.
 
 ### 15.3 Environments
@@ -1077,6 +2521,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
+| M12 | Ready to launch (D126; M12.1 to M12.5 built, M12.6 as far as it goes without the owner) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)
@@ -1087,10 +2532,120 @@ Scalability: see 11.5 and 11.8.
 | M0.3 | Identity: users, OTP (WhatsApp + email adapters; dev stub logs codes), register/login, tokens & sessions, device registration & limit | Done 2026-12-07 (see 10.5); real WhatsApp sending needs the Meta account (docs/guides/whatsapp-setup.md) |
 | M0.4 | Workspaces & authorization: workspaces, members, permissions, guards, teacher signup → pending approval | Done 2026-12-15 (see 10.6) |
 | M0.5 | Super Admin basics: approve teachers, plans & plan versions, workspace subscriptions (trial, grace), taxonomy management | Done 2026-12-15 (see 10.7) |
-| M0.6 | Frontend foundation: app shell, i18n + RTL, dark/light tokens, PrimeNG + Tailwind (RTL prototype check), auth screens, skeleton/empty/error components | **UI design direction (D16)** |
-| M0.7 | Observability & deploy: Sentry, staging on DigitalOcean + Cloudflare | DigitalOcean, Cloudflare, Sentry accounts |
+| M0.6 | Frontend foundation: app shell (round 6: icon rail, pill nav), i18n + RTL, dark/light tokens (section 13.1), Angular CDK + `@angular/aria` + own Tailwind components (D72), auth screens, skeleton/empty/error components; no data cards (D71) | Done 2026-12-17 |
+| M0.6b | Brand and landing: Lernova logo in AR/EN (D74), public landing page with live-feature announcements (D75) | Done 2026-12-17 |
+| M0.7a | Deploy-ready code: Docker images (API, web SSR), production-like stack (Caddy, migrations, readiness `GET /health/ready`), JSON logs, client IP behind proxies, Sentry wired in API and web (off until a DSN is set; personal data removed), image build workflow | Done 2026-12-17 (see `infra/deploy/README.md`) |
+| M0.7b | Staging online: hosting choice, server, Sentry project (EU), deploy step in the workflow, uptime check; domain and Cloudflare when a domain is bought | Postponed 2026-12-17: development stays local until the product is complete; then hosting is chosen (D76) |
 
 M0.1–M0.5 can start before the design direction is chosen.
+
+### 16.5 M1 Steps (D77; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M1.1 | Course structure: courses, units, lessons; drag to reorder; console screens | Done 2026-12-17 (see 10.8) |
+| M1.2 | Video and files: upload to lessons, processing state, storage counted against the plan | Done 2026-12-18 (see 10.9) |
+| M1.3 | Publishing: publish now or at a set time, free preview lessons | Done 2026-12-18 (see 10.10) |
+| M1.4 | Teacher public page `/t/:slug` (server-rendered) | Done 2026-12-18 (see 10.11, 10.12) |
+| M1.5 | Watching: course page and player for students, resume position, completion at 90%, video watermark (D10) | Done 2026-12-18 (see 10.13, 10.14) |
+| M1.6 | Books: PDF books with cover (selling them is M2) | Done 2026-12-19 (see 10.15, 10.16) |
+
+### 16.6 Super Admin Screens (D78; before M1.3)
+| Step | Contents | Status |
+|---|---|---|
+| A1 | Admin area at `/admin`: code page (TOTP, 12 hours per device), dashboard with platform numbers and the newest applications | Done 2026-12-18 |
+| A2 | Teacher applications and workspaces: status tabs, search, details, approve, reject, suspend, reactivate | Done 2026-12-18 |
+| A3 | A workspace's subscription: current and next, history, payments, usage; recording a payment | Done 2026-12-18 |
+| A4 | Plans: limits and prices, new plan, names and order, offered or not, new version | Done 2026-12-18 |
+| A5 | Taxonomy: systems, stages, grades, subjects, subjects per grade, academic years | Done 2026-12-18 |
+| A6 | Audit log: every action on the platform, with filters | Done 2026-12-18 |
+
+### 16.7 Future Ideas to Attract Teachers (D79; not scheduled)
+Each idea is weighed and given a milestone before it is built. "Builds on" names the existing or planned
+work it reuses.
+
+| # | Idea | What the teacher gets | Builds on |
+|---|---|---|---|
+| F1 | Find the leaker | The teacher uploads a frame or screenshot of a leaked video; the platform names the student, their number and when they watched | Video watermark (D10, M1.5), watch log |
+| F2 | Weekly parent report on WhatsApp | Each parent gets attendance, lessons watched and exam marks every week, so fewer "how is my son doing" calls and more renewals | WhatsApp adapter, M3 results, M5 attendance, M6 weekly summaries |
+| F3 | Students at risk | A weekly list of students who stopped watching, for an assistant to call before their access ends | Watch progress (M1.5), M4 alerts |
+| F4 | Distributors and bookshops | Access codes batched per bookshop or center; sales and commission owed per distributor | Access codes (M2) |
+| F5 | Grade paper exams with the phone camera | An assistant photographs bubble sheets; marks go to each student's record | M3 exams, M5 centers |
+| F6 | Free move-in | We move the teacher's students and videos from YouTube, Drive or an old platform. It can start as a manual service for early teachers, with no code | Excel import (M5), media uploads (M1.2) |
+| F7 | Data-saver mode for students | Lower quality or audio only for explanation lessons, to save mobile data | Video provider (M1.5) |
+
+### 16.8 M2 Steps (D81; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M2.1 | Prices and access terms (M2.1a); access grants, opening lessons, students list, plan student limit (M2.1b) | Done 2026-12-19 (see 10.17, 10.18) |
+| M2.2 | Access codes: batches, export and print (M2.2a); redeeming, lockout (M2.2b) | Done 2026-12-21 (see 10.19, 10.20) |
+| M2.3 | Manual-transfer receipts: transfer accounts, upload, duplicate checks (M2.3a); review queue, landing (M2.3b) | Done 2026-12-21 (see 10.21) |
+| M2.4 | Student's courses and books (M2.4a, done 2026-12-21, see 10.22); book reader with PDF watermark (M2.4b, done 2026-12-21, see 10.23); ratings (D80), one video at a time (SEC1) (M2.4c, see 10.24) | Done 2026-12-21 |
+| M2.5 | A teacher's own platform (D84, D86): request, review and preview (M2.5a, see 10.25); the address itself: look, sign-in, only that teacher's content (M2.5b, see 10.26); custom domain later. Needs pending item 1 (domain) and the wildcard certificate before going live | Done 2026-12-22 |
+
+### 16.9 M3 Steps (D87, D88; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M3.1 | Building an exam (teacher): an exam item in the outline, four question kinds with pictures, points, time, window, attempts, shuffling, when answers show, the student's view (see 10.27) | Done 2026-12-22 |
+| M3.2 | Taking an exam (student): time kept on the server, answers saved as chosen and kept through a lost connection, auto-submit, one attempt at a time, right answers never sent before their time, leaving the tab noted for the teacher; exams in the student outline and the landing page (see 10.28) | Done 2026-12-22 |
+| M3.3a | Marking: an optional pass mark, the teacher's queue for written answers, marks and notes reaching the student's result (D88, see 10.29) | Done 2026-12-22 |
+| M3.3b | Results: per exam (average, spread, hardest questions, who has not sat it, leaving the tab), "My results", marks on the student's page (see 10.30) | Done 2026-12-22 |
+| M3.4a | Course order: a fixed order a teacher may switch on per course, enforced on the server (D88, see 10.31) | Done 2026-12-22 |
+| M3.4b | Exams after a video: an exam tied to one video of the lesson before it shows in the lesson after that video (D88, see 10.32) | Done 2026-12-23 |
+| M3.5a | Answer-sheet assignments: a due time, pictures or PDF sent and sent again until marked, late hand-ins, marks and a note (D87 decisions 7 and 8, D88, D89, see 10.33) | Done 2026-12-23 |
+| M3.5b | Questions assignments (an exam without time, with a due time), assignment results for the student and on the student's card, and right answers on request (D89, D90, see 10.34) | Done 2026-12-23 |
+
+### 16.10 M4 Steps (D91; each step ships its screens)
+| Step | Contents | Status |
+|---|---|---|
+| M4.1 | The team: invitations by email, roles and extra permissions, changing and removing members, the plan's assistant places, the assistants' activity, the invitee's page (D66, D67, see 10.35) | Done 2026-12-23 |
+| M4.2 | In-app notifications: a bell with unread count and a page, events for students and the team, sent reliably after each change; the worker process with its clock jobs (see 10.36) | Done 2026-12-24 |
+| M4.3a | Help requests: asked from a lesson, an exam result or one of its questions with one picture; the team's queue, answers and closing; the student's list (D92, see 10.37) | Done 2026-12-25 |
+| M4.3b-1 | Help requests: taking and giving requests, handing over to the teacher, team notes, the history lines (D92, D93, see 10.38) | Done 2026-12-26 |
+| M4.3b-2 | Help requests: saved replies, the student's past requests (D93, see 10.39) | Done 2026-12-26 |
+| M4.4a | Student follow-up: preset alert rules worked out every morning, the follow-up list with taking, calls and closing, help requests waiting too long (D94, see 10.40) | Done 2026-12-26 |
+| M4.4b | The student's page, private notes, an extra attempt for a student (D94, see 10.41) | Done 2026-12-27 |
+| M4.5a | The teacher's reports (students, marks, sales) with charts and Excel sheets (D95, see 10.42) | Done 2026-12-27 |
+| M4.5b-1 | Console cards by permission and "your work today" for the team (D95, see 10.43) | Done 2026-12-27 |
+| M4.5b-2 | The student's "coming up" card (D95, see 10.44) | Done 2026-12-27 |
+| M4.5c-1 | Platform reports for the Super Admin: growth, activity, teachers and the teachers sheet (D95, see 10.45) | Done 2026-12-27 |
+| M4.5c-2 | Platform subscriptions and payments, renewals, teachers' sales as platform totals, the payments sheet (D95, see 10.46) | Done 2026-12-28 |
+| M5.1 | Center applications, center plans and trial, branches and rooms (D96, see 10.47) | Done 2026-12-28 |
+| M5.2 | Teachers in centers, center preset roles, teacher limit, course teachers, workspace switcher (D97, see 10.48) | Done 2026-12-28 |
+| M5.3 | Groups, weekly slots and sessions without clashes, timetable, teacher scope for exams, files and books (D98, see 10.49) | Done 2026-12-28 |
+| M5.4a | The center's public page `/c/<address>`: branches, teachers, listed groups with their times, courses and books; WhatsApp questions until enrolment (D100, see 10.50) | Done 2026-12-28 |
+| M5.4b | A center's own platform at its own address: request, approval, the center page as its home, the center's content only (D101, see 10.51) | Done 2026-12-28 |
+| M5.4c | Teacher directory on the student home, own teachers first, with filters and the listing switch (D102, see 10.52) | Done 2026-12-29 |
+| M5.5a | Students in groups: registering by phone with or without an account, capacity, clash warnings, "My groups" for the student (D103, see 10.53) | Done 2026-12-29 |
+| M5.5b | Group waitlists: automatic 24-hour offers in order, accepting or declining from the student home, the desk giving or removing (D104, see 10.54) | Done 2026-12-29 |
+| M5.5c | Moving students between groups and ending places with a reason, history of former students, freed places to the waitlist, the student notified (D105, see 10.55) | Done 2026-12-29 |
+| M5.5d | Place badges and booking requests on the center page, confirmed or declined by the desk, cancelled by the student, ended after 7 days (D106, see 10.56) | Done 2026-12-29 |
+| M6.1 | Parent accounts, linking by the student's code, the child's page (D107, see 10.57) | Done 2026-12-30 |
+| M6.2 | The weekly summary for parents, in the app (D107, see 10.58); attendance joins it after M5.6 | Done 2026-12-30 |
+| M6.3 | The weekly summary on WhatsApp (D107, see 10.62) | Built 2026-12-30; real sending needs the Meta account and its template (16.3) |
+| M6.4a | Complaints from students and parents to a teacher or center (D107, see 10.59) | Done 2026-12-30 |
+| M6.4b | A complaint that was not settled goes to Lernova (D107, see 10.60) | Done 2026-12-30 |
+| M7.1 | Live classes in courses, given in the platform's own room (D108, see 10.63) | Built 2026-12-30, tried with a local LiveKit server; real use needs the LiveKit account (16.3) |
+| M7.2 | Join and leave tracking, the attendance list, reminders, ending a class left open (D108, see 10.64) | Built 2026-12-30, tried with a local LiveKit server |
+| M7.3 | Recordings that become a lesson's video (D109, see 10.65) | Built 2026-12-30, tried in Edge with a local LiveKit server |
+| M7.4 | Center groups' online sessions (D110, see 10.66); cancelling and make-ups come with M5.6 | Built 2026-12-30, tried in Edge with a local LiveKit server |
+| M8.1 | Discount coupons on transfer payments (D111, see 10.67) | Built 2026-12-30 |
+| M8.2 | Bundles of courses and books at one price (D112, see 10.69) | Built 2026-12-30 |
+| M8.3 | Paying a price in installments (D113, see 10.70) | Built 2026-12-30 |
+| M8.4 | Buying a course, book or bundle as a gift, where the teacher allows it (D114, see 10.71) | Built 2026-12-30 |
+| M8.5 | Inviting friends for a discount coupon, where the teacher turns it on (D115, see 10.72) | Built 2026-12-30 |
+| M9.1 | Question bank: keep a question once, copy it into any exam or assignment (D116, see 10.73) | Built 2026-12-30 |
+| M9.2 | Book editions: release a new edition, and choose whether those who hold the book get it (D117, see 10.74) | Built 2026-12-30 |
+| M9.3 | Exploring the platform: courses, books and teachers for any visitor (D118, see 10.75); ratings already complete (M2.4c) | Built 2026-12-30 |
+| M10.1 | Common questions: written by the team, or drafted with AI from answered help requests (D119, see 10.76) | Built 2026-12-30; drafting not yet tried with the real API |
+| M10.2 | A student's performance: facts worked out by the platform, and a summary in words with AI for the team (D120, see 10.77) | Built 2026-12-30; not yet tried with the real API |
+| M10.3 | The teacher's assistant: M10.3a drafts of questions for the bank, M10.3b drafts of replies to help requests (D121, see 10.78) | M10.3a and M10.3b built 2026-12-31, not yet tried with the real API |
+| M10.4 | The student's assistant: M10.4a a parent's consent, switches and lesson texts, M10.4b explaining a lesson to the student (D122, D123, see 10.79) | Built 2026-12-31, closed by `AI_STUDENT_ASSISTANT` until "Before it opens" in 10.79 is done |
+| M11.1 | The app for Android and iPhone: the student's and the parent's pages, nothing sold, a version check (D124, see 10.80 and 10.81) | Built 2026-12-31 and tried on an Android emulator; the iPhone app passes a student's walk in a simulator (M11.5) |
+| M11.2 | Deleting an account from the website and the app, with 30 days to come back, and a public page about it (D124, see 10.80 and 10.82) | Built 2026-12-31; `SUPPORT_EMAIL` must be set before publishing |
+| M11.3 | Notifications on the phone, with only what happened and the teacher's or center's name (D124, see 10.80 and 10.83) | Built 2026-12-31; waits for a Firebase project to be tried for real |
+| M11.4 | Screenshots blocked on Android, live classes and the camera on the phone (D124, see 10.80 and 10.84) | Built 2026-12-31; tried on an emulator, waits for a real phone |
+| M11.5 | The iPhone app, built and walked through in a simulator on GitHub's Mac (D124, see 10.81 and 10.84) | Built 2026-12-31; a student's walk passes whole; waits for an Apple developer account and a real iPhone |
+| M11.6 | Publishing (D124; D125; rules in 10.85) | Built 2026-12-31: store file, Apple's privacy file, guide, policy and terms pages, deleting by age, the reviewers' code. Waits for the operator's name and address, the store accounts, the domain, a live server and screenshots |
 
 ### 16.3 Pending List: External Accounts & Subscriptions
 
@@ -1099,17 +2654,19 @@ Nothing here blocks development: every external service sits behind an adapter w
 
 | # | Item | Needed by | Local stand-in until then | Guide / notes | Status |
 |---|---|---|---|---|---|
-| 1 | Domain name (e.g. `lernyx.app`) | Email sending, M0.7 staging | `localhost` | Check availability before buying (D61) | Pending |
-| 2 | WhatsApp Cloud API (Meta Business, Egypt) | Real OTP messages; pilot | Codes printed in the API terminal | `docs/guides/whatsapp-setup.md` | Pending |
+| 1 | Domain name (e.g. `lernova.app`) | Email sending, production | `localhost`; staging uses the server IP via sslip.io (D76) | Check availability before buying (D61); postponed | Pending |
+| 2 | WhatsApp Cloud API (Meta Business, Egypt) | Real OTP messages and parents' weekly summaries (M6.3); pilot | Codes printed in the API terminal | `docs/guides/whatsapp-setup.md` | Pending |
 | 3 | Email sending (Resend) + domain verification | Email OTP; pilot | Codes printed in the API terminal | Needs item 1 | Pending |
 | 4 | Sentry (error tracking) | M0.7 | Errors in the API log | Free tier to start | Pending |
 | 5 | DigitalOcean (Frankfurt): app platform / droplets, managed PostgreSQL + Redis, Spaces (S3 storage) | M0.7 staging | Docker Compose, local disk storage | D59 | Pending |
 | 6 | Cloudflare (DNS, CDN, firewall) | M0.7 | — | Needs item 1 | Pending |
-| 7 | Bunny Stream (video) | M1 | Fake video provider in development | D18 | Pending |
-| 8 | Payment gateway with split payments | M8 | — | D3 | Pending |
+| 7 | Bunny Stream (video) | M1 | Our own files behind `MediaStorage` (M1.2, see 10.9). Built in M12.3c (10.86): needs an account | D18 | Pending |
+| 8 | Payment gateway with split payments | M8 | — | D3. Compared 2026-12-30 (10.68); suggested: Paymob, once its sales team confirms the points listed there | Pending |
 | 9 | Google Play + Apple developer accounts | M11 | — | — | Pending |
 | 10 | Pilot teachers (2–3) | After M4 | — | D31 | Pending |
 | 11 | Platform transfer accounts (InstaPay / Vodafone Cash) for teacher subscriptions | Before charging teachers | Admin records payments manually | D28 | Pending |
+| 12 | LiveKit Cloud (live classes) | Real live classes (M7.1) | `livekit-server --dev` on the developer's machine | `docs/guides/live-classes-setup.md` | Account made 2026-12-30; the keys are still to be set on the server |
+| 13 | Claude API (Anthropic Console), prepaid credit | Drafting common questions (M10.1), summaries of a student's performance (M10.2), the teacher's assistant (M10.3) | Stand-ins that send nothing; common questions written by hand, and the facts without the words | See 10.76 to 10.78; the key goes in the server's environment only | Pending |
 
 ---
 
@@ -1153,13 +2710,13 @@ Platforms reviewed: Classplus, Teachmint, Wise (India/global coaching tools); Te
 
 **Business:** teachers/centers pay a plan subscription (flexible plans, 3-month capped trial, grace period) + commission on online payments via split payments; each teacher/center collects student money directly (D3, D4, D24–D28).
 
-**Stack:** TypeScript everywhere; NestJS modular monolith (Clean Architecture) + Angular (single app, SSR for public pages, PrimeNG + Tailwind) + PostgreSQL (Drizzle, RLS) + Redis/BullMQ; pnpm monorepo; Bunny Stream for video; DigitalOcean (Frankfurt) + Cloudflare; GitHub Actions; Sentry (D35–D49, D58, D59).
+**Stack:** TypeScript everywhere; NestJS modular monolith (Clean Architecture) + Angular (single app, SSR for public pages, Angular CDK + `@angular/aria` + Tailwind) + PostgreSQL (Drizzle, RLS) + Redis/BullMQ; pnpm monorepo; Bunny Stream for video; DigitalOcean (Frankfurt) + Cloudflare; GitHub Actions; Sentry (D35–D49, D58, D59, D72).
 
 **Data:** `workspaces` tenancy with `workspace_id` + RLS; UUIDv7; `access_grants` as the single source of truth for content access; full conceptual ERD in section 8; indexes defined per milestone from real queries using the strategy in 11.3.
 
 **Cross-cutting:** auth & devices (section 10), API conventions (9), performance & capacity (11), UX states (12), security & privacy (14), testing & deployment (15).
 
-**Open, not blocking M0.1–M0.5:** UI design direction, M3 assignment details.
+**Open, not blocking M0.1–M0.5:** UI design direction (assignment details: D87).
 
 ## 19. Proposals Included in Final Approval
 - **P-1 Academic year rollover:** academic years are platform-level. At year end: teachers archive or reuse courses (students keep paid access until it expires); students are prompted at first login of the new year to confirm their grade; centers close old groups and open new ones. Nothing is deleted.

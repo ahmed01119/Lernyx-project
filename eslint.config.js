@@ -7,7 +7,17 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/coverage/**', '**/.angular/**', '**/node_modules/**'],
+    ignores: [
+      '**/dist/**',
+      '**/dist-cli/**',
+      '**/dist-worker/**',
+      '**/coverage/**',
+      '**/.angular/**',
+      '**/node_modules/**',
+      // Native projects, with the built web pages copied in.
+      'apps/mobile/android/**',
+      'apps/mobile/ios/**',
+    ],
   },
 
   // TypeScript everywhere, with type information for promise and safety rules.
@@ -77,5 +87,10 @@ export default tseslint.config(
     files: ['**/*.js', '**/*.mjs'],
     extends: [js.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  // Runs inside the phone app's pages, not in Node.
+  {
+    files: ['apps/mobile/walk/page.js'],
+    languageOptions: { globals: globals.browser },
   },
 );

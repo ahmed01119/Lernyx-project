@@ -19,13 +19,21 @@ if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return {count, redis.call('TTL', KEYS[1])}
 `;
 
+const REFUND_SCRIPT = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end
+return 0
+`;
+
 /** Rate limits shared by every API instance (section 7.1, 14.1). */
 @Injectable()
 export class RateLimiter {
   constructor(private readonly redis: RedisService) {}
 
-  /** Counts one hit for `subject`; throws 429 with Retry-After once the limit is passed. */
-  async hit(rule: RateLimit, subject: string): Promise<void> {
+  /**
+   * Counts one hit for `subject` and returns the count in this window; throws 429 with
+   * Retry-After once the limit is passed.
+   */
+  async hit(rule: RateLimit, subject: string): Promise<number> {
     const key = `rl:${rule.name}:${subject}`;
     const [count, ttl] = (await this.redis.client.eval(HIT_SCRIPT, 1, key, rule.windowSeconds)) as [
       number,
@@ -36,6 +44,15 @@ export class RateLimiter {
         retryAfter: Math.max(ttl, 1),
       });
     }
+    return count;
+  }
+
+  /**
+   * Takes back one hit, for limits on failures only: count before trying, so tries at the same
+   * time cannot pass the limit together, then take it back when the try was not a failure.
+   */
+  async refund(rule: RateLimit, subject: string): Promise<void> {
+    await this.redis.client.eval(REFUND_SCRIPT, 1, `rl:${rule.name}:${subject}`);
   }
 
   /** Checks several limits; all are counted, the first exceeded one is reported. */

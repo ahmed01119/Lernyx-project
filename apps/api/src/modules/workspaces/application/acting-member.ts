@@ -7,6 +7,9 @@ export interface ActingMember {
   workspaceId: string;
   memberId: string;
   permissions: readonly Permission[];
+  workspaceType: 'TEACHER' | 'CENTER';
+  /** A center's teacher (M5.2): works on the courses linked to them only. */
+  isTeacher: boolean;
 }
 
 export function actingMember(): ActingMember {
@@ -20,6 +23,8 @@ export function actingMember(): ActingMember {
     workspaceId: context.workspaceId,
     memberId: context.memberId,
     permissions: context.permissions as readonly Permission[],
+    workspaceType: context.workspaceType ?? 'TEACHER',
+    isTeacher: context.isTeacher ?? false,
   };
 }
 

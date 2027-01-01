@@ -136,6 +136,21 @@ export class TaxonomyService {
     });
   }
 
+  /** A new school year starts: courses and reports default to it. */
+  async setCurrentAcademicYear(id: string): Promise<void> {
+    await this.change(async (tx) => {
+      if (!(await this.repo.setCurrentAcademicYear(tx, id))) {
+        throw new AppError('TAXONOMY_ITEM_NOT_FOUND', HttpStatus.NOT_FOUND);
+      }
+      await this.audit.record(tx, {
+        action: 'taxonomy.academic_year.set_current',
+        entityType: 'academic_year',
+        entityId: id,
+        after: { isCurrent: true },
+      });
+    });
+  }
+
   // ---- The student's own grade (D63: chosen after sign-up) ----
 
   async studentProfile(userId: string): Promise<StudentProfile> {

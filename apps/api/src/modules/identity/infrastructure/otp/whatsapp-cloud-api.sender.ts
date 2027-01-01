@@ -1,11 +1,12 @@
+import {
+  sendWhatsAppTemplate,
+  type WhatsAppAccount,
+} from '../../../../common/whatsapp/cloud-api.js';
 import type { OtpMessage, OtpSender } from '../../application/otp-sender.port.js';
 
-export interface WhatsAppConfig {
-  accessToken: string;
-  phoneNumberId: string;
+export interface WhatsAppConfig extends WhatsAppAccount {
   /** Name of the approved AUTHENTICATION template (copy-code button), in Arabic and English. */
   templateName: string;
-  graphVersion: string;
 }
 
 /**
@@ -18,39 +19,17 @@ export class WhatsAppCloudApiSender implements OtpSender {
     private readonly fetchFn: typeof fetch = fetch,
   ) {}
 
-  async send(message: OtpMessage): Promise<void> {
-    const url = `https://graph.facebook.com/${this.config.graphVersion}/${this.config.phoneNumberId}/messages`;
-    const response = await this.fetchFn(url, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${this.config.accessToken}`,
-        'Content-Type': 'application/json',
+  send(message: OtpMessage): Promise<void> {
+    return sendWhatsAppTemplate(
+      this.config,
+      {
+        to: message.destination,
+        template: this.config.templateName,
+        locale: message.locale,
+        body: [message.code],
+        button: message.code,
       },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        recipient_type: 'individual',
-        // Cloud API expects the number without "+".
-        to: message.destination.replace(/^\+/, ''),
-        type: 'template',
-        template: {
-          name: this.config.templateName,
-          language: { code: message.locale },
-          components: [
-            { type: 'body', parameters: [{ type: 'text', text: message.code }] },
-            {
-              type: 'button',
-              sub_type: 'url',
-              index: '0',
-              parameters: [{ type: 'text', text: message.code }],
-            },
-          ],
-        },
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      // Meta's error body names the problem (expired token, template not approved, …); never the code.
-      throw new Error(`WhatsApp Cloud API ${response.status}: ${await response.text()}`);
-    }
+      this.fetchFn,
+    );
   }
 }

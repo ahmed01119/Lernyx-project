@@ -90,6 +90,8 @@ export const COMMON_PASSWORDS: ReadonlySet<string> = new Set([
   'mo123456',
   'lernyx123',
   'lernyx2026',
+  'lernova123',
+  'lernova2026',
   'student1',
   'student123',
   'teacher1',

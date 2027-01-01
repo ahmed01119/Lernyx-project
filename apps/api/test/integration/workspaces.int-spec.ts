@@ -447,11 +447,19 @@ describe('workspaces', () => {
           .send({ email: invitee.email, roleIds: [], extraPermissions: ['students.view'] })
           .expect(201);
 
+      const seats = async (): Promise<unknown> =>
+        (await http.get('/api/v1/workspace/members/seats').set(as(teacher.token, workspaceId))).body
+          .data;
+      expect(await seats()).toEqual({ used: 0, pending: 0, limit: 50 });
+
       const first = await send();
+      // An open invitation holds a place until it is answered (D68).
+      expect(await seats()).toEqual({ used: 0, pending: 1, limit: 50 });
       await http
         .post(`/api/v1/me/invitations/${first.body.data.id}/decline`)
         .set(as(invitee.token))
         .expect(204);
+      expect(await seats()).toEqual({ used: 0, pending: 0, limit: 50 });
       await http
         .post(`/api/v1/me/invitations/${first.body.data.id}/accept`)
         .set(as(invitee.token))

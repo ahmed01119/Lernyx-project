@@ -1,0 +1,261 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  PendingTasks,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { PublicBundle } from '@edu/shared';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { toApiError } from '../../core/api/api-error';
+import { LanguageService } from '../../core/i18n/language.service';
+import { Icon } from '../../shared/ui/icon';
+import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { LxAccessPipe, LxMoneyPipe, LxOfferPipe } from '../commerce/price-text';
+import { GiftLink } from '../gifts/gift-link';
+import { PayLink } from '../payments/pay-link';
+import { PageMeta } from './page-meta';
+import { pageLink, PublicApi } from './public.api';
+import { PublicBookGrid, PublicCourseGrid } from './public-cards';
+import { PublicFrame } from './public-frame';
+import { whatsappWith } from './public-text';
+
+/**
+ * A bundle's page, /t/:slug/p/:bundleId (M8.2): the courses and books in it, one price for all of
+ * them, and paying by transfer or asking the teacher. Rendered on the server for link previews.
+ */
+@Component({
+  selector: 'app-public-bundle-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxMoneyPipe,
+    LxAccessPipe,
+    LxOfferPipe,
+    Icon,
+    EmptyState,
+    ErrorState,
+    SkeletonRows,
+    PublicFrame,
+    PublicCourseGrid,
+    PublicBookGrid,
+    PayLink,
+    GiftLink,
+  ],
+  host: { ngSkipHydration: 'true', class: 'block' },
+  template: `
+    <app-public-frame>
+      @if (loading()) {
+        <section class="mt-4 rounded-card bg-card p-6 shadow-card">
+          <app-skeleton-rows [rows]="6" />
+        </section>
+      } @else if (missing()) {
+        <section class="mt-10 rounded-card bg-card shadow-card">
+          <app-empty-state
+            icon="alert"
+            [title]="'publicPages.bundleMissing' | transloco"
+            [body]="'publicPages.bundleMissingBody' | transloco"
+          >
+            <a [routerLink]="['/t', slug()]" class="text-caption font-medium text-fg">{{
+              'publicPages.backToTeacher' | transloco
+            }}</a>
+          </app-empty-state>
+        </section>
+      } @else if (loadError(); as e) {
+        <section class="mt-10 rounded-card bg-card shadow-card">
+          <app-error-state [messageKey]="e" (retry)="load(slug(), bundleId())" />
+        </section>
+      } @else if (bundle(); as b) {
+        <a
+          [routerLink]="pageLink(b.teacher)"
+          class="mt-2 mb-4 flex items-center gap-1.5 self-start text-caption text-muted no-underline hover:text-fg"
+        >
+          <app-icon name="arrow-back" [size]="16" class="rtl:-scale-x-100" /><bdi>{{
+            b.teacher.name
+          }}</bdi>
+        </a>
+        <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <!-- On a phone: the name, then the price, then what is in it. -->
+          <div class="contents min-w-0 flex-col gap-6 lg:flex">
+            <section
+              class="order-1 flex flex-col gap-3 rounded-card bg-card p-6 shadow-card sm:p-8"
+            >
+              <h1 class="m-0 text-title font-semibold break-words">
+                <bdi>{{ b.title }}</bdi>
+              </h1>
+              @if (b.description) {
+                <p class="m-0 max-w-3xl text-body whitespace-pre-line">
+                  <bdi>{{ b.description }}</bdi>
+                </p>
+              }
+              <p class="m-0 text-caption text-muted">
+                {{ 'publicPages.bundleOpens' | transloco }}
+              </p>
+            </section>
+            @if (b.courses.length) {
+              <section class="order-3 flex min-w-0 flex-col gap-4">
+                <h2 class="m-0 text-heading font-semibold">
+                  {{ 'publicPages.bundleCourses' | transloco }}
+                </h2>
+                <app-public-course-grid [slug]="b.teacher.slug" [courses]="b.courses" />
+              </section>
+            }
+            @if (b.books.length) {
+              <section class="order-3 flex min-w-0 flex-col gap-4">
+                <h2 class="m-0 text-heading font-semibold">
+                  {{ 'publicPages.bundleBooks' | transloco }}
+                </h2>
+                <app-public-book-grid [slug]="b.teacher.slug" [books]="b.books" />
+              </section>
+            }
+          </div>
+
+          <!-- Teacher and how to get it -->
+          <aside
+            class="order-2 flex flex-col gap-4 rounded-card bg-card p-6 shadow-card lg:sticky lg:top-6"
+          >
+            <a
+              [routerLink]="pageLink(b.teacher)"
+              class="flex items-center gap-3 text-fg no-underline"
+            >
+              <span
+                class="flex size-14 flex-none items-center justify-center overflow-hidden rounded-full bg-row text-heading font-semibold text-muted ring-1 ring-line"
+              >
+                @if (b.teacher.photoUrl) {
+                  <img [src]="b.teacher.photoUrl" alt="" class="size-full object-cover" />
+                } @else {
+                  {{ b.teacher.name.trim().charAt(0) }}
+                }
+              </span>
+              <span class="flex min-w-0 flex-col">
+                <strong class="text-body font-semibold"
+                  ><bdi>{{ b.teacher.name }}</bdi></strong
+                >
+                @if (b.teacher.headline) {
+                  <span class="text-caption text-muted"
+                    ><bdi>{{ b.teacher.headline }}</bdi></span
+                  >
+                }
+              </span>
+            </a>
+            <div class="flex flex-col gap-0.5 border-t border-line pt-4">
+              <strong class="num text-title font-semibold">{{
+                b.price.pricePiasters | lxMoney
+              }}</strong>
+              @if (b.separatePiasters && b.separatePiasters > b.price.pricePiasters) {
+                <span class="num text-caption">{{
+                  'publicPages.bundleSeparately'
+                    | transloco
+                      : {
+                          full: (b.separatePiasters | lxMoney),
+                          saved: (b.separatePiasters - b.price.pricePiasters | lxMoney),
+                        }
+                }}</span>
+              }
+              <span class="num text-caption text-muted">{{ b.price.access | lxAccess }}</span>
+              @if (b.transfer && b.price.installments; as offer) {
+                <span class="num text-caption">{{ offer | lxOffer }}</span>
+              }
+            </div>
+            <app-pay-link
+              [slug]="b.teacher.slug"
+              kind="BUNDLE"
+              [targetId]="b.id"
+              [price]="b.price"
+              [transfer]="b.transfer"
+            />
+            <app-gift-link
+              [slug]="b.teacher.slug"
+              kind="BUNDLE"
+              [targetId]="b.id"
+              [price]="b.price"
+              [transfer]="b.transfer"
+            />
+            @if (b.teacher.whatsapp) {
+              <div class="flex flex-col gap-2 border-t border-line pt-4">
+                <a
+                  class="lx-pill-link justify-center bg-ink text-on-ink"
+                  [href]="chatLink()"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <app-icon name="chat" [size]="16" />{{ 'publicPages.askBundle' | transloco }}
+                </a>
+              </div>
+            }
+          </aside>
+        </div>
+      }
+    </app-public-frame>
+  `,
+})
+export class PublicBundlePage {
+  private readonly api = inject(PublicApi);
+  protected readonly pageLink = pageLink;
+  private readonly meta = inject(PageMeta);
+  private readonly tasks = inject(PendingTasks);
+  private readonly transloco = inject(TranslocoService);
+  private readonly language = inject(LanguageService);
+
+  /** Route parameters. */
+  readonly slug = input.required<string>();
+  readonly bundleId = input.required<string>();
+
+  protected readonly bundle = signal<PublicBundle | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly missing = signal(false);
+  protected readonly loadError = signal<string | null>(null);
+
+  protected readonly chatLink = computed(() => {
+    const b = this.bundle();
+    this.language.lang();
+    return b?.teacher.whatsapp
+      ? whatsappWith(
+          b.teacher.whatsapp,
+          this.transloco.translate('publicPages.bundleHello', { title: b.title }),
+        )
+      : '';
+  });
+
+  constructor() {
+    effect(() => {
+      const [slug, id] = [this.slug(), this.bundleId()];
+      untracked(() => this.load(slug, id));
+    });
+  }
+
+  protected load(slug: string, id: string): void {
+    // The server waits for this before sending the page.
+    this.tasks.run(async () => {
+      this.loading.set(true);
+      this.missing.set(false);
+      this.loadError.set(null);
+      try {
+        const b = await this.api.bundle(slug, id);
+        this.bundle.set(b);
+        this.meta.set({
+          title: `${b.title} · ${b.teacher.name}`,
+          description: b.description ?? b.items.map((i) => i.title).join(' · '),
+          image: b.teacher.photoUrl,
+        });
+      } catch (e) {
+        const error = toApiError(e);
+        // A bad address part (400) is as missing as an unknown bundle.
+        if (error.status === 404 || error.status === 400) {
+          this.missing.set(true);
+          this.meta.notFound(this.transloco.translate('publicPages.bundleMissing'));
+        } else {
+          this.loadError.set(error.messageKey);
+        }
+      } finally {
+        this.loading.set(false);
+      }
+    });
+  }
+}

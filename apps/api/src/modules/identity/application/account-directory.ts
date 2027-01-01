@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { DeviceSummary } from '@edu/shared';
+import type { DeviceSummary, Identifier, ReportBucket, ReportPoint } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
+import type { Period } from '../../../database/period.js';
 import { IdentityRepository } from '../infrastructure/identity.repository.js';
 
 /** What other modules may know about an account. */
@@ -10,7 +11,11 @@ export interface AccountInfo {
   email: string | null;
   emailVerified: boolean;
   phone: string | null;
+  /** The phone was confirmed by a code sent to it. */
+  phoneVerified: boolean;
   preferredLocale: 'ar' | 'en';
+  /** Closed by its owner, or already erased (M11.2): no messages go to it. */
+  closed: boolean;
 }
 
 /**
@@ -32,14 +37,43 @@ export class AccountDirectory {
     return user ? toInfo(user) : undefined;
   }
 
+  /**
+   * An active student account by phone or email (M2.1b: the team gives a student access). Teacher
+   * accounts and accounts not yet verified are not returned.
+   */
+  async findStudent(tx: Tx, identifier: Identifier): Promise<AccountInfo | undefined> {
+    const user = await this.repo.findUserByIdentifier(tx, identifier);
+    if (!user || user.status !== 'ACTIVE' || user.closedAt) return undefined;
+    return (await this.repo.hasStudentProfile(tx, user.id)) ? toInfo(user) : undefined;
+  }
+
   async findMany(tx: Tx, userIds: string[]): Promise<Map<string, AccountInfo>> {
     const users = await this.repo.findUsersByIds(tx, [...new Set(userIds)]);
     return new Map(users.map((u) => [u.id, toInfo(u)]));
   }
 
+  /** Student accounts now and those opened in the period, per day or month (M4.5c-1). */
+  studentSignups(
+    tx: Tx,
+    p: Period,
+    bucket: ReportBucket,
+  ): Promise<{ total: number; series: ReportPoint[] }> {
+    return this.repo.studentSignups(tx, p, bucket);
+  }
+
   async counts(tx: Tx): Promise<{ total: number; students: number; newLast7Days: number }> {
     const counts = await this.repo.countUsers(tx, new Date(Date.now() - 7 * 86_400_000));
     return { total: counts.total, students: counts.students, newLast7Days: counts.newSince };
+  }
+
+  /** Marks the account as a parent's, once it follows a child (M6.1). */
+  becomeParent(tx: Tx, userId: string): Promise<void> {
+    return this.repo.addParentProfile(tx, userId);
+  }
+
+  /** Whether the account follows children, or was opened as a parent's (M6.1). */
+  isParent(tx: Tx, userId: string): Promise<boolean> {
+    return this.repo.hasParentProfile(tx, userId);
   }
 
   /** Undefined when the account is not a student. */
@@ -50,6 +84,16 @@ export class AccountDirectory {
   /** False when the account is not a student. */
   setStudentGrade(tx: Tx, userId: string, gradeLevelId: string): Promise<boolean> {
     return this.repo.setStudentGrade(tx, userId, gradeLevelId);
+  }
+
+  /** Same for every account signed in on one browser or phone; undefined for an unknown session. */
+  deviceKeyOfSession(tx: Tx, sessionId: string): Promise<string | undefined> {
+    return this.repo.deviceKeyOfSession(tx, sessionId);
+  }
+
+  /** Those of these sessions that are still signed in. */
+  openSessions(tx: Tx, sessionIds: string[]): Promise<Set<string>> {
+    return this.repo.openSessions(tx, sessionIds);
   }
 
   async listDevices(tx: Tx, userId: string): Promise<DeviceSummary[]> {
@@ -88,7 +132,10 @@ function toInfo(user: {
   email: string | null;
   emailVerifiedAt: Date | null;
   phone: string | null;
+  phoneVerifiedAt: Date | null;
   preferredLocale: 'ar' | 'en';
+  closedAt: Date | null;
+  deletedAt: Date | null;
 }): AccountInfo {
   return {
     id: user.id,
@@ -96,6 +143,8 @@ function toInfo(user: {
     email: user.email,
     emailVerified: user.emailVerifiedAt !== null,
     phone: user.phone,
+    phoneVerified: user.phoneVerifiedAt !== null,
     preferredLocale: user.preferredLocale,
+    closed: user.closedAt !== null || user.deletedAt !== null,
   };
 }

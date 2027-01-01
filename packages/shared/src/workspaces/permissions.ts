@@ -14,6 +14,7 @@ export const PERMISSION_GROUPS = {
     'students.ban',
     'students.device.view',
     'students.device.remove',
+    'students.access.manage',
     'students.progress.view',
     'students.notes.manage',
     'students.export',
@@ -25,6 +26,7 @@ export const PERMISSION_GROUPS = {
     'content.course.delete',
     'content.lesson.publish',
     'content.media.upload',
+    'content.book.view',
     'content.book.manage',
   ],
   commerce: [
@@ -46,6 +48,8 @@ export const PERMISSION_GROUPS = {
     'assessment.assignment.manage',
     'assessment.grade',
     'assessment.result.view',
+    // Giving one student more attempts at an exam (M4.4b, D94).
+    'assessment.attempt.grant',
   ],
   learning: [
     'learning.task.manage',
@@ -58,6 +62,8 @@ export const PERMISSION_GROUPS = {
     'support.ticket.reply',
     'support.ticket.assign',
     'support.ticket.close',
+    // Complaints (M6.4, D107): in no teacher preset, as they may be about the team.
+    'support.complaint.manage',
   ],
   notifications: ['notifications.announcement.send'],
   reports: ['reports.view', 'reports.export', 'reports.financial.view'],
@@ -69,6 +75,13 @@ export const PERMISSION_GROUPS = {
     'centers.attendance.mark',
     'centers.attendance.edit',
     'centers.import',
+    // M5.2 (D97): the center's teachers, every group (without it a member sees only the groups
+    // they teach), registering students, and cash collection (used from M5.4 and M5.7).
+    'centers.teacher.manage',
+    'centers.group.view_all',
+    'centers.student.register',
+    'centers.payment.collect',
+    'centers.payment.view',
   ],
   live: ['live.session.manage'],
   reviews: ['reviews.reply'],
@@ -78,8 +91,17 @@ export const PERMISSION_GROUPS = {
 export type PermissionGroup = keyof typeof PERMISSION_GROUPS;
 export type GrantablePermission = (typeof PERMISSION_GROUPS)[PermissionGroup][number];
 
-/** Held only by the workspace owner; never grantable to staff (section 10.3). */
-export const OWNER_ONLY_PERMISSIONS = ['billing.manage', 'ownership.transfer'] as const;
+/**
+ * Held only by the workspace owner; never grantable to staff (section 10.3). The accounts students
+ * send money to are among them, so nobody else can put their own number there (M2.3).
+ */
+export const OWNER_ONLY_PERMISSIONS = [
+  'billing.manage',
+  'ownership.transfer',
+  'commerce.transfer_account.manage',
+  // The platform under the teacher's own name (M2.5): their brand, so the owner's alone.
+  'workspace.own_platform.manage',
+] as const;
 export type OwnerOnlyPermission = (typeof OWNER_ONLY_PERMISSIONS)[number];
 
 export type Permission = GrantablePermission | OwnerOnlyPermission;
@@ -112,6 +134,7 @@ export const PRESET_ROLES = {
     'learning.alert.view',
   ],
   FINANCE: [
+    'students.access.manage',
     'commerce.receipt.view',
     'commerce.receipt.approve',
     'commerce.code.view',
@@ -133,6 +156,7 @@ export const PRESET_ROLES = {
     'content.course.edit',
     'content.lesson.publish',
     'content.media.upload',
+    'content.book.view',
     'content.book.manage',
   ],
   STUDENT_AFFAIRS: [
@@ -141,9 +165,83 @@ export const PRESET_ROLES = {
     'students.device.view',
     'students.device.remove',
     'students.notes.manage',
+    'learning.alert.view',
     'learning.followup.manage',
+    'assessment.attempt.grant',
   ],
   SUPERVISOR: ['staff.activity.view', 'staff.performance.view', 'members.view'],
 } as const satisfies Record<string, readonly GrantablePermission[]>;
 
-export type PresetRoleKey = keyof typeof PRESET_ROLES;
+/**
+ * Preset roles of a center (M5.2, D97), created instead of the teacher presets. Editable like them.
+ * The manager holds everything staff can hold; the owner-only permissions stay the owner's.
+ */
+export const CENTER_PRESET_ROLES = {
+  MANAGER: GRANTABLE_PERMISSIONS,
+  TEACHER: [
+    'content.course.view',
+    'content.course.create',
+    'content.course.edit',
+    'content.lesson.publish',
+    'content.media.upload',
+    'content.book.view',
+    'students.view',
+    'students.progress.view',
+    'assessment.exam.view',
+    'assessment.exam.manage',
+    'assessment.question.manage',
+    'assessment.assignment.manage',
+    'assessment.grade',
+    'assessment.result.view',
+    'centers.attendance.mark',
+    'learning.alert.view',
+  ],
+  RECEPTION: [
+    'students.view',
+    'students.edit',
+    'centers.student.register',
+    'centers.group.view_all',
+    'centers.group.manage',
+    'centers.schedule.manage',
+    'centers.attendance.mark',
+    'centers.payment.collect',
+    'centers.payment.view',
+  ],
+  ACCOUNTANT: [
+    'students.view',
+    'centers.group.view_all',
+    'centers.payment.view',
+    'commerce.receipt.view',
+    'commerce.order.view',
+    'reports.view',
+    'reports.financial.view',
+    'reports.export',
+  ],
+} as const satisfies Record<string, readonly GrantablePermission[]>;
+
+export type CenterPresetRoleKey = keyof typeof CENTER_PRESET_ROLES;
+export type PresetRoleKey = keyof typeof PRESET_ROLES | CenterPresetRoleKey;
+
+/** The preset roles a new workspace of this type starts with. */
+export function presetRolesFor(
+  type: 'TEACHER' | 'CENTER',
+): Record<string, readonly GrantablePermission[]> {
+  return type === 'CENTER' ? CENTER_PRESET_ROLES : PRESET_ROLES;
+}
+
+/**
+ * English names stored with the presets. While a preset role keeps its stored name, the web app
+ * shows a translated one for its key; a name the owner changed is shown as written.
+ */
+export const PRESET_ROLE_NAMES: Record<PresetRoleKey, string> = {
+  SUPPORT: 'Support',
+  FINANCE: 'Finance',
+  GRADING: 'Grading',
+  CONTENT: 'Content',
+  STUDENT_AFFAIRS: 'Student affairs',
+  SUPERVISOR: 'Supervisor',
+  MANAGER: 'Manager',
+  TEACHER: 'Teacher',
+  RECEPTION: 'Reception',
+  ACCOUNTANT: 'Accountant',
+};

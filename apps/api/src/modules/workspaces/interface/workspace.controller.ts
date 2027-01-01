@@ -22,6 +22,7 @@ import {
   type MemberSummary,
   type RoleSummary,
   type StaffOverviewEntry,
+  type StaffSeats,
   type WorkspaceAccess,
   type WorkspaceBilling,
 } from '@edu/shared';
@@ -60,6 +61,7 @@ export class WorkspaceController {
       data: {
         workspace: { ...access.workspace, isOwner: access.isOwner },
         memberId: access.memberId,
+        isTeacher: access.isTeacher,
         permissions: access.permissions,
         subscription: { state: access.plan.state, endsAt: access.plan.endsAt },
       },
@@ -79,6 +81,12 @@ export class WorkspaceController {
   @RequirePermission('members.view')
   async members(): Promise<{ data: MemberSummary[] }> {
     return { data: await this.staff.listMembers() };
+  }
+
+  @Get('members/seats')
+  @RequirePermission('members.view')
+  async seats(): Promise<{ data: StaffSeats }> {
+    return { data: await this.staff.seats() };
   }
 
   @Patch('members/:id')

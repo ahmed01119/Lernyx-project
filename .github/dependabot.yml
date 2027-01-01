@@ -1,0 +1,20 @@
+# Opens pull requests for newer versions; a person reads and merges them (M12.1, D126).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: saturday
+    open-pull-requests-limit: 5
+    target-branch: develop
+    # Small updates come together in one pull request; a new major version comes alone.
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    target-branch: develop

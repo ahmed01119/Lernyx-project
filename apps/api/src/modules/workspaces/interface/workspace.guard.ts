@@ -10,6 +10,8 @@ import { WorkspaceAccessService } from '../application/workspace-access.service.
 export const WORKSPACE_HEADER = 'x-workspace-id';
 /** Metadata key set by @RequirePermission(). */
 export const REQUIRED_PERMISSIONS = 'workspace:required-permissions';
+/** Metadata key set by @RequireAnyPermission(). */
+export const ANY_PERMISSION = 'workspace:any-permission';
 /** Metadata key set by @RequireActivePlan(). */
 export const REQUIRES_ACTIVE_PLAN = 'workspace:requires-active-plan';
 
@@ -57,6 +59,16 @@ export class WorkspaceGuard implements CanActivate {
       throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN, { extensions: { missing } });
     }
 
+    const oneOf = this.reflector.getAllAndOverride<Permission[] | undefined>(ANY_PERMISSION, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (oneOf && !oneOf.some((p) => held.has(p))) {
+      throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN, {
+        extensions: { missing: oneOf },
+      });
+    }
+
     // Plan layer (D26): after the grace period, nothing new can be added or sold.
     const needsPlan = this.reflector.getAllAndOverride<boolean | undefined>(REQUIRES_ACTIVE_PLAN, [
       context.getHandler(),
@@ -71,6 +83,9 @@ export class WorkspaceGuard implements CanActivate {
     store.workspaceId = access.workspace.id;
     store.memberId = access.memberId;
     store.permissions = access.permissions;
+    store.workspaceType = access.workspace.type;
+    // Cached entries from before M5.2 have no flag: not a teacher.
+    store.isTeacher = access.isTeacher ?? false;
     if (!access.isOwner) await this.access.touch(access.workspace.id, access.memberId);
     return true;
   }

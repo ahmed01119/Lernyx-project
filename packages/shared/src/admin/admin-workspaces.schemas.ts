@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import type { Governorate } from '../centers/governorates.js';
 import type { WorkspaceStatus } from '../workspaces/workspace.schemas.js';
 
 // Super Admin: teacher applications and workspaces (M0.5, D23, D65).
 
 export const adminWorkspaceQuerySchema = z.object({
   status: z.enum(['PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED']).optional(),
+  type: z.enum(['TEACHER', 'CENTER']).optional(),
   // Name, slug or owner email; case-insensitive contains.
   q: z.string().trim().max(100).optional(),
   cursor: z.uuid('INVALID').optional(),
@@ -23,6 +25,8 @@ export interface AdminWorkspaceSummary {
   status: WorkspaceStatus;
   owner: { id: string; fullName: string; email: string | null; phone: string | null };
   contactPhone: string | null;
+  /** Centers give one with their application (M5.1). */
+  governorate: Governorate | null;
   submittedAt: string;
   reviewedAt: string | null;
   rejectionReason: string | null;
@@ -31,6 +35,10 @@ export interface AdminWorkspaceSummary {
 export interface AdminWorkspaceDetail extends AdminWorkspaceSummary {
   staffCount: number;
   studentCount: number;
+  /** Branches not archived; always 0 for a teacher (M5.1). */
+  branchCount: number;
+  /** Active teachers of a center; always 0 for a teacher's workspace (M5.2). */
+  teacherCount: number;
 }
 
 export const adminAuditQuerySchema = z.object({

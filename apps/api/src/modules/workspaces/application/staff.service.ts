@@ -7,6 +7,7 @@ import type {
   PresetRoleKey,
   roleRequestSchema,
   RoleSummary,
+  StaffSeats,
   WorkspaceSummary,
 } from '@edu/shared';
 import type { z } from 'zod';
@@ -20,6 +21,7 @@ import { RateLimiter, type RateLimit } from '../../../redis/rate-limiter.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { effectivePermissions, unheldPermissions } from '../domain/access-rules.js';
 import type {
   InvitationRow,
@@ -35,6 +37,11 @@ import { WorkspaceAccessService } from './workspace-access.service.js';
 type AccessInput = z.output<typeof memberAccessSchema>;
 type RoleInput = z.output<typeof roleRequestSchema>;
 type InvitationInput = z.output<typeof invitationRequestSchema>;
+/** A center inviting a teacher (M5.2): the subjects and grades they will teach there. */
+export interface TeacherInvite {
+  subjectIds: string[];
+  gradeLevelIds: string[];
+}
 
 const INVITATION_DAYS = 7;
 const INVITATIONS_PER_DAY: RateLimit = {
@@ -62,6 +69,7 @@ export class StaffService {
     private readonly subscriptions: SubscriptionsService,
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENV) private readonly env: Env,
+    private readonly notifier: Notifier,
   ) {}
 
   // ---- Members ----
@@ -70,6 +78,19 @@ export class StaffService {
     return this.database.transaction(async (tx) => {
       const members = await this.repo.listActiveMembers(tx);
       return this.memberSummaries(tx, members);
+    });
+  }
+
+  /** Assistant places: members and open invitations against the plan in force. */
+  async seats(): Promise<StaffSeats> {
+    const actor = actingMember();
+    return this.database.transaction(async (tx) => {
+      const plan = await this.subscriptions.planInForce(tx, actor.workspaceId);
+      return {
+        used: await this.repo.countStaff(tx, actor.workspaceId),
+        pending: await this.repo.countOpenInvitations(tx),
+        limit: plan.limits.maxAssistants,
+      };
     });
   }
 
@@ -193,7 +214,11 @@ export class StaffService {
 
   // ---- Invitations (sent from the workspace) ----
 
-  async invite(input: InvitationInput): Promise<InvitationSummary> {
+  /**
+   * Invites a member of staff, or with `teacher` a center's teacher (M5.2): a teacher gets the
+   * center's Teacher preset role and holds a teacher place, not an assistant one.
+   */
+  async invite(input: InvitationInput, teacher?: TeacherInvite): Promise<InvitationSummary> {
     const actor = actingMember();
     const { invitation, workspace, inviterName } = await this.database.transaction(async (tx) => {
       const roles = await this.existingRoles(tx, input.roleIds);
@@ -203,16 +228,28 @@ export class StaffService {
       if (invitee && (await this.repo.findActiveMemberByUser(tx, actor.workspaceId, invitee.id))) {
         throw new AppError('ALREADY_MEMBER', HttpStatus.CONFLICT);
       }
+      // A suspended teacher is brought back from the teachers page, not invited again.
+      if (invitee && (await this.repo.findTeacherByUser(tx, actor.workspaceId, invitee.id))) {
+        throw new AppError('ALREADY_MEMBER', HttpStatus.CONFLICT);
+      }
       await this.limiter.hit(INVITATIONS_PER_DAY, actor.workspaceId);
 
       // A new invitation to the same address replaces any open one.
       await this.repo.revokePendingFor(tx, input.email);
       // Open invitations count too, so the limit cannot be passed by inviting many at once.
-      await this.assertAssistantSlot(
-        tx,
-        actor.workspaceId,
-        await this.repo.countOpenInvitations(tx),
-      );
+      if (teacher) {
+        await this.assertTeacherSlot(
+          tx,
+          actor.workspaceId,
+          await this.repo.countTeacherSeats(tx, actor.workspaceId),
+        );
+      } else {
+        await this.assertAssistantSlot(
+          tx,
+          actor.workspaceId,
+          await this.repo.countOpenInvitations(tx),
+        );
+      }
       const invitation = await this.repo.insertInvitation(tx, {
         workspaceId: actor.workspaceId,
         email: input.email,
@@ -220,19 +257,32 @@ export class StaffService {
         extraPermissions: input.extraPermissions,
         invitedByUserId: actor.userId,
         expiresAt: new Date(Date.now() + INVITATION_DAYS * 86_400_000),
+        asTeacher: !!teacher,
+        teacherSubjectIds: teacher?.subjectIds ?? [],
+        teacherGradeLevelIds: teacher?.gradeLevelIds ?? [],
       });
       await this.audit.record(tx, {
-        action: 'workspace.invitation.create',
+        action: teacher ? 'centers.teacher.invite' : 'workspace.invitation.create',
         entityType: 'workspace_invitation',
         entityId: invitation.id,
         after: {
           email: input.email,
           roleIds: input.roleIds,
           extraPermissions: input.extraPermissions,
+          ...(teacher ?? {}),
         },
       });
       const workspace = (await this.repo.findWorkspace(tx, actor.workspaceId))!;
       const inviter = await this.accounts.find(tx, actor.userId);
+      // Someone who already has an account hears about it in the app too.
+      if (invitee) {
+        await this.notifier.notify(tx, [invitee.id], actor.workspaceId, {
+          kind: 'INVITATION',
+          params: { inviter: inviter?.fullName ?? '' },
+          link: '/invitations',
+          dedupeKey: `invitation:${invitation.id}`,
+        });
+      }
       return { invitation, workspace, inviterName: inviter?.fullName ?? '' };
     });
 
@@ -254,10 +304,11 @@ export class StaffService {
     });
   }
 
-  async revokeInvitation(invitationId: string): Promise<void> {
+  /** `teacher`: only a center's teacher invitation (M5.2), from the teachers page. */
+  async revokeInvitation(invitationId: string, teacher = false): Promise<void> {
     await this.database.transaction(async (tx) => {
       const invitation = await this.repo.findInvitation(tx, invitationId);
-      if (invitation?.status !== 'PENDING') {
+      if (invitation?.status !== 'PENDING' || (teacher && !invitation.asTeacher)) {
         throw new AppError('INVITATION_NOT_FOUND', HttpStatus.NOT_FOUND);
       }
       await this.repo.setInvitationStatus(tx, invitation.id, 'REVOKED');
@@ -297,7 +348,19 @@ export class StaffService {
           if (await this.repo.findActiveMemberByUser(tx, workspace.id, userId)) {
             throw new AppError('ALREADY_MEMBER', HttpStatus.CONFLICT);
           }
-          await this.assertAssistantSlot(tx, workspace.id, 0);
+          if (invitation.asTeacher) {
+            // A teacher suspended here comes back by the center, not by a new invitation.
+            if (await this.repo.findTeacherByUser(tx, workspace.id, userId)) {
+              throw new AppError('ALREADY_MEMBER', HttpStatus.CONFLICT);
+            }
+            await this.assertTeacherSlot(
+              tx,
+              workspace.id,
+              await this.repo.countActiveTeachers(tx, workspace.id),
+            );
+          } else {
+            await this.assertAssistantSlot(tx, workspace.id, 0);
+          }
           // Roles deleted since the invitation was sent are skipped.
           const roles = await this.repo.findRolesByIds(tx, invitation.roleIds);
           const member = await this.repo.insertMember(tx, {
@@ -305,6 +368,9 @@ export class StaffService {
             userId,
             isOwner: false,
             extraPermissions: invitation.extraPermissions,
+            isTeacher: invitation.asTeacher,
+            teacherSubjectIds: invitation.teacherSubjectIds,
+            teacherGradeLevelIds: invitation.teacherGradeLevelIds,
           });
           await this.repo.replaceMemberRoles(
             tx,
@@ -314,7 +380,7 @@ export class StaffService {
           );
           await this.repo.setInvitationStatus(tx, invitation.id, 'ACCEPTED', userId);
           await this.audit.record(tx, {
-            action: 'workspace.member.join',
+            action: invitation.asTeacher ? 'centers.teacher.join' : 'workspace.member.join',
             entityType: 'workspace_member',
             entityId: member.id,
             after: { invitationId: invitation.id, roleIds: roles.map((r) => r.id) },
@@ -350,6 +416,19 @@ export class StaffService {
   }
 
   // ---- Helpers ----
+
+  /**
+   * Throws PLAN_LIMIT_REACHED when the center's plan has no room for another teacher (M5.2).
+   * `used`: the teacher places already taken.
+   */
+  async assertTeacherSlot(tx: Tx, workspaceId: string, used: number): Promise<void> {
+    const plan = await this.subscriptions.planInForce(tx, workspaceId);
+    if (used >= plan.limits.maxTeachers) {
+      throw new AppError('PLAN_LIMIT_REACHED', HttpStatus.FORBIDDEN, {
+        extensions: { resource: 'teachers', used, limit: plan.limits.maxTeachers },
+      });
+    }
+  }
 
   /** Throws PLAN_LIMIT_REACHED when the plan has no room for another assistant. */
   private async assertAssistantSlot(tx: Tx, workspaceId: string, pending: number): Promise<void> {
@@ -433,6 +512,7 @@ export class StaffService {
         fullName: account?.fullName ?? '',
         email: account?.email ?? null,
         isOwner: m.isOwner,
+        isTeacher: m.isTeacher,
         roles: (roleIds.get(m.id) ?? []).flatMap((id) => {
           const role = roleById.get(id);
           return role
@@ -503,13 +583,13 @@ function invitationEmail(to: string, workspace: WorkspaceRow, inviterName: strin
   const link = `${appUrl}/invitations`;
   return {
     to,
-    subject: `دعوة للانضمام إلى ${workspace.name} | Invitation to join ${workspace.name} — Lernyx`,
+    subject: `دعوة للانضمام إلى ${workspace.name} | Invitation to join ${workspace.name} — Lernova`,
     text: [
-      `${inviterName} دعاك للانضمام إلى فريق "${workspace.name}" على Lernyx.`,
+      `${inviterName} دعاك للانضمام إلى فريق "${workspace.name}" على Lernova.`,
       `سجّل الدخول (أو أنشئ حسابًا) بهذا البريد ثم افتح: ${link}`,
       `الدعوة صالحة لمدة ${INVITATION_DAYS} أيام.`,
       '',
-      `${inviterName} invited you to join the "${workspace.name}" team on Lernyx.`,
+      `${inviterName} invited you to join the "${workspace.name}" team on Lernova.`,
       `Sign in (or create an account) with this email, then open: ${link}`,
       `The invitation is valid for ${INVITATION_DAYS} days.`,
     ].join('\n'),

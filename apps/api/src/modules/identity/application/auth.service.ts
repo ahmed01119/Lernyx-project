@@ -7,7 +7,8 @@ import type {
   Identifier,
   OtpChallenge,
 } from '@edu/shared';
-import { parseIdentifier } from '@edu/shared';
+import { type AccountClosure, erasedAfter, parseIdentifier, POLICY_VERSION } from '@edu/shared';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { isUniqueViolation } from '../../../database/errors.js';
@@ -40,9 +41,6 @@ import { TokenService } from '../infrastructure/token.service.js';
 import { OTP_SENDER, type OtpSender } from './otp-sender.port.js';
 import { STAFF_ROLES_LOOKUP, type StaffRolesLookup } from './staff-roles.port.js';
 
-/** Version of the terms and privacy policy accepted at signup (section 14.3). */
-export const CURRENT_POLICY_VERSION = '2026-12-draft';
-
 const DAY = 24 * 60 * 60;
 const LIMITS = {
   otpCooldown: {
@@ -59,6 +57,7 @@ const LIMITS = {
   otpPerIp: { name: 'otp-ip', limit: OTP_DAILY_LIMIT_PER_IP, windowSeconds: DAY },
   loginPerIdentifier: { name: 'login-identifier', limit: 10, windowSeconds: 15 * 60 },
   loginPerIp: { name: 'login-ip', limit: 50, windowSeconds: 15 * 60 },
+  passwordPerUser: { name: 'confirm-password', limit: 5, windowSeconds: 15 * 60 },
   otpVerifyPerIp: { name: 'otp-verify-ip', limit: 30, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimit>;
 
@@ -94,6 +93,10 @@ function passwordError(problem: string, field: string): AppError {
   });
 }
 
+const closure = (closedAt: Date): AccountClosure => ({
+  erasedAfter: erasedAfter(closedAt).toISOString(),
+});
+
 export function toCurrentUser(user: UserRow, kind: AccountKind): CurrentUser {
   return {
     id: user.id,
@@ -125,6 +128,7 @@ export class AuthService {
     @Inject(OTP_SENDER) private readonly otpSender: OtpSender,
     @Inject(STAFF_ROLES_LOOKUP) private readonly staffRoles: StaffRolesLookup,
     @Inject(ENV) private readonly env: Env,
+    private readonly notifier: Notifier,
   ) {}
 
   // ---------------------------------------------------------------- sign-up
@@ -135,7 +139,7 @@ export class AuthService {
     password: string;
     locale: 'ar' | 'en';
     device: DeviceInfo;
-    accountType: 'STUDENT' | 'TEACHER';
+    accountType: 'STUDENT' | 'TEACHER' | 'PARENT';
   }): Promise<AuthOutcome> {
     const problem = checkPassword(input.password, [input.identifier.value]);
     if (problem) throw passwordError(problem, 'password');
@@ -151,16 +155,20 @@ export class AuthService {
       .transaction(async (tx) => {
         const existing = await this.repo.findUserByIdentifier(tx, input.identifier);
         if (existing && existing.status !== 'PENDING_VERIFICATION') throw identifierTaken();
-        const data = { fullName: input.fullName, passwordHash, locale: input.locale };
+        const data = {
+          fullName: input.fullName,
+          passwordHash,
+          locale: input.locale,
+          accountType: input.accountType,
+        };
         const user = existing
           ? await this.repo.resetPendingUser(tx, existing.id, data)
           : await this.repo.insertUser(tx, {
               ...data,
               identifier: input.identifier,
-              asStudent: input.accountType === 'STUDENT',
             });
         if (!existing) {
-          await this.repo.recordConsents(tx, user.id, CURRENT_POLICY_VERSION, this.ip());
+          await this.repo.recordConsents(tx, user.id, POLICY_VERSION, this.ip());
           await this.audit.record(tx, {
             action: 'user.register',
             entityType: 'user',
@@ -194,6 +202,7 @@ export class AuthService {
     identifier: Identifier;
     password: string;
     device: DeviceInfo;
+    restore?: boolean;
   }): Promise<AuthOutcome> {
     await this.rateLimiter.hit(LIMITS.loginPerIp, this.ip());
     await this.rateLimiter.hit(LIMITS.loginPerIdentifier, input.identifier.value);
@@ -208,6 +217,12 @@ export class AuthService {
     if (!(await this.hasher.verify(input.password, user.passwordHash))) throw invalidCredentials();
     if (user.status === 'SUSPENDED')
       throw new AppError('AUTH_ACCOUNT_SUSPENDED', HttpStatus.FORBIDDEN);
+    // Closed by its owner: they are asked first, so signing in by habit does not undo it.
+    if (user.closedAt && !input.restore) {
+      throw new AppError('AUTH_ACCOUNT_CLOSED', HttpStatus.FORBIDDEN, {
+        extensions: { ...closure(user.closedAt) },
+      });
+    }
     await this.rateLimiter.reset(LIMITS.loginPerIdentifier, input.identifier.value);
 
     const keyHash = sha256(input.device.id);
@@ -227,6 +242,7 @@ export class AuthService {
       const device = await this.repo.findActiveDevice(tx, user.id, keyHash);
       if (device) {
         await this.repo.touchDevice(tx, device.id, input.device.label);
+        await this.reopen(tx, user.id);
         return this.startSession(tx, user, device.id);
       }
       // New device: refuse before sending a code if the limit is already reached (saves a message).
@@ -238,10 +254,10 @@ export class AuthService {
     // Known identifier → a new device must be confirmed on a verified channel (W1).
     const destination = (user.phoneVerifiedAt ? user.phone : user.email)!;
     await this.limitOtp(destination, 'NEW_DEVICE');
-    const { otp, code } = await this.database.transaction((tx) =>
+    const { otp, code, fixed } = await this.database.transaction((tx) =>
       this.createOtp(tx, user, 'NEW_DEVICE', destination, keyHash),
     );
-    await this.deliver(otp, code, user.preferredLocale);
+    if (!fixed) await this.deliver(otp, code, user.preferredLocale);
     return { status: 'OTP_REQUIRED', reason: 'NEW_DEVICE', challenge: this.challenge(otp) };
   }
 
@@ -270,8 +286,24 @@ export class AuthService {
 
       if (otp.purpose === 'VERIFY_ACCOUNT')
         await this.repo.markIdentifierVerified(tx, user, otp.destination);
-      const device = await this.registerDevice(tx, user.id, input.device, keyHash);
+      // Only asking for the account back sends this code while it is closed.
+      else await this.reopen(tx, user.id);
+      const device = await this.registerDevice(
+        tx,
+        user.id,
+        input.device,
+        keyHash,
+        otp.purpose === 'NEW_DEVICE',
+      );
       await this.repo.consumeOtp(tx, otp.id);
+      if (otp.purpose === 'NEW_DEVICE' && (await this.isReviewer(tx, user))) {
+        await this.audit.record(tx, {
+          action: 'auth.review_code.use',
+          entityType: 'user',
+          entityId: user.id,
+          actorUserId: user.id,
+        });
+      }
 
       const fresh = (await this.repo.findUserById(tx, user.id))!;
       return { ok: true, value: await this.startSession(tx, fresh, device.id) };
@@ -288,7 +320,7 @@ export class AuthService {
       throw new AppError('AUTH_OTP_EXPIRED', HttpStatus.UNPROCESSABLE_ENTITY);
     await this.limitOtp(previous.destination, previous.purpose);
 
-    const { otp, code, user } = await this.database.transaction(async (tx) => {
+    const { otp, code, fixed, user } = await this.database.transaction(async (tx) => {
       const old = await this.repo.findOtpForUpdate(tx, verificationId);
       if (!old || old.consumedAt)
         throw new AppError('AUTH_OTP_EXPIRED', HttpStatus.UNPROCESSABLE_ENTITY);
@@ -303,7 +335,7 @@ export class AuthService {
       );
       return { ...issued, user };
     });
-    await this.deliver(otp, code, user.preferredLocale);
+    if (!fixed) await this.deliver(otp, code, user.preferredLocale);
     return this.challenge(otp);
   }
 
@@ -344,7 +376,7 @@ export class AuthService {
 
       const user = await this.repo.findUserById(tx, session.userId);
       const device = await this.repo.findDeviceById(tx, session.deviceId);
-      if (!user || user.status !== 'ACTIVE' || !device || device.removedAt) {
+      if (!user || user.status !== 'ACTIVE' || user.closedAt || !device || device.removedAt) {
         await this.repo.revokeSession(tx, session.id, 'DEVICE_REMOVED');
         return fail(new AppError('AUTH_SESSION_REVOKED', HttpStatus.UNAUTHORIZED));
       }
@@ -500,7 +532,61 @@ export class AuthService {
     return result.value;
   }
 
+  /**
+   * The owner closes their account (M11.2, D124): signed out everywhere at once, erased after
+   * `ACCOUNT_CLOSURE_DAYS` by the worker unless they sign in and ask for it back.
+   */
+  async close(userId: string, password: string): Promise<AccountClosure> {
+    await this.confirmPassword(userId, password);
+    return this.database.transaction(async (tx) => {
+      const user = await this.repo.findUserById(tx, userId, true);
+      if (!user) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+      if (user.closedAt) return closure(user.closedAt);
+      if (await this.repo.isPlatformAdmin(tx, userId)) {
+        throw new AppError('ACCOUNT_IS_ADMIN', HttpStatus.CONFLICT);
+      }
+      if (await this.staffRoles.ownsWorkspace(tx, userId)) {
+        throw new AppError('ACCOUNT_OWNS_WORKSPACE', HttpStatus.CONFLICT);
+      }
+      const closedAt = new Date();
+      await this.repo.setClosed(tx, userId, closedAt);
+      await this.repo.consumeAllOtps(tx, userId);
+      await this.repo.revokeAllSessions(tx, userId, 'ACCOUNT_CLOSED');
+      await this.audit.record(tx, {
+        action: 'user.close',
+        entityType: 'user',
+        entityId: userId,
+        actorUserId: userId,
+      });
+      return closure(closedAt);
+    });
+  }
+
+  /** Before something only the account's owner may do on a device that is signed in. */
+  async confirmPassword(userId: string, password: string): Promise<void> {
+    await this.rateLimiter.hit(LIMITS.passwordPerUser, userId);
+    const known = await this.database.transaction((tx) => this.repo.findUserById(tx, userId));
+    if (!known) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+    if (!(await this.hasher.verify(password, known.passwordHash))) {
+      throw passwordError('WRONG_PASSWORD', 'password');
+    }
+  }
+
   // ---------------------------------------------------------------- internals
+
+  private async reopen(tx: Tx, userId: string): Promise<void> {
+    // Read again under a lock: the worker may be erasing it right now.
+    const user = await this.repo.findUserById(tx, userId, true);
+    if (!user) throw invalidCredentials();
+    if (!user.closedAt) return;
+    await this.repo.setClosed(tx, userId, null);
+    await this.audit.record(tx, {
+      action: 'user.restore',
+      entityType: 'user',
+      entityId: userId,
+      actorUserId: userId,
+    });
+  }
 
   private ip(): string {
     return requestContext.get()?.ip ?? 'unknown';
@@ -520,14 +606,30 @@ export class AuthService {
     return hmac(this.env.OTP_PEPPER, `${destination}:${code}`);
   }
 
+  /**
+   * An account the stores' reviewers sign in with (M11.6, D125): named on the server, and never one
+   * with a role beyond student or parent.
+   */
+  private async isReviewer(tx: Tx, user: UserRow): Promise<boolean> {
+    const named = this.env.REVIEW_ACCOUNTS;
+    if (![user.phone, user.email].some((v) => v !== null && named.includes(v))) return false;
+    return !(await this.accountKind(tx, user.id)).isStaff;
+  }
+
   private async createOtp(
     tx: Tx,
     user: UserRow,
     purpose: OtpRow['purpose'],
     destination: string,
     deviceKeyHash: string | null,
-  ): Promise<{ otp: OtpRow; code: string }> {
-    const code = generateOtpCode();
+  ): Promise<{ otp: OtpRow; code: string; fixed: boolean }> {
+    // Reviewers have neither the phone nor the inbox, so a new device of theirs takes a code they
+    // were given, and nothing is sent. They get here only with the right password.
+    const reviewCode =
+      purpose === 'NEW_DEVICE' && (await this.isReviewer(tx, user))
+        ? this.env.REVIEW_CODE
+        : undefined;
+    const code = reviewCode ?? generateOtpCode();
     const otp = await this.repo.insertOtp(tx, {
       userId: user.id,
       purpose,
@@ -537,7 +639,7 @@ export class AuthService {
       expiresAt: new Date(Date.now() + OTP_TTL_SECONDS * 1000),
       deviceKeyHash,
     });
-    return { otp, code };
+    return { otp, code, fixed: reviewCode !== undefined };
   }
 
   private async deliver(otp: OtpRow, code: string, locale: 'ar' | 'en'): Promise<void> {
@@ -547,6 +649,7 @@ export class AuthService {
         destination: otp.destination,
         code,
         locale,
+        brand: requestContext.get()?.platform?.name,
       });
     } catch (error) {
       this.logger.error(`OTP delivery failed (${otp.channel}): ${String(error)}`);
@@ -625,6 +728,8 @@ export class AuthService {
     userId: string,
     info: DeviceInfo,
     keyHash: string,
+    /** Another device than the first: staff hear about it (section 10, staff accounts). */
+    added = false,
   ): Promise<DeviceRow> {
     const existing = await this.repo.findActiveDevice(tx, userId, keyHash);
     if (existing) {
@@ -645,6 +750,16 @@ export class AuthService {
       actorUserId: userId,
       after: { platform: info.platform, label: info.label },
     });
+    if (added) {
+      const staff = await this.staffRoles.rolesOf(tx, userId);
+      if (staff.isTeacher || staff.isAssistant) {
+        await this.notifier.notify(tx, [userId], null, {
+          kind: 'NEW_DEVICE',
+          params: { device: info.label ?? info.platform },
+          link: '/account',
+        });
+      }
+    }
     return device;
   }
 
@@ -665,9 +780,10 @@ export class AuthService {
   private async accountKind(tx: Tx, userId: string): Promise<AccountKind> {
     // One connection per transaction: queries run one after another.
     const isStudent = await this.repo.hasStudentProfile(tx, userId);
+    const isParent = await this.repo.hasParentProfile(tx, userId);
     const staff = await this.staffRoles.rolesOf(tx, userId);
     const isPlatformAdmin = await this.repo.isPlatformAdmin(tx, userId);
-    return accountKindFrom({ isStudent, ...staff, isPlatformAdmin });
+    return accountKindFrom({ isStudent, isParent, ...staff, isPlatformAdmin });
   }
 
   private async issue(

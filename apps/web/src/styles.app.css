@@ -1,0 +1,77 @@
+/*
+ * The phone app only (M11), after styles.css. The pages reach under the clock and the phone's own
+ * bar, so they keep clear of them here. The website has neither variable and is not affected.
+ */
+:root {
+  --lx-safe-top: env(safe-area-inset-top, 0px);
+  --lx-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body {
+  padding: var(--lx-safe-top) env(safe-area-inset-right, 0px) var(--lx-safe-bottom)
+    env(safe-area-inset-left, 0px);
+  min-height: 0;
+  /* No blue flash on touch, no pull past the edges, no text picked by a long press on a button. */
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+button,
+nav {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Behind the clock: pages scroll under it, not through it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--lx-safe-top);
+  background: var(--lx-canvas);
+  z-index: 60;
+}
+
+/* Pages that are a card from edge to edge: the strips above and below take its colour. */
+body:has(app-auth-layout) {
+  background: var(--lx-card);
+}
+body:has(app-auth-layout)::before,
+body:has(app-reader-page)::before {
+  background: var(--lx-card);
+}
+/* The website's "a page on Lernova". */
+app-public-frame footer {
+  display: none;
+}
+
+/* Full-height pages fill what is left between the two. */
+.min-h-dvh,
+.min-h-screen {
+  min-height: calc(100dvh - var(--lx-safe-top) - var(--lx-safe-bottom));
+}
+.h-dvh {
+  height: calc(100dvh - var(--lx-safe-top) - var(--lx-safe-bottom));
+}
+
+.lx-app-tabs {
+  padding-bottom: var(--lx-safe-bottom);
+}
+.lx-app-shell {
+  padding-bottom: 5.5rem;
+}
+/* The keyboard is open on a phone held upright: its room goes to what is being written. */
+@media (max-height: 520px) and (max-aspect-ratio: 1/1) {
+  .lx-app-tabs {
+    display: none;
+  }
+}
+
+/* iPhone zooms into a field whose text is under 16px and stays zoomed. */
+@supports (-webkit-touch-callout: none) {
+  .lx-input,
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

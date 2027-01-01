@@ -195,6 +195,50 @@ describe('platform administration', () => {
     });
   });
 
+  describe('accounts and their devices', () => {
+    it('finds any account and signs a device out of it, leaving a record', async () => {
+      const admin = await verifiedAdmin();
+      const student = await signUp();
+      const find = (identifier: string, token = admin.token) =>
+        http.post('/api/v1/admin/accounts/find').set(auth(token)).send({ identifier });
+
+      await find(student.email, student.token).expect(404);
+      const missing = await find('nobody-here@example.com').expect(404);
+      expect(missing.body.code).toBe('AUTH_ACCOUNT_NOT_FOUND');
+
+      const { id, devices } = (await find(` ${student.email.toUpperCase()} `).expect(200)).body
+        .data as { id: string; devices: { id: string; label: string }[] };
+      expect(devices).toEqual([expect.objectContaining({ label: device(student.n).label })]);
+
+      const path = `/api/v1/admin/accounts/${id}/devices/${devices[0].id}`;
+      await http.delete(path).set(auth(student.token)).expect(404);
+      // A device of another account.
+      const { id: adminId } = (await find(admin.email).expect(200)).body.data as { id: string };
+      await http
+        .delete(`/api/v1/admin/accounts/${adminId}/devices/${devices[0].id}`)
+        .set(auth(admin.token))
+        .expect(404);
+      await http.delete(path).set(auth(admin.token)).expect(204);
+      const again = await http.delete(path).set(auth(admin.token)).expect(404);
+      expect(again.body.code).toBe('DEVICE_NOT_FOUND');
+      expect((await find(student.email).expect(200)).body.data.devices).toEqual([]);
+
+      const open = await owner.pool.query(
+        'select 1 from user_sessions where device_id = $1 and revoked_at is null',
+        [devices[0].id],
+      );
+      expect(open.rowCount).toBe(0);
+      const log = await owner.pool.query(
+        `select actor_type, actor_user_id, after from audit_logs
+          where action = 'user.device.remove' and entity_id = $1`,
+        [devices[0].id],
+      );
+      expect(log.rows).toEqual([
+        { actor_type: 'PLATFORM_ADMIN', actor_user_id: adminId, after: { userId: id } },
+      ]);
+    });
+  });
+
   describe('teacher review', () => {
     it('approves an application; the teacher can start at once', async () => {
       const admin = await verifiedAdmin();

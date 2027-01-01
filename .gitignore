@@ -3,6 +3,10 @@ node_modules/
 
 # Build output
 dist/
+# The admin command builds here so a running API (dist) keeps working.
+dist-cli/
+# The worker builds here in development, apart from the API.
+dist-worker/
 out-tsc/
 .angular/
 coverage/
@@ -24,3 +28,18 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Lesson media stored on local disk (MEDIA_STORAGE_DIR)
+apps/api/storage/
+
+# What the browser tests leave behind
+apps/e2e/.data/
+
+# Development OTP codes (ConsoleOtpSender)
+dev-otp-codes.txt
+
+# Store builds of the phone app, and the key that signs them
+apps/mobile/release/
+*.jks
+*.keystore
+infra/deploy/.deploying

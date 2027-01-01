@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
-import type { Identifier } from '@edu/shared';
+import { and, asc, count, eq, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { ERASED_NAME, type Identifier, type ReportBucket } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
+import { bucketOf, type Period, periodBounds } from '../../../database/period.js';
 import {
   otpCodes,
+  parentProfiles,
   platformAdmins,
   studentProfiles,
   userConsents,
@@ -18,6 +20,8 @@ import {
 } from './identity.schema.js';
 
 const now = () => new Date();
+
+type AccountType = 'STUDENT' | 'TEACHER' | 'PARENT';
 
 /** Database access for the identity module. Every method runs inside the caller's transaction. */
 @Injectable()
@@ -43,7 +47,9 @@ export class IdentityRepository {
     return user;
   }
 
-  /** Students get a student profile; teachers apply for a workspace instead (D65). */
+  /**
+   * Students and parents get a profile; teachers apply for a workspace instead (D65).
+   */
   async insertUser(
     tx: Tx,
     data: {
@@ -51,7 +57,7 @@ export class IdentityRepository {
       identifier: Identifier;
       passwordHash: string;
       locale: 'ar' | 'en';
-      asStudent: boolean;
+      accountType: AccountType;
     },
   ): Promise<UserRow> {
     const [user] = await tx
@@ -63,7 +69,7 @@ export class IdentityRepository {
         preferredLocale: data.locale,
       })
       .returning();
-    if (data.asStudent) await tx.insert(studentProfiles).values({ userId: user.id });
+    await this.addProfile(tx, user.id, data.accountType);
     return user;
   }
 
@@ -71,7 +77,12 @@ export class IdentityRepository {
   async resetPendingUser(
     tx: Tx,
     id: string,
-    data: { fullName: string; passwordHash: string; locale: 'ar' | 'en' },
+    data: {
+      fullName: string;
+      passwordHash: string;
+      locale: 'ar' | 'en';
+      accountType: AccountType;
+    },
   ): Promise<UserRow> {
     const [user] = await tx
       .update(users)
@@ -82,7 +93,28 @@ export class IdentityRepository {
       })
       .where(eq(users.id, id))
       .returning();
+    // They may have picked another kind of account this time.
+    await tx.delete(studentProfiles).where(eq(studentProfiles.userId, id));
+    await tx.delete(parentProfiles).where(eq(parentProfiles.userId, id));
+    await this.addProfile(tx, id, data.accountType);
     return user;
+  }
+
+  private async addProfile(tx: Tx, userId: string, type: AccountType): Promise<void> {
+    if (type === 'STUDENT') await tx.insert(studentProfiles).values({ userId });
+    if (type === 'PARENT') await this.addParentProfile(tx, userId);
+  }
+
+  async addParentProfile(tx: Tx, userId: string): Promise<void> {
+    await tx.insert(parentProfiles).values({ userId }).onConflictDoNothing();
+  }
+
+  async hasParentProfile(tx: Tx, userId: string): Promise<boolean> {
+    const [row] = await tx
+      .select({ userId: parentProfiles.userId })
+      .from(parentProfiles)
+      .where(eq(parentProfiles.userId, userId));
+    return row !== undefined;
   }
 
   async recordConsents(tx: Tx, userId: string, version: string, ip: string | undefined) {
@@ -114,6 +146,48 @@ export class IdentityRepository {
 
   async setPassword(tx: Tx, userId: string, passwordHash: string): Promise<void> {
     await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
+  }
+
+  /** Closes the account, or opens it again with null (M11.2). */
+  async setClosed(tx: Tx, userId: string, closedAt: Date | null): Promise<void> {
+    await tx.update(users).set({ closedAt }).where(eq(users.id, userId));
+  }
+
+  /** Accounts closed before `limit` and not erased yet. */
+  async closedBefore(tx: Tx, limit: Date, max: number): Promise<string[]> {
+    const rows = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(isNull(users.deletedAt), lt(users.closedAt, limit)))
+      .orderBy(asc(users.closedAt))
+      .limit(max);
+    return rows.map((r) => r.id);
+  }
+
+  /** Name, phone, email and what tells their devices apart. The row stays for what points to it. */
+  async erase(tx: Tx, userId: string): Promise<void> {
+    await tx.delete(otpCodes).where(eq(otpCodes.userId, userId));
+    await tx.update(userConsents).set({ ip: null }).where(eq(userConsents.userId, userId));
+    await tx
+      .update(userDevices)
+      .set({
+        deviceKeyHash: sql`'erased:' || ${userDevices.id}`,
+        label: '',
+        removedAt: sql`coalesce(${userDevices.removedAt}, now())`,
+      })
+      .where(eq(userDevices.userId, userId));
+    await tx
+      .update(users)
+      .set({
+        fullName: ERASED_NAME,
+        phone: null,
+        email: null,
+        phoneVerifiedAt: null,
+        emailVerifiedAt: null,
+        passwordHash: '',
+        deletedAt: now(),
+      })
+      .where(eq(users.id, userId));
   }
 
   async hasStudentProfile(tx: Tx, userId: string): Promise<boolean> {
@@ -167,8 +241,39 @@ export class IdentityRepository {
       })
       .from(users)
       .where(isNull(users.deletedAt));
-    const [students] = await tx.select({ value: count() }).from(studentProfiles);
+    const [students] = await tx
+      .select({ value: count() })
+      .from(studentProfiles)
+      .innerJoin(users, and(eq(users.id, studentProfiles.userId), isNull(users.deletedAt)));
     return { total: row.total, newSince: row.recent, students: students.value };
+  }
+
+  /**
+   * Student accounts now, and those opened in the period, in all and per day or month (M4.5c-1).
+   * Deleted accounts are left out.
+   */
+  async studentSignups(tx: Tx, p: Period, bucket: ReportBucket) {
+    const { start, end } = periodBounds(p);
+    const result = await tx.execute<{
+      at: string | null;
+      n: number | string;
+      total: number | string;
+    }>(sql`
+      with s as (
+        select u.created_at from users u join student_profiles p on p.user_id = u.id
+        where u.deleted_at is null
+      )
+      select null as at, 0 as n, (select count(*) from s) as total
+      union all
+      select ${bucketOf(sql`created_at`, bucket)} as at, count(*) as n, 0 from s
+      where created_at >= ${start} and created_at < ${end}
+      group by 1`);
+    const total = Number(result.rows.find((r) => r.at === null)?.total ?? 0);
+    const series = result.rows
+      .filter((r) => r.at !== null)
+      .map((r) => ({ at: r.at!, value: Number(r.n) }))
+      .sort((a, b) => a.at.localeCompare(b.at));
+    return { total, series };
   }
 
   // ---- Platform admins ----
@@ -231,6 +336,14 @@ export class IdentityRepository {
     return otp;
   }
 
+  /** Codes sent and not used yet stop working. */
+  async consumeAllOtps(tx: Tx, userId: string): Promise<void> {
+    await tx
+      .update(otpCodes)
+      .set({ consumedAt: now() })
+      .where(and(eq(otpCodes.userId, userId), isNull(otpCodes.consumedAt)));
+  }
+
   async addOtpAttempt(tx: Tx, id: string): Promise<number> {
     const [row] = await tx
       .update(otpCodes)
@@ -291,6 +404,30 @@ export class IdentityRepository {
   async findDeviceById(tx: Tx, id: string): Promise<DeviceRow | undefined> {
     const [device] = await tx.select().from(userDevices).where(eq(userDevices.id, id));
     return device;
+  }
+
+  async openSessions(tx: Tx, ids: string[]): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await tx
+      .select({ id: userSessions.id })
+      .from(userSessions)
+      .where(
+        and(
+          inArray(userSessions.id, ids),
+          isNull(userSessions.revokedAt),
+          sql`${userSessions.expiresAt} > now()`,
+        ),
+      );
+    return new Set(rows.map((r) => r.id));
+  }
+
+  async deviceKeyOfSession(tx: Tx, sessionId: string): Promise<string | undefined> {
+    const [row] = await tx
+      .select({ key: userDevices.deviceKeyHash })
+      .from(userSessions)
+      .innerJoin(userDevices, eq(userDevices.id, userSessions.deviceId))
+      .where(eq(userSessions.id, sessionId));
+    return row?.key;
   }
 
   /** Soft-removes a device; returns false if it was already removed. */

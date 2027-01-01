@@ -1,0 +1,3 @@
+ALTER TABLE "ticket_messages" ADD COLUMN "from_platform" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE INDEX "tickets_escalated" ON "tickets" USING btree ("status","last_at") WHERE "tickets"."type" <> 'HELP' and "tickets"."escalated_at" is not null;--> statement-breakpoint
+ALTER TABLE "ticket_messages" ADD CONSTRAINT "ticket_messages_one_side" CHECK (not ("ticket_messages"."from_team" and "ticket_messages"."from_platform"));

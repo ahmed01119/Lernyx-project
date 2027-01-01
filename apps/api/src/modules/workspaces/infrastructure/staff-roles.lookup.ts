@@ -14,4 +14,8 @@ export class WorkspacesStaffRolesLookup implements StaffRolesLookup {
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true)`);
     return this.repo.staffRolesOf(tx, userId);
   }
+
+  ownsWorkspace(tx: Tx, userId: string): Promise<boolean> {
+    return this.repo.ownsLiveWorkspace(tx, userId);
+  }
 }

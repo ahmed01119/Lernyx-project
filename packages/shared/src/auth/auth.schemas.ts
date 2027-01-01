@@ -31,7 +31,7 @@ export type DeviceInfo = z.infer<typeof deviceSchema>;
 
 const otpCodeSchema = z.string().regex(/^\d{6}$/, 'INVALID');
 
-export const accountTypeSchema = z.enum(['STUDENT', 'TEACHER']);
+export const accountTypeSchema = z.enum(['STUDENT', 'TEACHER', 'PARENT']);
 
 export const registerRequestSchema = z
   .object({
@@ -54,6 +54,8 @@ export const loginRequestSchema = z.object({
   identifier: identifierSchema,
   password: z.string().min(1, 'REQUIRED').max(PASSWORD_MAX_LENGTH, 'TOO_LONG'),
   device: deviceSchema,
+  /** The account was closed by its owner, who now wants it back (M11.2). */
+  restore: z.boolean().default(false),
 });
 export type LoginRequest = z.input<typeof loginRequestSchema>;
 
@@ -112,7 +114,7 @@ export interface CurrentUser {
   phoneVerified: boolean;
   emailVerified: boolean;
   locale: 'ar' | 'en';
-  roles: ('STUDENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN')[];
+  roles: ('STUDENT' | 'PARENT' | 'TEACHER' | 'ASSISTANT' | 'PLATFORM_ADMIN')[];
 }
 
 export type AuthResult =

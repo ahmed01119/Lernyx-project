@@ -1,0 +1,504 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { primaryId, timestamps, timestamptz, workspaceId } from '../../../database/columns.js';
+import { courses } from '../../content/infrastructure/content.schema.js';
+import { users } from '../../identity/infrastructure/identity.schema.js';
+import {
+  academicYears,
+  gradeLevels,
+  subjects,
+} from '../../taxonomy/infrastructure/taxonomy.schema.js';
+import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+
+// Centers (section 8.2, M5.1, D96): a center's branches and the rooms in each.
+
+/**
+ * A center's branch. Archived instead of deleted, because groups, sessions and attendance will
+ * point at it (M5.3+); an archived branch does not count against the plan's limit.
+ */
+export const branches = pgTable(
+  'branches',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    name: text().notNull(),
+    // A code from GOVERNORATES in the shared package.
+    governorate: text().notNull(),
+    area: text(),
+    address: text(),
+    phone: text(),
+    mapUrl: text(),
+    archivedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    // Rooms point at (id, workspace_id), so a room cannot sit in another center's branch.
+    unique('branches_id_workspace').on(t.id, t.workspaceId),
+    uniqueIndex('branches_name_unique')
+      .on(t.workspaceId, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    index().on(t.workspaceId, t.createdAt),
+    check('branches_name', sql`char_length(${t.name}) between 2 and 60`),
+  ],
+);
+
+/** A room in a branch, with its seats (M5.3 warns when a group is larger). */
+export const rooms = pgTable(
+  'rooms',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    branchId: uuid().notNull(),
+    name: text().notNull(),
+    seats: integer().notNull(),
+    archivedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    // Groups and sessions point at (id, workspace_id), so they cannot use another center's room.
+    unique('rooms_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'rooms_branch_fk',
+      columns: [t.branchId, t.workspaceId],
+      foreignColumns: [branches.id, branches.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('rooms_name_unique')
+      .on(t.branchId, sql`lower(${t.name})`)
+      .where(sql`${t.archivedAt} is null`),
+    index().on(t.branchId, t.workspaceId),
+    index().on(t.workspaceId),
+    check('rooms_seats', sql`${t.seats} between 1 and 500`),
+    check('rooms_name', sql`char_length(${t.name}) between 1 and 40`),
+  ],
+);
+
+export const groupMode = pgEnum('group_mode', ['IN_PERSON', 'ONLINE', 'BOTH']);
+export const groupPayment = pgEnum('group_payment', ['MONTHLY', 'PER_SESSION', 'FREE_WITH_COURSE']);
+
+/**
+ * A center's group (M5.3, D98): one teacher, one subject and grade, in a branch, for the current
+ * academic year. Archived instead of deleted, because attendance and payments will point at it.
+ */
+export const studyGroups = pgTable(
+  'study_groups',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    name: text().notNull(),
+    teacherUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    subjectId: uuid()
+      .notNull()
+      .references(() => subjects.id, { onDelete: 'restrict' }),
+    gradeLevelId: uuid()
+      .notNull()
+      .references(() => gradeLevels.id, { onDelete: 'restrict' }),
+    branchId: uuid().notNull(),
+    // The usual room; none for an online group.
+    roomId: uuid(),
+    capacity: integer().notNull(),
+    mode: groupMode().notNull(),
+    paymentType: groupPayment().notNull(),
+    // Kept now, collected at the desk later (M5.6).
+    pricePiasters: integer(),
+    courseId: uuid().references(() => courses.id, { onDelete: 'restrict' }),
+    academicYearId: uuid()
+      .notNull()
+      .references(() => academicYears.id, { onDelete: 'restrict' }),
+    // Shown on the center's public page (M5.4a).
+    listed: boolean().notNull().default(true),
+    archivedAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('study_groups_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'study_groups_branch_fk',
+      columns: [t.branchId, t.workspaceId],
+      foreignColumns: [branches.id, branches.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'study_groups_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.workspaceId, t.branchId),
+    index().on(t.workspaceId, t.teacherUserId),
+    check('study_groups_name', sql`char_length(${t.name}) between 2 and 80`),
+    check('study_groups_capacity', sql`${t.capacity} between 1 and 500`),
+    check(
+      'study_groups_payment',
+      sql`(${t.paymentType} = 'FREE_WITH_COURSE') = (${t.courseId} is not null)
+        and (${t.paymentType} = 'FREE_WITH_COURSE') = (${t.pricePiasters} is null)`,
+    ),
+    check('study_groups_room', sql`(${t.mode} = 'ONLINE') = (${t.roomId} is null)`),
+  ],
+);
+
+/** A weekly slot of a group, in Cairo time; its sessions are made from it (M5.3). */
+export const groupSlots = pgTable(
+  'group_slots',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    // 0 is Sunday, as PostgreSQL's dow counts.
+    weekday: smallint().notNull(),
+    startMinute: smallint().notNull(),
+    durationMinutes: smallint().notNull(),
+    roomId: uuid(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_slots_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'group_slots_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.groupId, t.workspaceId),
+    index().on(t.workspaceId),
+    check('group_slots_weekday', sql`${t.weekday} between 0 and 6`),
+    check(
+      'group_slots_time',
+      sql`${t.startMinute} >= 0 and ${t.durationMinutes} between 30 and 300
+        and ${t.startMinute} + ${t.durationMinutes} <= 1440`,
+    ),
+  ],
+);
+
+/**
+ * One meeting of a group, made from its slots until the end of the academic year (M5.3). The
+ * room and teacher are copied so the database refuses a double booking (exclusion constraints in
+ * migration 0037); attendance will point at sessions (M5.7). A changed slot replaces the sessions
+ * still to come and leaves past ones as they were.
+ */
+export const groupSessions = pgTable(
+  'group_sessions',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    slotId: uuid().references(() => groupSlots.id, { onDelete: 'set null' }),
+    teacherUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    roomId: uuid(),
+    startsAt: timestamptz().notNull(),
+    endsAt: timestamptz().notNull(),
+    // The session in the online room (M7.4), as in `live_classes`: first and last opening, its
+    // end, and the worker's marks.
+    liveStartedAt: timestamptz(),
+    liveOpenedAt: timestamptz(),
+    liveEndedAt: timestamptz(),
+    remindedAt: timestamptz(),
+    hostSeenAt: timestamptz(),
+    ...timestamps,
+  },
+  (t) => [
+    unique('group_sessions_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'group_sessions_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'group_sessions_room_fk',
+      columns: [t.roomId, t.workspaceId],
+      foreignColumns: [rooms.id, rooms.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.groupId, t.startsAt),
+    index().on(t.workspaceId, t.startsAt),
+    // What the worker looks for every minute, in all centers.
+    index('group_sessions_to_remind')
+      .on(t.startsAt)
+      .where(sql`${t.remindedAt} is null`),
+    index('group_sessions_live')
+      .on(t.liveOpenedAt)
+      .where(sql`${t.liveOpenedAt} is not null and ${t.liveEndedAt} is null`),
+    check('group_sessions_time', sql`${t.endsAt} > ${t.startsAt}`),
+    check(
+      'group_sessions_live_times',
+      sql`(${t.liveStartedAt} is null) = (${t.liveOpenedAt} is null)
+        and (${t.liveEndedAt} is null or ${t.liveOpenedAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A student's visit to a session's online room (M7.4), one row per connection, as `live_visits`.
+ */
+export const groupSessionVisits = pgTable(
+  'group_session_visits',
+  {
+    sessionId: uuid().notNull(),
+    connection: text().notNull(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    joinedAt: timestamptz().notNull(),
+    lastSeenAt: timestamptz().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.connection] }),
+    foreignKey({
+      name: 'group_session_visits_session_fk',
+      columns: [t.sessionId, t.workspaceId],
+      foreignColumns: [groupSessions.id, groupSessions.workspaceId],
+    }).onDelete('cascade'),
+    index().on(t.workspaceId),
+    index().on(t.userId),
+  ],
+);
+
+/**
+ * A student of a center (M5.5a, D103), known by phone. The desk can register a student who has no
+ * account yet; `user_id` is filled when an account with that phone exists, or when the student
+ * signs up and verifies that phone later (claimed on their first visit to "my groups").
+ */
+export const centerStudents = pgTable(
+  'center_students',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    fullName: text().notNull(),
+    // E.164 (+2010…).
+    phone: text().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('center_students_id_workspace').on(t.id, t.workspaceId),
+    uniqueIndex('center_students_phone_unique').on(t.workspaceId, t.phone),
+    index('center_students_by_phone')
+      .on(t.phone)
+      .where(sql`${t.userId} is null`),
+    index('center_students_by_user')
+      .on(t.userId)
+      .where(sql`${t.userId} is not null`),
+    index().on(t.createdByUserId),
+    check('center_students_name', sql`char_length(${t.fullName}) between 2 and 80`),
+  ],
+);
+
+export const enrollmentStatus = pgEnum('enrollment_status', ['ACTIVE', 'ENDED']);
+/** Why a place ended (M5.5c): the desk's choice, or a transfer to another group. */
+export const enrollmentEndReason = pgEnum('enrollment_end_reason', [
+  'SCHEDULE',
+  'MONEY',
+  'MOVED_AWAY',
+  'OTHER',
+  'TRANSFER',
+]);
+
+/**
+ * A student's place in a group (M5.5a). One active place per student and group; a place that
+ * ends (withdrawal, transfer: M5.5c) stays as history.
+ */
+export const groupEnrollments = pgTable(
+  'group_enrollments',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: enrollmentStatus().notNull().default('ACTIVE'),
+    startedAt: timestamptz().notNull().defaultNow(),
+    endedAt: timestamptz(),
+    endReason: enrollmentEndReason(),
+    endNote: text(),
+    endedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    /** Where a transferred student went. */
+    transferredToGroupId: uuid(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'group_enrollments_end',
+      sql`(${t.status} = 'ENDED') = (${t.endedAt} is not null)
+        and (${t.status} = 'ENDED') = (${t.endReason} is not null)
+        and (${t.endReason} = 'TRANSFER') = (${t.transferredToGroupId} is not null)
+        and char_length(${t.endNote}) <= 200`,
+    ),
+    foreignKey({
+      name: 'group_enrollments_moved_fk',
+      columns: [t.transferredToGroupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.transferredToGroupId),
+    index().on(t.endedByUserId),
+    foreignKey({
+      name: 'group_enrollments_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_enrollments_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_enrollments_one_active')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} = 'ACTIVE'`),
+    index().on(t.groupId, t.workspaceId, t.status),
+    index().on(t.studentId, t.workspaceId),
+    index().on(t.workspaceId, t.status),
+    index().on(t.createdByUserId),
+  ],
+);
+
+export const waitlistStatus = pgEnum('waitlist_status', [
+  'WAITING',
+  'OFFERED',
+  'ENROLLED',
+  'DECLINED',
+  'EXPIRED',
+  'REMOVED',
+]);
+
+/**
+ * A student waiting for a place in a full group (M5.5b, D104), first come first served. When a
+ * place frees, the first one waiting is offered it for 24 hours and the place is held meanwhile.
+ * Ended entries stay as history.
+ */
+export const groupWaitlist = pgTable(
+  'group_waitlist',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    status: waitlistStatus().notNull().default('WAITING'),
+    offeredAt: timestamptz(),
+    offerExpiresAt: timestamptz(),
+    decidedAt: timestamptz(),
+    createdByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      name: 'group_waitlist_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'group_waitlist_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_waitlist_one_open')
+      .on(t.groupId, t.studentId)
+      .where(sql`${t.status} in ('WAITING', 'OFFERED')`),
+    index().on(t.groupId, t.workspaceId, t.status, t.createdAt),
+    index().on(t.studentId, t.workspaceId),
+    index('group_waitlist_offers_due')
+      .on(t.offerExpiresAt)
+      .where(sql`${t.status} = 'OFFERED'`),
+    index().on(t.createdByUserId),
+    check(
+      'group_waitlist_offer',
+      sql`(${t.status} <> 'OFFERED' or ${t.offerExpiresAt} is not null)
+        and (${t.offeredAt} is null) = (${t.offerExpiresAt} is null)`,
+    ),
+  ],
+);
+
+export type BranchRow = typeof branches.$inferSelect;
+export type NewBranchRow = typeof branches.$inferInsert;
+export type RoomRow = typeof rooms.$inferSelect;
+export type NewRoomRow = typeof rooms.$inferInsert;
+export type StudyGroupRow = typeof studyGroups.$inferSelect;
+export type NewStudyGroupRow = typeof studyGroups.$inferInsert;
+export type GroupSlotRow = typeof groupSlots.$inferSelect;
+export type GroupSessionRow = typeof groupSessions.$inferSelect;
+export type CenterStudentRow = typeof centerStudents.$inferSelect;
+export const bookingKind = pgEnum('booking_kind', ['PLACE', 'WAITLIST']);
+export const bookingStatus = pgEnum('booking_status', [
+  'PENDING',
+  'CONFIRMED',
+  'WAITLISTED',
+  'DECLINED',
+  'CANCELLED',
+  'EXPIRED',
+]);
+
+/**
+ * A student's request from the center's page for a place in a group, or for its waitlist when it
+ * was full (M5.5d, D106). It holds no place: the desk confirms (a place or the waitlist) or
+ * declines; the student may cancel; unanswered, it ends after 7 days.
+ */
+export const groupBookings = pgTable(
+  'group_bookings',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    groupId: uuid().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    fullName: text().notNull(),
+    /** E.164: the account's confirmed phone, or the one typed with the request. */
+    phone: text().notNull(),
+    kind: bookingKind().notNull(),
+    status: bookingStatus().notNull().default('PENDING'),
+    declineReason: text(),
+    decidedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    decidedAt: timestamptz(),
+    expiresAt: timestamptz().notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    check(
+      'group_bookings_text',
+      sql`char_length(${t.fullName}) between 2 and 80 and char_length(${t.declineReason}) <= 200`,
+    ),
+    check('group_bookings_decided', sql`(${t.status} = 'PENDING') = (${t.decidedAt} is null)`),
+    foreignKey({
+      name: 'group_bookings_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    uniqueIndex('group_bookings_one_pending')
+      .on(t.groupId, t.userId)
+      .where(sql`${t.status} = 'PENDING'`),
+    index().on(t.workspaceId, t.status, t.createdAt),
+    index().on(t.groupId, t.workspaceId),
+    index().on(t.userId, t.status),
+    index('group_bookings_due')
+      .on(t.expiresAt)
+      .where(sql`${t.status} = 'PENDING'`),
+    index().on(t.decidedByUserId),
+  ],
+);
+
+export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;
+export type WaitlistRow = typeof groupWaitlist.$inferSelect;
+export type BookingRow = typeof groupBookings.$inferSelect;

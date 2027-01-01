@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script src="/livekit.js"></script>
+<script>
+  // host.mjs opens this in a browser without a window: the teacher of the class, with a made-up
+  // camera and microphone.
+  const post = (path, body) => fetch(path, { method: 'POST', body });
+  async function teach() {
+    const { url, token } = await (await fetch('/ticket')).json();
+    // Small and slow: a Mac of GitHub also runs the simulator, and has little left for video.
+    const room = new LivekitClient.Room({
+      videoCaptureDefaults: { resolution: { width: 320, height: 180, frameRate: 10 } },
+      publishDefaults: {
+        simulcast: false,
+        videoEncoding: { maxBitrate: 200_000, maxFramerate: 10 },
+      },
+    });
+    room.on('trackSubscribed', (track) => {
+      document.body.append(track.attach());
+      void post('/hears', track.kind);
+    });
+    await room.connect(url, token);
+    await room.localParticipant.enableCameraAndMicrophone();
+    await post('/on-air', '');
+  }
+  teach().catch((e) => post('/trouble', String(e)));
+</script>

@@ -4,8 +4,8 @@ import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from '../domain/account-policy.js';
 
-const ISSUER = 'lernyx-api';
-const AUDIENCE = 'lernyx';
+const ISSUER = 'lernova-api';
+const AUDIENCE = 'lernova';
 
 export interface AccessTokenClaims {
   userId: string;

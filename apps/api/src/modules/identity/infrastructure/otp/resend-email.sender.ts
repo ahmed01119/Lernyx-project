@@ -2,18 +2,22 @@ import type { OtpMessage, OtpSender } from '../../application/otp-sender.port.js
 
 export interface ResendConfig {
   apiKey: string;
-  /** e.g. "Lernyx <no-reply@lernyx.app>" (domain verified in Resend). */
+  /** e.g. "Lernova <no-reply@lernova.app>" (domain verified in Resend). */
   from: string;
 }
 
 const TEXT = {
   ar: {
-    subject: (code: string) => `${code} هو كود التحقق في Lernyx`,
+    subject: (code: string, brand?: string) =>
+      brand ? `${code} هو كود الدخول لمنصة ${brand}` : `${code} هو كود التحقق في Lernova`,
     body: (code: string) =>
       `كود التحقق الخاص بك هو ${code}\nالكود صالح لمدة 5 دقائق. لا تشاركه مع أي شخص.`,
   },
   en: {
-    subject: (code: string) => `${code} is your Lernyx verification code`,
+    subject: (code: string, brand?: string) =>
+      brand
+        ? `${code} is your sign-in code for ${brand}`
+        : `${code} is your Lernova verification code`,
     body: (code: string) =>
       `Your verification code is ${code}\nIt expires in 5 minutes. Do not share it with anyone.`,
   },
@@ -37,7 +41,7 @@ export class ResendEmailSender implements OtpSender {
       body: JSON.stringify({
         from: this.config.from,
         to: [message.destination],
-        subject: text.subject(message.code),
+        subject: text.subject(message.code, message.brand),
         text: text.body(message.code),
       }),
       signal: AbortSignal.timeout(10_000),

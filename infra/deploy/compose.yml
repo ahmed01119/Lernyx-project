@@ -1,0 +1,243 @@
+# The whole platform on one server (Docker Compose): staging, production, or a local try of the images:
+#   sh infra/deploy/stack.sh up -d
+# Variables: infra/deploy/.env.example. Images: built by CI (.github/workflows/ci.yml) or locally with
+# infra/docker/*.Dockerfile. New versions: deploy.sh.
+name: lernova-${APP_ENV:-staging}
+
+x-api-env: &api-env
+  NODE_ENV: production
+  APP_ENV: ${APP_ENV:-staging}
+  APP_VERSION: ${APP_VERSION:-dev}
+  APP_URL: ${PUBLIC_URL}
+  DATABASE_URL: ${DATABASE_URL:-postgres://edu_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+  REDIS_URL: redis://redis:6379
+  JWT_SECRET: ${JWT_SECRET}
+  OTP_PEPPER: ${OTP_PEPPER}
+  DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  # Caddy is the only proxy in front of the API (2 when Cloudflare is added).
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  LOG_FORMAT: json
+  SENTRY_DSN: ${SENTRY_DSN_API:-}
+  OTP_WHATSAPP_MODE: ${OTP_WHATSAPP_MODE:-console}
+  OTP_EMAIL_MODE: ${OTP_EMAIL_MODE:-console}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_WEEK_TEMPLATE: ${WHATSAPP_WEEK_TEMPLATE:-}
+  PUSH_MODE: ${PUSH_MODE:-off}
+  FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+  LIVEKIT_URL: ${LIVEKIT_URL:-}
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+  AI_MODE: ${AI_MODE:-off}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-20}
+  AI_STUDENT_ASSISTANT: ${AI_STUDENT_ASSISTANT:-off}
+  AI_ASSISTANT_MONTHLY_LIMIT_USD: ${AI_ASSISTANT_MONTHLY_LIMIT_USD:-10}
+  SAFETY_EMAIL: ${SAFETY_EMAIL:-}
+  REVIEW_ACCOUNTS: ${REVIEW_ACCOUNTS:-}
+  REVIEW_CODE: ${REVIEW_CODE:-}
+  APP_MIN_VERSION_ANDROID: ${APP_MIN_VERSION_ANDROID:-}
+  APP_MIN_VERSION_IOS: ${APP_MIN_VERSION_IOS:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+  ALERT_EMAIL: ${ALERT_EMAIL:-}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
+  BUNNY_STREAM_LIBRARY_ID: ${BUNNY_STREAM_LIBRARY_ID:-}
+  BUNNY_STREAM_API_KEY: ${BUNNY_STREAM_API_KEY:-}
+  BUNNY_STREAM_HOST: ${BUNNY_STREAM_HOST:-}
+  BUNNY_STREAM_TOKEN_KEY: ${BUNNY_STREAM_TOKEN_KEY:-}
+  FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+  FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+  FILES_S3_REGION: ${FILES_S3_REGION:-}
+  FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+  FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    image: ${WEB_IMAGE:-lernova-web:local}
+    restart: unless-stopped
+    environment:
+      PORT: 4000
+      APP_ENV: ${APP_ENV:-staging}
+      APP_VERSION: ${APP_VERSION:-dev}
+      SENTRY_DSN_WEB: ${SENTRY_DSN_WEB:-}
+      # Only its address: the pages' security policy lets a class connect there and nowhere else.
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      # The same for videos.
+      BUNNY_STREAM_HOST: ${BUNNY_STREAM_HOST:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_ADDRESS: ${OPERATOR_ADDRESS:-}
+      # Public teacher pages are rendered here and read the API directly (M1.4b).
+      API_INTERNAL_URL: http://api:3000
+      # Host names the server-side renderer accepts (Angular SSR host check).
+      NG_ALLOWED_HOSTS: ${SITE_HOSTS:-localhost}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4000/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Applies database migrations, then exits; the API starts only after it succeeds.
+  migrate:
+    image: ${API_IMAGE:-lernova-api:local}
+    command: ['node', 'dist/database/migrate.js']
+    environment:
+      # The owner's address, which the API and the worker are not given.
+      DATABASE_MIGRATION_URL: &owner-url ${DATABASE_MIGRATION_URL:-postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}}
+    volumes:
+      - ./certs:/certs:ro
+    depends_on:
+      # Not there with a managed database.
+      postgres:
+        condition: service_healthy
+        required: false
+
+  api:
+    image: ${API_IMAGE:-lernova-api:local}
+    restart: unless-stopped
+    # One copy uses one processor core (M12.4).
+    deploy:
+      replicas: ${API_REPLICAS:-1}
+    environment:
+      <<: *api-env
+      # New files land here; with FILES_S3_BUCKET the worker moves them there after a day.
+      MEDIA_STORAGE_DIR: /app/storage
+    volumes:
+      - media-data:/app/storage
+      # A managed database's own certificate (DATABASE_URL).
+      - ./certs:/certs:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/v1/health/ready']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # The clock jobs (D46): reminders, live class attendance and closing, waitlists, weekly summaries.
+  # No HTTP. One is enough; a second would share the same queue.
+  worker:
+    image: ${API_IMAGE:-lernova-api:local}
+    command: ['node', 'dist/worker.js']
+    restart: unless-stopped
+    environment:
+      <<: *api-env
+      # The API's folder: the jobs finish live class recordings and delete old pictures in it.
+      MEDIA_STORAGE_DIR: /app/storage
+      # When the last backup was made: an email goes out if there is none (ALERT_EMAIL).
+      BACKUP_STATE_DIR: /backup-state
+    volumes:
+      - media-data:/app/storage
+      - backup-state:/backup-state:ro
+      - ./certs:/certs:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  # Scans files before anyone but their sender opens them (M12.3b). Runs only with
+  # COMPOSE_PROFILES=scan, and then CLAMAV_HOST=clamav. Needs 1.5 GB of memory, and twice that for a
+  # minute a day while it takes in new signatures.
+  clamav:
+    image: clamav/clamav:1.4_base
+    profiles: ['scan']
+    restart: unless-stopped
+    environment:
+      # Over the largest file we take (100 MB): a larger one than these would pass unread.
+      CLAMD_CONF_StreamMaxLength: 110M
+      CLAMD_CONF_MaxFileSize: 110M
+    volumes:
+      - clamav-data:/var/lib/clamav
+
+  # Encrypted copies of the database and the files, every night, somewhere else (M12.2). Runs only
+  # with COMPOSE_PROFILES=backup; docs/guides/backups.md.
+  backup:
+    image: ${BACKUP_IMAGE:-lernova-backup:local}
+    profiles: ['backup']
+    restart: unless-stopped
+    environment:
+      DATABASE_MIGRATION_URL: *owner-url
+      ADMIN_DB: ${ADMIN_DB:-postgres}
+      # For new-database.sh only.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY:-}
+      MEDIA_STORAGE_DIR: /files
+      FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+      FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+      FILES_S3_REGION: ${FILES_S3_REGION:-}
+      FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+      FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_STATE_DIR: /state
+    volumes:
+      - media-data:/files
+      - backup-state:/state
+      - ./certs:/certs:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs with `db` in COMPOSE_PROFILES. Production uses a managed one in its place (D126).
+  postgres:
+    image: postgres:18-alpine
+    profiles: ['db']
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-edu}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-edu} -d ${POSTGRES_DB:-edu}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  backup-state:
+  caddy-data:
+  clamav-data:
+  media-data:
+  postgres-data:
+  redis-data:

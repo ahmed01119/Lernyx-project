@@ -5,6 +5,7 @@ import type { Request, Response } from 'express';
 import { API_PREFIX } from '../../../app.setup.js';
 import { FAR_STORAGE, type FarStorage } from '../../../common/storage/far-storage.module.js';
 import { KEPT, KeptFiles } from '../../../common/storage/kept-files.js';
+import { requestContext } from '../../../common/request-context/request-context.js';
 import { ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import type { MediaStorage, StoredFile } from '../application/media-storage.port.js';
@@ -24,6 +25,8 @@ export interface FileClaims {
   ref: string;
   contentType: string;
   fileName: string;
+  /** Who was given the address: a file's sender opens it before it is scanned (M12.3b). */
+  userId?: string;
 }
 
 /**
@@ -57,7 +60,11 @@ export class LocalMediaStorage implements MediaStorage {
   }
 
   async fileUrl(file: StoredFile, ttlSeconds: number): Promise<string> {
-    const token = await new SignJWT({ ct: file.contentType, fn: file.fileName })
+    const token = await new SignJWT({
+      ct: file.contentType,
+      fn: file.fileName,
+      by: requestContext.get()?.userId,
+    })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(file.ref)
       .setAudience(FILE_AUDIENCE)
@@ -87,6 +94,7 @@ export class LocalMediaStorage implements MediaStorage {
         ref: payload.sub,
         contentType: String(payload['ct']),
         fileName: String(payload['fn']),
+        userId: typeof payload['by'] === 'string' ? payload['by'] : undefined,
       };
     } catch {
       return null;

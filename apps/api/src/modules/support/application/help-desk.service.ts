@@ -246,7 +246,8 @@ export class HelpDeskService {
         const row = await this.locked(tx, id);
         const status = statusAfter(row.status, true);
         if (!status) throw new AppError('HELP_CLOSED', HttpStatus.CONFLICT);
-        if (picture) written = await this.pictures.write(row.workspaceId, picture);
+        if (picture)
+          written = await this.pictures.write(tx, row.workspaceId, member.userId, picture);
         await this.repo.addMessage(tx, {
           workspaceId: row.workspaceId,
           ticketId: row.id,

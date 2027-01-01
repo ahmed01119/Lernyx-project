@@ -112,6 +112,9 @@ export const ERROR_CODES = [
   'STORAGE_LIMIT_REACHED',
   // The file's content is not what its name says (checked from its first bytes).
   'MEDIA_INVALID_FILE',
+  // Scanned for malware before anyone but its sender opens it (M12.3b).
+  'FILE_BEING_SCANNED',
+  'FILE_INFECTED',
   'UPLOAD_INCOMPLETE',
   'UPLOAD_OFFSET_MISMATCH',
   'UPLOAD_EXPIRED',

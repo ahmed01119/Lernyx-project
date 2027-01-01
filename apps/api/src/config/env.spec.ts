@@ -115,6 +115,8 @@ describe('parseEnv', () => {
     expect(() => parseEnv(live)).toThrow(/ALERT_EMAIL/);
     expect(() => parseEnv({ ...live, ALERT_EMAIL: 'ops@example.com' })).not.toThrow(/ALERT_EMAIL/);
     expect(parseEnv({ ...base, ALERT_EMAIL: '' }).ALERT_EMAIL).toBeUndefined();
+    // Nor does it start where nobody scans the files (M12.3b).
+    expect(() => parseEnv(live)).toThrow(/CLAMAV_HOST/);
   });
 
   it('takes the far storage whole or not at all', () => {

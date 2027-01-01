@@ -1,5 +1,5 @@
 import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve, sep } from 'node:path';
 import { HttpStatus } from '@nestjs/common';
 import {
   serveFile,
@@ -30,7 +30,7 @@ export function keptFolder(env: Env, kind: KeptKind): string {
   const base = isAbsolute(env.MEDIA_STORAGE_DIR)
     ? env.MEDIA_STORAGE_DIR
     : resolve(process.cwd(), env.MEDIA_STORAGE_DIR);
-  return join(base, KEPT[kind].folder);
+  return resolve(base, KEPT[kind].folder);
 }
 
 const gone = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -54,7 +54,9 @@ export class KeptFiles {
   /** On the disk. Anything but a key of ours is refused before it gets there (no path tricks). */
   pathOf(ref: string): string {
     if (!KEPT[this.kind].ref.test(ref)) throw new Error(`Invalid ${this.kind} ref: ${ref}`);
-    return join(this.folder, ...ref.split('/'));
+    const path = resolve(this.folder, ref);
+    if (!path.startsWith(this.folder + sep)) throw new Error(`Outside the folder: ${ref}`);
+    return path;
   }
 
   async size(ref: string): Promise<number> {

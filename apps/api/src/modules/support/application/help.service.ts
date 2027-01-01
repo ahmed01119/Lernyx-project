@@ -84,7 +84,7 @@ export class HelpService {
             extensions: { limit: HELP_LIMITS.openPerStudent },
           });
         }
-        if (picture) written = await this.pictures.write(workspace.id, picture);
+        if (picture) written = await this.pictures.write(tx, workspace.id, userId, picture);
         const row = await this.repo.insert(tx, {
           workspaceId: workspace.id,
           studentUserId: userId,
@@ -152,7 +152,7 @@ export class HelpService {
         }
         const status = statusAfter(row.status, false);
         if (!status) throw new AppError('HELP_CLOSED', HttpStatus.CONFLICT);
-        if (picture) written = await this.pictures.write(row.workspaceId, picture);
+        if (picture) written = await this.pictures.write(tx, row.workspaceId, userId, picture);
         await this.repo.addMessage(tx, {
           workspaceId: row.workspaceId,
           ticketId: row.id,

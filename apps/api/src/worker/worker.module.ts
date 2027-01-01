@@ -48,7 +48,7 @@ import { CourseOrder } from '../modules/content/application/course-order.service
 import { OutlineItems } from '../modules/content/application/outline-items.service.js';
 import { ContentRepository } from '../modules/content/infrastructure/content.repository.js';
 import { LearningRepository } from '../modules/content/infrastructure/learning.repository.js';
-import { MediaRepository } from '../modules/content/infrastructure/media.repository.js';
+import { MediaUsageModule } from '../modules/content/media-usage.module.js';
 import { WeekMessenger } from '../modules/family/application/week-messenger.js';
 import { WEEK_SENDER } from '../modules/family/application/week-sender.port.js';
 import { WeekSummary } from '../modules/family/application/week-summary.js';
@@ -79,12 +79,15 @@ import { PushMessenger } from '../modules/notifications/application/push-messeng
 import { pushSenderFromEnv } from '../modules/notifications/infrastructure/push.senders.js';
 import { AccountErasureModule } from './account-erasure.module.js';
 import { BackupWatch } from './backup-watch.js';
+import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
 import {
   FILES_QUEUE,
   FilesProcessor,
   PUSH_QUEUE,
   PushProcessor,
+  SCANS_QUEUE,
+  ScansProcessor,
   ScheduleProcessor,
   ScheduleRegistrar,
   SCHEDULES_QUEUE,
@@ -120,6 +123,8 @@ export function redisConnection(url: string) {
     AccountErasureModule,
     MailModule,
     FarStorageModule,
+    // Storage used, and what is to be scanned.
+    MediaUsageModule,
     BullModule.forRootAsync({
       inject: [ENV],
       useFactory: (env: Env) => ({ connection: redisConnection(env.REDIS_URL), prefix: 'lx-bull' }),
@@ -128,6 +133,7 @@ export function redisConnection(url: string) {
       { name: SCHEDULES_QUEUE },
       { name: PUSH_QUEUE },
       { name: FILES_QUEUE },
+      { name: SCANS_QUEUE },
     ),
   ],
   providers: [
@@ -139,6 +145,9 @@ export function redisConnection(url: string) {
     // Files a day old go to the far storage (M12.3).
     FileMover,
     FilesProcessor,
+    // Malware scans (M12.3b).
+    FileScanner,
+    ScansProcessor,
     // The exam-items port alone: its module pulls in the public pages and all they import.
     ExamRepository,
     AssignmentRepository,
@@ -202,7 +211,6 @@ export function redisConnection(url: string) {
     // The same on WhatsApp (M6.3), with what the week is worked out from.
     ContentRepository,
     LearningRepository,
-    MediaRepository,
     CourseOrder,
     OutlineItems,
     ResultsRepository,

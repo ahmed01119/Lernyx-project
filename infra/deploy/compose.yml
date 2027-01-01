@@ -43,6 +43,7 @@ x-api-env: &api-env
   RESEND_API_KEY: ${RESEND_API_KEY:-}
   EMAIL_FROM: ${EMAIL_FROM:-}
   ALERT_EMAIL: ${ALERT_EMAIL:-}
+  CLAMAV_HOST: ${CLAMAV_HOST:-}
   FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
   FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
   FILES_S3_REGION: ${FILES_S3_REGION:-}
@@ -140,6 +141,20 @@ services:
       redis:
         condition: service_healthy
 
+  # Scans files before anyone but their sender opens them (M12.3b). Runs only with
+  # COMPOSE_PROFILES=scan, and then CLAMAV_HOST=clamav. Needs 1.5 GB of memory, and twice that for a
+  # minute a day while it takes in new signatures.
+  clamav:
+    image: clamav/clamav:1.4_base
+    profiles: ['scan']
+    restart: unless-stopped
+    environment:
+      # Over the largest file we take (100 MB): a larger one than these would pass unread.
+      CLAMD_CONF_StreamMaxLength: 110M
+      CLAMD_CONF_MaxFileSize: 110M
+    volumes:
+      - clamav-data:/var/lib/clamav
+
   # Encrypted copies of the database and the files, every night, somewhere else (M12.2). Runs only
   # with COMPOSE_PROFILES=backup; docs/guides/backups.md.
   backup:
@@ -198,6 +213,7 @@ services:
 volumes:
   backup-state:
   caddy-data:
+  clamav-data:
   media-data:
   postgres-data:
   redis-data:

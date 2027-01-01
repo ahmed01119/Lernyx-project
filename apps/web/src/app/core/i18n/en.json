@@ -1240,6 +1240,8 @@
     "MEDIA_NOT_READY": "The file is not ready yet.",
     "MEDIA_LIMIT_REACHED": "The lesson has reached its limit of 20 files.",
     "STORAGE_LIMIT_REACHED": "Your plan does not have enough storage left for this file.",
+    "FILE_BEING_SCANNED": "We are checking this file. Open it again in a minute.",
+    "FILE_INFECTED": "This file was deleted: it held something harmful.",
     "MEDIA_INVALID_FILE": "The file content does not match its type.",
     "UPLOAD_INCOMPLETE": "The upload did not finish.",
     "UPLOAD_OFFSET_MISMATCH": "The upload was interrupted. Try again.",
@@ -3839,6 +3841,11 @@
       "INVITATION": {
         "title": "An invitation to join a team",
         "body": "{{inviter}} invited you to the {{workspace}} team."
+      },
+      "FILE_INFECTED": {
+        "title": "A file you sent was deleted",
+        "body": "The scan found something harmful in {{file}}, so we deleted it. Check your device, then send a clean file.",
+        "picture": "The scan found something harmful in a picture you sent, so we deleted it. Check your device, then send a clean one."
       },
       "NEW_DEVICE": {
         "title": "Sign-in from a new device",

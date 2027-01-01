@@ -54,9 +54,10 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 | `REVIEW_ACCOUNTS`, `REVIEW_CODE`                 | Only while a store reviews the app: accounts whose new devices take a fixed code. Empty both afterwards.                                                                                 |
 | `PUSH_MODE`, `FIREBASE_SERVICE_ACCOUNT`          | Notifications on the phone app. See `docs/guides/phone-notifications-setup.md`; `off` until then.                                                                                        |
 | `FILES_S3_*`                                     | A private S3-compatible bucket files move to once they are a day old (M12.3). Empty: they stay on this server's disk. The key needs to read, write, delete and list in that bucket only. |
+| `CLAMAV_HOST`                                    | `clamav`, with `scan` in `COMPOSE_PROFILES`: files are scanned before anyone but their sender opens them (M12.3b). The server needs 3 GB of memory more.                                 |
 | `LIVEKIT_URL`                                    | Live classes. The web server needs it too: the pages may connect to this address and to no other.                                                                                        |
 
-Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES=backup`
+Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES` has `backup`
 and the `BACKUP_*` settings are filled. `ALERT_EMAIL` hears when a copy was not made.
 
 ## Teachers' own platforms (M2.5b)

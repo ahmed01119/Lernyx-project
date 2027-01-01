@@ -78,6 +78,10 @@ const envSchema = z
     FILES_S3_ACCESS_KEY_ID: z.string().optional(),
     FILES_S3_SECRET_ACCESS_KEY: z.string().optional(),
 
+    // ClamAV (M12.3b): the server the worker sends files to for scanning. Unset: files open unscanned.
+    CLAMAV_HOST: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+    CLAMAV_PORT: z.coerce.number().int().min(1).max(65_535).default(3310),
+
     // Live classes (M7.1): the LiveKit server's `wss://` address and its API key. All unset or
     // empty: classes are not offered. docs/guides/live-classes-setup.md.
     LIVEKIT_URL: z.preprocess(
@@ -200,6 +204,7 @@ const envSchema = z
     }
     if (env.APP_ENV === 'production') {
       require('ALERT_EMAIL', 'APP_ENV=production');
+      require('CLAMAV_HOST', 'APP_ENV=production');
       if (env.AI_STUDENT_ASSISTANT === 'on') require('SAFETY_EMAIL', 'AI_STUDENT_ASSISTANT=on');
       if (env.AI_MODE === 'sample') {
         ctx.addIssue({

@@ -61,6 +61,8 @@ export const NOTIFICATION_KINDS = [
   // To the person
   'INVITATION',
   'NEW_DEVICE',
+  // A file they sent was deleted: the scan found malware in it (M12.3b).
+  'FILE_INFECTED',
   // Between parents and students (M6.1)
   'FAMILY_LINKED',
   'FAMILY_ENDED',

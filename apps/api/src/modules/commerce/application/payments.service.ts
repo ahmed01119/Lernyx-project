@@ -25,6 +25,7 @@ import { DatabaseService, setWorkspaceScope, type Tx } from '../../../database/d
 import { type RateLimit, RateLimiter } from '../../../redis/rate-limiter.js';
 import { Notifier } from '../../notifications/application/notifier.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
+import { FileScans } from '../../content/application/file-scans.js';
 import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/media-storage.port.js';
 import { AccountDirectory } from '../../identity/application/account-directory.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
@@ -88,6 +89,7 @@ export class PaymentsService {
     private readonly limiter: RateLimiter,
     private readonly audit: AuditLogWriter,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    private readonly scans: FileScans,
     private readonly notifier: Notifier,
     private readonly coupons: CouponCheck,
     private readonly bundles: BundleRepository,
@@ -392,6 +394,7 @@ export class PaymentsService {
     const imageRef = this.storage.newRef(teacher.id);
     stored(imageRef);
     await this.storage.write(imageRef, image.bytes);
+    await this.scans.add(tx, { ref: imageRef, workspaceId: teacher.id, senderUserId: userId });
     const row = await this.payments.insert(tx, {
       workspaceId: teacher.id,
       studentUserId: userId,

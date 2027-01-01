@@ -2152,6 +2152,16 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **Backups:** the bucket is copied every night as well, encrypted, and what is deleted from it stays in the copy for 30 days. The monthly trial compares up to 20 files.
 - It uses `@nestjs/storage`, tried against a real S3 server on a developer's machine, not yet against a company's.
 
+**M12.3b as built (2027-01-01): files are scanned for malware.**
+- **What:** lesson files, books and their samples, hand-ins, receipts and help pictures. Not videos (rule 8), nor public pictures (covers, teachers' photos, questions' pictures), which the rule does not name.
+- **The door** (`content/application/file-scans.ts`). Every file is noted in `file_scans` when it is recorded, and its address is checked when it is opened: until the scan, only its sender gets it, and everybody else reads that it is being checked, in the tab or in the picture's place. A book's pages open when the book does. The worker looks for new files every 5 seconds.
+- **Something found:** the file is deleted, its sender is told (`FILE_INFECTED`, on the phone too), and whoever opens it reads why it is gone. A lesson's file shows as failed to the team.
+- **A file from before the scanner** is scanned the first time somebody other than its sender opens it, so that first time they wait.
+- **While ClamAV is down files wait, they do not open unscanned.** M12.5 must send an email about that.
+- ClamAV runs beside the API (`clamav` in `compose.yml`), so no file goes to another company. **It needs about 1.5 GB of memory, and 2.4 GB for a minute a day** while it loads new signatures: more than rule 8 said. Production does not start without `CLAMAV_HOST`.
+- It knows what has been seen before. A new or well hidden piece of malware can pass, and so can one inside a file too complicated to open fully.
+- Tried against a real ClamAV 1.4.7 with a harmless signature of our own. Its container has not run yet.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2466,7 +2476,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1, M12.2 and M12.3a built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1, M12.2, M12.3a and M12.3b built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

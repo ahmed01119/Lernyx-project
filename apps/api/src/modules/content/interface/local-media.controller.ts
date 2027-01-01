@@ -8,7 +8,9 @@ import { UPLOAD_CHUNK_BYTES } from '@edu/shared';
 import type { Request, Response } from 'express';
 import { Public } from '../../../common/auth/public.decorator.js';
 import { AppError } from '../../../common/errors/app-error.js';
+import { FileScans } from '../application/file-scans.js';
 import { LocalMediaStorage } from '../infrastructure/local-media-storage.js';
+import { answerRefused } from './refused-file.js';
 
 // A chunk may be a little larger than the client's chunk size; anything bigger is refused.
 const MAX_CHUNK_BYTES = UPLOAD_CHUNK_BYTES * 2;
@@ -23,7 +25,10 @@ export class LocalMediaController {
   /** Uploads in progress on this server; a second request for the same file waits its turn. */
   private readonly busy = new Set<string>();
 
-  constructor(private readonly storage: LocalMediaStorage) {}
+  constructor(
+    private readonly storage: LocalMediaStorage,
+    private readonly scans: FileScans,
+  ) {}
 
   /** Bytes received so far, to resume after a failed chunk. */
   @Get('upload/:token')
@@ -80,6 +85,15 @@ export class LocalMediaController {
   ): Promise<void> {
     const claims = await this.storage.verifyFile(token);
     if (!claims) throw new AppError('NOT_FOUND', HttpStatus.NOT_FOUND);
+    // Videos are not scanned (D126, rule 8): only what the check of their content lets through.
+    if (!claims.contentType.startsWith('video/')) {
+      try {
+        await this.scans.admit(claims.ref, claims.userId);
+      } catch (error) {
+        if (error instanceof AppError && answerRefused(error, req, res)) return;
+        throw error;
+      }
+    }
     res.setHeader('Content-Type', claims.contentType);
     res.setHeader(
       'Content-Disposition',

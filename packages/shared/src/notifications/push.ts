@@ -30,6 +30,7 @@ export const PUSH_TEXTS: Partial<Record<NotificationKind, Record<Locale, string>
   LIVE_SOON: { ar: 'حصة مباشرة بعد قليل', en: 'Live class soon' },
   LIVE_STARTED: { ar: 'بدأت الحصة المباشرة', en: 'The live class has started' },
   NEW_DEVICE: { ar: 'دخول إلى حسابك من جهاز جديد', en: 'Sign-in from a new device' },
+  FILE_INFECTED: { ar: 'حُذف ملف أرسلته', en: 'A file you sent was deleted' },
   FAMILY_LINKED: { ar: 'ولي أمر يتابعك الآن', en: 'A parent now follows you' },
   FAMILY_ENDED: { ar: 'انتهت المتابعة بينكما', en: 'Following ended' },
   FAMILY_WEEK: { ar: 'ملخص الأسبوع جاهز', en: 'The weekly summary is ready' },

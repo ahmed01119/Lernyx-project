@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { Tx } from '../../../database/database.service.js';
+import { FileScans } from '../../content/application/file-scans.js';
 import { MEDIA_STORAGE, type MediaStorage } from '../../content/application/media-storage.port.js';
 
 /** How long the address of a help picture works. */
@@ -12,12 +14,21 @@ const PICTURE_URL_SECONDS = 15 * 60;
 export class HelpPictureStore {
   private readonly logger = new Logger(HelpPictureStore.name);
 
-  constructor(@Inject(MEDIA_STORAGE) private readonly storage: MediaStorage) {}
+  constructor(
+    @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    private readonly scans: FileScans,
+  ) {}
 
   /** Writes the bytes under a new key of the workspace; returns the key. */
-  async write(workspaceId: string, bytes: Uint8Array): Promise<string> {
+  async write(
+    tx: Tx,
+    workspaceId: string,
+    senderUserId: string,
+    bytes: Uint8Array,
+  ): Promise<string> {
     const ref = this.storage.newRef(workspaceId);
     await this.storage.write(ref, bytes);
+    await this.scans.add(tx, { ref, workspaceId, senderUserId });
     return ref;
   }
 

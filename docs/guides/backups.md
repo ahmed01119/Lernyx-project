@@ -9,7 +9,7 @@ What is copied, when, and why: requirements 10.86, "M12.2 as built".
 3. In `infra/deploy/.env` on the server:
 
    ```sh
-   COMPOSE_PROFILES=backup
+   COMPOSE_PROFILES=backup   # or scan,backup
    BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
    BACKUP_PASSWORD=          # openssl rand -base64 48
    BACKUP_ACCESS_KEY_ID=

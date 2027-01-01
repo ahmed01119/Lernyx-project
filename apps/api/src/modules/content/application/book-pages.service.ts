@@ -1,10 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { PDFDocument } from 'pdf-lib';
+import { requestContext } from '../../../common/request-context/request-context.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import { bundlePages, type BundledPage } from '../domain/book-pages.js';
 import { openPdf } from '../domain/pdf-book.js';
 import { BookRepository } from '../infrastructure/book.repository.js';
 import type { MediaAssetRow } from '../infrastructure/media.schema.js';
+import { FileScans } from './file-scans.js';
 import { MEDIA_STORAGE, type MediaStorage } from './media-storage.port.js';
 
 export interface PageBundle {
@@ -25,6 +27,7 @@ export class BookPagesService {
   constructor(
     private readonly database: DatabaseService,
     private readonly books: BookRepository,
+    private readonly scans: FileScans,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
@@ -37,8 +40,12 @@ export class BookPagesService {
     }
   }
 
-  /** The pages of a book's file, or null when the file cannot be read any more. */
+  /**
+   * The pages of a book's file, or null when the file cannot be read any more. They are parts of
+   * the file, so they open when it does (M12.3b).
+   */
   async of(file: MediaAssetRow): Promise<PageBundle | null> {
+    await this.scans.admit(file.providerRef, requestContext.get()?.userId);
     const kept = await this.database.transaction((tx) => this.books.bundle(tx, file.id), {
       workspaceId: file.workspaceId,
     });

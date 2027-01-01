@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Tx } from '../../../database/database.service.js';
+import { FileScans } from './file-scans.js';
 import { MediaRepository } from '../infrastructure/media.repository.js';
 import { MEDIA_STORAGE, type MediaStorage, type StoredFile } from './media-storage.port.js';
 import { stored } from './media.service.js';
@@ -18,6 +19,7 @@ export class HandInStorage {
 
   constructor(
     private readonly media: MediaRepository,
+    private readonly scans: FileScans,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
@@ -48,6 +50,12 @@ export class HandInStorage {
       createdByUserId: input.userId,
     });
     await this.media.updateAsset(tx, row.id, { status: 'READY', readyAt: new Date() });
+    await this.scans.add(tx, {
+      ref,
+      workspaceId: input.workspaceId,
+      senderUserId: input.userId,
+      fileName: input.fileName,
+    });
     return { id: row.id, ref };
   }
 

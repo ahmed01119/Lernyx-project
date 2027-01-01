@@ -5,6 +5,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  smallint,
   text,
   uniqueIndex,
   uuid,
@@ -76,5 +77,38 @@ export const lessonMedia = pgTable(
   ],
 );
 
+export const fileScanState = pgEnum('file_scan_state', ['WAITING', 'CLEAN', 'INFECTED']);
+
+/**
+ * Whether a stored file was scanned for malware (M12.3b), by its key in the storage: files with and
+ * without a `media_assets` row alike. Videos have none.
+ */
+export const fileScans = pgTable(
+  'file_scans',
+  {
+    ref: text().primaryKey(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** Who sent it: they may open it before it is scanned. Null: not known, or made by us. */
+    senderUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** As its sender named it; null for a picture. */
+    fileName: text(),
+    state: fileScanState().notNull().default('WAITING'),
+    /** Times the scanner was asked and could not say. */
+    tries: smallint().notNull().default(0),
+    scannedAt: timestamptz(),
+    /** What was found in it. */
+    found: text(),
+    ...timestamps,
+  },
+  (t) => [
+    index('file_scans_waiting')
+      .on(t.tries, t.createdAt)
+      .where(sql`${t.state} = 'WAITING'`),
+    index().on(t.workspaceId),
+    index().on(t.senderUserId),
+  ],
+);
+
+export type FileScanRow = typeof fileScans.$inferSelect;
 export type MediaAssetRow = typeof mediaAssets.$inferSelect;
 export type LessonMediaRow = typeof lessonMedia.$inferSelect;

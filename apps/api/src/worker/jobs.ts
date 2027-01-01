@@ -21,6 +21,7 @@ import { GroupClassWatch } from '../modules/centers/application/group-class-watc
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
+import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
 import { BackupWatch } from './backup-watch.js';
 
@@ -31,6 +32,9 @@ const PUSH_EVERY_MS = 10_000;
 /** Apart too: a long video on its way does not hold up a class's reminder (M12.3). */
 export const FILES_QUEUE = 'files';
 const FILES_EVERY_MS = 1_800_000;
+/** A teacher opens a hand-in moments after it comes: it is scanned by then (M12.3b). */
+export const SCANS_QUEUE = 'scans';
+const SCANS_EVERY_MS = 5_000;
 
 const HOURLY = { every: 3_600_000 };
 
@@ -89,6 +93,7 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
     @InjectQueue(SCHEDULES_QUEUE) private readonly queue: Queue,
     @InjectQueue(PUSH_QUEUE) private readonly push: Queue,
     @InjectQueue(FILES_QUEUE) private readonly files: Queue,
+    @InjectQueue(SCANS_QUEUE) private readonly scans: Queue,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -101,6 +106,11 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
       FILES_QUEUE,
       { every: FILES_EVERY_MS },
       { name: FILES_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+    );
+    await this.scans.upsertJobScheduler(
+      SCANS_QUEUE,
+      { every: SCANS_EVERY_MS },
+      { name: SCANS_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
     );
     for (const [name, repeat] of Object.entries(SCHEDULES)) {
       await this.queue.upsertJobScheduler(name, repeat, {
@@ -191,5 +201,17 @@ export class FilesProcessor extends WorkerHost {
 
   process(): Promise<number> {
     return this.mover.run();
+  }
+}
+
+/** Malware scans of new files (M12.3b). */
+@Processor(SCANS_QUEUE)
+export class ScansProcessor extends WorkerHost {
+  constructor(private readonly scanner: FileScanner) {
+    super();
+  }
+
+  process(): Promise<number> {
+    return this.scanner.run();
   }
 }

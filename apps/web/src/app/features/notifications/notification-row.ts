@@ -47,6 +47,7 @@ const ICONS: Record<NotificationKind, IconName> = {
   BOOKING_REQUESTED: 'inbox',
   INVITATION: 'users',
   NEW_DEVICE: 'monitor',
+  FILE_INFECTED: 'alert',
   FAMILY_LINKED: 'users',
   FAMILY_ENDED: 'users',
   FAMILY_WEEK: 'calendar',
@@ -131,6 +132,8 @@ export class NotificationRow {
     let body = COUNTED.has(kind)
       ? t(`body.${new Intl.PluralRules(lang).select(count)}`)
       : t('body');
+    // A picture has no name to say.
+    if (kind === 'FILE_INFECTED' && !params['file']) body = t('picture');
     if (params['endsOn']) body += ' ' + t('until');
     return { title: t('title'), body };
   });

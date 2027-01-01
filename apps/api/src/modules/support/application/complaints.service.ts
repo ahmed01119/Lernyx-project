@@ -103,7 +103,14 @@ export class ComplaintsService {
             childUserId: childId,
             topic: input.topic,
           });
-          await this.addMessage(tx, row, userId, 'sender', input.body, await keep(workspaceId));
+          await this.addMessage(
+            tx,
+            row,
+            userId,
+            'sender',
+            input.body,
+            await keep(tx, workspaceId, userId),
+          );
           await this.tellTeam(tx, row);
           return this.detailOf(tx, row, 'sender');
         },
@@ -177,7 +184,14 @@ export class ComplaintsService {
           if (!mayEscalate(row, await this.repo.messages(tx, id, 0, false), now)) {
             throw new AppError('COMPLAINT_NOT_ESCALATABLE', HttpStatus.CONFLICT);
           }
-          await this.addMessage(tx, row, userId, 'sender', body, await keep(workspaceId));
+          await this.addMessage(
+            tx,
+            row,
+            userId,
+            'sender',
+            body,
+            await keep(tx, workspaceId, userId),
+          );
           const updated = await this.repo.update(tx, id, {
             status: 'NEW',
             escalatedAt: now,
@@ -433,7 +447,7 @@ export class ComplaintsService {
   ): Promise<TicketRow> {
     const status = statusAfter(row.status, from === (row.escalatedAt ? 'platform' : 'team'));
     if (!status) throw new AppError('COMPLAINT_CLOSED', HttpStatus.CONFLICT);
-    await this.addMessage(tx, row, authorId, from, body, await keep(row.workspaceId));
+    await this.addMessage(tx, row, authorId, from, body, await keep(tx, row.workspaceId, authorId));
     const now = new Date();
     return this.repo.update(tx, row.id, {
       status,
@@ -486,9 +500,9 @@ export class ComplaintsService {
     }
     let ref: string | undefined;
     try {
-      return await work(async (workspaceId) => {
+      return await work(async (tx, workspaceId, userId) => {
         if (!picture) return null;
-        ref = await this.pictures.write(workspaceId, picture);
+        ref = await this.pictures.write(tx, workspaceId, userId, picture);
         return { ref, bytes: picture.length };
       });
     } catch (error) {
@@ -586,7 +600,11 @@ export class ComplaintsService {
 
 type ComplaintNotice = Extract<NotificationKind, `COMPLAINT_${string}`>;
 
-type Keep = (workspaceId: string) => Promise<{ ref: string; bytes: number } | null>;
+type Keep = (
+  tx: Tx,
+  workspaceId: string,
+  userId: string,
+) => Promise<{ ref: string; bytes: number } | null>;
 
 /** Only the owner holds this permission; it cannot be given to anyone. */
 const isOwner = () => actingMember().permissions.includes('ownership.transfer');

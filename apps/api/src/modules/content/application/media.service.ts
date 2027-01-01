@@ -13,6 +13,7 @@ import {
 import type { z } from 'zod';
 import { AppError } from '../../../common/errors/app-error.js';
 import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { FileScans } from './file-scans.js';
 import { actingTeacherId } from './teacher-scope.js';
 import { AuditLogWriter } from '../../admin/infrastructure/audit-log.writer.js';
 import { SubscriptionsService } from '../../billing/application/subscriptions.service.js';
@@ -44,6 +45,7 @@ export class MediaService {
     private readonly subscriptions: SubscriptionsService,
     private readonly audit: AuditLogWriter,
     private readonly books: BookRepository,
+    private readonly scans: FileScans,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
   ) {}
 
@@ -114,6 +116,7 @@ export class MediaService {
           durationSeconds,
           readyAt: new Date(),
         });
+        if (ready.kind === 'DOCUMENT') await this.toScan(tx, ready);
         await this.audit.record(tx, {
           action: 'content.media.upload',
           entityType: 'media_asset',
@@ -239,6 +242,8 @@ export class MediaService {
       status: 'READY',
       readyAt: new Date(),
     });
+    // Cut from a file that is scanned itself, and still scanned: anyone may open it.
+    await this.scans.add(tx, { ref, workspaceId: actor.workspaceId });
     return { asset, write: () => this.storage.write(ref, input.bytes) };
   }
 
@@ -271,7 +276,9 @@ export class MediaService {
   }
 
   async markReady(tx: Tx, id: string): Promise<MediaAssetRow> {
-    return this.media.updateAsset(tx, id, { status: 'READY', readyAt: new Date() });
+    const asset = await this.media.updateAsset(tx, id, { status: 'READY', readyAt: new Date() });
+    await this.toScan(tx, asset);
+    return asset;
   }
 
   async asset(tx: Tx, id: string | null): Promise<MediaAssetRow | undefined> {
@@ -310,6 +317,15 @@ export class MediaService {
       result.set(lessonId, list);
     }
     return result;
+  }
+
+  private toScan(tx: Tx, asset: MediaAssetRow): Promise<void> {
+    return this.scans.add(tx, {
+      ref: asset.providerRef,
+      workspaceId: asset.workspaceId,
+      senderUserId: asset.createdByUserId,
+      fileName: asset.fileName,
+    });
   }
 
   private async usageIn(tx: Tx, workspaceId: string): Promise<StorageUsage> {

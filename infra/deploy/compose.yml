@@ -1,16 +1,16 @@
-# Staging stack on one server (Docker Compose), also runnable locally to test the images:
-#   docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env up -d
-# Variables: infra/deploy/.env.example. Images: built by CI (deploy-staging workflow) or locally
-# with infra/docker/*.Dockerfile.
-name: lernova-staging
+# The whole platform on one server (Docker Compose): staging, production, or a local try of the images:
+#   sh infra/deploy/stack.sh up -d
+# Variables: infra/deploy/.env.example. Images: built by CI (.github/workflows/ci.yml) or locally with
+# infra/docker/*.Dockerfile. New versions: deploy.sh.
+name: lernova-${APP_ENV:-staging}
 
 x-api-env: &api-env
   NODE_ENV: production
   APP_ENV: ${APP_ENV:-staging}
   APP_VERSION: ${APP_VERSION:-dev}
   APP_URL: ${PUBLIC_URL}
-  DATABASE_URL: postgres://edu_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
-  DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
+  DATABASE_URL: ${DATABASE_URL:-postgres://edu_app:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
   REDIS_URL: redis://redis:6379
   JWT_SECRET: ${JWT_SECRET}
   OTP_PEPPER: ${OTP_PEPPER}
@@ -101,10 +101,16 @@ services:
   migrate:
     image: ${API_IMAGE:-lernova-api:local}
     command: ['node', 'dist/database/migrate.js']
-    environment: *api-env
+    environment:
+      # The owner's address, which the API and the worker are not given.
+      DATABASE_MIGRATION_URL: &owner-url ${DATABASE_MIGRATION_URL:-postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}}
+    volumes:
+      - ./certs:/certs:ro
     depends_on:
+      # Not there with a managed database.
       postgres:
         condition: service_healthy
+        required: false
 
   api:
     image: ${API_IMAGE:-lernova-api:local}
@@ -118,6 +124,8 @@ services:
       MEDIA_STORAGE_DIR: /app/storage
     volumes:
       - media-data:/app/storage
+      # A managed database's own certificate (DATABASE_URL).
+      - ./certs:/certs:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -144,6 +152,7 @@ services:
     volumes:
       - media-data:/app/storage
       - backup-state:/backup-state:ro
+      - ./certs:/certs:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -171,7 +180,10 @@ services:
     profiles: ['backup']
     restart: unless-stopped
     environment:
-      DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-edu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-edu}
+      DATABASE_MIGRATION_URL: *owner-url
+      ADMIN_DB: ${ADMIN_DB:-postgres}
+      # For new-database.sh only.
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
       RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-}
       RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID:-}
@@ -186,12 +198,15 @@ services:
     volumes:
       - media-data:/files
       - backup-state:/state
+      - ./certs:/certs:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
 
+  # Runs with `db` in COMPOSE_PROFILES. Production uses a managed one in its place (D126).
   postgres:
     image: postgres:18-alpine
+    profiles: ['db']
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-edu}

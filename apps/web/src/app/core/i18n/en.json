@@ -1,6 +1,7 @@
 {
   "common": {
     "appName": "Lernova",
+    "pageStuck": "The page did not open. Check your internet connection.",
     "loading": "Loading",
     "retry": "Try again",
     "save": "Save",

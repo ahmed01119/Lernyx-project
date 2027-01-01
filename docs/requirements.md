@@ -2199,6 +2199,14 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **Left out on purpose:** the team's internal notes and follow-up, names of other people (a parent link is shown without the name), and the mark of a questions assignment before it is due (D90). Pictures and files are not in it, and the page says so. **Center groups and attendance are not in it yet:** M5 adds them when it is done (rule 13).
 - A test fails when a new table about a student is neither in the file nor listed as left out, with a reason.
 
+**M12.6 as built (2027-01-01): what going live needs from the code.** The steps for the owner, the pilot and the penetration test: `docs/guides/launch.md`.
+- **A person deploys.** A merge into `main` only builds the images. The `Deploy` workflow puts them on the server when somebody runs it and a reviewer approves. It refuses when production has no reviewers, when CI did not build that commit, and when the commit is not in `main`.
+- **`deploy.sh`** makes a backup, changes the database, starts the version and waits until the site, the API and the worker answer as that version. If they do not, the earlier version comes back by itself. The same command goes back to an older one. The database's changes stay (15.2). CI tries all of it on the whole stack, with a version that does not start among them.
+- Approval by GitHub works on a free plan only while the repository is public.
+- **The managed database of rule 5** is two addresses and a certificate in `.env`. All the migrations, the copy, its trial and a restore were run on a PostgreSQL set up like DigitalOcean's: an encrypted connection with its own certificate, and an owner who is not a superuser. The API and the worker are no longer given the owner's address.
+- **A page whose code did not arrive** left the person where they were with nothing said; after signing up that could look like a failure. Each page's code is a file of its own, lost when the connection drops or when a new version replaced it. Now it is asked for again, then the page is opened afresh, and if nothing answers the site says so with a button to try again (`core/navigation/page-recovery.ts`). A file that is gone answers 404, where it used to answer with a page that Cloudflare would have kept. The phone app has its files inside it, so this is for the website only.
+- **Left for the owner:** the server, the domain and the accounts; the load test on a server like the real one; the pilot; the penetration test.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2513,7 +2521,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1 to M12.5 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1 to M12.5 built, M12.6 as far as it goes without the owner) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

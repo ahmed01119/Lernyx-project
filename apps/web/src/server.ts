@@ -79,6 +79,16 @@ app.use(
   }),
 );
 
+// A file that is not there, most often one of an older version somebody still has open. Without this it
+// would be answered with a page, which the browser cannot run and Cloudflare would keep.
+app.use((req, res, next) => {
+  if (!/^\/[^/]+\.(js|css|map|woff2)$/.test(req.path)) {
+    next();
+    return;
+  }
+  res.status(404).type('text/plain').set('Cache-Control', 'no-store').send('not found');
+});
+
 // A teacher's own platform (M2.5b): an old address, or a platform that stopped, sends the visitor
 // on before any page is drawn. The API answers from its cache; if it cannot be reached, the page
 // is drawn as usual and the browser asks again.

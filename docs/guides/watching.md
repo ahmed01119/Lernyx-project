@@ -10,8 +10,8 @@ or number.
 
 | What happened | What to do |
 |---|---|
-| A job did not finish on time | `docker compose … logs worker`, and look for the job's name |
-| Files wait for the malware scan for over 20 minutes | `docker compose … logs clamav`. Until it is back, only the sender opens a new file |
+| A job did not finish on time | `sh infra/deploy/stack.sh logs worker`, and look for the job's name |
+| Files wait for the malware scan for over 20 minutes | `sh infra/deploy/stack.sh logs clamav`. Until it is back, only the sender opens a new file |
 | Over 200 wrong access codes in an hour, or 40 from one internet connection | Somebody may be guessing codes. Each account and device is stopped after 5 wrong tries, so there is no hurry. If it goes on for days, block the address in Cloudflare |
 | An admin signed in between 1 and 6 in the morning | Ask the team. If it was nobody, suspend that account and change its password |
 | No backup, or a failed one | `docs/guides/backups.md` |
@@ -36,5 +36,5 @@ commercial use.
 
 3. Have it tell you after two failed checks in a row: a deploy may cut one.
 4. Add its check of the HTTPS certificate, if it has one.
-5. Try it: `docker compose … stop worker`, wait 15 minutes for the message, then
-   `docker compose … start worker`.
+5. Try it: `sh infra/deploy/stack.sh stop worker`, wait 15 minutes for the message, then
+   `sh infra/deploy/stack.sh start worker`.

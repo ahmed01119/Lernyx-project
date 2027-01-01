@@ -9,7 +9,7 @@ What is copied, when, and why: requirements 10.86, "M12.2 as built".
 3. In `infra/deploy/.env` on the server:
 
    ```sh
-   COMPOSE_PROFILES=backup   # or scan,backup
+   COMPOSE_PROFILES=scan,backup   # and db without a managed database
    BACKUP_REPOSITORY=s3:https://<endpoint>/<bucket>
    BACKUP_PASSWORD=          # openssl rand -base64 48
    BACKUP_ACCESS_KEY_ID=
@@ -17,14 +17,14 @@ What is copied, when, and why: requirements 10.86, "M12.2 as built".
    ALERT_EMAIL=
    ```
 
-   On staging, set `BACKUP_IMAGE` to the image CI pushed (`ghcr.io/<owner>/lernova-backup:staging`).
+   `deploy.sh` sets `BACKUP_IMAGE`. On a server that was never deployed to, set it to the image CI pushed (`ghcr.io/<owner>/lernova-backup:production`).
 4. **Keep a copy of the whole `.env` away from the server**, in a password manager that two people can open. `BACKUP_PASSWORD` opens the copies, and nobody can recover it. `DATA_ENCRYPTION_KEY` opens some of what is inside them.
    If files are in a bucket (`FILES_S3_*`), it must be another bucket than this one, with a key of its own, and `BACKUP_REPOSITORY` must begin with `s3:https://`.
 5. Start it. The first copy is made at once, and the first trial restore right after:
 
    ```sh
-   docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env up -d
-   docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env logs -f backup
+   sh infra/deploy/stack.sh up -d
+   sh infra/deploy/stack.sh logs -f backup
    ```
 
    It should end with `The copy can be restored`.
@@ -42,7 +42,7 @@ sh infra/deploy/restore.sh 1798760022   # another one
 The copies there are, with the number of each:
 
 ```sh
-docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env --profile backup run --rm --no-deps backup list
+WITH=backup sh infra/deploy/stack.sh run --rm --no-deps backup list
 ```
 
 The site is down while it works. It opens by itself at the end, once accounts erased since that copy are erased again. If a step fails it stays down: read the message, mend it, and run the same command again.
@@ -53,12 +53,12 @@ Afterwards: sign in, open a course, a book and an exam, and delete the old datab
 
 ## When the email comes
 
-`docker compose … logs backup` says why. Most often the storage's key has expired, the bucket is full, or the service is not running. It tries again every hour by itself; to try at once:
+`sh infra/deploy/stack.sh logs backup` says why. Most often the storage's key has expired, the bucket is full, or the service is not running. It tries again every hour by itself; to try at once:
 
 ```sh
-docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env --profile backup run --rm --no-deps backup copy
+WITH=backup sh infra/deploy/stack.sh run --rm --no-deps backup copy
 ```
 
 ## With a managed database
 
-Not tried yet; part of M12.6. `DATABASE_MIGRATION_URL` of the `backup` service must point at it, with a user that sees past the row protection (`BYPASSRLS`) and may create databases, or `pg_dump` stops with an error. The role `edu_app` must exist before a restore: `infra/postgres/init/01-app-role.sh`.
+Nothing else to do: the `backup` service uses `DATABASE_MIGRATION_URL` and `ADMIN_DB` from `.env` (`docs/guides/launch.md`). The user there must have `BYPASSRLS`, or the copy would miss rows, and be allowed to create databases; `new-database.sh` checks both. Before a restore into a new one, run `sh infra/deploy/new-database.sh`. Tried on a PostgreSQL set up like DigitalOcean's, not yet on a real one.

@@ -14,11 +14,16 @@ set -o pipefail
 
 : "${DATABASE_MIGRATION_URL:?}" "${RESTIC_REPOSITORY:?}" "${RESTIC_PASSWORD:?}"
 : "${MEDIA_STORAGE_DIR:?}" "${BACKUP_STATE_DIR:?}"
+# A database that is always there, to work from while ours is renamed or made.
+ADMIN_DB=${ADMIN_DB:-postgres}
 export TZ="${TZ:-Africa/Cairo}"
 KEEP_DAYS=30
 SCRATCH_DB=lernova_restore_check
 HOST=lernova
 DB=$DATABASE_MIGRATION_URL
+
+# A copy asked for by a deploy and the nightly one wait for each other.
+restic() { command restic --retry-lock 30m "$@"; }
 
 say() { echo "$(date '+%F %T') $*"; }
 die() {
@@ -207,12 +212,13 @@ restore() {
   run=${files#* }
   data=$(snapshot database "$run")
   [ -n "$data" ] || die "run $run has no database"
-  [ "$(psql "$(db_url postgres)" -X -At -c "select 1 from pg_roles where rolname = 'edu_app'")" = 1 ] ||
-    die 'the role edu_app is missing: see infra/postgres/init/01-app-role.sh'
+  [ "$(psql "$(db_url "$ADMIN_DB")" -X -At -c "select 1 from pg_roles where rolname = 'edu_app'")" = 1 ] ||
+    die 'the role edu_app is missing: see infra/postgres/init/01-app-role.sh, or infra/deploy/new-database.sh'
 
   say "Restoring run $run"
   name=$(db_name)
-  admin=$(db_url postgres)
+  [ "$name" != "$ADMIN_DB" ] || die "$name is the company's own database: see infra/deploy/new-database.sh"
+  admin=$(db_url "$ADMIN_DB")
   exists=$(psql "$admin" -X -At -c "select 1 from pg_database where datname = '$name'")
   if [ "$exists" = 1 ] &&
     [ "$(sql -c "select count(*) from pg_tables where schemaname = 'public'")" != 0 ]; then

@@ -42,3 +42,4 @@ dev-otp-codes.txt
 apps/mobile/release/
 *.jks
 *.keystore
+infra/deploy/.deploying

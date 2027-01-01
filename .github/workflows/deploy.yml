@@ -1,0 +1,105 @@
+# Puts a version on a server, when a person asks for it (M12.6; docs/guides/launch.md):
+#   Actions → Deploy → Run workflow. From `main` it goes to production, from `develop` to staging.
+# Only images that CI built, so only code that passed. An older commit goes back to it.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The commit to put there. Empty for the newest.
+        required: false
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Its secrets are given only after its reviewers approve.
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      # GitHub makes an environment nobody set up, without a word and without reviewers.
+      - name: Production has somebody who approves
+        if: github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/production" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length')
+          [ "$reviewers" -gt 0 ] || {
+            echo '::error::The production environment has no required reviewers: docs/guides/launch.md'
+            exit 1
+          }
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Which version
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          commit=$(git rev-parse --verify "${ASKED:-HEAD}^{commit}")
+          git merge-base --is-ancestor "$commit" HEAD || {
+            echo "::error::$commit is not in $GITHUB_REF_NAME"
+            exit 1
+          }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: CI passed and built it
+        env:
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          for app in api web backup; do
+            docker manifest inspect "ghcr.io/$owner/lernova-$app:${COMMIT:0:12}" > /dev/null || {
+              echo "::error::No image of $app for $COMMIT: has CI finished, and passed?"
+              exit 1
+            }
+          done
+
+      - name: Deploy
+        env:
+          COMMIT: ${{ steps.version.outputs.commit }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          LOGIN: ${{ secrets.DEPLOY_USER }}
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$HOST" ] && [ -n "$LOGIN" ] && [ -n "$KEY" ] && [ -n "$KNOWN" ] || {
+            echo '::error::The DEPLOY_* secrets of this environment are not set: docs/guides/launch.md'
+            exit 1
+          }
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$LOGIN@$HOST" "cd /srv/lernova && sh infra/deploy/deploy.sh $COMMIT"
+
+      # From outside, as people reach it.
+      - name: The site answers
+        env:
+          SITE: ${{ vars.PUBLIC_URL }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          [ -n "$SITE" ] || { echo '::error::PUBLIC_URL of this environment is not set'; exit 1; }
+          curl -fsS --retry 5 --retry-all-errors "$SITE/api/v1/health" | tee /dev/stderr |
+            grep -q "${COMMIT:0:12}"
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null "$SITE/"

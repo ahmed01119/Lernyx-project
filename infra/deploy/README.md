@@ -1,7 +1,7 @@
-# Staging stack
+# The server
 
-One server running Docker Compose (`compose.yml`): Caddy in front, the web server (Angular SSR),
-the API, the worker, a migration step, PostgreSQL and Redis. Decisions: D59, D76; section 15 of
+One server, staging or production, running Docker Compose (`compose.yml`): Caddy in front, the web server (Angular SSR),
+the API, the worker, a migration step, Redis, and PostgreSQL unless a managed one is used. Decisions: D59, D76; section 15 of
 `docs/requirements.md`.
 
 ```
@@ -20,24 +20,33 @@ docker build -f infra/docker/web.Dockerfile -t lernova-web:local .
 docker build -f infra/docker/backup.Dockerfile -t lernova-backup:local .
 ```
 
-CI builds them on every green run on `develop` and pushes them to GHCR as
-`ghcr.io/<owner>/lernova-api:staging` and `…/lernova-web:staging`, plus a tag per commit
-(the `images` job in `.github/workflows/ci.yml`).
+CI builds them on every green run on `develop` (`:staging`) and `main` (`:production`) and pushes them
+to GHCR as `ghcr.io/<owner>/lernova-api` and so on, plus a tag per commit (the `images` job in
+`.github/workflows/ci.yml`). Nothing is put on a server until a person runs the `Deploy` workflow.
+
+**Going live, new versions and going back: `docs/guides/launch.md`.**
+
+| Script               | What for                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `stack.sh`           | `docker compose` with this server's settings: `stack.sh ps`, `stack.sh logs worker` |
+| `deploy.sh <commit>` | A new version, or an older one. Goes back by itself if it does not come up          |
+| `new-database.sh`    | Once, for a managed PostgreSQL                                                      |
+| `restore.sh`         | Putting a backup back                                                               |
 
 The API image also runs migrations (`node dist/database/migrate.js`, the `migrate` service) and the
 clock jobs (`node dist/worker.js`, the `worker` service). Without the worker nothing fails, but there
 are no reminders, live class attendance, waitlist offers passing on or weekly summaries, so check it
-is up after a deploy: `docker compose … ps worker`, `docker compose … logs worker`.
+is up (`deploy.sh` does): `sh infra/deploy/stack.sh logs worker`.
 
 ## Run the stack locally
 
 ```sh
 cp infra/deploy/.env.example infra/deploy/.env   # then fill the secrets
-docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env up -d
+sh infra/deploy/stack.sh up -d
 ```
 
 With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the API log:
-`docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env logs api`.
+`sh infra/deploy/stack.sh logs api`.
 
 ## Settings that matter on a server
 

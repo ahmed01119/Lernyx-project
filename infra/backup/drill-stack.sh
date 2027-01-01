@@ -22,7 +22,7 @@ sed -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(secret)/" \
   -e 's#^BACKUP_REPOSITORY=.*#BACKUP_REPOSITORY=/state/repo#' \
   infra/deploy/.env.example > "$ENV"
 
-stack() { docker compose -f infra/deploy/compose.yml --env-file "$ENV" --profile backup "$@"; }
+stack() { WITH=backup sh infra/deploy/stack.sh "$@"; }
 sql() { stack exec -T postgres psql -U edu -d edu -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
 same() { [ "$2" = "$3" ] && echo "ok: $1" || {
   echo "FAILED: $1: expected '$2', found '$3'" >&2

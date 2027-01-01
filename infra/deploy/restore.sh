@@ -4,7 +4,9 @@
 # The site is down while it works. A database that is there already is renamed, not deleted.
 set -eu
 cd "$(dirname "$0")/../.."
-stack() { docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env --profile backup "$@"; }
+stack() { WITH=backup sh infra/deploy/stack.sh "$@"; }
+# With a managed database it is not ours to start.
+db=$(stack config --services | grep -x postgres || true)
 
 if [ "${CONFIRM:-}" != yes ]; then
   printf 'The site goes down and its data becomes that of the copy. Type RESTORE to go on: '
@@ -13,7 +15,8 @@ if [ "${CONFIRM:-}" != yes ]; then
 fi
 
 stack stop proxy web api worker backup
-stack up -d --wait postgres redis
+# shellcheck disable=SC2086 # nothing when empty
+stack up -d --wait $db redis
 stack run --rm --no-deps backup restore "${1:-latest}"
 # The copy may be older than the code.
 stack run --rm --no-deps migrate

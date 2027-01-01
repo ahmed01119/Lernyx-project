@@ -1,4 +1,5 @@
-# Backup, loss and restore of the whole stack in its containers (M12.2; docs/guides/backups.md).
+# The whole stack in its containers: backup, loss and restore (M12.2; docs/guides/backups.md), then
+# putting new versions on a server, a broken one among them (M12.6; docs/guides/launch.md).
 # Runs when something it depends on changes, and every month.
 name: Restore drill
 
@@ -22,6 +23,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Build the images
         run: |
@@ -36,4 +39,12 @@ jobs:
 
       - name: What the services said
         if: failure()
-        run: docker compose -f infra/deploy/compose.yml --env-file infra/deploy/.env --profile backup logs --tail 80
+        run: WITH=backup sh infra/deploy/stack.sh logs --tail 80
+
+      - name: Clear it away
+        run: |
+          WITH=backup sh infra/deploy/stack.sh down -v
+          rm infra/deploy/.env
+
+      - name: Deploy, and go back
+        run: sh infra/deploy/deploy-test.sh

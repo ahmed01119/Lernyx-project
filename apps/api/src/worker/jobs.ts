@@ -25,6 +25,8 @@ import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
 import { VideoSender } from './video-sender.js';
 import { BackupWatch } from './backup-watch.js';
+import { JobLog, lateAfter, type Repeat } from './job-log.js';
+import { PlatformWatch } from './platform-watch.js';
 
 export const SCHEDULES_QUEUE = 'schedules';
 /** Apart from the others: a class that started does not wait behind a long job (M11.3). */
@@ -39,6 +41,9 @@ const SCANS_EVERY_MS = 5_000;
 /** Sending a long video takes minutes, and nothing else should wait for it (M12.3c). */
 export const VIDEOS_QUEUE = 'videos';
 const VIDEOS_EVERY_MS = 60_000;
+/** What watches over the others does not wait behind one that hangs (M12.5). */
+export const WATCH_QUEUE = 'watch';
+const WATCH_EVERY_MS = 60_000;
 
 const HOURLY = { every: 3_600_000 };
 
@@ -87,8 +92,17 @@ export const SCHEDULES = {
   'family-week': { pattern: '0 9 * * 6,0', tz: 'Africa/Cairo' },
   /** The same on WhatsApp for those who asked, a part at a time in daytime (M6.3). */
   'family-week-messages': { pattern: '*/5 9-20 * * 6,0', tz: 'Africa/Cairo' },
-} as const satisfies Record<string, { every: number } | { pattern: string; tz: string }>;
+} as const satisfies Record<string, Repeat>;
 type ScheduleName = keyof typeof SCHEDULES;
+
+/** How long after its last good run each job is late. Long files take their time. */
+const LATE_AFTER = new Map<string, number>([
+  ...Object.entries(SCHEDULES).map(([name, repeat]) => [name, lateAfter(repeat)] as const),
+  [PUSH_QUEUE, lateAfter({ every: PUSH_EVERY_MS })],
+  [SCANS_QUEUE, lateAfter({ every: SCANS_EVERY_MS })],
+  [FILES_QUEUE, 6 * HOURLY.every],
+  [VIDEOS_QUEUE, 6 * HOURLY.every],
+]);
 
 /** Registers the clock once the worker starts (idempotent: a restart replaces it). */
 @Injectable()
@@ -99,29 +113,24 @@ export class ScheduleRegistrar implements OnApplicationBootstrap {
     @InjectQueue(FILES_QUEUE) private readonly files: Queue,
     @InjectQueue(SCANS_QUEUE) private readonly scans: Queue,
     @InjectQueue(VIDEOS_QUEUE) private readonly videos: Queue,
+    @InjectQueue(WATCH_QUEUE) private readonly watch: Queue,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    await this.push.upsertJobScheduler(
-      PUSH_QUEUE,
-      { every: PUSH_EVERY_MS },
-      { name: PUSH_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
-    );
-    await this.files.upsertJobScheduler(
-      FILES_QUEUE,
-      { every: FILES_EVERY_MS },
-      { name: FILES_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
-    );
-    await this.scans.upsertJobScheduler(
-      SCANS_QUEUE,
-      { every: SCANS_EVERY_MS },
-      { name: SCANS_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
-    );
-    await this.videos.upsertJobScheduler(
-      VIDEOS_QUEUE,
-      { every: VIDEOS_EVERY_MS },
-      { name: VIDEOS_QUEUE, opts: { removeOnComplete: 100, removeOnFail: 500 } },
-    );
+    const queues: [Queue, number][] = [
+      [this.push, PUSH_EVERY_MS],
+      [this.files, FILES_EVERY_MS],
+      [this.scans, SCANS_EVERY_MS],
+      [this.videos, VIDEOS_EVERY_MS],
+      [this.watch, WATCH_EVERY_MS],
+    ];
+    for (const [queue, every] of queues) {
+      await queue.upsertJobScheduler(
+        queue.name,
+        { every },
+        { name: queue.name, opts: { removeOnComplete: 100, removeOnFail: 500 } },
+      );
+    }
     for (const [name, repeat] of Object.entries(SCHEDULES)) {
       await this.queue.upsertJobScheduler(name, repeat, {
         name,
@@ -156,6 +165,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly bookings: BookingSweeper,
     private readonly weeks: WeeklyWatch,
     private readonly weekMessages: WeekMessenger,
+    private readonly log: JobLog,
   ) {
     super();
   }
@@ -184,7 +194,7 @@ export class ScheduleProcessor extends WorkerHost {
       'family-week': () => this.weeks.run(),
       'family-week-messages': () => this.weekMessages.run(),
     }[name];
-    const done = await run();
+    const done = await this.log.run(name, run);
     if (done > 0) this.logger.log(`${name}: ${done}`);
     return done;
   }
@@ -193,47 +203,71 @@ export class ScheduleProcessor extends WorkerHost {
 /** Notifications on the phone (M11.3), every few seconds. */
 @Processor(PUSH_QUEUE)
 export class PushProcessor extends WorkerHost {
-  constructor(private readonly messenger: PushMessenger) {
+  constructor(
+    private readonly messenger: PushMessenger,
+    private readonly log: JobLog,
+  ) {
     super();
   }
 
   process(): Promise<number> {
-    return this.messenger.run();
+    return this.log.run(PUSH_QUEUE, () => this.messenger.run());
   }
 }
 
 /** Files on their way to the far storage (M12.3). */
 @Processor(FILES_QUEUE)
 export class FilesProcessor extends WorkerHost {
-  constructor(private readonly mover: FileMover) {
+  constructor(
+    private readonly mover: FileMover,
+    private readonly log: JobLog,
+  ) {
     super();
   }
 
   process(): Promise<number> {
-    return this.mover.run();
+    return this.log.run(FILES_QUEUE, () => this.mover.run());
   }
 }
 
 /** Malware scans of new files (M12.3b). */
 @Processor(SCANS_QUEUE)
 export class ScansProcessor extends WorkerHost {
-  constructor(private readonly scanner: FileScanner) {
+  constructor(
+    private readonly scanner: FileScanner,
+    private readonly log: JobLog,
+  ) {
     super();
   }
 
   process(): Promise<number> {
-    return this.scanner.run();
+    return this.log.run(SCANS_QUEUE, () => this.scanner.run());
   }
 }
 
 /** Videos on their way to Bunny Stream (M12.3c). */
 @Processor(VIDEOS_QUEUE)
 export class VideosProcessor extends WorkerHost {
-  constructor(private readonly sender: VideoSender) {
+  constructor(
+    private readonly sender: VideoSender,
+    private readonly log: JobLog,
+  ) {
     super();
   }
 
   process(): Promise<number> {
-    return this.sender.run();
+    return this.log.run(VIDEOS_QUEUE, () => this.sender.run());
+  }
+}
+
+/** The platform itself (M12.5): jobs that stopped, and what an outsider might be trying. */
+@Processor(WATCH_QUEUE)
+export class WatchProcessor extends WorkerHost {
+  constructor(private readonly platform: PlatformWatch) {
+    super();
+  }
+
+  process(): Promise<number> {
+    return this.platform.run(LATE_AFTER);
   }
 }

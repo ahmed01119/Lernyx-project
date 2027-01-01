@@ -262,6 +262,16 @@
       "REJECTED": "Not approved",
       "SUSPENDED": "Suspended"
     },
+    "data": {
+      "title": "A copy of your data",
+      "subtitle": "A file with your account, courses, marks, payments and messages. Once a day.",
+      "start": "Download my data",
+      "password": "Password",
+      "submit": "Prepare the file",
+      "ready": "The file is ready. If the download did not start, press the button within 5 minutes.",
+      "again": "Open the file",
+      "keep": "The file has your personal details: do not send it to anyone."
+    },
     "delete": {
       "title": "Delete account",
       "subtitle": "The account closes at once, and your details are erased after {{days}} days.",
@@ -1010,6 +1020,7 @@
         "assistant_case_show": "Showed the account owner a conversation closed for a student's safety",
         "assistant_case_handle": "Noted what was done about a student's safety",
         "user_close": "Closed their account",
+        "user_download": "Downloaded their data",
         "user_restore": "Got their account back",
         "user_erase": "A closed account was erased"
       }
@@ -1204,6 +1215,7 @@
     "AUTH_ACCOUNT_CLOSED": "This account is closed.",
     "ACCOUNT_OWNS_WORKSPACE": "An account with an open workspace cannot be deleted. Write to Lernova.",
     "ACCOUNT_IS_ADMIN": "A platform admin's account cannot be deleted.",
+    "ACCOUNT_DATA_ONCE_A_DAY": "You downloaded your data in the last 24 hours. Try again tomorrow.",
     "AUTH_WEAK_PASSWORD": "The password is weak. Choose a longer, less common one.",
     "AUTH_OTP_INVALID": "The code is not correct.",
     "AUTH_OTP_EXPIRED": "The code has expired. Ask for a new one.",

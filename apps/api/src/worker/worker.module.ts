@@ -78,7 +78,12 @@ import { PUSH_SENDER } from '../modules/notifications/application/push-sender.po
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { pushSenderFromEnv } from '../modules/notifications/infrastructure/push.senders.js';
 import { AccountErasureModule } from './account-erasure.module.js';
+import { AuditLogReader } from '../modules/admin/infrastructure/audit-log.reader.js';
+import { WrongCodes } from '../modules/commerce/infrastructure/wrong-codes.js';
+import { Alerts } from './alerts.js';
 import { BackupWatch } from './backup-watch.js';
+import { JobLog } from './job-log.js';
+import { PlatformWatch } from './platform-watch.js';
 import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
 import { VideoSender } from './video-sender.js';
@@ -94,6 +99,8 @@ import {
   SCHEDULES_QUEUE,
   VIDEOS_QUEUE,
   VideosProcessor,
+  WATCH_QUEUE,
+  WatchProcessor,
 } from './jobs.js';
 
 /** BullMQ wants plain connection options; REDIS_URL holds them. */
@@ -138,6 +145,7 @@ export function redisConnection(url: string) {
       { name: FILES_QUEUE },
       { name: SCANS_QUEUE },
       { name: VIDEOS_QUEUE },
+      { name: WATCH_QUEUE },
     ),
   ],
   providers: [
@@ -145,7 +153,14 @@ export function redisConnection(url: string) {
     WatchingKeeper,
     AuditLogKeeper,
     // Whether the nightly copy was made (M12.2).
+    Alerts,
     BackupWatch,
+    // Jobs that stopped, files that wait, codes being guessed, admins at night (M12.5).
+    JobLog,
+    AuditLogReader,
+    WrongCodes,
+    PlatformWatch,
+    WatchProcessor,
     // Files a day old go to the far storage (M12.3).
     FileMover,
     FilesProcessor,

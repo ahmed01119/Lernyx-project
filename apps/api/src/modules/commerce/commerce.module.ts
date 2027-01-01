@@ -18,6 +18,7 @@ import { PaymentsService } from './application/payments.service.js';
 import { PricingService } from './application/pricing.service.js';
 import { ReceiptsService } from './application/receipts.service.js';
 import { RedeemService } from './application/redeem.service.js';
+import { WrongCodes } from './infrastructure/wrong-codes.js';
 import { ReferralEngine } from './application/referral-engine.js';
 import { ReferralsService } from './application/referrals.service.js';
 import { StudentPlaces } from './application/student-places.js';
@@ -84,6 +85,7 @@ import { InvitesController, ReferralsController } from './interface/referrals.co
     AccessService,
     CodesService,
     RedeemService,
+    WrongCodes,
     TransferAccountsService,
     PaymentsService,
     ReceiptsService,

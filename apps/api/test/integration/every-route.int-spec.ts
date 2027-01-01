@@ -198,6 +198,8 @@ const QUERIES: Record<string, (ids: Record<string, string>) => string> = {
 const OPEN = [
   'GET health',
   'GET health/ready',
+  'GET health/worker',
+  'GET me/data/:token',
   'GET media/local/file/:token',
   'GET media/local/upload/:token',
   'GET public/centers/:slug',

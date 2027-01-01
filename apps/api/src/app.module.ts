@@ -31,6 +31,7 @@ import { BranchLookupModule } from './modules/centers/branch-lookup.module.js';
 import { LiveModule } from './modules/live/live.module.js';
 import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { FamilyModule } from './modules/family/family.module.js';
+import { MyDataModule } from './modules/my-data/my-data.module.js';
 import { CentersModule } from './modules/centers/centers.module.js';
 
 // Root module. Business modules (identity, workspaces, content, …) are added here as milestones land.
@@ -68,6 +69,7 @@ import { CentersModule } from './modules/centers/centers.module.js';
     CentersModule,
     FamilyModule,
     AssistantModule,
+    MyDataModule,
     HealthModule,
   ],
 })

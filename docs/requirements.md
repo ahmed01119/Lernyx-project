@@ -2190,6 +2190,15 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **One fault found and fixed:** Node closes an idle connection after 5 seconds while Caddy keeps it for 2 minutes, so now and then a request met a closed connection and was lost. The API and the web server now wait longer than Caddy does.
 - **Not yet:** the same run against a server like the real one, which gives the final numbers (M12.6), and the numbers for after the first year.
 
+**M12.5 as built (2027-01-01): watching over the platform, and downloading one's data.** For whoever runs the server: `docs/guides/watching.md`.
+- **The watch is a job of its own in the worker, every minute, in its own queue**, so a job that hangs does not silence it. It emails `ALERT_EMAIL` about: a job whose last good run is too old (three missed runs and at least half an hour; 26 hours for a daily one); files waiting over 20 minutes for the malware scanner (rule 8); over 200 wrong access codes in an hour, or 40 from one internet address; and an admin who passed the second step between 1 and 6 in the morning in Cairo. One email a day for a problem that lasts. No message names a student or shows an address.
+- **The worker cannot tell about itself**, so it leaves a sign in Redis every minute and the API answers for it at `/health/worker`. An outside service asks for that, `/health/ready` and two pages. The team opens the account.
+- **Not watched:** many new devices at once (14.4). The limit of 4 devices and the code for each new one stand against it.
+- **"Download my data"** is on the account page, for everybody with an account and in the phone app too. After the password, once a day, it gives a link that works for 5 minutes and up to 5 times, since the phone hands it to its own browser. Each download is in the activity log.
+- **One web page that opens anywhere**, in the person's language: account, teachers, courses and books, lessons, marks, written answers, payments, messages, questions to the assistant, ratings, teams, devices, and what they agreed to.
+- **Left out on purpose:** the team's internal notes and follow-up, names of other people (a parent link is shown without the name), and the mark of a questions assignment before it is due (D90). Pictures and files are not in it, and the page says so. **Center groups and attendance are not in it yet:** M5 adds them when it is done (rule 13).
+- A test fails when a new table about a student is neither in the file nor listed as left out, with a reason.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2504,7 +2513,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1 to M12.4 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1 to M12.5 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

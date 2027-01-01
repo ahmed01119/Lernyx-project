@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { bookBundles } from './book.schema.js';
 import { type FileScanRow, fileScans, mediaAssets } from './media.schema.js';
@@ -28,6 +28,14 @@ export class FileScanRepository {
       .where(eq(fileScans.state, 'WAITING'))
       .orderBy(asc(fileScans.tries), asc(fileScans.createdAt))
       .limit(limit);
+  }
+
+  /** How many have waited since before `before`. */
+  waitingSince(tx: Tx, before: Date): Promise<number> {
+    return tx.$count(
+      fileScans,
+      and(eq(fileScans.state, 'WAITING'), lt(fileScans.createdAt, before)),
+    );
   }
 
   async tried(tx: Tx, ref: string): Promise<void> {

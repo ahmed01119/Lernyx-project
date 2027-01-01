@@ -11,6 +11,7 @@ import { OPERATOR } from '../../core/operator';
 import { LegalSheet } from '../legal/legal-sheet';
 import type { LegalDocument } from '../legal/legal.texts';
 import { DeleteAccount } from './delete-account';
+import { DownloadData } from './download-data';
 import { DeviceList } from './device-list';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
@@ -32,6 +33,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
     SkeletonRows,
     MyParentsSection,
     DeleteAccount,
+    DownloadData,
     DeviceList,
   ],
   template: `
@@ -174,6 +176,7 @@ import { ErrorState, SkeletonRows } from '../../shared/ui/states';
           }
         }
         @if (me.value()?.data; as u) {
+          <app-download-data />
           <app-delete-account [roles]="u.roles" [owner]="owner()" />
         }
       }

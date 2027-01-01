@@ -113,6 +113,7 @@ const KNOWN = new Set([
   'user.register',
   'user.identifier.add',
   'user.close',
+  'user.download',
   'user.restore',
   'user.erase',
   'workspace.application.submit',

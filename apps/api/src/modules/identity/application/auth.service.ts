@@ -57,7 +57,7 @@ const LIMITS = {
   otpPerIp: { name: 'otp-ip', limit: OTP_DAILY_LIMIT_PER_IP, windowSeconds: DAY },
   loginPerIdentifier: { name: 'login-identifier', limit: 10, windowSeconds: 15 * 60 },
   loginPerIp: { name: 'login-ip', limit: 50, windowSeconds: 15 * 60 },
-  closePerUser: { name: 'close-account', limit: 5, windowSeconds: 15 * 60 },
+  passwordPerUser: { name: 'confirm-password', limit: 5, windowSeconds: 15 * 60 },
   otpVerifyPerIp: { name: 'otp-verify-ip', limit: 30, windowSeconds: 15 * 60 },
 } satisfies Record<string, RateLimit>;
 
@@ -537,12 +537,7 @@ export class AuthService {
    * `ACCOUNT_CLOSURE_DAYS` by the worker unless they sign in and ask for it back.
    */
   async close(userId: string, password: string): Promise<AccountClosure> {
-    await this.rateLimiter.hit(LIMITS.closePerUser, userId);
-    const known = await this.database.transaction((tx) => this.repo.findUserById(tx, userId));
-    if (!known) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
-    if (!(await this.hasher.verify(password, known.passwordHash))) {
-      throw passwordError('WRONG_PASSWORD', 'password');
-    }
+    await this.confirmPassword(userId, password);
     return this.database.transaction(async (tx) => {
       const user = await this.repo.findUserById(tx, userId, true);
       if (!user) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
@@ -565,6 +560,16 @@ export class AuthService {
       });
       return closure(closedAt);
     });
+  }
+
+  /** Before something only the account's owner may do on a device that is signed in. */
+  async confirmPassword(userId: string, password: string): Promise<void> {
+    await this.rateLimiter.hit(LIMITS.passwordPerUser, userId);
+    const known = await this.database.transaction((tx) => this.repo.findUserById(tx, userId));
+    if (!known) throw new AppError('UNAUTHENTICATED', HttpStatus.UNAUTHORIZED);
+    if (!(await this.hasher.verify(password, known.passwordHash))) {
+      throw passwordError('WRONG_PASSWORD', 'password');
+    }
   }
 
   // ---------------------------------------------------------------- internals

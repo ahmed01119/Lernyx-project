@@ -27,6 +27,7 @@ import { BundleRepository } from '../infrastructure/bundle.repository.js';
 import type { AccessCodeRow, AccessGrantRow } from '../infrastructure/commerce.schema.js';
 import { PaymentRepository } from '../infrastructure/payment.repository.js';
 import { ProductRepository } from '../infrastructure/product.repository.js';
+import { WrongCodes } from '../infrastructure/wrong-codes.js';
 import { targetOf } from '../infrastructure/sale-target.js';
 import { Notifier } from '../../notifications/application/notifier.js';
 import { GiftEngine } from './gift-engine.js';
@@ -65,6 +66,7 @@ export class RedeemService {
     private readonly bundles: BundleRepository,
     private readonly gifts: GiftEngine,
     private readonly notifier: Notifier,
+    private readonly wrongCodes: WrongCodes,
     @Inject(ENV) env: Env,
   ) {
     this.vault = new CodeVault(env.DATA_ENCRYPTION_KEY);
@@ -96,7 +98,8 @@ export class RedeemService {
         { userId, accessCodeHash },
       );
     } finally {
-      if (!wrong) {
+      if (wrong) await this.wrongCodes.note(requestContext.get()?.ip);
+      else {
         await Promise.all(counted.map(([rule, subject]) => this.limiter.refund(rule, subject)));
       }
     }

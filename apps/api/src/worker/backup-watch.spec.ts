@@ -5,6 +5,7 @@ import { KEPT_FOR } from '@edu/shared';
 import type { MailMessage } from '../common/mail/mail-sender.js';
 import type { Env } from '../config/env.js';
 import type { RedisService } from '../redis/redis.service.js';
+import { Alerts } from './alerts.js';
 import { backupProblems, type BackupState, BackupWatch } from './backup-watch.js';
 
 const HOUR = 3_600_000;
@@ -49,23 +50,22 @@ describe('telling somebody', () => {
       del: (...gone: string[]) => Promise.resolve(gone.forEach((key) => keys.delete(key))),
     },
   } as unknown as RedisService;
-  const watch = (env: Partial<Env> = {}) =>
-    new BackupWatch(
-      {
-        ALERT_EMAIL: 'ops@example.com',
-        BACKUP_STATE_DIR: dir,
-        APP_URL: 'https://x.example',
-        ...env,
-      } as Env,
-      {
-        send: (message) => {
-          if (broken) return Promise.reject(new Error('mail is down'));
-          sent.push(message);
-          return Promise.resolve();
-        },
+  const watch = (changes: Partial<Env> = {}) => {
+    const env = {
+      ALERT_EMAIL: 'ops@example.com',
+      BACKUP_STATE_DIR: dir,
+      APP_URL: 'https://x.example',
+      ...changes,
+    } as Env;
+    const mail = {
+      send: (message: MailMessage) => {
+        if (broken) return Promise.reject(new Error('mail is down'));
+        sent.push(message);
+        return Promise.resolve();
       },
-      redis,
-    );
+    };
+    return new BackupWatch(env, new Alerts(env, mail, redis));
+  };
   const note = (name: string, at: Date) =>
     writeFile(join(dir, name), `${Math.floor(at.getTime() / 1000)}\n`);
 

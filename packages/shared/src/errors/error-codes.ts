@@ -21,6 +21,8 @@ export const ERROR_CODES = [
   // The owner of a teacher's or center's workspace, or a Super Admin, cannot close the account.
   'ACCOUNT_OWNS_WORKSPACE',
   'ACCOUNT_IS_ADMIN',
+  // "Download my data" was used in the last 24 hours (M12.5).
+  'ACCOUNT_DATA_ONCE_A_DAY',
   'AUTH_WEAK_PASSWORD',
   'AUTH_OTP_INVALID',
   'AUTH_OTP_EXPIRED',

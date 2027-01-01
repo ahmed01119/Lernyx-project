@@ -61,6 +61,14 @@ export class AuditLogReader {
     };
   }
 
+  /** When `action` was done since `from`, for the worker's watch (M12.5). */
+  since(tx: Tx, action: string, from: Date): Promise<{ id: string; occurredAt: Date }[]> {
+    return tx
+      .select({ id: auditLogs.id, occurredAt: auditLogs.occurredAt })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, action), gte(auditLogs.occurredAt, from)));
+  }
+
   /** Number of actions per actor and action since `since`. */
   async actionCounts(tx: Tx, actorUserIds: string[], since: Date) {
     if (actorUserIds.length === 0) return [];

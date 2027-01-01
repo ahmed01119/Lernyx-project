@@ -3,6 +3,7 @@ import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 import type {
   AccountClosure,
+  MyDataLink,
   AuthResult,
   CurrentUser,
   DeviceInfo,
@@ -102,6 +103,11 @@ export class AuthService {
     const { erasedAfter } = await this.post<AccountClosure>('/me/closure', { password });
     await this.logout();
     return erasedAfter;
+  }
+
+  /** A link to a file with everything kept about the signed-in person; works for minutes. */
+  async myData(password: string): Promise<string> {
+    return (await this.post<MyDataLink>('/me/data', { password })).url;
   }
 
   register(input: {

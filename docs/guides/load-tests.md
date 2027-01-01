@@ -4,7 +4,7 @@ For developers, and for whoever checks the server before a launch (M12.4, 15.1).
 
 ## Browser tests
 
-The six critical flows in Arabic and English, in a real browser, on the built site. CI runs them on
+The six critical flows, and downloading one's own data, in Arabic and English, in a real browser, on the built site. CI runs them on
 every pull request. On your machine:
 
 ```bash

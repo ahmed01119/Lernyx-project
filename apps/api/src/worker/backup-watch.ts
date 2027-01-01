@@ -1,17 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { MAIL_SENDER, type MailSender } from '../common/mail/mail-sender.js';
+import { Inject, Injectable } from '@nestjs/common';
 import { ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
-import { RedisService } from '../redis/redis.service.js';
+import { Alerts } from './alerts.js';
 
 const HOUR = 3_600_000;
 /** A copy a night, and two hours for it to finish. */
 const COPY_MAX_AGE = 26 * HOUR;
 /** A trial restore every 30 days, and a few days to notice and mend one that failed. */
 const DRILL_MAX_AGE = 33 * 24 * HOUR;
-const REMIND_SECONDS = 20 * 3600;
 
 /** When each thing last happened; null when it never did. Written by infra/backup/backup.sh. */
 export interface BackupState {
@@ -49,13 +47,11 @@ const WORDS: Record<BackupProblem, string> = {
  */
 @Injectable()
 export class BackupWatch {
-  private readonly logger = new Logger(BackupWatch.name);
   private readonly startedAt = Date.now();
 
   constructor(
     @Inject(ENV) private readonly env: Env,
-    @Inject(MAIL_SENDER) private readonly mail: MailSender,
-    private readonly redis: RedisService,
+    private readonly alerts: Alerts,
   ) {}
 
   /** Returns how many emails were sent. */
@@ -66,33 +62,14 @@ export class BackupWatch {
     // A new server makes its first copy as it starts.
     if (!state.copy && !state.failed.copy && now.getTime() - this.startedAt < HOUR / 2) return 0;
 
-    const fresh: BackupProblem[] = [];
-    for (const problem of backupProblems(state, now)) {
-      this.logger.error(`Backup: ${problem}`);
-      const first = await this.redis.client.set(key(problem), '1', 'EX', REMIND_SECONDS, 'NX');
-      if (first) fresh.push(problem);
-    }
-    if (fresh.length === 0) return 0;
-    try {
-      const last = state.copy
-        ? state.copy.toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })
-        : 'لا توجد';
-      await this.mail.send({
-        to,
-        subject: 'النسخ الاحتياطي يحتاج إلى مراجعة',
-        text: [
-          ...fresh.map((problem) => WORDS[problem]),
-          `آخر نسخة ناجحة: ${last}`,
-          `المنصة: ${this.env.APP_URL}`,
-          'السبب في سجل الخدمة: docker compose logs backup',
-        ].join('\n'),
-      });
-    } catch (error) {
-      // Not told after all: again in an hour.
-      await this.redis.client.del(...fresh.map(key));
-      throw error;
-    }
-    return 1;
+    const last = state.copy
+      ? state.copy.toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })
+      : 'لا توجد';
+    return this.alerts.tell(
+      'النسخ الاحتياطي يحتاج إلى مراجعة',
+      backupProblems(state, now).map((key) => ({ key: `backup:${key}`, text: WORDS[key] })),
+      [`آخر نسخة ناجحة: ${last}`, 'السبب في سجل الخدمة: docker compose logs backup'],
+    );
   }
 
   private async read(dir: string): Promise<BackupState> {
@@ -112,5 +89,3 @@ export class BackupWatch {
     };
   }
 }
-
-const key = (problem: BackupProblem) => `backup-watch:${problem}`;

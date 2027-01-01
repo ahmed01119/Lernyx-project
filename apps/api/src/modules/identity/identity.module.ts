@@ -36,6 +36,6 @@ import { MeController } from './interface/me.controller.js';
     // Every endpoint requires an access token unless marked @Public().
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [TokenService, AccountDirectory, AdminAuthService, AdminGuard],
+  exports: [AuthService, TokenService, AccountDirectory, AdminAuthService, AdminGuard],
 })
 export class IdentityModule {}

@@ -62,6 +62,8 @@ With `HTTP_PORT=8080` the site is at http://localhost:8080. OTP codes are in the
 Backups, and putting one back: `docs/guides/backups.md`. They are off until `COMPOSE_PROFILES` has `backup`
 and the `BACKUP_*` settings are filled. `ALERT_EMAIL` hears when a copy was not made.
 
+What else it hears of, and the uptime check to open with an outside service: `docs/guides/watching.md`.
+
 ## Teachers' own platforms (M2.5b)
 
 Each teacher's platform is a subdomain, `<address>.<domain>`, of the domain in `PUBLIC_URL`. Before

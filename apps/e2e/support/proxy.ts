@@ -1,13 +1,14 @@
-import { createServer, request } from 'node:http';
+import { Agent, createServer, request } from 'node:http';
 import { PORTS } from './settings.ts';
 
 // One address for the site and the API, as Caddy gives them on a server (infra/deploy/Caddyfile).
-createServer((req, res) => {
+const agent = new Agent({ keepAlive: true });
+const server = createServer((req, res) => {
   const port = req.url?.startsWith('/api/') ? PORTS.api : PORTS.web;
   // The web server does not use it, and says so for each page.
   if (port === PORTS.web) delete req.headers['x-forwarded-for'];
   const onward = request(
-    { host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers },
+    { agent, host: '127.0.0.1', port, path: req.url, method: req.method, headers: req.headers },
     (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
@@ -18,4 +19,7 @@ createServer((req, res) => {
     res.end();
   });
   req.pipe(onward);
-}).listen(PORTS.site);
+});
+// As Caddy does. Closing after Node's 5 seconds cuts off what the browser sends at that moment.
+server.keepAliveTimeout = 150_000;
+server.listen({ port: PORTS.site, backlog: 2048 });

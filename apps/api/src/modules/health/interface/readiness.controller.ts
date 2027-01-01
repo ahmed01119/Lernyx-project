@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { Public } from '../../../common/auth/public.decorator.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import { RedisService } from '../../../redis/redis.service.js';
+import { WORKER_ALIVE } from '../worker-alive.js';
 
 const TIMEOUT_MS = 2000;
 
@@ -37,6 +38,14 @@ export class ReadinessController {
     if (db.status === 'rejected' || cache.status === 'rejected') {
       throw new HttpException('Service unavailable', HttpStatus.SERVICE_UNAVAILABLE);
     }
+    return { data: { status: 'ok' } };
+  }
+
+  /** The worker answers nobody itself (no HTTP): it leaves a sign in Redis every minute (M12.5). */
+  @Get('worker')
+  async worker(): Promise<{ data: { status: 'ok' } }> {
+    const alive = await withTimeout(this.redis.client.get(WORKER_ALIVE)).catch(() => null);
+    if (!alive) throw new HttpException('Worker is down', HttpStatus.SERVICE_UNAVAILABLE);
     return { data: { status: 'ok' } };
   }
 }

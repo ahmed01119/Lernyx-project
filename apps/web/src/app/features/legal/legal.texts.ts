@@ -90,7 +90,7 @@ const privacyAr: LegalText = {
     {
       title: 'حقوقك',
       body: [
-        'لك أن تعرف ما نحفظه عنك، وأن تطلب تصحيحه أو نسخة منه أو حذفه. ولولي الأمر أن يطلب ذلك عن أبنائه القصّر. راسلنا على البريد المذكور في آخر الصفحة، وقد نطلب ما يثبت أن الحساب لك.',
+        'لك أن تعرف ما نحفظه عنك، وأن تطلب تصحيحه أو نسخة منه أو حذفه. وتنزّل نسخة من بياناتك بنفسك من صفحة «حسابي». ولولي الأمر أن يطلب ذلك عن أبنائه القصّر. راسلنا على البريد المذكور في آخر الصفحة، وقد نطلب ما يثبت أن الحساب لك.',
       ],
     },
     {
@@ -180,7 +180,7 @@ const privacyEn: LegalText = {
     {
       title: 'Your rights',
       body: [
-        'You may ask what we keep about you, and ask us to correct it, give you a copy, or delete it. A parent may ask for a child under 18. Write to the email at the end of this page. We may ask for proof that the account is yours.',
+        'You may ask what we keep about you, and ask us to correct it, give you a copy, or delete it. You can download a copy yourself from the account page. A parent may ask for a child under 18. Write to the email at the end of this page. We may ask for proof that the account is yours.',
       ],
     },
     {

@@ -55,5 +55,7 @@ same 'the file' kept "$(stack exec -T api cat /app/storage/drill/file.txt)"
 same 'a new file after it' new "$(stack exec -T api sh -c \
   'mkdir /app/storage/after && echo new > /app/storage/after/file.txt && cat /app/storage/after/file.txt')"
 curl -fsS --retry 10 --retry-all-errors http://localhost:8080/api/v1/health/ready
+# The worker runs its clock jobs with a real Redis.
+curl -fsS --retry 30 --retry-delay 5 --retry-all-errors http://localhost:8080/api/v1/health/worker
 echo
 echo 'Everything came back.'

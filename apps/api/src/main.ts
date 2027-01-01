@@ -1,5 +1,6 @@
 import { ConsoleLogger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { Server } from 'node:http';
 import type { Express } from 'express';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
@@ -19,6 +20,9 @@ async function bootstrap() {
   if (env.TRUST_PROXY > 0) {
     (app.getHttpAdapter().getInstance() as Express).set('trust proxy', env.TRUST_PROXY);
   }
+  // Caddy keeps an idle connection for 2 minutes and sends the next request on it. Closing it first
+  // (Node does after 5 seconds) now and then cuts that request off: a 502 for the student.
+  (app.getHttpServer() as Server).keepAliveTimeout = 150_000;
   await app.listen(env.PORT);
 }
 await bootstrap();

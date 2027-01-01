@@ -32,6 +32,9 @@ Thumbs.db
 # Lesson media stored on local disk (MEDIA_STORAGE_DIR)
 apps/api/storage/
 
+# What the browser tests leave behind
+apps/e2e/.data/
+
 # Development OTP codes (ConsoleOtpSender)
 dev-otp-codes.txt
 

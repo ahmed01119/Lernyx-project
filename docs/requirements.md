@@ -2174,6 +2174,22 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - `BUNNY_STREAM_HOST` goes to the web server too, for the page policy. Setting up: `docs/guides/videos-setup.md`.
 - **Tried** against a stand-in that answers as Bunny's documents say, with signatures compared with Bunny's own example, and in a real browser under the page policy. **Not yet with a real account**, which must show: that a site on another address may read the videos (CORS, which the documents do not mention), a 4 GB upload, and an iPhone.
 
+**M12.4 as built (2027-01-01): browser tests and load tests.** How to run both: `docs/guides/load-tests.md`.
+- **The browser tests are a package of their own, `apps/e2e`**: signing up with a code, the limit of 4 devices, redeeming a code, approving a receipt, watching a lesson, and taking an exam, each in Arabic and English. They run on the built site, with its page policy, on a database of their own. A page error or something the policy blocks fails the test. CI runs them on every pull request, and staging is not deployed without them.
+- They found one fault: files did not open (404) when the storage folder was under a folder whose name starts with a dot.
+- **The load tests are two k6 scripts** (`apps/e2e/load`), run together: 2,000 students start one exam within two minutes, save every 30 seconds and send it, while 1,000 others watch. The seed refuses a database with any real account in it.
+- **Result on a developer's computer, with the API, the database and k6 all on it:** 35,000 requests, none failed, and all 2,000 exams were submitted. 95 % of answers came within these times:
+
+| | Target | One copy of the API | Two copies |
+|---|---|---|---|
+| Opening the exam | 300 ms | 69 ms | 30 ms |
+| Starting, saving, sending | 500 ms | 239 ms | 54 ms |
+| Watching reports | 500 ms | 250 ms | 82 ms |
+
+- **What gives way first is the API's processor, not the database.** One copy of the API uses one core, and was at 79 % at the launch load. At about three times that load answers took up to 6 seconds with one copy and 3 with two, and every exam was still submitted. So the launch runs **two copies** (`API_REPLICAS=2`): Caddy sends requests to each in turn and skips one that stopped. The restore drill in CI runs with two.
+- **One fault found and fixed:** Node closes an idle connection after 5 seconds while Caddy keeps it for 2 minutes, so now and then a request met a closed connection and was lost. The API and the web server now wait longer than Caddy does.
+- **Not yet:** the same run against a server like the real one, which gives the final numbers (M12.6), and the numbers for after the first year.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2488,7 +2504,7 @@ Scalability: see 11.5 and 11.8.
 | M9 | Advanced content | Book versioning, question bank, ratings, marketplace discovery |
 | M10 | AI | Student performance analysis, teacher assistant, student assistant, FAQ clustering |
 | M11 | Mobile apps | Capacitor builds, store submission |
-| M12 | Ready to launch (D126; M12.1, M12.2 and M12.3 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
+| M12 | Ready to launch (D126; M12.1 to M12.4 built) | Security headers, backups and restore, S3 and Bunny storage, browser and load tests, alerts, production |
 | — | **Public launch** | |
 
 ### 16.4 M0 Steps (each step: build → tests → demo on staging → approval)

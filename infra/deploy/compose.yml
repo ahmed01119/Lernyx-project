@@ -109,6 +109,9 @@ services:
   api:
     image: ${API_IMAGE:-lernova-api:local}
     restart: unless-stopped
+    # One copy uses one processor core (M12.4).
+    deploy:
+      replicas: ${API_REPLICAS:-1}
     environment:
       <<: *api-env
       # New files land here; with FILES_S3_BUCKET the worker moves them there after a day.

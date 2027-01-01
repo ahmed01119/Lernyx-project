@@ -114,7 +114,9 @@ export class KeptFiles {
     file: { contentType: string; fileName?: string; cacheControl: string },
   ): Promise<void> {
     const missing = await new Promise<boolean>((done, fail) => {
-      res.sendFile(this.pathOf(ref), { cacheControl: false }, (error?: Error) => {
+      // The folder is ours and may itself be under one whose name starts with a dot.
+      const how = { cacheControl: false, dotfiles: 'allow' } as const;
+      res.sendFile(this.pathOf(ref), how, (error?: Error) => {
         // Cut off half way: whoever asked has left.
         if (!error || res.headersSent) done(false);
         else if ((error as { status?: number }).status === 404) done(true);

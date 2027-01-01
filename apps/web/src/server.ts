@@ -117,12 +117,15 @@ app.use((req, res, next) => {
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = process.env['PORT'] || 4000;
-  app.listen(port, (error) => {
+  const server = app.listen(port, (error) => {
     if (error) {
       throw error;
     }
     console.log(`Web server listening on port ${port}`);
   });
+  // Longer than Caddy keeps an idle connection (2 minutes), so it never sends a page's request on
+  // one that is being closed here.
+  server.keepAliveTimeout = 150_000;
 }
 
 /** Request handler used by the Angular CLI (dev server and build). */

@@ -47,11 +47,49 @@ jobs:
       - name: Dependency audit
         run: pnpm audit --audit-level high
 
+  # The whole site in a real browser, in Arabic and English (M12.4, section 15.1).
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter @edu/shared build && pnpm --filter api --filter web build
+
+      - name: Database and Redis
+        run: docker compose up -d --wait
+
+      # With the Chrome that comes with GitHub's machine.
+      - name: Browser tests
+        run: pnpm e2e
+
+      - name: Keep what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: |
+            apps/e2e/.data/report
+            apps/e2e/.data/results
+          include-hidden-files: true
+          retention-days: 7
+
   # Staging images (D76): built only from develop, and only after verify passed. Deploying them
   # to the staging server is added in M0.7b. Kept in this workflow because a workflow_run
   # trigger only fires from workflow files on the default branch.
   images:
-    needs: verify
+    needs: [verify, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -12,7 +12,7 @@ export const STYLESHEET_SWITCH =
   "document.querySelectorAll('link[data-beasties-media]').forEach(function(l){" +
   "l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})";
 
-const INLINE_SCRIPT = /<script>([\s\S]*?)<\/script>/g;
+const INLINE_SCRIPT = /<script>([\s\S]*?)<\/script[^>]*>/gi;
 
 /** The inline scripts of an index file, as built. */
 export function inlineScripts(html: string): string[] {

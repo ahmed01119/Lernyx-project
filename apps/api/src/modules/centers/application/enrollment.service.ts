@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  type AttendanceRate,
+  MY_RECENT_MARKS,
   type EnrollResult,
   type enrollSchema,
   FORMER_STUDENTS_SHOWN,
@@ -22,6 +24,7 @@ import {
 } from '../../identity/application/account-directory.js';
 import { currentUserId } from '../../workspaces/application/acting-member.js';
 import { workspaces } from '../../workspaces/infrastructure/workspaces.schema.js';
+import { AttendanceRepository } from '../infrastructure/attendance.repository.js';
 import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
 import { GroupClassRepository } from '../infrastructure/group-class.repository.js';
 import { GroupRepository } from '../infrastructure/group.repository.js';
@@ -52,6 +55,7 @@ export class EnrollmentService {
     private readonly audit: AuditLogWriter,
     private readonly waitlist: WaitlistRepository,
     private readonly classes: GroupClassRepository,
+    private readonly attendance: AttendanceRepository,
   ) {}
 
   /** What is known about a phone, so the desk sees the name before registering. */
@@ -227,6 +231,13 @@ export class EnrollmentService {
           places.map((p) => p.teacherUserId),
         );
         for (const p of places) {
+          const rate = (await this.attendance.studentRates(tx, p.groupId)).get(record.id);
+          const marks = await this.attendance.studentMarks(
+            tx,
+            p.groupId,
+            record.id,
+            MY_RECENT_MARKS,
+          );
           found.push({
             enrollmentId: p.enrollmentId,
             center: { name: owner.name, slug: owner.slug },
@@ -252,6 +263,15 @@ export class EnrollmentService {
             nextSessionAt: next.get(p.groupId)?.toISOString() ?? null,
             liveNow: live.has(p.groupId),
             startedAt: p.startedAt.toISOString(),
+            attendance: marks.length
+              ? {
+                  rate: rate ?? { came: 0, counted: 0 },
+                  recent: marks.map((m) => ({
+                    startsAt: m.startsAt.toISOString(),
+                    status: m.status,
+                  })),
+                }
+              : null,
           });
         }
       }
@@ -288,6 +308,7 @@ export class EnrollmentService {
     const rows = await this.repo.groupStudents(tx, groupId);
     const held = await this.waitlist.heldCounts(tx, [groupId], new Date());
     const former = await this.repo.formerStudents(tx, groupId, FORMER_STUDENTS_SHOWN);
+    const rates = await this.attendance.studentRates(tx, groupId);
     return {
       capacity,
       held: held.get(groupId) ?? 0,
@@ -303,6 +324,7 @@ export class EnrollmentService {
         movedTo: f.movedToId ? { id: f.movedToId, name: f.movedToName ?? '' } : null,
       })),
       students: rows.map((r) => ({
+        attendance: orNull(rates.get(r.studentId)),
         enrollmentId: r.enrollmentId,
         studentId: r.studentId,
         number: r.number,
@@ -325,3 +347,7 @@ export class EnrollmentService {
 function order(weekday: number): number {
   return WEEK_ORDER.indexOf(weekday as never);
 }
+
+/** A rate only once a session counted. */
+const orNull = (r: AttendanceRate | undefined): AttendanceRate | null =>
+  r && r.counted > 0 ? r : null;

@@ -1,6 +1,20 @@
 import { Injectable } from '@nestjs/common';
-import { ATTENDANCE_LIMITS, type AttendanceStatus } from '@edu/shared';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { ATTENDANCE_LIMITS, type AttendanceRate, type AttendanceStatus } from '@edu/shared';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import {
   type AttendanceRow,
@@ -11,6 +25,7 @@ import {
   type GroupSessionRow,
   groupSessions,
   rooms,
+  studyGroups,
 } from './centers.schema.js';
 
 export type NewMark = Pick<
@@ -26,6 +41,8 @@ export interface ExpectedStudent {
   number: number;
   holds: boolean;
 }
+
+const CAME: AttendanceStatus[] = ['PRESENT', 'LATE'];
 
 /**
  * Attendance at a center's sessions and the students' cards (M5.6a). In the center's scope, except
@@ -121,7 +138,7 @@ export class AttendanceRepository {
 
   /** The group's sessions that are over, latest first, with how many came and how many did not. */
   async recent(tx: Tx, groupId: string, limit: number) {
-    const came: AttendanceStatus[] = ['PRESENT', 'LATE'];
+    const came = CAME;
     return tx
       .select({
         id: groupSessions.id,
@@ -137,6 +154,82 @@ export class AttendanceRepository {
       .groupBy(groupSessions.id)
       .orderBy(desc(groupSessions.startsAt))
       .limit(limit);
+  }
+
+  // ---- Rates and the door (M5.6b) ----
+
+  /** Each student's sessions came and counted in the group: "excused" does not count. */
+  async studentRates(tx: Tx, groupId: string): Promise<Map<string, AttendanceRate>> {
+    const rows = await tx
+      .select({
+        studentId: attendanceRecords.studentId,
+        came: sql<number>`count(*) filter (where ${inArray(attendanceRecords.status, CAME)})::int`,
+        counted: sql<number>`count(*) filter (where ${ne(attendanceRecords.status, 'EXCUSED')})::int`,
+      })
+      .from(attendanceRecords)
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .where(eq(groupSessions.groupId, groupId))
+      .groupBy(attendanceRecords.studentId);
+    return new Map(rows.map((r) => [r.studentId, { came: r.came, counted: r.counted }]));
+  }
+
+  /** Each group's attendance as a whole. */
+  async groupRates(tx: Tx, groupIds: string[]): Promise<Map<string, AttendanceRate>> {
+    if (!groupIds.length) return new Map();
+    const rows = await tx
+      .select({
+        groupId: groupSessions.groupId,
+        came: sql<number>`count(*) filter (where ${inArray(attendanceRecords.status, CAME)})::int`,
+        counted: sql<number>`count(*) filter (where ${ne(attendanceRecords.status, 'EXCUSED')})::int`,
+      })
+      .from(attendanceRecords)
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .where(inArray(groupSessions.groupId, groupIds))
+      .groupBy(groupSessions.groupId);
+    return new Map(rows.map((r) => [r.groupId, { came: r.came, counted: r.counted }]));
+  }
+
+  /** A student's last marks in a group, latest first. */
+  async studentMarks(tx: Tx, groupId: string, studentId: string, limit: number) {
+    return tx
+      .select({ startsAt: groupSessions.startsAt, status: attendanceRecords.status })
+      .from(attendanceRecords)
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .where(and(eq(groupSessions.groupId, groupId), eq(attendanceRecords.studentId, studentId)))
+      .orderBy(desc(groupSessions.startsAt))
+      .limit(limit);
+  }
+
+  /**
+   * The branch's sessions at the door now: from an hour before their start until their end, of
+   * groups that meet in person, with how many are expected and how many came.
+   */
+  async doorSessions(tx: Tx, branchId: string, now: Date) {
+    const opens = new Date(now.getTime() + ATTENDANCE_LIMITS.opensBeforeMinutes * 60_000);
+    return tx
+      .select({
+        session: groupSessions,
+        group: { id: studyGroups.id, name: studyGroups.name },
+        room: rooms.name,
+        expected: sql<number>`(select count(distinct e.student_id)::int from group_enrollments e
+          where e.group_id = ${groupSessions.groupId} and e.started_at < ${groupSessions.endsAt}
+            and (e.ended_at is null or e.ended_at > ${groupSessions.startsAt}))`,
+        came: sql<number>`(select count(*)::int from attendance_records a
+          where a.session_id = ${groupSessions.id} and a.status in ('PRESENT', 'LATE'))`,
+      })
+      .from(groupSessions)
+      .innerJoin(studyGroups, eq(studyGroups.id, groupSessions.groupId))
+      .leftJoin(rooms, eq(rooms.id, groupSessions.roomId))
+      .where(
+        and(
+          eq(studyGroups.branchId, branchId),
+          isNull(studyGroups.archivedAt),
+          ne(studyGroups.mode, 'ONLINE'),
+          lte(groupSessions.startsAt, opens),
+          gt(groupSessions.endsAt, now),
+        ),
+      )
+      .orderBy(asc(groupSessions.startsAt));
   }
 
   // ---- Students and their cards ----

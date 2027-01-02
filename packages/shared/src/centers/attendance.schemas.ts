@@ -130,3 +130,49 @@ export interface MyCenterCard {
 export interface MyCards {
   cards: MyCenterCard[];
 }
+
+// ---- The door and rates (M5.6b) ----
+
+/** Sessions that came and that counted: "excused" and sessions never taken do not count. */
+export interface AttendanceRate {
+  came: number;
+  counted: number;
+}
+
+/** A rate as a whole percent; null before any session counted. */
+export const ratePercent = (r: AttendanceRate | null | undefined): number | null =>
+  r && r.counted > 0 ? Math.round((r.came / r.counted) * 100) : null;
+
+/** A session of the branch at the door now: from an hour before its start until its end. */
+export interface DoorSession {
+  id: string;
+  group: { id: string; name: string };
+  room: { id: string; name: string } | null;
+  startsAt: string;
+  endsAt: string;
+  expected: number;
+  came: number;
+}
+
+export interface BranchDoor {
+  branch: { id: string; name: string };
+  sessions: DoorSession[];
+}
+
+/** What the door answers a number or a card with. */
+export interface DoorResult {
+  already: boolean;
+  status: 'PRESENT' | 'LATE';
+  student: { id: string; name: string; number: number };
+  session: DoorSession;
+}
+
+/** The student's own attendance in one of their groups. */
+export interface MyGroupAttendance {
+  rate: AttendanceRate;
+  /** The last sessions marked, latest first. */
+  recent: { startsAt: string; status: AttendanceStatus }[];
+}
+
+/** Sessions shown in "My groups" with their marks. */
+export const MY_RECENT_MARKS = 5;

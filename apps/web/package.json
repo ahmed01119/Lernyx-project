@@ -38,6 +38,7 @@
     "@sentry/angular": "~11.30.0",
     "express": "^5.1.0",
     "hls.js": "1.7.5",
+    "jsqr": "^1.4.0",
     "livekit-client": "^2.26.3",
     "pdfjs-dist": "^6.5.438",
     "qrcode-generator": "^2.0.4",

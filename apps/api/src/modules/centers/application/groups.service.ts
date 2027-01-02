@@ -375,6 +375,7 @@ export class GroupsService {
     );
     const next = await this.repo.nextSessions(tx, ids);
     const enrolled = await this.enrollments.activeCounts(tx, ids);
+    const rates = await this.attendance.groupRates(tx, ids);
     return rows.map((g) => ({
       id: g.id,
       name: g.name,
@@ -402,6 +403,7 @@ export class GroupsService {
           room: roomRef(rooms, s.roomId),
         })),
       nextSessionAt: next.get(g.id)?.toISOString() ?? null,
+      attendance: (rates.get(g.id)?.counted ?? 0) > 0 ? rates.get(g.id)! : null,
     }));
   }
 

@@ -1,7 +1,10 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   type AttendanceStatus,
+  type BranchDoor,
   type CardSheet,
+  type DoorResult,
+  type DoorSession,
   type CheckInResult,
   type MyCards,
   type RollRow,
@@ -28,6 +31,7 @@ import {
   type ExpectedStudent,
 } from '../infrastructure/attendance.repository.js';
 import type { AttendanceRow, CenterStudentRow } from '../infrastructure/centers.schema.js';
+import { BranchRepository } from '../infrastructure/branch.repository.js';
 import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
 import {
   GroupClassRepository,
@@ -58,6 +62,7 @@ export class AttendanceService {
     private readonly enrollment: EnrollmentService,
     private readonly accounts: AccountDirectory,
     private readonly audit: AuditLogWriter,
+    private readonly branches: BranchRepository,
   ) {}
 
   async roll(sessionId: string): Promise<SessionRoll> {
@@ -129,21 +134,95 @@ export class AttendanceService {
           extensions: { name: byCode.fullName, number: byCode.studentNumber },
         });
       }
-      const before = await this.repo.record(tx, sessionId, student.id);
-      if (before && (before.status === 'PRESENT' || before.status === 'LATE')) {
-        return { row: this.rowOf(student, before, await this.names(tx, [before])), already: true };
-      }
-      const record = await this.repo.put(tx, {
-        sessionId,
-        studentId: student.id,
-        workspaceId: member.workspaceId,
-        status: arrivalStatus(found.session, now),
-        method: /^\d+$/.test(code) ? 'NUMBER' : 'CARD',
-        checkedInAt: now,
-        markedByUserId: member.userId,
-      });
-      return { row: this.rowOf(student, record, await this.names(tx, [record])), already: false };
+      const { record, already } = await this.arrive(tx, member, found, student.id, code, now);
+      return { row: this.rowOf(student, record, await this.names(tx, [record])), already };
     });
+  }
+
+  // ---- The door (M5.6b) ----
+
+  /** The branch's sessions at the door now, for the screen by the entrance. */
+  async door(branchId: string): Promise<BranchDoor> {
+    const member = this.atDoor();
+    return this.database.transaction(async (tx) => {
+      const branch = await this.branchOf(tx, member, branchId);
+      const sessions = await this.repo.doorSessions(tx, branchId, new Date());
+      return { branch: { id: branch.id, name: branch.name }, sessions: sessions.map(doorSession) };
+    });
+  }
+
+  /**
+   * A number or a card at the branch's door: the student's session there now, the nearest to its
+   * start when they have two, marked as come, on time or late.
+   */
+  async doorCheckIn(branchId: string, code: string): Promise<DoorResult> {
+    const member = this.atDoor();
+    return this.database.transaction(async (tx) => {
+      await this.branchOf(tx, member, branchId);
+      const now = new Date();
+      const byCode = await this.repo.studentByCode(tx, code);
+      if (!byCode) throw new AppError('STUDENT_NOT_FOUND', HttpStatus.NOT_FOUND);
+      const theirs: DoorRow[] = [];
+      for (const row of await this.repo.doorSessions(tx, branchId, now)) {
+        const expected = await this.repo.expected(tx, row.session);
+        if (expected.some((s) => s.id === byCode.id)) theirs.push(row);
+      }
+      if (!theirs.length) {
+        throw new AppError('NO_SESSION_NOW', HttpStatus.CONFLICT, {
+          extensions: { name: byCode.fullName, number: byCode.studentNumber },
+        });
+      }
+      const gap = (r: DoorRow) => Math.abs(r.session.startsAt.getTime() - now.getTime());
+      const chosen = theirs.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      const found = (await this.sessions.find(tx, chosen.session.id, true))!;
+      const { record, already } = await this.arrive(tx, member, found, byCode.id, code, now);
+      return {
+        already,
+        status: record.status as 'PRESENT' | 'LATE',
+        student: { id: byCode.id, name: byCode.fullName, number: byCode.studentNumber },
+        session: doorSession({ ...chosen, came: chosen.came + (already ? 0 : 1) }),
+      };
+    });
+  }
+
+  /** Marks a student come, unless they already are. */
+  private async arrive(
+    tx: Tx,
+    member: ActingMember,
+    { session }: SessionOfGroup,
+    studentId: string,
+    code: string,
+    now: Date,
+  ): Promise<{ record: AttendanceRow; already: boolean }> {
+    const before = await this.repo.record(tx, session.id, studentId);
+    if (before && (before.status === 'PRESENT' || before.status === 'LATE')) {
+      return { record: before, already: true };
+    }
+    const record = await this.repo.put(tx, {
+      sessionId: session.id,
+      studentId,
+      workspaceId: member.workspaceId,
+      status: arrivalStatus(session, now),
+      method: /^\d+$/.test(code) ? 'NUMBER' : 'CARD',
+      checkedInAt: now,
+      markedByUserId: member.userId,
+    });
+    return { record, already: false };
+  }
+
+  /** The door is for those who mark attendance and see every group: the desk, the manager. */
+  private atDoor(): ActingMember {
+    const member = center();
+    if (!seesAll(member) || !(has(member, MARK) || has(member, EDIT))) {
+      throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN);
+    }
+    return member;
+  }
+
+  private async branchOf(tx: Tx, member: ActingMember, id: string) {
+    const branch = await this.branches.find(tx, member.workspaceId, id);
+    if (!branch) throw new AppError('BRANCH_NOT_FOUND', HttpStatus.NOT_FOUND);
+    return branch;
   }
 
   // ---- Cards ----
@@ -350,6 +429,18 @@ const has = (member: ActingMember, permission: string): boolean =>
 
 const teaches = (member: ActingMember, { group, session }: SessionOfGroup): boolean =>
   member.userId === group.teacherUserId || member.userId === session.teacherUserId;
+
+type DoorRow = Awaited<ReturnType<AttendanceRepository['doorSessions']>>[number];
+
+const doorSession = (r: DoorRow): DoorSession => ({
+  id: r.session.id,
+  group: r.group,
+  room: r.session.roomId ? { id: r.session.roomId, name: r.room ?? '' } : null,
+  startsAt: r.session.startsAt.toISOString(),
+  endsAt: r.session.endsAt.toISOString(),
+  expected: r.expected,
+  came: r.came,
+});
 
 const cardOf = (s: CenterStudentRow): StudentCard => ({
   studentId: s.id,

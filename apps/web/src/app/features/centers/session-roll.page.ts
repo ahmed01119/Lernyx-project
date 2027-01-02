@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ATTENDANCE_STATUSES,
@@ -15,6 +23,7 @@ import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { AttendanceApi } from './attendance.api';
+import { QrScanner } from './qr-scanner';
 
 /** What the desk last typed: who came in, or why not. */
 type CheckInNote =
@@ -29,7 +38,17 @@ type CheckInNote =
 @Component({
   selector: 'app-session-roll-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, TranslocoPipe, LxDatePipe, Alert, Button, Icon, ErrorState, SkeletonRows],
+  imports: [
+    RouterLink,
+    TranslocoPipe,
+    LxDatePipe,
+    Alert,
+    Button,
+    Icon,
+    ErrorState,
+    SkeletonRows,
+    QrScanner,
+  ],
   template: `
     <div class="flex flex-col gap-5">
       <a
@@ -97,9 +116,28 @@ type CheckInNote =
 
         @if (r.canMark && r.state === 'OPEN') {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card" data-check-in>
-            <h2 class="m-0 text-heading font-semibold">{{ 'roll.door' | transloco }}</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="m-0 text-heading font-semibold">{{ 'roll.door' | transloco }}</h2>
+              <button
+                appButton
+                type="button"
+                size="sm"
+                [variant]="camera() ? 'accent' : 'outline'"
+                [attr.aria-pressed]="camera()"
+                (click)="camera.set(!camera())"
+                data-camera
+              >
+                <app-icon name="camera" [size]="15" />{{
+                  (camera() ? 'scanner.stop' : 'scanner.start') | transloco
+                }}
+              </button>
+            </div>
+            @if (camera()) {
+              <app-qr-scanner (scanned)="scan($event)" />
+            }
             <form class="flex flex-wrap gap-2" (submit)="$event.preventDefault(); checkIn()">
               <input
+                #codeInput
                 class="lx-input num min-w-0 flex-1"
                 dir="ltr"
                 inputmode="numeric"
@@ -237,6 +275,8 @@ export class SessionRollPage {
   protected readonly code = signal('');
   protected readonly checking = signal(false);
   protected readonly note = signal<CheckInNote | null>(null);
+  protected readonly camera = signal(false);
+  private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   constructor() {
     queueMicrotask(() => void this.load());
@@ -270,9 +310,15 @@ export class SessionRollPage {
     }
   }
 
+  /** A card read by the camera is checked in at once. */
+  protected scan(code: string): void {
+    this.code.set(code);
+    void this.checkIn();
+  }
+
   protected async checkIn(): Promise<void> {
     const code = this.code().trim();
-    if (!code) return;
+    if (!code || this.checking()) return;
     this.checking.set(true);
     try {
       const result = await this.api.checkIn(this.sessionId(), code);
@@ -294,6 +340,8 @@ export class SessionRollPage {
       });
     } finally {
       this.checking.set(false);
+      // A USB reader types the next card straight into the box.
+      queueMicrotask(() => this.codeInput()?.nativeElement.focus());
     }
   }
 

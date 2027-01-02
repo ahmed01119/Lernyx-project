@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PastSession } from './attendance.schemas.js';
+import type { AttendanceRate, PastSession } from './attendance.schemas.js';
 
 // Contracts of a center's groups and their weekly timetable (M5.3, D98). A group is taught by
 // one of the center's teachers in a branch; its weekly slots make its sessions, in Cairo time.
@@ -180,6 +180,8 @@ export interface GroupSummary {
   archivedAt: string | null;
   slots: GroupSlot[];
   nextSessionAt: string | null;
+  /** Attendance of the whole group this year (M5.6b); null before any session counted. */
+  attendance: AttendanceRate | null;
 }
 
 export interface GroupList {

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ATTENDANCE_LIMITS, type GroupDetail } from '@edu/shared';
+import { ATTENDANCE_LIMITS, ratePercent, type GroupDetail } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
@@ -173,6 +173,17 @@ import { CardPrinter, StudentCardSheet } from './student-card-sheet';
                     }}
                   </dd>
                 </div>
+                @if (g.attendance; as a) {
+                  <div
+                    class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3"
+                  >
+                    <dt class="text-caption text-muted">{{ 'rate.label' | transloco }}</dt>
+                    <dd class="num m-0 font-medium" data-group-rate>
+                      {{ 'rate.short' | transloco: { percent: pct(a) } }} ·
+                      <span class="text-caption text-muted">{{ 'rate.of' | transloco: a }}</span>
+                    </dd>
+                  </div>
+                }
                 <div class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3">
                   <dt class="text-caption text-muted">{{ 'groups.form.payment' | transloco }}</dt>
                   <dd class="num m-0 text-end font-medium">
@@ -358,6 +369,9 @@ import { CardPrinter, StudentCardSheet } from './student-card-sheet';
   `,
 })
 export class GroupPage {
+  /** A rate as a whole percent, or null before any session counted (M5.6b). */
+  protected readonly pct = ratePercent;
+
   private readonly api = inject(GroupsApi);
   private readonly workspace = inject(WorkspaceContext);
   protected readonly printer = inject(CardPrinter);

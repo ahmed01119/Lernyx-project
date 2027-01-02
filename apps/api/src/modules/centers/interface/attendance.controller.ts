@@ -10,9 +10,11 @@ import {
   Put,
 } from '@nestjs/common';
 import {
+  type BranchDoor,
   type CardSheet,
   type CheckInResult,
   checkInSchema,
+  type DoorResult,
   markAttendanceSchema,
   type MyCards,
   type RollRow,
@@ -86,6 +88,27 @@ export class StudentCardsController {
   @HttpCode(HttpStatus.OK)
   async renew(@Param('id', { schema: idSchema }) id: string): Promise<{ data: CardSheet }> {
     return { data: await this.attendance.renewCard(id) };
+  }
+}
+
+/** A branch's entrance (M5.6b): its sessions now, and numbers or cards as students come in. */
+@Controller('workspace/branches/:id/door')
+@WorkspaceRoute()
+export class DoorController {
+  constructor(private readonly attendance: AttendanceService) {}
+
+  @Get()
+  async door(@Param('id', { schema: idSchema }) id: string): Promise<{ data: BranchDoor }> {
+    return { data: await this.attendance.door(id) };
+  }
+
+  @Post('check-in')
+  @HttpCode(HttpStatus.OK)
+  async checkIn(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: checkInSchema }) body: z.output<typeof checkInSchema>,
+  ): Promise<{ data: DoorResult }> {
+    return { data: await this.attendance.doorCheckIn(id, body.code) };
   }
 }
 

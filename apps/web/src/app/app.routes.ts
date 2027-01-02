@@ -465,6 +465,11 @@ export const routes: Routes = [
             path: ':branchId',
             loadComponent: () => import('./features/centers/branch.page').then((m) => m.BranchPage),
           },
+          // The branch's door, where the desk checks students in (M5.6b).
+          {
+            path: ':branchId/door',
+            loadComponent: () => import('./features/centers/door.page').then((m) => m.DoorPage),
+          },
         ],
       },
       // A center's groups and weekly timetable (M5.3); members without centers.group.view_all

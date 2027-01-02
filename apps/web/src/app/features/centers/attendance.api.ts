@@ -2,8 +2,10 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type {
   AttendanceStatus,
+  BranchDoor,
   CardSheet,
   CheckInResult,
+  DoorResult,
   MyCards,
   RollRow,
   SessionRoll,
@@ -58,6 +60,19 @@ export class AttendanceApi {
   renewCard(studentId: string): Promise<CardSheet> {
     return this.data(
       this.http.post<{ data: CardSheet }>(`${this.base}/center-students/${studentId}/card`, {}),
+    );
+  }
+
+  /** A branch's sessions at the door now (M5.6b). */
+  door(branchId: string): Promise<BranchDoor> {
+    return this.data(this.http.get<{ data: BranchDoor }>(`${this.base}/branches/${branchId}/door`));
+  }
+
+  doorCheckIn(branchId: string, code: string): Promise<DoorResult> {
+    return this.data(
+      this.http.post<{ data: DoorResult }>(`${this.base}/branches/${branchId}/door/check-in`, {
+        code,
+      }),
     );
   }
 

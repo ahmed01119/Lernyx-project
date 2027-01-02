@@ -13,6 +13,7 @@ import {
   type EnrolledStudent,
   type FormerStudent,
   normalizeEgyptianMobile,
+  ratePercent,
   type StudentClash,
   type StudentLookup,
   type WaitlistEntry,
@@ -231,6 +232,15 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
                       data-student-number
                       >{{ s.number }}</span
                     >
+                    @let p = pct(s.attendance);
+                    @if (p !== null) {
+                      <span
+                        class="num"
+                        [title]="'rate.of' | transloco: s.attendance!"
+                        data-student-rate
+                        >{{ 'rate.group' | transloco: { percent: p } }}</span
+                      >
+                    }
                     <bdi dir="ltr" class="num">{{ local(s.phone) }}</bdi>
                     <span class="num">{{ s.startedAt | lxDate: date }}</span>
                   </span>
@@ -472,6 +482,9 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
   `,
 })
 export class GroupStudentsSection {
+  /** A rate as a whole percent, or null before any session counted (M5.6b). */
+  protected readonly pct = ratePercent;
+
   private readonly api = inject(GroupsApi);
   private readonly attendance = inject(AttendanceApi);
   private readonly printer = inject(CardPrinter);

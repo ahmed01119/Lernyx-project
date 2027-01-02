@@ -15,9 +15,13 @@ import {
 import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { connect, type TestDatabase } from './database-helpers.js';
 import type {
+  BranchDoor,
   CardSheet,
   CheckInResult,
+  DoorResult,
   GroupDetail,
+  GroupList,
+  MyGroup,
   GroupStudents,
   MyCards,
   SessionRoll,
@@ -657,5 +661,107 @@ describe('attendance', () => {
     await setSlots(c.center.as, c.group.id, [slot({ weekday, startMinute: 600 })]);
     const kept = await owner.pool.query(`select 1 from group_sessions where id = $1`, [id]);
     expect(kept.rowCount).toBe(1);
+  });
+
+  it('takes students at the branch door to their session now', async () => {
+    const c = await classOf('IN_PERSON');
+    const [salma] = (await students(c.center.as, c.group.id)).students;
+    const id = await sessionAt(c.group.id, 10);
+    const door = `/api/v1/workspace/branches/${c.branchId}/door`;
+
+    const screen = (await http.get(door).set(c.center.as).expect(200)).body.data as BranchDoor;
+    expect(screen.sessions).toEqual([
+      expect.objectContaining({
+        id,
+        expected: 2,
+        came: 0,
+        group: { id: c.group.id, name: c.group.name },
+      }),
+    ]);
+
+    const came = (
+      await http
+        .post(`${door}/check-in`)
+        .set(c.center.as)
+        .send({ code: String(salma.number) })
+        .expect(200)
+    ).body.data as DoorResult;
+    expect(came).toMatchObject({
+      already: false,
+      status: 'PRESENT',
+      student: { id: salma.studentId, number: salma.number },
+      session: { id, came: 1 },
+    });
+    const again = (
+      await http
+        .post(`${door}/check-in`)
+        .set(c.center.as)
+        .send({ code: String(salma.number) })
+        .expect(200)
+    ).body.data as DoorResult;
+    expect(again.already).toBe(true);
+    expect(await marks(id)).toEqual([
+      { number: salma.number, status: 'PRESENT', method: 'NUMBER' },
+    ]);
+
+    // A student of the center with no session at this branch now.
+    const other = await newGroup(
+      c.center.as,
+      group({ teacherUserId: c.b.id, branchId: c.branchId, roomId: c.small }),
+    );
+    const stranger = await enrol(c.center.as, other.id, {
+      phone: phoneNo(next() + 8000),
+      fullName: 'Karim Later',
+    }).expect(201);
+    const refused = await http
+      .post(`${door}/check-in`)
+      .set(c.center.as)
+      .send({ code: String((stranger.body.data as GroupStudents).students[0].number) })
+      .expect(409);
+    expect(refused.body).toMatchObject({ code: 'NO_SESSION_NOW', name: 'Karim Later' });
+
+    // A teacher of the center does not keep the door.
+    await http.get(door).set(c.a.as).expect(403);
+  });
+
+  it('counts the attendance of each student, of the group and of the student themselves', async () => {
+    const c = await classOf('IN_PERSON');
+    const [salma, noAccount] = (await students(c.center.as, c.group.id)).students;
+    await joinedLongAgo(c.group.id);
+    const marked: [number, string, string][] = [
+      [-3000, 'PRESENT', 'ABSENT'],
+      [-2000, 'ABSENT', 'ABSENT'],
+      [-1000, 'EXCUSED', 'LATE'],
+    ];
+    for (const [minutes, hers, his] of marked) {
+      const id = await sessionAt(c.group.id, minutes);
+      await mark(id, c.center.as, salma.studentId, hers).expect(200);
+      await mark(id, c.center.as, noAccount.studentId, his).expect(200);
+    }
+    // Never taken: counts for nobody.
+    await sessionAt(c.group.id, -500);
+
+    const list = await students(c.center.as, c.group.id);
+    const byId = new Map(list.students.map((s) => [s.studentId, s.attendance]));
+    expect(byId.get(salma.studentId)).toEqual({ came: 1, counted: 2 });
+    expect(byId.get(noAccount.studentId)).toEqual({ came: 1, counted: 3 });
+
+    const groups = (await http.get('/api/v1/workspace/groups').set(c.center.as).expect(200)).body
+      .data as GroupList;
+    expect(groups.groups.find((g) => g.id === c.group.id)?.attendance).toEqual({
+      came: 2,
+      counted: 5,
+    });
+
+    const mine = (await http.get('/api/v1/learn/groups').set(auth(c.student.token)).expect(200))
+      .body.data as MyGroup[];
+    expect(mine[0].attendance).toEqual({
+      rate: { came: 1, counted: 2 },
+      recent: [
+        expect.objectContaining({ status: 'EXCUSED' }),
+        expect.objectContaining({ status: 'ABSENT' }),
+        expect.objectContaining({ status: 'PRESENT' }),
+      ],
+    });
   });
 });

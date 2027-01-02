@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { normalizeEgyptianMobile } from '../auth/identifier.js';
 import type { LocalizedName } from '../public-page/public-page.schemas.js';
+import type { AttendanceRate, MyGroupAttendance } from './attendance.schemas.js';
 import type { GroupMode } from './group.schemas.js';
 
 // A center's students and their places in groups (M5.5a, D103).
@@ -52,6 +53,8 @@ export interface EnrolledStudent {
   /** The student has an account on the platform linked to this record. */
   hasAccount: boolean;
   startedAt: string;
+  /** Their attendance in this group (M5.6b); null before any session counted. */
+  attendance: AttendanceRate | null;
 }
 
 export interface GroupStudents {
@@ -143,6 +146,8 @@ export interface MyGroup {
   /** A session is open in the online room now (M7.4). */
   liveNow: boolean;
   startedAt: string;
+  /** Their attendance in the group (M5.6b); null before any session was marked. */
+  attendance: MyGroupAttendance | null;
 }
 
 // ---- Waitlist (M5.5b, D104) ----

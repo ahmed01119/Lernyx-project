@@ -1475,7 +1475,8 @@
     "SESSION_NOT_FOUND": "This session does not exist.",
     "ATTENDANCE_NOT_OPEN": "Attendance cannot be taken now. It opens an hour before the session, and numbers are typed during the session only.",
     "ATTENDANCE_LOCKED": "The session was more than a day ago. Changing its attendance now needs the right to edit attendance.",
-    "STUDENT_NOT_IN_GROUP": "{{name}} is not a student of this group."
+    "STUDENT_NOT_IN_GROUP": "{{name}} is not a student of this group.",
+    "NO_SESSION_NOW": "{{name}} has no session at this branch now."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1795,6 +1796,10 @@
       "groupAttendance": {
         "title": "Attendance by student number and card",
         "body": "Every student of a center has a number and a card with a QR code. The desk types the number at the door, so the student is present or late; the teacher marks the rest with a tap; online attendance and absences are recorded by themselves after the session."
+      },
+      "attendanceDoor": {
+        "title": "Door screen and card camera",
+        "body": "A screen at the branch door where the desk scans a student's card with the camera or a reader, or types their number, and they are checked in to their session now with a colour and a sound. Each student's and each group's attendance shows as a percent, and students see their own and their latest sessions."
       },
       "coupons": {
         "title": "Discount coupons",
@@ -5647,5 +5652,33 @@
     "updated": "Last updated:",
     "contact": "Contact",
     "close": "Close"
+  },
+  "scanner": {
+    "start": "Scan with camera",
+    "stop": "Stop camera",
+    "hint": "Point the camera at the QR code on the student's card or phone screen.",
+    "denied": "The camera was not allowed. Allow it in the browser settings, or type the student's number.",
+    "unavailable": "No camera is available on this device. Type the student's number, or use a card reader."
+  },
+  "door": {
+    "open": "Door screen",
+    "back": "Back to the branch",
+    "title": "{{branch}} door",
+    "fullScreen": "Full screen",
+    "waiting": "Waiting for the next student",
+    "hint": "Type the student's number or scan their card with a reader or the camera, and they are checked in to their session at this branch now.",
+    "already": "Already checked in",
+    "now": "Sessions now",
+    "came": "{{came}} of {{expected}}",
+    "none": "No sessions at this branch now. Attendance opens an hour before a session.",
+    "notAllowed": "The door screen is for those who see every group and mark attendance."
+  },
+  "rate": {
+    "label": "Attendance",
+    "short": "{{percent}}%",
+    "group": "{{percent}}% attendance",
+    "of": "Came {{came}} of {{counted}}",
+    "mine": "Your attendance",
+    "recent": "Latest sessions"
   }
 }

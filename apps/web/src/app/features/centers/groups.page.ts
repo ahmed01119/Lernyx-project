@@ -8,7 +8,13 @@ import {
   untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { BranchSummary, GroupDetail, GroupList, GroupOptions } from '@edu/shared';
+import {
+  ratePercent,
+  type BranchSummary,
+  type GroupDetail,
+  type GroupList,
+  type GroupOptions,
+} from '@edu/shared';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
 import { LxDatePipe } from '../../core/i18n/format.pipes';
@@ -193,6 +199,17 @@ type View = 'open' | 'archived';
                         | transloco: { taken: g.enrolledCount, capacity: g.capacity }
                     }}</span>
                   </span>
+                  @let p = pct(g.attendance);
+                  @if (p !== null) {
+                    <span
+                      class="flex items-center gap-1.5"
+                      [title]="'rate.of' | transloco: g.attendance!"
+                      data-group-rate
+                    >
+                      <app-icon name="percent" [size]="14" class="text-muted" />
+                      <span class="num">{{ 'rate.group' | transloco: { percent: p } }}</span>
+                    </span>
+                  }
                 </div>
                 @if (g.slots.length) {
                   <ul class="m-0 flex list-none flex-col gap-1 p-0">
@@ -245,6 +262,9 @@ type View = 'open' | 'archived';
   `,
 })
 export class GroupsPage {
+  /** A rate as a whole percent, or null before any session counted (M5.6b). */
+  protected readonly pct = ratePercent;
+
   private readonly api = inject(GroupsApi);
   private readonly branchesApi = inject(BranchesApi);
   private readonly router = inject(Router);

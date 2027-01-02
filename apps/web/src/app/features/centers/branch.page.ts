@@ -84,33 +84,40 @@ interface RoomEdit {
               {{ b.seats | lxCount: 'branches.seatCount' }}
             </span>
           </div>
-          @if (canManage() && !editing()) {
-            <div class="flex flex-wrap gap-2">
-              @if (!b.archivedAt) {
+          <div class="flex flex-wrap gap-2">
+            @if (atDoor() && !b.archivedAt && !editing()) {
+              <a appButton variant="accent" size="sm" routerLink="door" data-door-link>
+                <app-icon name="ticket" [size]="15" />{{ 'door.open' | transloco }}
+              </a>
+            }
+            @if (canManage() && !editing()) {
+              <div class="flex flex-wrap gap-2">
+                @if (!b.archivedAt) {
+                  <button
+                    appButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    (click)="editing.set(true)"
+                  >
+                    <app-icon name="pencil" [size]="15" />{{ 'branches.edit' | transloco }}
+                  </button>
+                }
                 <button
                   appButton
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  (click)="editing.set(true)"
+                  [loading]="busy() === 'branch'"
+                  (click)="toggleArchive(b)"
                 >
-                  <app-icon name="pencil" [size]="15" />{{ 'branches.edit' | transloco }}
+                  <app-icon name="archive" [size]="15" />{{
+                    (b.archivedAt ? 'branches.restore' : 'branches.archive') | transloco
+                  }}
                 </button>
-              }
-              <button
-                appButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                [loading]="busy() === 'branch'"
-                (click)="toggleArchive(b)"
-              >
-                <app-icon name="archive" [size]="15" />{{
-                  (b.archivedAt ? 'branches.restore' : 'branches.archive') | transloco
-                }}
-              </button>
-            </div>
-          }
+              </div>
+            }
+          </div>
         </div>
 
         @if (error(); as key) {
@@ -324,6 +331,15 @@ export class BranchPage implements OnInit {
   protected readonly canManage = computed(() => {
     this.workspace.access();
     return this.workspace.can('centers.branch.manage');
+  });
+  /** Who may check students in at the door (M5.6b): sees every group and marks attendance. */
+  protected readonly atDoor = computed(() => {
+    this.workspace.access();
+    return (
+      this.workspace.can('centers.group.view_all') &&
+      (this.workspace.can('centers.attendance.mark') ||
+        this.workspace.can('centers.attendance.edit'))
+    );
   });
 
   ngOnInit(): void {

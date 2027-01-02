@@ -34,6 +34,7 @@ import { WaitlistRepository } from './infrastructure/waitlist.repository.js';
 import { EnrollmentController, MyGroupsController } from './interface/enrollment.controller.js';
 import {
   AttendanceController,
+  DoorController,
   MyCardsController,
   StudentCardsController,
 } from './interface/attendance.controller.js';
@@ -66,6 +67,7 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
     GroupClassesController,
     StudentGroupClassesController,
     AttendanceController,
+    DoorController,
     StudentCardsController,
     MyCardsController,
   ],

@@ -1,5 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
-import type { LocalizedName, MyBooking, MyCenterCard, MyGroup, MyOffer } from '@edu/shared';
+import {
+  ratePercent,
+  type AttendanceStatus,
+  type LocalizedName,
+  type MyBooking,
+  type MyCenterCard,
+  type MyGroup,
+  type MyOffer,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
@@ -186,6 +194,37 @@ import { nameIn } from '../public/public-text';
                   }
                 </ul>
               }
+              @if (g.attendance; as a) {
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 rounded-row bg-row px-3.5 py-2.5 text-caption"
+                  data-my-rate
+                >
+                  <span>
+                    {{ 'rate.mine' | transloco }}:
+                    <strong class="num font-semibold">{{
+                      'rate.short' | transloco: { percent: pct(a.rate) }
+                    }}</strong>
+                    <span class="num text-muted">({{ 'rate.of' | transloco: a.rate }})</span>
+                  </span>
+                  @if (a.recent.length) {
+                    <ul
+                      class="m-0 flex list-none gap-1 p-0"
+                      [attr.aria-label]="'rate.recent' | transloco"
+                    >
+                      @for (m of a.recent; track m.startsAt) {
+                        <li
+                          class="rounded-full px-2 py-0.5 text-tag font-medium"
+                          [class]="markTone(m.status)"
+                          [title]="m.startsAt | lxDate: dateTime"
+                          [attr.data-mark]="m.status"
+                        >
+                          {{ 'roll.status.' + m.status | transloco }}
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
               <div
                 class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-caption"
               >
@@ -277,6 +316,22 @@ import { nameIn } from '../public/public-text';
   `,
 })
 export class MyGroupsSection implements OnInit {
+  /** A rate as a whole percent, or null before any session counted (M5.6b). */
+  protected readonly pct = ratePercent;
+
+  protected markTone(status: AttendanceStatus): string {
+    switch (status) {
+      case 'PRESENT':
+        return 'bg-positive-soft text-positive';
+      case 'LATE':
+        return 'bg-star/15 text-fg';
+      case 'ABSENT':
+        return 'bg-accent-soft text-accent-text';
+      default:
+        return 'bg-track text-muted';
+    }
+  }
+
   private readonly learn = inject(LearnApi);
   private readonly language = inject(LanguageService);
   private readonly attendance = inject(AttendanceApi);

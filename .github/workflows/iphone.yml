@@ -73,7 +73,7 @@ jobs:
       - name: Walk through it in a simulator
         run: bash apps/mobile/walk/iphone.sh "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/App.app" "$RUNNER_TEMP/shots" "$RUNNER_TEMP/server" "$RUNNER_TEMP/phone"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: iphone

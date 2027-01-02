@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { GroupAttendanceFacts } from '../centers/attendance.schemas.js';
 import { type Locale, SUPPORTED_LOCALES } from '../i18n/locale-codes.js';
 
 // A student's performance in one course (M10.2, D120), for the team only: facts the platform works
@@ -56,6 +57,8 @@ export interface PerformanceFacts {
   lastWatchedAt: string | null;
   /** Live classes of the course that ended since the student joined it. */
   live: { held: number; attended: number };
+  /** Sessions of the course's center groups (M5.6c); null with no group tied to the course. */
+  groups: GroupAttendanceFacts | null;
 }
 
 export interface StudentSummary {

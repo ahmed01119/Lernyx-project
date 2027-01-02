@@ -36,6 +36,7 @@ describe('weekMessage', () => {
       ],
       marks: [mark({}), mark({ title: 'Essay', pendingEssays: 1 }), mark({ best: null })],
       missed: ['A', 'B', 'C', 'D', 'E'].map(missed),
+      attendance: [],
     };
     expect(weekMessage('Youssef', '2026-12-26', week, 'en')).toEqual([
       'Youssef',
@@ -44,11 +45,12 @@ describe('weekMessage', () => {
       '3',
       'Motion quiz (8 of 10), Essay (not marked yet), Motion quiz (not marked yet)',
       'A, B, C, and 2 more',
+      'None',
     ]);
   });
 
   it('says so when nothing happened, in Arabic with Western digits', () => {
-    const quiet = { teachers: [], marks: [], missed: [] };
+    const quiet = { teachers: [], marks: [], missed: [], attendance: [] };
     expect(weekMessage('يوسف', '2026-12-19', quiet, 'ar')).toEqual([
       'يوسف',
       'من 19 ديسمبر إلى 25 ديسمبر',
@@ -56,13 +58,53 @@ describe('weekMessage', () => {
       '0',
       'لا يوجد',
       'لا يوجد',
+      'لا يوجد',
     ]);
   });
 
   it('keeps every value to one line, as Meta requires', () => {
-    const week = { teachers: [], marks: [], missed: [missed(`One\n\ttwo     ${'x'.repeat(60)}`)] };
+    const week = {
+      teachers: [],
+      marks: [],
+      missed: [missed(`One\n\ttwo     ${'x'.repeat(60)}`)],
+      attendance: [],
+    };
     const value = weekMessage('A', '2026-12-19', week, 'en')[5];
     expect(value).toMatch(/^One two x+…$/);
     expect(value).toHaveLength(40);
+  });
+
+  it('counts the center sessions of the week and names the absences by day', () => {
+    const group = (name: string, marks: ChildWeek['attendance'][number]['marks']) => ({
+      center: { slug: 'c', name: 'Center' },
+      group: { id: name, name },
+      rate: {
+        came: marks.filter((m) => m.status === 'PRESENT' || m.status === 'LATE').length,
+        counted: marks.filter((m) => m.status !== 'EXCUSED').length,
+      },
+      marks,
+    });
+    const week = {
+      teachers: [],
+      marks: [],
+      missed: [],
+      attendance: [
+        // Tuesday 29 and Saturday 26 December 2026, 5 PM in Cairo.
+        group('Physics', [
+          { startsAt: '2026-12-29T15:00:00.000Z', status: 'ABSENT' as const },
+          { startsAt: '2026-12-26T15:00:00.000Z', status: 'LATE' as const },
+        ]),
+        group('Chemistry', [
+          { startsAt: '2026-12-27T15:00:00.000Z', status: 'PRESENT' as const },
+          { startsAt: '2026-12-28T15:00:00.000Z', status: 'EXCUSED' as const },
+        ]),
+      ],
+    };
+    expect(weekMessage('A', '2026-12-26', week, 'en')[6]).toBe(
+      'came to 2 of 3, absent: Physics (Tuesday)',
+    );
+    expect(weekMessage('A', '2026-12-26', week, 'ar')[6]).toBe(
+      'حضر 2 من 3، غاب: Physics (الثلاثاء)',
+    );
   });
 });

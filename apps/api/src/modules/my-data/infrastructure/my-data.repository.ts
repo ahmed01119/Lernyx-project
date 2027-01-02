@@ -16,6 +16,13 @@ import {
   bundles,
   paymentRequests,
 } from '../../commerce/infrastructure/commerce.schema.js';
+import {
+  attendanceRecords,
+  centerStudents,
+  groupEnrollments,
+  groupSessions,
+  studyGroups,
+} from '../../centers/infrastructure/centers.schema.js';
 import { books } from '../../content/infrastructure/book.schema.js';
 import { courses, lessons } from '../../content/infrastructure/content.schema.js';
 import { lessonProgress } from '../../content/infrastructure/learning.schema.js';
@@ -111,6 +118,46 @@ export class MyDataRepository {
       .innerJoin(workspaces, eq(workspaces.id, workspaceStudents.workspaceId))
       .where(eq(workspaceStudents.studentUserId, userId))
       .orderBy(asc(workspaceStudents.joinedAt));
+
+    // Centers (M5.6c): the student's number, places in groups and attendance; never the card's
+    // code, which works like a key at the door.
+    const centers = await tx
+      .select({
+        workspace: workspaces.name,
+        number: centerStudents.studentNumber,
+        from: centerStudents.createdAt,
+      })
+      .from(centerStudents)
+      .innerJoin(workspaces, eq(workspaces.id, centerStudents.workspaceId))
+      .where(eq(centerStudents.userId, userId))
+      .orderBy(asc(centerStudents.createdAt));
+    const groups = await tx
+      .select({
+        workspace: workspaces.name,
+        group: studyGroups.name,
+        from: groupEnrollments.startedAt,
+        endedAt: groupEnrollments.endedAt,
+      })
+      .from(groupEnrollments)
+      .innerJoin(centerStudents, eq(centerStudents.id, groupEnrollments.studentId))
+      .innerJoin(studyGroups, eq(studyGroups.id, groupEnrollments.groupId))
+      .innerJoin(workspaces, eq(workspaces.id, groupEnrollments.workspaceId))
+      .where(eq(centerStudents.userId, userId))
+      .orderBy(asc(groupEnrollments.startedAt));
+    const attendance = await tx
+      .select({
+        workspace: workspaces.name,
+        group: studyGroups.name,
+        at: groupSessions.startsAt,
+        status: attendanceRecords.status,
+      })
+      .from(attendanceRecords)
+      .innerJoin(centerStudents, eq(centerStudents.id, attendanceRecords.studentId))
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .innerJoin(studyGroups, eq(studyGroups.id, groupSessions.groupId))
+      .innerJoin(workspaces, eq(workspaces.id, attendanceRecords.workspaceId))
+      .where(eq(centerStudents.userId, userId))
+      .orderBy(asc(groupSessions.startsAt));
 
     const access = await tx
       .select({
@@ -251,6 +298,9 @@ export class MyDataRepository {
       family,
       teams,
       teachers,
+      centers,
+      groups,
+      attendance,
       access,
       progress,
       marks: marks.map(({ hidden: wait, ...mark }) => (wait ? { ...mark, score: null } : mark)),

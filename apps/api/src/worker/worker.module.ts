@@ -55,6 +55,7 @@ import { WeekSummary } from '../modules/family/application/week-summary.js';
 import { WeeklyWatch } from '../modules/family/application/weekly-watch.js';
 import { WeekMessageRepository } from '../modules/family/infrastructure/week-message.repository.js';
 import { weekSenderFromEnv } from '../modules/family/infrastructure/week.senders.js';
+import { FamilyLookup } from '../modules/family/application/family-lookup.js';
 import { FamilyRepository } from '../modules/family/infrastructure/family.repository.js';
 import { AlertRules } from '../modules/learning/application/alert-rules.js';
 import { SummaryKeeper } from '../modules/learning/application/summary-keeper.js';
@@ -74,6 +75,7 @@ import { BookingRepository } from '../modules/centers/infrastructure/booking.rep
 import { EnrollmentRepository } from '../modules/centers/infrastructure/enrollment.repository.js';
 import { GroupRepository } from '../modules/centers/infrastructure/group.repository.js';
 import { AttendanceCloser } from '../modules/centers/application/attendance-closer.js';
+import { CenterAttendance } from '../modules/centers/application/center-attendance.js';
 import { AttendanceRepository } from '../modules/centers/infrastructure/attendance.repository.js';
 import { WaitlistRepository } from '../modules/centers/infrastructure/waitlist.repository.js';
 import { PUSH_SENDER } from '../modules/notifications/application/push-sender.port.js';
@@ -234,6 +236,8 @@ export function redisConnection(url: string) {
     AttendanceCloser,
     // Parents' weekly summaries (M6.2).
     FamilyRepository,
+    // The parents of students absent from a center session (M5.6c).
+    FamilyLookup,
     WeeklyWatch,
     // The same on WhatsApp (M6.3), with what the week is worked out from.
     ContentRepository,
@@ -243,6 +247,8 @@ export function redisConnection(url: string) {
     ResultsRepository,
     StudentMarks,
     WeekSummary,
+    // The week's center sessions, in the WhatsApp message (M5.6c).
+    CenterAttendance,
     WeekMessageRepository,
     { provide: WEEK_SENDER, inject: [ENV], useFactory: weekSenderFromEnv },
     WeekMessenger,

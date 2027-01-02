@@ -38,6 +38,9 @@ export const PUSH_TEXTS: Partial<Record<NotificationKind, Record<Locale, string>
   COMPLAINT_CLOSED: { ar: 'أُغلقت شكواك', en: 'Your complaint was closed' },
   COMPLAINT_PLATFORM_REPLIED: { ar: 'وصل رد على شكواك', en: 'Your complaint has a reply' },
   COMPLAINT_PLATFORM_CLOSED: { ar: 'أُغلقت شكواك', en: 'Your complaint was closed' },
+  // A locked screen shows neither the child's name nor the group (M5.6c).
+  CENTER_ABSENT: { ar: 'سُجّل غيابك عن حصة', en: 'You were marked absent from a session' },
+  CHILD_ABSENT: { ar: 'غياب عن حصة في المركز', en: 'An absence from a center session' },
 };
 
 /** Not the ones sent to a team member (some kinds go to both sides): those open in a workspace. */

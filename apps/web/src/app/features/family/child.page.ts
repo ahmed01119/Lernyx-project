@@ -17,6 +17,7 @@ import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ChildAssistant } from './child-assistant';
 import { ChildMarks } from './child-marks';
+import { GroupAttendanceList } from '../centers/group-attendance-list';
 import { FamilyApi } from './family.api';
 
 /**
@@ -27,6 +28,7 @@ import { FamilyApi } from './family.api';
   selector: 'app-child-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GroupAttendanceList,
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
@@ -165,6 +167,18 @@ import { FamilyApi } from './family.api';
               [title]="'family.child.nothing' | transloco"
               [body]="'family.child.nothingBody' | transloco"
             />
+          </section>
+        }
+
+        @if (p.attendance.length) {
+          <section
+            class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card"
+            data-child-attendance
+          >
+            <h2 class="m-0 text-heading font-semibold">
+              {{ 'family.child.attendance' | transloco }}
+            </h2>
+            <app-group-attendance-list [groups]="p.attendance" />
           </section>
         }
 

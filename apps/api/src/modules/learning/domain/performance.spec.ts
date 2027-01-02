@@ -64,6 +64,7 @@ describe('factsKey', () => {
     lessons: { out: 1, finished: 0 },
     lastWatchedAt: null,
     live: { held: 0, attended: 0 },
+    groups: null,
   });
 
   it('moves with the student, not with the class', () => {

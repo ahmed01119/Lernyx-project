@@ -39,6 +39,7 @@ import {
   StudentCardsController,
 } from './interface/attendance.controller.js';
 import { AttendanceService } from './application/attendance.service.js';
+import { FamilyLookupModule } from '../family/family-lookup.module.js';
 import { AttendanceCloser } from './application/attendance-closer.js';
 import { AttendanceRepository } from './infrastructure/attendance.repository.js';
 
@@ -55,6 +56,8 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
     PublicPageModule,
     // Its meeting rooms carry online sessions (M7.4).
     LiveModule,
+    // Absent students' parents are told (M5.6c).
+    FamilyLookupModule,
   ],
   controllers: [
     BranchesController,

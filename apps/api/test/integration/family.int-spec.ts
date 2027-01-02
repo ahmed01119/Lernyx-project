@@ -468,7 +468,7 @@ describe('family: parents and children', () => {
       locale: 'ar',
       page: `${child.userId}/week/${from}`,
     });
-    expect(sent[0].values).toHaveLength(6);
+    expect(sent[0].values).toHaveLength(7);
     await later();
     expect(await messenger.run()).toBe(0);
 

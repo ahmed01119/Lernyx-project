@@ -2225,6 +2225,16 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - The door page (`w/:slug/branches/:branchId/door`, from the branch's page): a large box, the camera on demand (kept per device), the answer in green, yellow or red with a short sound, the sessions now read again every minute, and full screen.
 - Rates count every mark kept; came = present or late; excused is left out of the count. Each student's rate shows beside their number in the group, the group's in its details and in the groups list, and the student sees theirs with their last 5 marks in "My groups". None shows before a mark exists.
 
+### 10.89 Implementation Notes (M5.6c: absence notices and the parents' side)
+
+- When the worker closes a session's attendance it tells each student absent then, if they have an account, and each of their parents linked now: `CENTER_ABSENT` to the student (to "My groups") and `CHILD_ABSENT` to the parent (to the child's page), in the app and on the phone. Once per session and student (a dedupe key), so a repeated run tells nobody twice. Only absence, not lateness; a mark changed after the close tells nobody; a session whose attendance was never taken has no absent students and so no notices. No setting turns them off for now. The phone shows only what happened and the center's name, never the child or the group (D124 rule 10).
+- Parents' links are seen by their two people and the platform only, so the closer reads them first, in a read of its own in the platform's scope; then it closes the session and writes the notices together, in one transaction in the center's scope.
+- `CentersLookupModule` (`CenterAttendance`) gives a student's center attendance to family, learning and the worker without the centers module (section 7.1). It reads in the student's own scope, as "My groups" does (records claimed by a confirmed phone).
+- The child's page shows each center group's rate this year with the last 5 marks; the week's summary shows the week's sessions and marks, and a week with only center sessions is no longer "quiet".
+- The WhatsApp weekly message has a seventh value, the week's center sessions («حضر 3 من 4، غاب: الفيزياء (الثلاثاء)», or «لا يوجد»); the template in docs/guides/whatsapp-setup.md was changed before it was sent to Meta.
+- The performance facts of a course (M10.2) add `groups`: the sessions of the center groups paid with the course (`FREE_WITH_COURSE`), counted without excused ones, with attended, late and absent; null when the student never had a place in one. AI is told what they are. Summaries written before show as out of date once, since the facts changed.
+- "Download my data" adds the student's center numbers, places in groups and marks; never a card's code, which works like a key at the door.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2639,6 +2649,7 @@ work it reuses.
 | M5.5d | Place badges and booking requests on the center page, confirmed or declined by the desk, cancelled by the student, ended after 7 days (D106, see 10.56) | Done 2026-12-29 |
 | M5.6a | Students' numbers and cards, the session's attendance by number and by hand, closing after the session with online visits and absences (D127, see 10.87) | Done 2027-01-02 |
 | M5.6b | Scanning cards with a camera or a USB reader, the branch's door screen, attendance rates for students and groups, the student's own rate (D127, see 10.88) | Done 2027-01-02 |
+| M5.6c | Absence notices to students and parents, attendance on the child's page, in the weekly summary and its WhatsApp message, in the performance facts and in the data file (D127, see 10.89) | Done 2027-01-02 |
 | M6.1 | Parent accounts, linking by the student's code, the child's page (D107, see 10.57) | Done 2026-12-30 |
 | M6.2 | The weekly summary for parents, in the app (D107, see 10.58); attendance joins it after M5.6 | Done 2026-12-30 |
 | M6.3 | The weekly summary on WhatsApp (D107, see 10.62) | Built 2026-12-30; real sending needs the Meta account and its template (16.3) |

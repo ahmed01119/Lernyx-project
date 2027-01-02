@@ -36,6 +36,8 @@ export const NOTIFICATION_KINDS = [
   'BOOKING_WAITLISTED',
   'BOOKING_DECLINED',
   'BOOKING_EXPIRED',
+  // Marked absent from a center session, when its attendance closed (M5.6c).
+  'CENTER_ABSENT',
   // A live class starts within half an hour, or the teacher opened it (M7.2).
   'LIVE_SOON',
   'LIVE_STARTED',
@@ -68,6 +70,8 @@ export const NOTIFICATION_KINDS = [
   'FAMILY_ENDED',
   // To parents, every week (M6.2)
   'FAMILY_WEEK',
+  // To parents: their child was marked absent from a center session (M5.6c).
+  'CHILD_ABSENT',
   // Complaints (M6.4): to the team, then to whoever sent one
   'COMPLAINT_WAITING',
   'COMPLAINT_REPLIED',

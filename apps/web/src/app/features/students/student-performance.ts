@@ -77,6 +77,22 @@ import { StudentPageApi } from './student-page.api';
               }
             </dd>
           </div>
+          @if (d.facts.groups; as g) {
+            <div class="flex flex-col gap-0.5 rounded-row bg-row px-3 py-2.5" data-facts-groups>
+              <dt class="text-tag text-muted">{{ 'performance.groups' | transloco }}</dt>
+              <dd class="num m-0 text-heading font-semibold">
+                @if (g.held) {
+                  {{ g.attended | lxNumber }} / {{ g.held | lxNumber }}
+                  <span class="block text-tag font-normal text-muted">{{
+                    'performance.groupsDetail'
+                      | transloco: { late: (g.late | lxNumber), absent: (g.absent | lxNumber) }
+                  }}</span>
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+          }
           <div class="flex flex-col gap-0.5 rounded-row bg-row px-3 py-2.5">
             <dt class="text-tag text-muted">{{ 'performance.watched' | transloco }}</dt>
             <dd class="num m-0 text-body font-semibold">

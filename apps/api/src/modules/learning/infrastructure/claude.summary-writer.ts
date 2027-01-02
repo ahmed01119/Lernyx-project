@@ -29,7 +29,7 @@ const answerSchema = z.object({
 
 const INSTRUCTIONS = `You help a teacher's team in Egypt understand how one student is doing in one course, so that they know how to help.
 
-You receive JSON with facts the platform worked out. In it: "marks" are the best marks, oldest first, with "classAverage" where known; "trend" compares the latest marks with those before; "lost" are questions on which points were lost, "topics" the same added up by topic; "missed" are exams that closed without the student; "lessons" are those out now and those finished; "live" are live classes held and attended.
+You receive JSON with facts the platform worked out. In it: "marks" are the best marks, oldest first, with "classAverage" where known; "trend" compares the latest marks with those before; "lost" are questions on which points were lost, "topics" the same added up by topic; "missed" are exams that closed without the student; "lessons" are those out now and those finished; "live" are live classes held and attended; "groups" are the course's sessions at a center, those counted (excused ones left out) with those attended, late and absent, or null when the student has no center group.
 
 Write for the team, about "the student":
 - "well": what goes well, up to 3 short sentences.

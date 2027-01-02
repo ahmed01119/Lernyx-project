@@ -15,6 +15,7 @@ import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Button } from '../../shared/ui/button';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { ChildMarks } from './child-marks';
+import { GroupAttendanceList } from '../centers/group-attendance-list';
 import { FamilyApi } from './family.api';
 
 /**
@@ -25,6 +26,7 @@ import { FamilyApi } from './family.api';
   selector: 'app-child-week-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    GroupAttendanceList,
     RouterLink,
     TranslocoPipe,
     LxDatePipe,
@@ -120,6 +122,18 @@ import { FamilyApi } from './family.api';
           </section>
         }
 
+        @if (w.attendance.length) {
+          <section
+            class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card"
+            data-child-attendance
+          >
+            <h2 class="m-0 text-heading font-semibold">
+              {{ 'family.week.attendance' | transloco }}
+            </h2>
+            <app-group-attendance-list [groups]="w.attendance" />
+          </section>
+        }
+
         @if (w.marks.length) {
           <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
             <h2 class="m-0 text-heading font-semibold">{{ 'family.week.sent' | transloco }}</h2>
@@ -154,7 +168,7 @@ export class ChildWeekPage {
   protected readonly loadError = signal<string | null>(null);
   protected readonly quiet = computed(() => {
     const w = this.week();
-    return !!w && !w.teachers.length && !w.marks.length && !w.missed.length;
+    return !!w && !w.teachers.length && !w.marks.length && !w.missed.length && !w.attendance.length;
   });
   protected readonly day = { dateStyle: 'medium', timeZone: 'UTC' } as const;
 

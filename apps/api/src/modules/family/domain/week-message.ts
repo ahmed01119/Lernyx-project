@@ -16,6 +16,8 @@ const WORDS = {
     unmarked: 'لم يكتمل التصحيح',
     more: (n: number) => `وغيرها: ${n}`,
     comma: '، ',
+    came: (came: number, counted: number) => `حضر ${came} من ${counted}`,
+    absent: 'غاب',
   },
   en: {
     dates: 'en-GB',
@@ -25,20 +27,29 @@ const WORDS = {
     unmarked: 'not marked yet',
     more: (n: number) => `and ${n} more`,
     comma: ', ',
+    came: (came: number, counted: number) => `came to ${came} of ${counted}`,
+    absent: 'absent',
   },
 } as const;
 
-/** The template's six values: child, days, minutes watched, lessons finished, marks, missed. */
+/**
+ * The template's seven values: child, days, minutes watched, lessons finished, marks, missed, and
+ * center sessions (M5.6c).
+ */
 export function weekMessage(
   child: string,
   from: string,
-  week: Pick<ChildWeek, 'teachers' | 'marks' | 'missed'>,
+  week: Pick<ChildWeek, 'teachers' | 'marks' | 'missed' | 'attendance'>,
   locale: 'ar' | 'en',
 ): string[] {
   const words = WORDS[locale];
   const day = (d: string) =>
     new Intl.DateTimeFormat(words.dates, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
       new Date(`${d}T00:00:00Z`),
+    );
+  const weekday = (at: string) =>
+    new Intl.DateTimeFormat(words.dates, { weekday: 'long', timeZone: 'Africa/Cairo' }).format(
+      new Date(at),
     );
   const list = (items: string[]) =>
     items.length === 0
@@ -64,7 +75,25 @@ export function weekMessage(
       }),
     ),
     list(week.missed.map((m) => line(m.title))),
+    sessions(),
   ];
+
+  /** «حضر 3 من 4، غاب: الفيزياء (الثلاثاء)»; none when no session was marked. */
+  function sessions(): string {
+    const came = week.attendance.reduce((n, g) => n + g.rate.came, 0);
+    const counted = week.attendance.reduce((n, g) => n + g.rate.counted, 0);
+    if (counted === 0) return words.none;
+    const absent = week.attendance.flatMap((g) =>
+      g.marks
+        .filter((m) => m.status === 'ABSENT')
+        .map((m) => ({ at: m.startsAt, text: `${line(g.group.name)} (${weekday(m.startsAt)})` })),
+    );
+    absent.sort((a, b) => a.at.localeCompare(b.at));
+    const total = words.came(came, counted);
+    return absent.length
+      ? `${total}${words.comma}${words.absent}: ${list(absent.map((a) => a.text))}`
+      : total;
+  }
 }
 
 /** Meta refuses values with line breaks, tabs or long runs of spaces. */

@@ -14,6 +14,14 @@ import {
 } from '../../src/modules/identity/application/otp-sender.port.js';
 import { totpCode, totpStep } from '../../src/modules/identity/domain/totp.js';
 import { connect, type TestDatabase } from './database-helpers.js';
+import {
+  cairoToday,
+  lastFullWeek,
+  type ChildPage,
+  type ChildWeek,
+  type NotificationItem,
+  type StudentPerformance,
+} from '@edu/shared';
 import type {
   BranchDoor,
   CardSheet,
@@ -28,6 +36,9 @@ import type {
 } from '@edu/shared';
 import { AppError } from '../../src/common/errors/app-error.js';
 import { AttendanceCloser } from '../../src/modules/centers/application/attendance-closer.js';
+import { DatabaseService } from '../../src/database/database.service.js';
+import { dataFile } from '../../src/modules/my-data/domain/data-file.js';
+import { MyDataRepository } from '../../src/modules/my-data/infrastructure/my-data.repository.js';
 import {
   LIVE_ROOMS,
   type LiveRooms,
@@ -176,7 +187,7 @@ describe('attendance', () => {
     ...(workspaceId ? { 'X-Workspace-Id': workspaceId } : {}),
   });
 
-  async function signUp(accountType: 'STUDENT' | 'TEACHER' = 'STUDENT') {
+  async function signUp(accountType: 'STUDENT' | 'TEACHER' | 'PARENT' = 'STUDENT') {
     const n = ++counter;
     const email = `attend-${n}@example.com`;
     const reg = await http
@@ -763,5 +774,174 @@ describe('attendance', () => {
         expect.objectContaining({ status: 'PRESENT' }),
       ],
     });
+  });
+
+  const notices = async (token: string, kind: string) =>
+    (
+      (await http.get('/api/v1/me/notifications').set(auth(token)).expect(200)).body
+        .data as NotificationItem[]
+    ).filter((n) => n.kind === kind);
+
+  const userOf = async (studentId: string) =>
+    (
+      await owner.pool.query<{ user_id: string }>(
+        `select user_id from center_students where id = $1`,
+        [studentId],
+      )
+    ).rows[0].user_id;
+
+  it('tells an absent student and their parents once, and shows it on the parent pages', async () => {
+    const c = await classOf('IN_PERSON');
+    const [salma, noAccount] = (await students(c.center.as, c.group.id)).students;
+    await joinedLongAgo(c.group.id);
+    const salmaUser = await userOf(salma.studentId);
+    const parent = await signUp('PARENT');
+    const code = (
+      await http.post('/api/v1/family/parents/code').set(auth(c.student.token)).expect(201)
+    ).body.data.code as string;
+    await http.post('/api/v1/family/children').set(auth(parent.token)).send({ code }).expect(201);
+
+    // Taken: the student without an account came, Salma did not; in another she came late.
+    const taken = await sessionAt(c.group.id, -300);
+    await mark(taken, c.center.as, noAccount.studentId, 'PRESENT').expect(200);
+    const late = await sessionAt(c.group.id, -420);
+    await mark(late, c.center.as, salma.studentId, 'LATE').expect(200);
+    await mark(late, c.center.as, noAccount.studentId, 'PRESENT').expect(200);
+    // Never taken: nobody is absent, nobody is told.
+    await sessionAt(c.group.id, -540);
+    await close();
+    await close();
+    expect(await marks(taken)).toContainEqual({
+      number: salma.number,
+      status: 'ABSENT',
+      method: 'AUTO',
+    });
+
+    const hers = await notices(c.student.token, 'CENTER_ABSENT');
+    expect(hers).toHaveLength(1);
+    expect(hers[0]).toMatchObject({
+      params: { group: c.group.name, day: cairoToday(new Date(Date.now() - 300 * 60_000)) },
+      link: '/learn',
+    });
+    const theirs = await notices(parent.token, 'CHILD_ABSENT');
+    expect(theirs).toHaveLength(1);
+    expect(theirs[0]).toMatchObject({
+      params: { child: salma.fullName, group: c.group.name },
+      link: `/family/${salmaUser}`,
+    });
+
+    // The child's page: the year's rate and the latest marks.
+    const page = (
+      await http.get(`/api/v1/family/children/${salmaUser}`).set(auth(parent.token)).expect(200)
+    ).body.data as ChildPage;
+    expect(page.attendance).toEqual([
+      {
+        center: expect.objectContaining({ slug: c.slug }),
+        group: { id: c.group.id, name: c.group.name },
+        rate: { came: 1, counted: 2 },
+        marks: [
+          expect.objectContaining({ status: 'ABSENT' }),
+          expect.objectContaining({ status: 'LATE' }),
+        ],
+      },
+    ]);
+
+    // The last full week: a session on its Monday, marked absent.
+    const from = lastFullWeek(cairoToday());
+    const lastWeek = (
+      await owner.pool.query<{ id: string }>(
+        `update group_sessions
+           set starts_at = ($2::date + 2 + time '17:00') at time zone 'Africa/Cairo',
+               ends_at = ($2::date + 2 + time '18:00') at time zone 'Africa/Cairo'
+         where id = (select id from group_sessions where group_id = $1
+                     order by starts_at desc limit 1)
+         returning id`,
+        [c.group.id, from],
+      )
+    ).rows[0].id;
+    await owner.pool.query(
+      `insert into attendance_records (session_id, student_id, workspace_id, status, method, marked_by_user_id)
+       select $1, $2, workspace_id, 'ABSENT', 'HAND', $3 from group_sessions where id = $1`,
+      [lastWeek, salma.studentId, c.a.id],
+    );
+    const week = (
+      await http
+        .get(`/api/v1/family/children/${salmaUser}/weeks/${from}`)
+        .set(auth(parent.token))
+        .expect(200)
+    ).body.data as ChildWeek;
+    expect(week.attendance).toEqual([
+      expect.objectContaining({
+        group: { id: c.group.id, name: c.group.name },
+        rate: { came: 0, counted: 1 },
+        marks: [expect.objectContaining({ status: 'ABSENT' })],
+      }),
+    ]);
+
+    // The data file has the number, the group and the marks, never the card's code.
+    const data = (await app
+      .get(DatabaseService)
+      .transaction((tx) => app.get(MyDataRepository, { strict: false }).of(tx, salmaUser), {
+        platformAdmin: true,
+      }))!;
+    expect(data.centers).toEqual([expect.objectContaining({ number: salma.number })]);
+    expect(data.groups).toEqual([expect.objectContaining({ group: c.group.name, endedAt: null })]);
+    expect(data.attendance.map((a) => a.status).sort()).toEqual(['ABSENT', 'ABSENT', 'LATE']);
+    const { card_code: cardCode } = (
+      await owner.pool.query<{ card_code: string }>(
+        `select card_code from center_students where id = $1`,
+        [salma.studentId],
+      )
+    ).rows[0];
+    const html = dataFile(data, 'en', new Date());
+    expect(html).toContain('Your attendance at centers');
+    expect(html).not.toContain(cardCode);
+  });
+
+  it('adds the sessions of the course groups to the performance facts', async () => {
+    const s = await setUp();
+    const course = (
+      await http
+        .post('/api/v1/workspace/courses')
+        .set(s.center.as)
+        .send({ title: `Mechanics ${next()}`, gradeLevelId, subjectId })
+        .expect(201)
+    ).body.data as { id: string };
+    const g = await newGroup(
+      s.center.as,
+      group({
+        teacherUserId: s.a.id,
+        branchId: s.branchId,
+        roomId: s.large,
+        paymentType: 'FREE_WITH_COURSE',
+        courseId: course.id,
+        pricePiasters: undefined,
+      }),
+    );
+    const n = next();
+    await phoneStudent(phoneNo(n), `Omar ${n}`);
+    await enrol(s.center.as, g.id, { phone: phoneNo(n) }).expect(201);
+    await setSlots(s.center.as, g.id, [slot()]);
+    await http
+      .post('/api/v1/workspace/access')
+      .set(s.center.as)
+      .send({ identifier: phoneNo(n), target: { kind: 'COURSE', id: course.id }, endsOn: null })
+      .expect(201);
+    const [omar] = (await students(s.center.as, g.id)).students;
+    const omarUser = await userOf(omar.studentId);
+    const url = `/api/v1/workspace/students/${omarUser}/courses/${course.id}/performance`;
+    await joinedLongAgo(g.id);
+    for (const [minutes, status] of [
+      [-4000, 'PRESENT'],
+      [-3000, 'LATE'],
+      [-2000, 'ABSENT'],
+      [-1000, 'EXCUSED'],
+    ] as const) {
+      const id = await sessionAt(g.id, minutes);
+      await mark(id, s.center.as, omar.studentId, status).expect(200);
+    }
+    const facts = (await http.get(url).set(s.center.as).expect(200)).body
+      .data as StudentPerformance;
+    expect(facts.facts.groups).toEqual({ held: 3, attended: 2, late: 1, absent: 1 });
   });
 });

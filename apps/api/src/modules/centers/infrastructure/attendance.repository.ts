@@ -6,6 +6,7 @@ import {
   desc,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -262,6 +263,68 @@ export class AttendanceRepository {
       .where(and(eq(groupEnrollments.groupId, groupId), eq(groupEnrollments.status, 'ACTIVE')))
       .orderBy(asc(centerStudents.studentNumber))
       .then((rows) => rows.map((r) => r.student));
+  }
+
+  // ---- For other modules (M5.6c): one student's own marks ----
+
+  /** The center records of an account, in its own scope. */
+  async ownRecords(tx: Tx, userId: string) {
+    return tx
+      .select({ id: centerStudents.id, workspaceId: centerStudents.workspaceId })
+      .from(centerStudents)
+      .where(eq(centerStudents.userId, userId));
+  }
+
+  /** A record's marks in every group, latest first; within `[start, end)` when given. */
+  async marksOfStudent(tx: Tx, studentId: string, period?: { start: Date; end: Date }) {
+    return tx
+      .select({
+        groupId: studyGroups.id,
+        groupName: studyGroups.name,
+        startsAt: groupSessions.startsAt,
+        status: attendanceRecords.status,
+      })
+      .from(attendanceRecords)
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .innerJoin(studyGroups, eq(studyGroups.id, groupSessions.groupId))
+      .where(
+        and(
+          eq(attendanceRecords.studentId, studentId),
+          period ? gte(groupSessions.startsAt, period.start) : undefined,
+          period ? lt(groupSessions.startsAt, period.end) : undefined,
+        ),
+      )
+      .orderBy(desc(groupSessions.startsAt));
+  }
+
+  /**
+   * How an account's record in the scoped center came to the groups tied to a course; undefined
+   * when it never had a place in one.
+   */
+  async courseMarks(tx: Tx, userId: string, courseId: string) {
+    const own = tx
+      .select({ id: centerStudents.id })
+      .from(centerStudents)
+      .where(eq(centerStudents.userId, userId));
+    const [placed] = await tx
+      .select({ id: groupEnrollments.id })
+      .from(groupEnrollments)
+      .innerJoin(studyGroups, eq(studyGroups.id, groupEnrollments.groupId))
+      .where(and(eq(studyGroups.courseId, courseId), inArray(groupEnrollments.studentId, own)))
+      .limit(1);
+    if (!placed) return undefined;
+    const [row] = await tx
+      .select({
+        held: sql<number>`count(*) filter (where ${ne(attendanceRecords.status, 'EXCUSED')})::int`,
+        attended: sql<number>`count(*) filter (where ${inArray(attendanceRecords.status, CAME)})::int`,
+        late: sql<number>`count(*) filter (where ${eq(attendanceRecords.status, 'LATE')})::int`,
+        absent: sql<number>`count(*) filter (where ${eq(attendanceRecords.status, 'ABSENT')})::int`,
+      })
+      .from(attendanceRecords)
+      .innerJoin(groupSessions, eq(groupSessions.id, attendanceRecords.sessionId))
+      .innerJoin(studyGroups, eq(studyGroups.id, groupSessions.groupId))
+      .where(and(eq(studyGroups.courseId, courseId), inArray(attendanceRecords.studentId, own)));
+    return row;
   }
 
   // ---- The worker: every center, in the platform's scope ----

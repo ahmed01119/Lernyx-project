@@ -51,6 +51,8 @@ const ICONS: Record<NotificationKind, IconName> = {
   FAMILY_LINKED: 'users',
   FAMILY_ENDED: 'users',
   FAMILY_WEEK: 'calendar',
+  CENTER_ABSENT: 'ticket',
+  CHILD_ABSENT: 'ticket',
   COMPLAINT_WAITING: 'flag',
   COMPLAINT_REPLIED: 'chat',
   COMPLAINT_CLOSED: 'check',
@@ -71,8 +73,8 @@ const COUNTED = new Set<NotificationKind>([
   'FOLLOWUP_ALERTS',
 ]);
 
-/** Dates in the words (`endsOn`) are calendar days. */
-const DATE_PARAMS = ['endsOn'];
+/** Dates in the words (`endsOn`, a session's `day`) are calendar days. */
+const DATE_PARAMS = ['endsOn', 'day'];
 
 /**
  * One notification: what happened in a title and a sentence, and how long ago. Words are

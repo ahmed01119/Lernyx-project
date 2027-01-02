@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { MyResult } from '../assessment/results.schemas.js';
+import type { GroupAttendance } from '../centers/attendance.schemas.js';
 import { normalizeCode } from '../commerce/codes.schemas.js';
 import type { ComingUpItem } from '../reports/coming-up.schemas.js';
 
@@ -77,6 +78,8 @@ export interface ChildPage {
   teachers: { slug: string; name: string; holdings: ChildHolding[] }[];
   comingUp: ComingUpItem[];
   marks: ChildMark[];
+  /** Each center group's attendance this year with the latest marks (M5.6c). */
+  attendance: GroupAttendance[];
 }
 
 /** The weekly summary on WhatsApp (M6.3), as the parent set it. */
@@ -117,4 +120,6 @@ export interface ChildWeek {
   /** Exams and assignments sent in the week. */
   marks: ChildMark[];
   missed: MissedItem[];
+  /** Center groups with sessions marked in the week (M5.6c). */
+  attendance: GroupAttendance[];
 }

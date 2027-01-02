@@ -16,7 +16,7 @@ export class ConsoleWeekSender implements WeekSender {
   }
 }
 
-/** Sends the approved UTILITY template with its six values and the button to the week's page. */
+/** Sends the approved UTILITY template with its seven values and the button to the week's page. */
 export class WhatsAppWeekSender implements WeekSender {
   constructor(
     private readonly account: WhatsAppAccount,

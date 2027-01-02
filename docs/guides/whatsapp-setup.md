@@ -60,7 +60,7 @@ example an expired token, or a template not approved yet) in the API terminal.
 
 1. In WhatsApp Manager → *Message templates* → *Create template*: category **Utility**, name
    `lernova_week`, languages **Arabic** (`ar`) and **English** (`en`).
-2. Body. Keep the six values in this order:
+2. Body. Keep the seven values in this order (the seventh, center sessions, came with M5.6c):
 
    ```text
    ملخص أسبوع {{1}}، {{2}}.
@@ -68,6 +68,7 @@ example an expired token, or a template not approved yet) in the API terminal.
    دروس أنهاها: {{4}}
    ما سلّمه ودرجاته: {{5}}
    لم يُسلَّم: {{6}}
+   حصص المركز: {{7}}
    لإيقاف هذه الرسائل افتح صفحة «أبنائي» في ليرنُفا.
    ```
 
@@ -77,6 +78,7 @@ example an expired token, or a template not approved yet) in the API terminal.
    Lessons finished: {{4}}
    Handed in, with marks: {{5}}
    Missed: {{6}}
+   Center sessions: {{7}}
    To stop these messages, open "My children" on Lernova.
    ```
 

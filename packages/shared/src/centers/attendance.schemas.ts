@@ -176,3 +176,23 @@ export interface MyGroupAttendance {
 
 /** Sessions shown in "My groups" with their marks. */
 export const MY_RECENT_MARKS = 5;
+
+/**
+ * One student's attendance in one center group (M5.6c), for their parent's pages: the rate and
+ * the marks of a week, or of the year with the latest marks, latest first.
+ */
+export interface GroupAttendance {
+  center: { slug: string; name: string };
+  group: { id: string; name: string };
+  rate: AttendanceRate;
+  marks: { startsAt: string; status: AttendanceStatus }[];
+}
+
+/** A student's marks in a course's groups (M5.6c), for the course's performance facts. */
+export interface GroupAttendanceFacts {
+  /** Sessions counted (excused ones left out), and how they came. */
+  held: number;
+  attended: number;
+  late: number;
+  absent: number;
+}

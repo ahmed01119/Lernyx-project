@@ -398,6 +398,7 @@ describe("learning: a student's performance", () => {
         lessons: { out: 0, finished: 0 },
         lastWatchedAt: null,
         live: { held: 0, attended: 0 },
+        groups: null,
       },
       summary: null,
       ai: { available: true, enabled: false, left: 50 },

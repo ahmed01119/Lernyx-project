@@ -17,4 +17,13 @@ export class FamilyLookup {
     const names = await this.accounts.findMany(tx, ids);
     return ids.map((id) => ({ id, name: names.get(id)?.fullName ?? '' }));
   }
+
+  /** Each student's parents now (M5.6c). Needs a scope that sees their links: the platform's. */
+  async parentsOf(tx: Tx, studentUserIds: string[]): Promise<Map<string, string[]>> {
+    const out = new Map<string, string[]>();
+    for (const l of await this.repo.parentsOfMany(tx, studentUserIds)) {
+      out.set(l.studentUserId, [...(out.get(l.studentUserId) ?? []), l.guardianUserId]);
+    }
+    return out;
+  }
 }

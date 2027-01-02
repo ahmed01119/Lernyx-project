@@ -5,6 +5,7 @@ import { DatabaseService, setWorkspaceScope } from '../../../database/database.s
 import { type Period, periodBounds } from '../../../database/period.js';
 import { MarkSignals } from '../../assessment/application/mark-signals.js';
 import { StudentMarks } from '../../assessment/application/student-marks.js';
+import { CenterAttendance } from '../../centers/application/center-attendance.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { StudySignals } from '../../content/application/study-signals.js';
@@ -26,19 +27,21 @@ export class WeekSummary {
     private readonly study: StudySignals,
     private readonly signals: MarkSignals,
     private readonly studentMarks: StudentMarks,
+    private readonly centers: CenterAttendance,
   ) {}
 
   /** `from`: the week's Saturday. */
   async of(
     studentId: string,
     from: string,
-  ): Promise<Pick<ChildWeek, 'teachers' | 'missed' | 'marks'>> {
+  ): Promise<Pick<ChildWeek, 'teachers' | 'missed' | 'marks' | 'attendance'>> {
     const period: Period = { from, to: addDays(from, 6) };
-    const { teachers, missed } = await this.byTeacher(studentId, period);
+    const { teachers, missed, attendance } = await this.byTeacher(studentId, period);
     const marks = await this.studentMarks.everywhere(studentId);
     return {
       teachers,
       missed,
+      attendance,
       marks: marks
         .filter((m) => {
           const day = cairoToday(new Date(m.lastSubmittedAt));
@@ -51,7 +54,7 @@ export class WeekSummary {
   private byTeacher(
     studentId: string,
     period: Period,
-  ): Promise<Pick<ChildWeek, 'teachers' | 'missed'>> {
+  ): Promise<Pick<ChildWeek, 'teachers' | 'missed' | 'attendance'>> {
     return this.database.transaction(
       async (tx) => {
         const bounds = periodBounds(period);
@@ -102,7 +105,9 @@ export class WeekSummary {
           }
         }
         missed.sort((a, b) => a.at.localeCompare(b.at));
-        return { teachers, missed };
+        // Sessions at centers in the week (M5.6c); this moves the scope, so it comes last.
+        const attendance = await this.centers.ofStudent(tx, studentId, { start, end });
+        return { teachers, missed, attendance };
       },
       { userId: studentId },
     );

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../../../database/database.service.js';
 import { parentCodes, type StudentGuardianRow, studentGuardians } from './family.schema.js';
 
@@ -54,6 +54,12 @@ export class FamilyRepository {
   /** Live links of a student (their parents), oldest first. */
   parentsOf(tx: Tx, studentUserId: string): Promise<StudentGuardianRow[]> {
     return this.live(tx, eq(studentGuardians.studentUserId, studentUserId));
+  }
+
+  /** Live links of these students (their parents). */
+  parentsOfMany(tx: Tx, studentUserIds: string[]): Promise<StudentGuardianRow[]> {
+    if (!studentUserIds.length) return Promise.resolve([]);
+    return this.live(tx, inArray(studentGuardians.studentUserId, studentUserIds));
   }
 
   /** Live links of a parent (their children), oldest first. */

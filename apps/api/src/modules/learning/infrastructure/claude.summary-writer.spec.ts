@@ -24,6 +24,7 @@ const facts: PerformanceFacts = {
   lessons: { out: 4, finished: 1 },
   lastWatchedAt: '2026-12-02T10:00:00.000Z',
   live: { held: 0, attended: 0 },
+  groups: null,
 };
 const brief: SummaryBrief = { locale: 'ar', course: 'Physics', today: '2026-12-30', facts };
 const words = { well: [], hard: ['60%'], changed: null, actions: [] };

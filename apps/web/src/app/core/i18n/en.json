@@ -1801,6 +1801,10 @@
         "title": "Door screen and card camera",
         "body": "A screen at the branch door where the desk scans a student's card with the camera or a reader, or types their number, and they are checked in to their session now with a colour and a sound. Each student's and each group's attendance shows as a percent, and students see their own and their latest sessions."
       },
+      "absenceNotices": {
+        "title": "Absence notices and children’s attendance",
+        "body": "A student absent from a center session is told in the app and on their phone an hour after it, and so is their parent. Parents see their child’s attendance on their page and in the weekly summary, and the attendance of a course’s groups shows in the student’s performance."
+      },
       "coupons": {
         "title": "Discount coupons",
         "body": "The teacher makes a discount code, by percent or amount, with a number of uses and a last day. Students type it before sending the money and see the lower amount."
@@ -4046,6 +4050,14 @@
       "BOOK_EDITION": {
         "title": "A new edition of your book",
         "body": "{{workspace}} opened the new edition of “{{title}}” for you."
+      },
+      "CENTER_ABSENT": {
+        "title": "You were marked absent from a session",
+        "body": "{{workspace}} marked you absent from the “{{group}}” session on {{day}}."
+      },
+      "CHILD_ABSENT": {
+        "title": "An absence from a center session",
+        "body": "{{workspace}} marked {{child}} absent from the “{{group}}” session on {{day}}."
       }
     }
   },
@@ -4485,7 +4497,9 @@
       "again": "Write a new summary",
       "writing": "Writing the summary. It can take a minute.",
       "left": "Left this month: {{n}}"
-    }
+    },
+    "groups": "Center sessions",
+    "groupsDetail": "Late {{late}} · absent {{absent}}"
   },
   "reports": {
     "title": "Reports",
@@ -4919,7 +4933,8 @@
       "nothing": "No open courses or books now",
       "nothingBody": "What the student joins shows here with their progress.",
       "marks": "Marks",
-      "notMarked": "Not fully marked"
+      "notMarked": "Not fully marked",
+      "attendance": "Attendance at centers"
     },
     "week": {
       "open": "Last week’s summary",
@@ -4939,7 +4954,8 @@
       "finished": "Lessons finished: {{n}}",
       "sent": "Handed in, with marks",
       "quiet": "Nothing this week",
-      "quietBody": "No watching or hand-ins were recorded, and no exam or assignment was missed."
+      "quietBody": "No watching or hand-ins were recorded, and no exam or assignment was missed.",
+      "attendance": "Attendance at centers this week"
     },
     "assistant": {
       "title": "AI study assistant",

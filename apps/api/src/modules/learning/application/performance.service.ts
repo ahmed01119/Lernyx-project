@@ -1,3 +1,4 @@
+import { CenterAttendance } from '../../centers/application/center-attendance.js';
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   cairoToday,
@@ -60,6 +61,7 @@ export class PerformanceService {
     private readonly signals: MarkSignals,
     private readonly study: StudySignals,
     private readonly live: LiveSignals,
+    private readonly centers: CenterAttendance,
     private readonly accounts: AccountDirectory,
     private readonly team: WorkspaceTeam,
     private readonly summaries: SummaryRepository,
@@ -206,6 +208,7 @@ export class PerformanceService {
         lessons: { out: progress?.lessons ?? 0, finished: progress?.finished ?? 0 },
         lastWatchedAt: progress?.lastAt?.toISOString() ?? null,
         live: await this.live.attendance(tx, studentId, courseId, since),
+        groups: await this.centers.ofCourse(tx, studentId, courseId),
       },
     };
   }

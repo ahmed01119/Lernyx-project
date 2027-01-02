@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, type OnInit, signal } from '@angular/core';
 import {
   ratePercent,
-  type AttendanceStatus,
   type LocalizedName,
   type MyBooking,
   type MyCenterCard,
@@ -18,6 +17,7 @@ import { Alert } from '../../shared/ui/alert';
 import { Button } from '../../shared/ui/button';
 import { Icon } from '../../shared/ui/icon';
 import { AttendanceApi } from '../centers/attendance.api';
+import { markTone } from '../centers/group-attendance-list';
 import { SlotPipe } from '../centers/schedule-format';
 import { drawQr, type PrintCard } from '../codes/code-print-sheet';
 import { LearnApi } from '../learn/learn.api';
@@ -204,7 +204,7 @@ import { nameIn } from '../public/public-text';
                     <strong class="num font-semibold">{{
                       'rate.short' | transloco: { percent: pct(a.rate) }
                     }}</strong>
-                    <span class="num text-muted">({{ 'rate.of' | transloco: a.rate }})</span>
+                    <span class="num text-muted">&nbsp;({{ 'rate.of' | transloco: a.rate }})</span>
                   </span>
                   @if (a.recent.length) {
                     <ul
@@ -319,18 +319,7 @@ export class MyGroupsSection implements OnInit {
   /** A rate as a whole percent, or null before any session counted (M5.6b). */
   protected readonly pct = ratePercent;
 
-  protected markTone(status: AttendanceStatus): string {
-    switch (status) {
-      case 'PRESENT':
-        return 'bg-positive-soft text-positive';
-      case 'LATE':
-        return 'bg-star/15 text-fg';
-      case 'ABSENT':
-        return 'bg-accent-soft text-accent-text';
-      default:
-        return 'bg-track text-muted';
-    }
-  }
+  protected readonly markTone = markTone;
 
   private readonly learn = inject(LearnApi);
   private readonly language = inject(LanguageService);

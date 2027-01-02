@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ChildHolding, ChildPage } from '@edu/shared';
 import { DatabaseService, setWorkspaceScope } from '../../../database/database.service.js';
 import { StudentMarks } from '../../assessment/application/student-marks.js';
+import { CenterAttendance } from '../../centers/application/center-attendance.js';
 import { AccessLookup } from '../../commerce/application/access-lookup.js';
 import { OutlineItems } from '../../content/application/outline-items.service.js';
 import { StudySignals } from '../../content/application/study-signals.js';
@@ -26,6 +27,7 @@ export class ChildPageService {
     private readonly study: StudySignals,
     private readonly marks: StudentMarks,
     private readonly comingUp: ComingUpService,
+    private readonly centers: CenterAttendance,
   ) {}
 
   async page(studentId: string): Promise<ChildPage> {
@@ -33,7 +35,12 @@ export class ChildPageService {
     const teachers = await this.teachers(child.id);
     const comingUp = await this.comingUp.of(child.id);
     const marks = await this.marks.everywhere(child.id);
+    const attendance = await this.database.transaction(
+      (tx) => this.centers.ofStudent(tx, child.id),
+      { userId: child.id },
+    );
     return {
+      attendance,
       child,
       teachers,
       comingUp,

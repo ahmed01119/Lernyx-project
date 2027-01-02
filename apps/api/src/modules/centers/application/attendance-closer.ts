@@ -1,8 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DatabaseService } from '../../../database/database.service.js';
+import { cairoToday } from '@edu/shared';
+import { DatabaseService, type Tx } from '../../../database/database.service.js';
+import { FamilyLookup } from '../../family/application/family-lookup.js';
+import { Notifier } from '../../notifications/application/notifier.js';
 import { arrivalStatus } from '../domain/attendance.js';
-import { AttendanceRepository, type NewMark } from '../infrastructure/attendance.repository.js';
-import { GroupClassRepository } from '../infrastructure/group-class.repository.js';
+import {
+  AttendanceRepository,
+  type ExpectedStudent,
+  type NewMark,
+} from '../infrastructure/attendance.repository.js';
+import {
+  GroupClassRepository,
+  type SessionOfGroup,
+} from '../infrastructure/group-class.repository.js';
 
 /** Sessions closed per run; the next run takes the rest. */
 const PER_RUN = 500;
@@ -12,6 +22,8 @@ const PER_RUN = 500;
  * given online (M7.4) turns its visits into marks, late after the first 15 minutes. Then, if any
  * student was marked at all, those still not marked are absent; a session whose attendance was
  * never taken stays so, and nobody is marked absent for it. A person's mark is never replaced.
+ * Each student absent then, and their parents, are told in the app and on the phone (M5.6c);
+ * a mark changed later tells nobody.
  */
 @Injectable()
 export class AttendanceCloser {
@@ -21,6 +33,8 @@ export class AttendanceCloser {
     private readonly database: DatabaseService,
     private readonly repo: AttendanceRepository,
     private readonly sessions: GroupClassRepository,
+    private readonly family: FamilyLookup,
+    private readonly notifier: Notifier,
   ) {}
 
   /** Sessions closed. */
@@ -39,7 +53,20 @@ export class AttendanceCloser {
     return closed;
   }
 
-  private close(id: string, workspaceId: string, now: Date): Promise<boolean> {
+  private async close(id: string, workspaceId: string, now: Date): Promise<boolean> {
+    // Parents' links are seen by their two people and the platform only: read them first.
+    const parents = await this.database.transaction(
+      async (tx) => {
+        const found = await this.sessions.find(tx, id);
+        if (!found) return new Map<string, string[]>();
+        const expected = await this.repo.expected(tx, found.session);
+        return this.family.parentsOf(
+          tx,
+          expected.flatMap((s) => (s.userId ? [s.userId] : [])),
+        );
+      },
+      { platformAdmin: true },
+    );
     return this.database.transaction(
       async (tx) => {
         const found = await this.sessions.find(tx, id, true);
@@ -81,9 +108,41 @@ export class AttendanceCloser {
           );
         }
         await this.repo.closed(tx, id, now);
+        await this.tellAbsent(tx, found, expected, parents);
         return true;
       },
       { workspaceId },
     );
+  }
+
+  private async tellAbsent(
+    tx: Tx,
+    { session, group }: SessionOfGroup,
+    expected: ExpectedStudent[],
+    parents: Map<string, string[]>,
+  ): Promise<void> {
+    const absent = new Set(
+      (await this.repo.records(tx, session.id))
+        .filter((r) => r.status === 'ABSENT')
+        .map((r) => r.studentId),
+    );
+    const day = cairoToday(session.startsAt);
+    for (const s of expected) {
+      if (!absent.has(s.id) || !s.userId) continue;
+      // Once per session and student, even if a run is repeated.
+      const dedupeKey = `absent:${session.id}:${s.id}`;
+      await this.notifier.notify(tx, [s.userId], session.workspaceId, {
+        kind: 'CENTER_ABSENT',
+        params: { group: group.name, day },
+        link: '/learn',
+        dedupeKey,
+      });
+      await this.notifier.notify(tx, parents.get(s.userId) ?? [], session.workspaceId, {
+        kind: 'CHILD_ABSENT',
+        params: { child: s.fullName, group: group.name, day },
+        link: `/family/${s.userId}`,
+        dedupeKey,
+      });
+    }
   }
 }

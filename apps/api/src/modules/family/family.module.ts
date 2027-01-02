@@ -7,6 +7,7 @@ import { AssessmentModule } from '../assessment/assessment.module.js';
 import { ContentModule } from '../content/content.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
+import { CentersLookupModule } from '../centers/centers-lookup.module.js';
 import { FamilyLookupModule } from './family-lookup.module.js';
 import { AssistantConsentService } from './application/assistant-consent.service.js';
 import { ChildPageService } from './application/child-page.service.js';
@@ -32,6 +33,8 @@ import { FamilyController } from './interface/family.controller.js';
     ReportsModule,
     AiModule,
     FamilyLookupModule,
+    // A child's attendance at centers (M5.6c).
+    CentersLookupModule,
     // How much a child uses the assistant (M10.4b).
     AssistantModule,
   ],

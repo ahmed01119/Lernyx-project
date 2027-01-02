@@ -1,3 +1,4 @@
+import { CentersLookupModule } from '../centers/centers-lookup.module.js';
 import { Module } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module.js';
 import { AssessmentModule } from '../assessment/assessment.module.js';
@@ -36,6 +37,8 @@ import { AlertRulesController, FollowupController } from './interface/followup.c
     IdentityModule,
     AiModule,
     LiveModule,
+    // Sessions of the course's center groups, in the performance facts (M5.6c).
+    CentersLookupModule,
   ],
   controllers: [
     FollowupController,

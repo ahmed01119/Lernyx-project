@@ -42,6 +42,9 @@ import { AttendanceService } from './application/attendance.service.js';
 import { FamilyLookupModule } from '../family/family-lookup.module.js';
 import { AttendanceCloser } from './application/attendance-closer.js';
 import { SessionChangesService } from './application/session-changes.service.js';
+import { CenterPaymentsService } from './application/center-payments.service.js';
+import { CenterPaymentRepository } from './infrastructure/center-payment.repository.js';
+import { CenterPaymentsController } from './interface/center-payments.controller.js';
 import { SessionChangeRepository } from './infrastructure/session-change.repository.js';
 import { SessionChangesController } from './interface/session-changes.controller.js';
 import { AttendanceRepository } from './infrastructure/attendance.repository.js';
@@ -64,6 +67,7 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
   ],
   controllers: [
     SessionChangesController,
+    CenterPaymentsController,
     BranchesController,
     GroupsController,
     EnrollmentController,
@@ -96,6 +100,8 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
     AttendanceService,
     AttendanceCloser,
     SessionChangesService,
+    CenterPaymentsService,
+    CenterPaymentRepository,
     SessionChangeRepository,
     AttendanceRepository,
   ],

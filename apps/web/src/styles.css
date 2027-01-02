@@ -629,4 +629,30 @@ input::-ms-clear {
     height: 30mm;
     flex: none;
   }
+  /* A desk receipt (ReceiptSheet, M5.8): a receipt printer's width. */
+  .lx-receipt {
+    display: flex;
+    width: 72mm;
+    flex-direction: column;
+    gap: 1mm;
+    margin-inline: auto;
+    font-size: 9pt;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .lx-receipt hr {
+    width: 100%;
+    margin: 1mm 0;
+    border: 0;
+    border-top: 0.3mm dashed #000;
+  }
+  .lx-receipt-center {
+    font-size: 11pt;
+  }
+  .lx-receipt-amount {
+    font-size: 15pt;
+  }
+  .lx-receipt-small {
+    font-size: 7pt;
+  }
 }

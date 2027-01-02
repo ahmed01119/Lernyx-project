@@ -165,6 +165,9 @@ export interface DoorResult {
   status: 'PRESENT' | 'LATE';
   student: { id: string; name: string; number: number };
   session: DoorSession;
+  /** What the student still owes at the center (M5.8): a note, never a refusal. Null for members
+   * who do not see payments. */
+  owedPiasters: number | null;
 }
 
 /** The student's own attendance in one of their groups. */

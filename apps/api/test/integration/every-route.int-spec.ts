@@ -37,6 +37,8 @@ const IDS: Record<string, Key | 'device'> = {
   'workspace/books/:id': 'book',
   'workspace/books/:id/file/:mediaId': 'bookUpload',
   'workspace/branches/:id': 'branch',
+  'workspace/center-dues/:id': 'due',
+  'workspace/center-receipts/:id': 'cashReceipt',
   'workspace/center-students/:id': 'paper',
   'workspace/bundles/:id': 'bundle',
   'workspace/code-batches/:id': 'batch',

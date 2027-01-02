@@ -30,6 +30,7 @@ import { GroupClassRepository } from '../infrastructure/group-class.repository.j
 import { GroupRepository } from '../infrastructure/group.repository.js';
 import { WaitlistRepository } from '../infrastructure/waitlist.repository.js';
 import type { CenterStudentRow, StudyGroupRow } from '../infrastructure/centers.schema.js';
+import { CenterPaymentsService, seesPayments } from './center-payments.service.js';
 import { center, seesAll } from './center-member.js';
 
 type EnrollInput = z.output<typeof enrollSchema>;
@@ -56,6 +57,7 @@ export class EnrollmentService {
     private readonly waitlist: WaitlistRepository,
     private readonly classes: GroupClassRepository,
     private readonly attendance: AttendanceRepository,
+    private readonly payments: CenterPaymentsService,
   ) {}
 
   /** What is known about a phone, so the desk sees the name before registering. */
@@ -312,6 +314,16 @@ export class EnrollmentService {
     const held = await this.waitlist.heldCounts(tx, [groupId], new Date());
     const former = await this.repo.formerStudents(tx, groupId, FORMER_STUDENTS_SHOWN);
     const rates = await this.attendance.studentRates(tx, groupId);
+    // What each still owes in this group (M5.8), for members who see payments.
+    const member = center();
+    const owed = seesPayments(member)
+      ? await this.payments.owedInGroup(
+          tx,
+          member,
+          groupId,
+          rows.map((r) => r.studentId),
+        )
+      : null;
     return {
       capacity,
       held: held.get(groupId) ?? 0,
@@ -328,6 +340,7 @@ export class EnrollmentService {
       })),
       students: rows.map((r) => ({
         attendance: orNull(rates.get(r.studentId)),
+        owedPiasters: owed ? (owed.get(r.studentId) ?? 0) : null,
         enrollmentId: r.enrollmentId,
         studentId: r.studentId,
         number: r.number,

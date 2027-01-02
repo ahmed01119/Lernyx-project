@@ -19,12 +19,7 @@ export const COMING_PERMISSIONS: ReadonlySet<string> = new Set([
   'learning.task.manage',
   'notifications.announcement.send',
   'audit.log.view',
-  'centers.attendance.mark',
-  'centers.attendance.edit',
   'centers.import',
-  'centers.student.register',
-  'centers.payment.collect',
-  'centers.payment.view',
   'live.session.manage',
   'ai.assistant.use',
 ]);

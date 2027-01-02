@@ -512,6 +512,13 @@
       "when": 1798917881467,
       "tag": "0072_session_cancellations",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798921321856,
+      "tag": "0073_center_payments",
+      "breakpoints": true
     }
   ]
 }

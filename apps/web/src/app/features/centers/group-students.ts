@@ -18,6 +18,7 @@ import {
   type StudentLookup,
   type WaitlistEntry,
 } from '@edu/shared';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE, CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
@@ -29,6 +30,7 @@ import { Icon } from '../../shared/ui/icon';
 import { SkeletonRows } from '../../shared/ui/states';
 import { AttendanceApi } from './attendance.api';
 import { GroupsApi } from './groups.api';
+import { PoundsPipe } from './schedule-format';
 import { CardPrinter } from './student-card-sheet';
 import { type MoveDone, StudentMovePanel } from './student-move-panel';
 
@@ -41,6 +43,8 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
   selector: 'app-group-students',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
+    PoundsPipe,
     TranslocoPipe,
     LxDatePipe,
     Alert,
@@ -243,6 +247,24 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
                     }
                     <bdi dir="ltr" class="num">{{ local(s.phone) }}</bdi>
                     <span class="num">{{ s.startedAt | lxDate: date }}</span>
+                    @if (s.owedPiasters !== null) {
+                      <a
+                        class="num rounded-full px-2 py-0.5 text-tag font-medium no-underline"
+                        [class]="
+                          s.owedPiasters
+                            ? 'bg-accent-soft text-accent-text'
+                            : 'bg-positive-soft text-positive'
+                        "
+                        [routerLink]="['../../center-students', s.studentId]"
+                        [title]="'pay.open' | transloco"
+                        data-student-owed
+                        >{{
+                          s.owedPiasters
+                            ? ('pay.owes' | transloco: { amount: (s.owedPiasters | lxPounds) })
+                            : ('pay.paidUp' | transloco)
+                        }}</a
+                      >
+                    }
                   </span>
                   @if (canRegister() && panel()?.id !== s.enrollmentId) {
                     <span class="-me-2 flex gap-0.5 text-fg">

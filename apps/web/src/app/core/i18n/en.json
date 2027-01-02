@@ -1480,7 +1480,12 @@
     "SESSION_CANCELLED": "This session is cancelled.",
     "SESSION_STARTED": "This session has begun, so it can’t be cancelled or brought back.",
     "SESSION_NOT_CANCELLED": "This session isn’t cancelled.",
-    "MAKEUP_EXISTS": "This session already has a make-up."
+    "MAKEUP_EXISTS": "This session already has a make-up.",
+    "CENTER_RECEIPT_NOT_FOUND": "This receipt doesn’t exist.",
+    "RECEIPT_VOIDED": "This receipt is already voided.",
+    "VOID_NEEDS_ADJUST": "Voiding this receipt needs the adjust-payments permission: staff void their own receipts on the same day only.",
+    "DUE_NOT_FOUND": "This due doesn’t exist.",
+    "DISCOUNT_TOO_BIG": "The discount is more than the due."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -3768,6 +3773,7 @@
       "centers_student_register": "Register students",
       "centers_payment_collect": "Collect payments",
       "centers_payment_view": "See collections",
+      "centers_payment_adjust": "Adjust payments (discounts, voiding older receipts)",
       "support_complaint_manage": "Read and answer complaints"
     },
     "group": {
@@ -5772,6 +5778,60 @@
     "mine": {
       "cancelled": "Session cancelled",
       "makeup": "Make-up: {{time}}"
+    }
+  },
+  "pay": {
+    "back": "Back",
+    "open": "Statement",
+    "notFound": "This student isn’t at the center.",
+    "pounds": "EGP {{amount}}",
+    "owes": "Owes EGP {{amount}}",
+    "paidUp": "Paid up",
+    "owed": "Still owed: EGP {{amount}}",
+    "credit": "Paid ahead: EGP {{amount}}",
+    "owedLabel": "Owes",
+    "creditLabel": "Paid ahead",
+    "collect": "Collect",
+    "amount": "Amount (EGP)",
+    "methodLabel": "Paid by",
+    "method": {
+      "CASH": "Cash",
+      "TRANSFER": "Transfer"
+    },
+    "note": "Note (optional)",
+    "collectSave": "Collect and write a receipt",
+    "collectNote": "The oldest is paid first; anything more is kept as paid ahead.",
+    "collected": "Receipt {{number}} for EGP {{amount}}",
+    "print": "Print the receipt",
+    "dues": "Dues",
+    "noDues": "This student owes nothing.",
+    "left": "EGP {{amount}} left",
+    "status": {
+      "PAID": "Paid",
+      "PART": "Part paid",
+      "OPEN": "Not paid",
+      "WAIVED": "Waived"
+    },
+    "discount": "Discount",
+    "discountAmount": "Discount (EGP)",
+    "reason": "Reason",
+    "discountSave": "Save the discount",
+    "waive": "Waive it all",
+    "discountClear": "Remove the discount",
+    "discounted": "EGP {{amount}} off",
+    "receipts": "Receipts",
+    "noReceipts": "No receipts yet.",
+    "receiptLine": "Receipt {{number}} · EGP {{amount}}",
+    "void": "Void",
+    "voidReason": "Why it is voided",
+    "voidSave": "Void the receipt",
+    "voidedTag": "Voided",
+    "voidedBy": "Voided by {{name}}",
+    "amountRequired": "Type an amount above zero.",
+    "reasonRequired": "Type the reason.",
+    "receipt": {
+      "title": "Receipt no. {{number}}",
+      "by": "Received by {{name}}"
     }
   }
 }

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -592,7 +593,139 @@ export const groupBookings = pgTable(
   ],
 );
 
+/** A month of a monthly group, or a session attended in a per-session group (M5.8, D129). */
+export const dueKind = pgEnum('center_due_kind', ['MONTH', 'SESSION']);
+export const centerPaymentMethod = pgEnum('center_payment_method', ['CASH', 'TRANSFER']);
+
+/**
+ * What a student owes a center for a place (M5.8, D129), at the group's price when it is made:
+ * a whole month of a monthly group for each month of the place, or each session attended (present
+ * or late) in a per-session group. Made as they fall due; receipts pay them oldest first, so what
+ * is paid is worked out, never stored. A session due goes when its mark no longer counts.
+ */
+export const centerDues = pgTable(
+  'center_dues',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    studentId: uuid().notNull(),
+    groupId: uuid().notNull(),
+    enrollmentId: uuid().notNull(),
+    kind: dueKind().notNull(),
+    // The first day of the month, for a month.
+    month: date({ mode: 'string' }),
+    sessionId: uuid(),
+    // When it fell due: the month's first moment in Cairo, or the session's start. Orders payment.
+    dueOn: timestamptz().notNull(),
+    amountPiasters: integer().notNull(),
+    discountPiasters: integer().notNull().default(0),
+    discountReason: text(),
+    discountedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    unique('center_dues_id_workspace').on(t.id, t.workspaceId),
+    foreignKey({
+      name: 'center_dues_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'center_dues_group_fk',
+      columns: [t.groupId, t.workspaceId],
+      foreignColumns: [studyGroups.id, studyGroups.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'center_dues_session_fk',
+      columns: [t.sessionId, t.workspaceId],
+      foreignColumns: [groupSessions.id, groupSessions.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'center_dues_enrollment_fk',
+      columns: [t.enrollmentId],
+      foreignColumns: [groupEnrollments.id],
+    }).onDelete('restrict'),
+    uniqueIndex('center_dues_one_month')
+      .on(t.enrollmentId, t.month)
+      .where(sql`${t.month} is not null`),
+    uniqueIndex('center_dues_one_session')
+      .on(t.studentId, t.sessionId)
+      .where(sql`${t.sessionId} is not null`),
+    index().on(t.studentId, t.workspaceId, t.dueOn),
+    index().on(t.groupId, t.workspaceId),
+    index().on(t.sessionId),
+    index().on(t.discountedByUserId),
+    check(
+      'center_dues_kind',
+      sql`(${t.kind} = 'MONTH') = (${t.month} is not null)
+        and (${t.kind} = 'SESSION') = (${t.sessionId} is not null)`,
+    ),
+    check(
+      'center_dues_money',
+      sql`${t.amountPiasters} > 0 and ${t.discountPiasters} between 0 and ${t.amountPiasters}
+        and (${t.discountPiasters} > 0) = (${t.discountReason} is not null)
+        and (${t.discountPiasters} > 0) = (${t.discountedByUserId} is not null)
+        and char_length(${t.discountReason}) <= 200`,
+    ),
+  ],
+);
+
+/**
+ * Money a student paid at the desk (M5.8, D129), numbered in the center from 1. Never deleted: a
+ * receipt written by mistake is voided with a reason, and no longer pays anything.
+ */
+export const centerReceipts = pgTable(
+  'center_receipts',
+  {
+    id: primaryId(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    number: integer().notNull(),
+    studentId: uuid().notNull(),
+    amountPiasters: integer().notNull(),
+    method: centerPaymentMethod().notNull(),
+    note: text(),
+    branchId: uuid(),
+    collectedByUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    voidedAt: timestamptz(),
+    voidedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    voidReason: text(),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('center_receipts_number_unique').on(t.workspaceId, t.number),
+    foreignKey({
+      name: 'center_receipts_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'center_receipts_branch_fk',
+      columns: [t.branchId, t.workspaceId],
+      foreignColumns: [branches.id, branches.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.studentId, t.workspaceId),
+    index().on(t.workspaceId, t.createdAt),
+    index().on(t.branchId),
+    index().on(t.collectedByUserId),
+    index().on(t.voidedByUserId),
+    check(
+      'center_receipts_money',
+      sql`${t.amountPiasters} > 0 and ${t.number} > 0 and char_length(${t.note}) <= 200`,
+    ),
+    check(
+      'center_receipts_void',
+      sql`(${t.voidedAt} is null) = (${t.voidedByUserId} is null)
+        and (${t.voidedAt} is null) = (${t.voidReason} is null)
+        and char_length(${t.voidReason}) <= 200`,
+    ),
+  ],
+);
+
 export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;
 export type AttendanceRow = typeof attendanceRecords.$inferSelect;
 export type WaitlistRow = typeof groupWaitlist.$inferSelect;
 export type BookingRow = typeof groupBookings.$inferSelect;
+export type CenterDueRow = typeof centerDues.$inferSelect;
+export type CenterReceiptRow = typeof centerReceipts.$inferSelect;

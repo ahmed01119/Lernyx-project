@@ -1524,7 +1524,12 @@
     "SESSION_CANCELLED": "هذه الحصة ملغاة.",
     "SESSION_STARTED": "بدأت هذه الحصة، فلا يمكن إلغاؤها أو إعادتها.",
     "SESSION_NOT_CANCELLED": "هذه الحصة ليست ملغاة.",
-    "MAKEUP_EXISTS": "لهذه الحصة حصة تعويضية بالفعل."
+    "MAKEUP_EXISTS": "لهذه الحصة حصة تعويضية بالفعل.",
+    "CENTER_RECEIPT_NOT_FOUND": "هذا الإيصال غير موجود.",
+    "RECEIPT_VOIDED": "هذا الإيصال ملغى بالفعل.",
+    "VOID_NEEDS_ADJUST": "إلغاء هذا الإيصال يحتاج صلاحية تعديل المدفوعات: يلغي الموظف إيصاله في نفس اليوم فقط.",
+    "DUE_NOT_FOUND": "هذا المستحق غير موجود.",
+    "DISCOUNT_TOO_BIG": "الخصم أكبر من المستحق."
   },
   "fields": {
     "REQUIRED": "هذا الحقل مطلوب.",
@@ -4003,6 +4008,7 @@
       "centers_student_register": "تسجيل الطلاب",
       "centers_payment_collect": "استلام المدفوعات",
       "centers_payment_view": "عرض التحصيل",
+      "centers_payment_adjust": "تعديل المدفوعات (خصم وإلغاء إيصال قديم)",
       "support_complaint_manage": "الاطلاع على الشكاوى والرد عليها"
     },
     "group": {
@@ -6141,6 +6147,60 @@
     "mine": {
       "cancelled": "أُلغيت حصة",
       "makeup": "التعويض: {{time}}"
+    }
+  },
+  "pay": {
+    "back": "رجوع",
+    "open": "كشف الحساب",
+    "notFound": "هذا الطالب غير موجود في المركز.",
+    "pounds": "{{amount}} جنيه",
+    "owes": "عليه {{amount}} جنيه",
+    "paidUp": "مدفوع",
+    "owed": "المتبقي عليه: {{amount}} جنيه",
+    "credit": "رصيد مقدم: {{amount}} جنيه",
+    "owedLabel": "عليه",
+    "creditLabel": "رصيد مقدم",
+    "collect": "تحصيل",
+    "amount": "المبلغ (جنيه)",
+    "methodLabel": "طريقة الدفع",
+    "method": {
+      "CASH": "كاش",
+      "TRANSFER": "تحويل"
+    },
+    "note": "ملاحظة (اختياري)",
+    "collectSave": "تحصيل وإصدار إيصال",
+    "collectNote": "يُسدَّد الأقدم أولًا، والزيادة تبقى رصيدًا مقدمًا.",
+    "collected": "إيصال رقم {{number}} بمبلغ {{amount}} جنيه",
+    "print": "طباعة الإيصال",
+    "dues": "المستحقات",
+    "noDues": "لا توجد مستحقات على هذا الطالب.",
+    "left": "المتبقي {{amount}} جنيه",
+    "status": {
+      "PAID": "مدفوع",
+      "PART": "مدفوع جزئيًا",
+      "OPEN": "غير مدفوع",
+      "WAIVED": "معفى"
+    },
+    "discount": "خصم",
+    "discountAmount": "مبلغ الخصم (جنيه)",
+    "reason": "السبب",
+    "discountSave": "حفظ الخصم",
+    "waive": "إعفاء كامل",
+    "discountClear": "إلغاء الخصم",
+    "discounted": "خصم {{amount}} جنيه",
+    "receipts": "الإيصالات",
+    "noReceipts": "لا توجد إيصالات بعد.",
+    "receiptLine": "إيصال {{number}} · {{amount}} جنيه",
+    "void": "إلغاء الإيصال",
+    "voidReason": "سبب الإلغاء",
+    "voidSave": "إلغاء الإيصال",
+    "voidedTag": "ملغى",
+    "voidedBy": "ألغاه {{name}}",
+    "amountRequired": "اكتب مبلغًا صحيحًا أكبر من صفر.",
+    "reasonRequired": "اكتب السبب.",
+    "receipt": {
+      "title": "إيصال استلام رقم {{number}}",
+      "by": "استلمه {{name}}"
     }
   }
 }

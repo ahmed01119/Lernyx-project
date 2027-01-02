@@ -345,6 +345,23 @@ export async function fillWorkspace(pool: Pool, workspace: string, people: Peopl
     },
     'session_id',
   );
+  // Cash at the desk (M5.8)
+  const due = await add('center_dues', {
+    student_id: paper,
+    group_id: group,
+    enrollment_id: enrollment,
+    kind: 'MONTH',
+    month: '2027-01-01',
+    due_on: at(-24),
+    amount_piasters: 20_000,
+  });
+  const cashReceipt = await add('center_receipts', {
+    number: 1,
+    student_id: paper,
+    amount_piasters: 20_000,
+    method: 'CASH',
+    collected_by_user_id: owner,
+  });
 
   // Help, follow-up and the assistant
   const ticketOf = async (row: Row) => {
@@ -440,6 +457,8 @@ export async function fillWorkspace(pool: Pool, workspace: string, people: Peopl
 
   return {
     account,
+    cashReceipt,
+    due,
     alert,
     answer,
     assignment,

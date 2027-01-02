@@ -505,6 +505,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/centers/timetable.page').then((m) => m.TimetablePage),
       },
+      // A student's statement and the desk's receipts (M5.8).
+      {
+        path: 'center-students/:studentId',
+        loadComponent: () =>
+          import('./features/centers/student-account.page').then((m) => m.StudentAccountPage),
+      },
       // Booking requests from the center's page, for the desk (M5.5d).
       {
         path: 'bookings',

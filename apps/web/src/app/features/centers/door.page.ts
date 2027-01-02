@@ -21,6 +21,7 @@ import { Icon } from '../../shared/ui/icon';
 import { ErrorState, SkeletonRows } from '../../shared/ui/states';
 import { AttendanceApi } from './attendance.api';
 import { QrScanner } from './qr-scanner';
+import { PoundsPipe } from './schedule-format';
 
 /** What the door last answered. */
 type DoorNote = { kind: 'in'; result: DoorResult } | { kind: 'error'; key: string; name?: string };
@@ -39,6 +40,7 @@ const CAMERA_KEY = 'lx.door.camera';
   selector: 'app-door-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PoundsPipe,
     Autofocus,
     RouterLink,
     TranslocoPipe,
@@ -119,6 +121,15 @@ const CAMERA_KEY = 'lx.door.camera';
                       · <bdi>{{ n.result.session.room.name }}</bdi>
                     }
                   </span>
+                  @if (n.result.owedPiasters) {
+                    <span
+                      class="num mt-1 rounded-full bg-accent-soft px-3 py-1 text-body font-semibold text-accent-text"
+                      data-door-owed
+                      >{{
+                        'pay.owes' | transloco: { amount: (n.result.owedPiasters | lxPounds) }
+                      }}</span
+                    >
+                  }
                 } @else {
                   <span class="text-heading font-semibold">{{
                     n.key | transloco: { name: n.name ?? '' }

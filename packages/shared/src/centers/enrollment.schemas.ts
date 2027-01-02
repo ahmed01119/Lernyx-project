@@ -55,6 +55,8 @@ export interface EnrolledStudent {
   startedAt: string;
   /** Their attendance in this group (M5.6b); null before any session counted. */
   attendance: AttendanceRate | null;
+  /** Still owed in this group (M5.8); null for members who do not see payments. */
+  owedPiasters: number | null;
 }
 
 export interface GroupStudents {

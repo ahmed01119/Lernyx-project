@@ -39,6 +39,7 @@ import {
 } from '../infrastructure/group-class.repository.js';
 import { GroupRepository } from '../infrastructure/group.repository.js';
 import { center, seesAll } from './center-member.js';
+import { CenterPaymentsService, seesPayments } from './center-payments.service.js';
 import { EnrollmentService } from './enrollment.service.js';
 
 const MARK = 'centers.attendance.mark';
@@ -63,6 +64,7 @@ export class AttendanceService {
     private readonly accounts: AccountDirectory,
     private readonly audit: AuditLogWriter,
     private readonly branches: BranchRepository,
+    private readonly payments: CenterPaymentsService,
   ) {}
 
   async roll(sessionId: string): Promise<SessionRoll> {
@@ -181,6 +183,10 @@ export class AttendanceService {
         status: record.status as 'PRESENT' | 'LATE',
         student: { id: byCode.id, name: byCode.fullName, number: byCode.studentNumber },
         session: doorSession({ ...chosen, came: chosen.came + (already ? 0 : 1) }),
+        // A note for the desk (M5.8): never a reason to turn the student away.
+        owedPiasters: seesPayments(member)
+          ? (await this.payments.balance(tx, member, byCode.id)).owedPiasters
+          : null,
       };
     });
   }

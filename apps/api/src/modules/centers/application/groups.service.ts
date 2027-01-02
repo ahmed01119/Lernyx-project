@@ -23,6 +23,7 @@ import { AccountDirectory } from '../../identity/application/account-directory.j
 import { TaxonomyRepository } from '../../taxonomy/infrastructure/taxonomy.repository.js';
 import { sessionState } from '../domain/session-live.js';
 import type { ActingMember } from '../../workspaces/application/acting-member.js';
+import { CenterPaymentsService } from './center-payments.service.js';
 import { center, seesAll } from './center-member.js';
 import { WaitlistEngine } from './waitlist-engine.js';
 import {
@@ -70,6 +71,7 @@ export class GroupsService {
     private readonly waitlist: WaitlistEngine,
     private readonly attendance: AttendanceRepository,
     @Inject(TEACHING_USAGE) private readonly teaching: TeachingUsage,
+    private readonly payments: CenterPaymentsService,
   ) {}
 
   async list(query: ListQuery): Promise<GroupList> {
@@ -139,6 +141,13 @@ export class GroupsService {
       // Places are taken under the same lock: none can slip in past a smaller capacity.
       const enrolled = (await this.enrollments.activeCounts(tx, [id])).get(id) ?? 0;
       if (input.capacity < enrolled) throw invalid('capacity', 'BELOW_ENROLLED');
+      // Dues fallen due keep the price they fell due at (M5.8).
+      if (
+        before.pricePiasters !== input.pricePiasters ||
+        before.paymentType !== input.paymentType
+      ) {
+        await this.payments.sync(tx, member.workspaceId, { groupId: id });
+      }
       await this.repo.update(tx, member.workspaceId, id, fields(input));
       if (before.branchId !== input.branchId || before.mode !== input.mode) {
         await this.repo.moveSlots(tx, id, null, input.roomId);

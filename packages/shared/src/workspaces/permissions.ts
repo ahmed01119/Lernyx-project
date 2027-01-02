@@ -82,6 +82,8 @@ export const PERMISSION_GROUPS = {
     'centers.student.register',
     'centers.payment.collect',
     'centers.payment.view',
+    // M5.8 (D129): discounts, and voiding a receipt after the day it was written.
+    'centers.payment.adjust',
   ],
   live: ['live.session.manage'],
   reviews: ['reviews.reply'],

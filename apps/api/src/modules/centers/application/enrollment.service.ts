@@ -305,6 +305,7 @@ export class EnrollmentService {
       students: rows.map((r) => ({
         enrollmentId: r.enrollmentId,
         studentId: r.studentId,
+        number: r.number,
         fullName: r.fullName,
         phone: r.phone,
         hasAccount: !!r.userId,

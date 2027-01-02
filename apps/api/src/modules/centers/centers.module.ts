@@ -32,10 +32,18 @@ import {
 import { WaitlistService } from './application/waitlist.service.js';
 import { WaitlistRepository } from './infrastructure/waitlist.repository.js';
 import { EnrollmentController, MyGroupsController } from './interface/enrollment.controller.js';
+import {
+  AttendanceController,
+  MyCardsController,
+  StudentCardsController,
+} from './interface/attendance.controller.js';
+import { AttendanceService } from './application/attendance.service.js';
+import { AttendanceCloser } from './application/attendance-closer.js';
+import { AttendanceRepository } from './infrastructure/attendance.repository.js';
 
 // Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3),
-// students in groups and booking from the center's page (M5.5); desk payments and attendance follow. The branch repository comes from the global
-// BranchLookupModule.
+// students in groups and booking from the center's page (M5.5), attendance and cards (M5.6); desk
+// payments follow. The branch repository comes from the global BranchLookupModule.
 @Module({
   imports: [
     AdminModule,
@@ -57,6 +65,9 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     DeskBookingsController,
     GroupClassesController,
     StudentGroupClassesController,
+    AttendanceController,
+    StudentCardsController,
+    MyCardsController,
   ],
   providers: [
     GroupClassesService,
@@ -73,6 +84,9 @@ import { EnrollmentController, MyGroupsController } from './interface/enrollment
     BookingRepository,
     WaitlistEngine,
     WaitlistRepository,
+    AttendanceService,
+    AttendanceCloser,
+    AttendanceRepository,
   ],
   // The student's "coming up" card shows online sessions (M7.4).
   exports: [GroupClassRepository],

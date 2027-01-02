@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, countDistinct, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { STUDENT_NUMBER_FROM } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
+import { newCardCode } from '../domain/student-card.js';
 import { gradeLevels, subjects } from '../../taxonomy/infrastructure/taxonomy.schema.js';
 import {
   branches,
@@ -38,7 +40,29 @@ export class EnrollmentRepository {
       'workspaceId' | 'fullName' | 'phone' | 'userId' | 'createdByUserId'
     >,
   ): Promise<CenterStudentRow> {
-    const [row] = await tx.insert(centerStudents).values(data).returning();
+    // Numbers are handed out one at a time in a center, so two desks never take the same one.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${'student-number:' + data.workspaceId}, 0))`,
+    );
+    const [row] = await tx
+      .insert(centerStudents)
+      .values({
+        ...data,
+        studentNumber: sql`(select coalesce(max(${centerStudents.studentNumber}), ${STUDENT_NUMBER_FROM - 1}) + 1
+          from ${centerStudents} where ${centerStudents.workspaceId} = ${data.workspaceId})`,
+        cardCode: newCardCode(),
+      })
+      .returning();
+    return row;
+  }
+
+  /** A new card: the old one's QR stops working. */
+  async renewCard(tx: Tx, id: string): Promise<CenterStudentRow | undefined> {
+    const [row] = await tx
+      .update(centerStudents)
+      .set({ cardCode: newCardCode() })
+      .where(eq(centerStudents.id, id))
+      .returning();
     return row;
   }
 
@@ -111,6 +135,7 @@ export class EnrollmentRepository {
       .select({
         enrollmentId: groupEnrollments.id,
         studentId: centerStudents.id,
+        number: centerStudents.studentNumber,
         fullName: centerStudents.fullName,
         phone: centerStudents.phone,
         userId: centerStudents.userId,

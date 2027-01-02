@@ -44,6 +44,8 @@ export interface StudentLookup {
 export interface EnrolledStudent {
   enrollmentId: string;
   studentId: string;
+  /** The center's number for the student (M5.6a). */
+  number: number;
   fullName: string;
   /** E.164. */
   phone: string;

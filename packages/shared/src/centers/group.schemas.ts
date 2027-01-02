@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PastSession } from './attendance.schemas.js';
 
 // Contracts of a center's groups and their weekly timetable (M5.3, D98). A group is taught by
 // one of the center's teachers in a branch; its weekly slots make its sessions, in Cairo time.
@@ -18,6 +19,8 @@ export const GROUP_LIMITS = {
   maxPricePiasters: 10_000_000,
   /** Sessions shown on a group's page. */
   upcoming: 8,
+  /** Past sessions shown with their attendance (M5.6a). */
+  recent: 8,
 } as const;
 
 /** Days as JavaScript and PostgreSQL count them: 0 is Sunday. The week starts on Saturday. */
@@ -197,6 +200,8 @@ export interface GroupDetail extends GroupSummary {
   upcoming: GroupSession[];
   /** Past sessions that were given online, latest first (M7.4). */
   recentOnline: { id: string; startsAt: string }[];
+  /** Past sessions, latest first, with their attendance (M5.6a). */
+  recent: PastSession[];
   /** Sessions still to come until the end of the academic year. */
   remainingSessions: number;
   /** Rooms of this group with fewer seats than its capacity: a warning, not a refusal. */

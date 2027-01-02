@@ -204,8 +204,9 @@ describe('closing an account', () => {
       [w.id, p.email, t.id],
     );
     await q(
-      `insert into center_students (workspace_id, full_name, phone, user_id, created_by_user_id)
-       values ($1, $2, $3, $4, $5)`,
+      `insert into center_students
+         (workspace_id, full_name, phone, user_id, created_by_user_id, student_number, card_code)
+       values ($1, $2, $3, $4, $5, 1001, 'CLOSE234')`,
       [w.id, name, phone, p.id, t.id],
     );
     await q('insert into student_guardians (student_user_id, guardian_user_id) values ($1, $2)', [

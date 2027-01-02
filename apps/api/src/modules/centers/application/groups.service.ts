@@ -37,6 +37,7 @@ import {
   GroupRepository,
   type SlotFields,
 } from '../infrastructure/group.repository.js';
+import { AttendanceRepository } from '../infrastructure/attendance.repository.js';
 import { EnrollmentRepository } from '../infrastructure/enrollment.repository.js';
 
 type GroupInput = z.output<typeof groupSchema>;
@@ -67,6 +68,7 @@ export class GroupsService {
     private readonly audit: AuditLogWriter,
     private readonly enrollments: EnrollmentRepository,
     private readonly waitlist: WaitlistEngine,
+    private readonly attendance: AttendanceRepository,
     @Inject(TEACHING_USAGE) private readonly teaching: TeachingUsage,
   ) {}
 
@@ -336,6 +338,14 @@ export class GroupsService {
       recentOnline: (await this.repo.recentOnline(tx, id, GROUP_LIVE_LIMITS.recent)).map((s) => ({
         id: s.id,
         startsAt: s.startsAt.toISOString(),
+      })),
+      recent: (await this.attendance.recent(tx, id, GROUP_LIMITS.recent)).map((s) => ({
+        id: s.id,
+        startsAt: s.startsAt.toISOString(),
+        online: s.online,
+        taken: s.marked > 0,
+        came: s.came,
+        absent: s.absent,
       })),
       remainingSessions: await this.repo.remaining(tx, id),
       seatWarnings: [...usedRooms.values()].filter(

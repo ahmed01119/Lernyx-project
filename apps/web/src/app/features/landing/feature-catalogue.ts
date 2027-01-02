@@ -384,6 +384,13 @@ export const SHIPPED_FEATURES: readonly ShippedFeature[] = [
     shippedOn: '2026-12-29',
     milestone: 'M5.5',
   },
+  {
+    key: 'groupAttendance',
+    icon: 'ticket',
+    audience: 'teacher',
+    shippedOn: '2027-01-02',
+    milestone: 'M5.6',
+  },
   { key: 'parents', icon: 'users', audience: 'all', shippedOn: '2026-12-30', milestone: 'M6.1' },
   {
     key: 'parentsWeek',

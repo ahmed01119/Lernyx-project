@@ -498,6 +498,13 @@
       "when": 1798764716530,
       "tag": "0070_video_streams",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798904751072,
+      "tag": "0071_attendance",
+      "breakpoints": true
     }
   ]
 }

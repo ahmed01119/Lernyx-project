@@ -73,6 +73,8 @@ import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.j
 import { BookingRepository } from '../modules/centers/infrastructure/booking.repository.js';
 import { EnrollmentRepository } from '../modules/centers/infrastructure/enrollment.repository.js';
 import { GroupRepository } from '../modules/centers/infrastructure/group.repository.js';
+import { AttendanceCloser } from '../modules/centers/application/attendance-closer.js';
+import { AttendanceRepository } from '../modules/centers/infrastructure/attendance.repository.js';
 import { WaitlistRepository } from '../modules/centers/infrastructure/waitlist.repository.js';
 import { PUSH_SENDER } from '../modules/notifications/application/push-sender.port.js';
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
@@ -227,6 +229,9 @@ export function redisConnection(url: string) {
     // Center groups' online sessions (M7.4).
     GroupClassRepository,
     GroupClassWatch,
+    // Attendance closed an hour after each session (M5.6a).
+    AttendanceRepository,
+    AttendanceCloser,
     // Parents' weekly summaries (M6.2).
     FamilyRepository,
     WeeklyWatch,

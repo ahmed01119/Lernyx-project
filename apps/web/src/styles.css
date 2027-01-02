@@ -503,7 +503,8 @@ input::-ms-clear {
   }
 }
 
-/* Printed code cards (codes CodePrintSheet): never on screen; when printing, only them. */
+/* Printed cards (codes CodePrintSheet, students' StudentCardSheet): never on screen; when
+   printing, only them. */
 .lx-print {
   display: none;
 }
@@ -569,5 +570,63 @@ input::-ms-clear {
   .lx-print-small {
     font-size: 6.5pt;
     color: #333;
+  }
+  /* Students' cards (StudentCardSheet, M5.6a): the size of an ID card, 2 by 5 on A4. */
+  .lx-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 85.6mm);
+    grid-auto-rows: 54mm;
+    gap: 2mm 6mm;
+    justify-content: center;
+  }
+  .lx-card {
+    display: flex;
+    gap: 3mm;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4mm 5mm;
+    border: 0.3mm dashed #999;
+    border-radius: 3mm;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+  .lx-card-text {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.8mm;
+  }
+  .lx-card-center {
+    font-size: 8pt;
+    font-weight: 700;
+  }
+  .lx-card-name {
+    font-size: 10.5pt;
+    font-weight: 700;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .lx-card-label {
+    margin-top: 1mm;
+    font-size: 6.5pt;
+    color: #333;
+  }
+  .lx-card-number {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 16pt;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .lx-card-small {
+    font-size: 6pt;
+    color: #333;
+  }
+  .lx-card-qr {
+    width: 30mm;
+    height: 30mm;
+    flex: none;
   }
 }

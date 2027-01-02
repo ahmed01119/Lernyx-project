@@ -148,6 +148,7 @@ An education platform connecting tutoring centers, independent teachers, and stu
 | D124 | Mobile apps (M11) | (1) One app, "Lernova", for students and parents, from the same Angular code with Capacitor (D22); teachers, centers and the Super Admin keep the website. (2) Nothing is sold in it, and it links to nothing that is: no prices, receipts, access codes, coupons, installments, gifts, bundles or invitations; exploring and teachers' public pages stay on the website. (3) **Android and iPhone are built together from the first step**, with the same abilities, on the same API and database as the website. (4) The pages are inside the app; the API can refuse a version that is too old. (5) The app is a device of its own (D9), its refresh token in the phone's secure storage. (6) Push through Firebase names no student, mark or written word. (7) Screenshots are blocked on Android. (8) No screen sharing, no offline use, no ads or tracking, and no student's assistant for now. (9) An account can be deleted from its page, on the website and in the app. Full rules and order in 10.80 | 2026-12-31 |
 | D125 | Publishing the app (M11.6) | Privacy policy and terms pages, deleting by age (SEC2), and a fixed code for the stores' reviewers. Rules in 10.85 | 2026-12-31 |
 | D126 | Ready to launch (M12) | Rules in 10.86: what sections 11, 14 and 15 promise and the code does not have yet, in six steps, before the public launch. Files are scanned with ClamAV from the start; teachers launch first, centers when M5 is done | 2027-01-01 |
+| D127 | Attendance (M5.6) | (1) Two steps: M5.6a numbers, cards, the session's attendance, closing after the session and online visits; M5.6b scanning the card with a camera and the entrance mode, rates, absence notices to the student and their parents, and attendance in the parents' summary, the child's page and the performance facts. (2) Each center numbers its own students from 1001 (C5), never reusing a number; each student has a card with a QR, printed at the desk and shown on the student's phone; a new card for a lost one changes the QR's code and keeps the number. (3) A member who sees the group and holds `centers.attendance.mark` marks from an hour before the start until a day after the end; later only `centers.attendance.edit`, and such changes are in the activity log. (4) A mark is present, late, absent or excused. A number typed at the door (or a card scanned) counts as late after the first 15 minutes, fixed for every center; a mark by hand is what the member chose. The door takes numbers only while the session goes on. (5) An hour after a session ends its attendance closes: a session given online turns its visits into marks (late after 15 minutes), and then, if anyone was marked, those still not marked are absent. A session whose attendance was never taken stays so: nobody is marked absent for it. A person's mark is never replaced. (6) Absence notices go to the student and to their parents (M5.6b). | 2027-01-02 |
 | D39 | Removed from scope | Appointments & availability, booking reservations, loyalty, badges, leaderboards, certificates, surveys, events, physical book inventory, offline sync tables | 2026-12-07 |
 
 ---
@@ -448,7 +449,7 @@ U1 Angular CDK + `@angular/aria` + own Tailwind components (D72, replaces PrimeN
 - `groups` — center/branch, teacher, subject, grade, delivery mode, capacity, payment model.
 - `group_schedules` (recurring rules) → `class_sessions` (`starts_at`/`ends_at`, room, status, `makeup_of_session_id`; exclusion constraint prevents room overlap).
 - `group_enrollments` (partial unique on active), `group_transfers`, `group_waitlist`.
-- `attendance_records` — session × student, status, check-in/out, method, marked by.
+- `attendance_records` (M5.6a) — session × student, status, check-in time, method, marked by; `center_students` carries the center's `student_number` and the card's `card_code`, and `group_sessions.attendance_closed_at` when the worker closed it.
 - `import_jobs` → `import_rows` (Excel import).
 
 **Live (M7)**
@@ -2207,6 +2208,15 @@ The rules are in D122. Both steps are built and closed: no real student uses it,
 - **A page whose code did not arrive** left the person where they were with nothing said; after signing up that could look like a failure. Each page's code is a file of its own, lost when the connection drops or when a new version replaced it. Now it is asked for again, then the page is opened afresh, and if nothing answers the site says so with a button to try again (`core/navigation/page-recovery.ts`). A file that is gone answers 404, where it used to answer with a page that Cloudflare would have kept. The phone app has its files inside it, so this is for the website only.
 - **Left for the owner:** the server, the domain and the accounts; the load test on a server like the real one; the pilot; the penetration test.
 
+### 10.87 Implementation Notes (M5.6a: numbers, cards and attendance)
+
+- Migration 0071: `center_students.student_number` and `card_code` (existing students numbered in the order they came, each center from 1001), `attendance_records` (one row per session and student, RLS as other center tables, delete allowed for a cleared mark) and `group_sessions.attendance_closed_at`. A new student's number is the center's highest plus one, under an advisory lock per center. Card codes are 8 characters without 0, O, 1, I or L.
+- Who is expected at a session is who had a place in the group at any time during it, as M7.4 counts attendance online; one who left since is still listed, marked "left the group".
+- `workspace/group-sessions/:id/roll`: `GET` the list and counts, `PUT /:studentId` a mark by hand, `DELETE /:studentId` clears it, `POST /check-in` takes a number or a card's code (digits are a number). A student of another group is refused with their name. Cards: `GET workspace/groups/:id/cards`, `GET` and `POST workspace/center-students/:id/card` (print, renew), with `centers.student.register`; the student's own: `GET learn/center-cards`.
+- The worker's `attendance-watch` runs every 10 minutes over sessions ended 1 hour to 7 days ago, one transaction per session in its center's scope; a session still open online waits for its end.
+- A session to come whose attendance was begun is kept when the group's timetable changes, as one opened online early (M7.4).
+- The group's page shows "Attendance" from an hour before each session, and past sessions with how many came and were absent, or that attendance was not taken; the online attendance of M7.4 stays one click away. The students' list shows each number with a "Card" action (print, or a new card for a lost one) and prints the group's cards, 10 to an A4 page at the size of an ID card. "My groups" shows the student's card in each center.
+
 ## 11. Performance / Caching / Pagination (approved: D53)
 
 Pagination: see 9.4.
@@ -2619,6 +2629,7 @@ work it reuses.
 | M5.5b | Group waitlists: automatic 24-hour offers in order, accepting or declining from the student home, the desk giving or removing (D104, see 10.54) | Done 2026-12-29 |
 | M5.5c | Moving students between groups and ending places with a reason, history of former students, freed places to the waitlist, the student notified (D105, see 10.55) | Done 2026-12-29 |
 | M5.5d | Place badges and booking requests on the center page, confirmed or declined by the desk, cancelled by the student, ended after 7 days (D106, see 10.56) | Done 2026-12-29 |
+| M5.6a | Students' numbers and cards, the session's attendance by number and by hand, closing after the session with online visits and absences (D127, see 10.87) | Done 2027-01-02 |
 | M6.1 | Parent accounts, linking by the student's code, the child's page (D107, see 10.57) | Done 2026-12-30 |
 | M6.2 | The weekly summary for parents, in the app (D107, see 10.58); attendance joins it after M5.6 | Done 2026-12-30 |
 | M6.3 | The weekly summary on WhatsApp (D107, see 10.62) | Built 2026-12-30; real sending needs the Meta account and its template (16.3) |

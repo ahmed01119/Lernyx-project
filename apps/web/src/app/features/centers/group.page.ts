@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { GroupDetail } from '@edu/shared';
+import { ATTENDANCE_LIMITS, type GroupDetail } from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
-import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
@@ -17,6 +16,7 @@ import { GroupStudentsSection } from './group-students';
 import { GroupsApi } from './groups.api';
 import { PoundsPipe, SlotPipe } from './schedule-format';
 import { SlotsEditor } from './slots-editor';
+import { CardPrinter, StudentCardSheet } from './student-card-sheet';
 
 /**
  * One group (M5.3, D98): its details, weekly slots, the sessions to come and its students
@@ -29,7 +29,6 @@ import { SlotsEditor } from './slots-editor';
   imports: [
     RouterLink,
     TranslocoPipe,
-    LxCountPipe,
     LxDatePipe,
     LxNumberPipe,
     Alert,
@@ -40,10 +39,14 @@ import { SlotsEditor } from './slots-editor';
     GroupForm,
     GroupStudentsSection,
     SlotsEditor,
+    StudentCardSheet,
     SlotPipe,
     PoundsPipe,
   ],
   template: `
+    @if (printer.sheet(); as sheet) {
+      <app-student-card-sheet [sheet]="sheet" />
+    }
     <div class="flex flex-col gap-5">
       <a routerLink=".." class="flex items-center gap-1.5 self-start text-caption text-muted">
         <app-icon name="arrow-back" [size]="15" class="rtl:-scale-x-100" />{{
@@ -269,6 +272,17 @@ import { SlotsEditor } from './slots-editor';
                           {{ 'groups.mode.ONLINE' | transloco }}
                         }
                       </span>
+                      @if (rollOpen(s.startsAt)) {
+                        <a
+                          appButton
+                          size="sm"
+                          variant="outline"
+                          [routerLink]="['sessions', s.id, 'roll']"
+                          data-open-roll
+                        >
+                          <app-icon name="check" [size]="15" />{{ 'roll.open' | transloco }}
+                        </a>
+                      }
                       @if (
                         s.live || (g.mode !== 'IN_PERSON' && !g.archivedAt && isNear(s.startsAt))
                       ) {
@@ -294,24 +308,40 @@ import { SlotsEditor } from './slots-editor';
               }
             </section>
 
-            @if (g.recentOnline.length) {
-              <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
-                <h2 class="m-0 text-heading font-semibold">
-                  {{ 'groups.recentOnline' | transloco }}
-                </h2>
+            @if (g.recent.length) {
+              <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card" data-recent>
+                <h2 class="m-0 text-heading font-semibold">{{ 'roll.recent' | transloco }}</h2>
                 <ul class="m-0 flex list-none flex-col gap-2 p-0">
-                  @for (s of g.recentOnline; track s.id) {
-                    <li>
+                  @for (s of g.recent; track s.id) {
+                    <li
+                      class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-2.5"
+                      data-past
+                    >
                       <a
-                        [routerLink]="['sessions', s.id]"
-                        class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-3 text-fg no-underline transition-colors hover:bg-track"
-                        data-past-session
+                        [routerLink]="['sessions', s.id, 'roll']"
+                        class="flex min-w-0 flex-1 flex-col gap-0.5 text-fg no-underline"
+                        data-past-roll
                       >
                         <span class="num font-medium">{{ s.startsAt | lxDate: dateTime }}</span>
-                        <span class="text-caption text-muted">{{
-                          'live.attendance.title' | transloco
-                        }}</span>
+                        <span class="num text-caption text-muted">
+                          @if (s.taken) {
+                            {{ 'roll.summary' | transloco: { came: s.came, absent: s.absent } }}
+                          } @else {
+                            {{ 'roll.notTaken' | transloco }}
+                          }
+                        </span>
                       </a>
+                      @if (s.online) {
+                        <a
+                          appButton
+                          size="sm"
+                          variant="ghost"
+                          [routerLink]="['sessions', s.id]"
+                          data-past-session
+                        >
+                          <app-icon name="live" [size]="14" />{{ 'roll.onlineRoom' | transloco }}
+                        </a>
+                      }
                     </li>
                   }
                 </ul>
@@ -330,6 +360,7 @@ import { SlotsEditor } from './slots-editor';
 export class GroupPage {
   private readonly api = inject(GroupsApi);
   private readonly workspace = inject(WorkspaceContext);
+  protected readonly printer = inject(CardPrinter);
   protected readonly taxonomy = inject(Taxonomy);
 
   readonly groupId = input.required<string>();
@@ -372,6 +403,11 @@ export class GroupPage {
 
   protected enrolled(count: number): void {
     this.group.update((g) => (g ? { ...g, enrolledCount: count } : g));
+  }
+
+  /** Attendance opens an hour before a session (M5.6a). */
+  protected rollOpen(startsAt: string): boolean {
+    return Date.parse(startsAt) - Date.now() <= ATTENDANCE_LIMITS.opensBeforeMinutes * 60_000;
   }
 
   /** Within a day: a session months away has nothing to open yet. */

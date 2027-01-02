@@ -306,6 +306,8 @@ export async function fillWorkspace(pool: Pool, workspace: string, people: Peopl
     full_name: 'Omar Adel',
     phone: '+201000000001',
     user_id: student,
+    student_number: 1001,
+    card_code: 'OMAR2345',
     ...by,
   });
   const enrollment = await add('group_enrollments', { group_id: group, student_id: paper, ...by });
@@ -331,6 +333,18 @@ export async function fillWorkspace(pool: Pool, workspace: string, people: Peopl
     starts_at: at(0.1),
     ends_at: at(1),
   });
+  await add(
+    'attendance_records',
+    {
+      session_id: session,
+      student_id: paper,
+      status: 'PRESENT',
+      method: 'HAND',
+      checked_in_at: at(0.1),
+      marked_by_user_id: owner,
+    },
+    'session_id',
+  );
 
   // Help, follow-up and the assistant
   const ticketOf = async (row: Row) => {

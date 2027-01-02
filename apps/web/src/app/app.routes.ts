@@ -481,6 +481,12 @@ export const routes: Routes = [
             path: ':groupId',
             loadComponent: () => import('./features/centers/group.page').then((m) => m.GroupPage),
           },
+          // A session's attendance (M5.6a).
+          {
+            path: ':groupId/sessions/:sessionId/roll',
+            loadComponent: () =>
+              import('./features/centers/session-roll.page').then((m) => m.SessionRollPage),
+          },
           // A session given online (M7.4).
           {
             path: ':groupId/sessions/:sessionId',

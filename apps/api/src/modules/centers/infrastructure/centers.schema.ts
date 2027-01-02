@@ -212,6 +212,8 @@ export const groupSessions = pgTable(
     liveEndedAt: timestamptz(),
     remindedAt: timestamptz(),
     hostSeenAt: timestamptz(),
+    // When the worker closed its attendance (M5.6a): the rest marked absent, online visits noted.
+    attendanceClosedAt: timestamptz(),
     ...timestamps,
   },
   (t) => [
@@ -235,6 +237,9 @@ export const groupSessions = pgTable(
     index('group_sessions_live')
       .on(t.liveOpenedAt)
       .where(sql`${t.liveOpenedAt} is not null and ${t.liveEndedAt} is null`),
+    index('group_sessions_to_close')
+      .on(t.endsAt)
+      .where(sql`${t.attendanceClosedAt} is null`),
     check('group_sessions_time', sql`${t.endsAt} > ${t.startsAt}`),
     check(
       'group_sessions_live_times',
@@ -285,6 +290,10 @@ export const centerStudents = pgTable(
     // E.164 (+2010…).
     phone: text().notNull(),
     userId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    // The center's own number for the student (M5.6a, C5): from 1001, never reused.
+    studentNumber: integer().notNull(),
+    // What the card's QR holds; a new card gets a new code, so a lost one stops working.
+    cardCode: text().notNull(),
     createdByUserId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -292,6 +301,8 @@ export const centerStudents = pgTable(
   },
   (t) => [
     unique('center_students_id_workspace').on(t.id, t.workspaceId),
+    uniqueIndex('center_students_number_unique').on(t.workspaceId, t.studentNumber),
+    uniqueIndex('center_students_card_unique').on(t.workspaceId, t.cardCode),
     uniqueIndex('center_students_phone_unique').on(t.workspaceId, t.phone),
     index('center_students_by_phone')
       .on(t.phone)
@@ -370,6 +381,60 @@ export const groupEnrollments = pgTable(
     index().on(t.studentId, t.workspaceId),
     index().on(t.workspaceId, t.status),
     index().on(t.createdByUserId),
+  ],
+);
+
+export const attendanceStatus = pgEnum('attendance_status', [
+  'PRESENT',
+  'LATE',
+  'ABSENT',
+  'EXCUSED',
+]);
+/** How a mark was made: by hand, by the student's number or card, from the online room, or by the worker. */
+export const attendanceMethod = pgEnum('attendance_method', [
+  'HAND',
+  'NUMBER',
+  'CARD',
+  'ONLINE',
+  'AUTO',
+]);
+
+/**
+ * A student's attendance at one session (M5.6a, D127). Kept for good, like the places: a student
+ * who leaves the group keeps their history. The worker's marks have no member.
+ */
+export const attendanceRecords = pgTable(
+  'attendance_records',
+  {
+    sessionId: uuid().notNull(),
+    studentId: uuid().notNull(),
+    workspaceId: workspaceId().references(() => workspaces.id, { onDelete: 'restrict' }),
+    status: attendanceStatus().notNull(),
+    method: attendanceMethod().notNull(),
+    // When the student came in: the mark's time, or their first visit online; none when absent.
+    checkedInAt: timestamptz(),
+    markedByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    ...timestamps,
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.studentId] }),
+    foreignKey({
+      name: 'attendance_records_session_fk',
+      columns: [t.sessionId, t.workspaceId],
+      foreignColumns: [groupSessions.id, groupSessions.workspaceId],
+    }).onDelete('restrict'),
+    foreignKey({
+      name: 'attendance_records_student_fk',
+      columns: [t.studentId, t.workspaceId],
+      foreignColumns: [centerStudents.id, centerStudents.workspaceId],
+    }).onDelete('restrict'),
+    index().on(t.studentId, t.workspaceId),
+    index().on(t.workspaceId),
+    index().on(t.markedByUserId),
+    check(
+      'attendance_records_method',
+      sql`(${t.markedByUserId} is null) = (${t.method} in ('ONLINE', 'AUTO'))`,
+    ),
   ],
 );
 
@@ -500,5 +565,6 @@ export const groupBookings = pgTable(
 );
 
 export type GroupEnrollmentRow = typeof groupEnrollments.$inferSelect;
+export type AttendanceRow = typeof attendanceRecords.$inferSelect;
 export type WaitlistRow = typeof groupWaitlist.$inferSelect;
 export type BookingRow = typeof groupBookings.$inferSelect;

@@ -26,7 +26,9 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Icon } from '../../shared/ui/icon';
 import { SkeletonRows } from '../../shared/ui/states';
+import { AttendanceApi } from './attendance.api';
 import { GroupsApi } from './groups.api';
+import { CardPrinter } from './student-card-sheet';
 import { type MoveDone, StudentMovePanel } from './student-move-panel';
 
 /**
@@ -61,20 +63,41 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
             }}</span>
           }
         </div>
-        @if (canRegister() && !archived() && !adding()) {
-          <button
-            appButton
-            type="button"
-            [variant]="full() ? 'outline' : 'accent'"
-            size="sm"
-            (click)="open()"
-            [attr.data-add-student]="full() ? null : ''"
-            [attr.data-add-waiting]="full() ? '' : null"
-          >
-            <app-icon [name]="full() ? 'clock' : 'plus'" [size]="15" />{{
-              (full() ? 'enrollment.wait' : 'enrollment.add') | transloco
-            }}
-          </button>
+        @if (canRegister() && (students().length || (!archived() && !adding()))) {
+          <div class="flex flex-wrap gap-2">
+            @if (students().length) {
+              <button
+                appButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                [loading]="cardBusy() === 'all'"
+                [disabled]="!!cardBusy()"
+                (click)="printAll()"
+                data-print-cards
+              >
+                <app-icon name="printer" [size]="15" />{{ 'cards.printAll' | transloco }}
+              </button>
+            }
+            @if (!archived() && !adding()) {
+              <button
+                appButton
+                type="button"
+                [variant]="full() ? 'outline' : 'accent'"
+                size="sm"
+                (click)="open()"
+                [attr.data-add-student]="full() ? null : ''"
+                [attr.data-add-waiting]="full() ? '' : null"
+              >
+                <app-icon [name]="full() ? 'clock' : 'plus'" [size]="15" />{{
+                  (full() ? 'enrollment.wait' : 'enrollment.add') | transloco
+                }}
+              </button>
+            }
+          </div>
+        }
+        @if (cardError() && !panel()) {
+          <app-alert class="basis-full">{{ cardError()! | transloco }}</app-alert>
         }
       </div>
       <div class="h-1.5 overflow-hidden rounded-full bg-row" aria-hidden="true">
@@ -201,11 +224,28 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
                   class="flex flex-wrap items-center justify-between gap-x-3 text-caption text-muted"
                 >
                   <span class="flex items-center gap-3">
+                    <span
+                      class="num font-medium text-fg"
+                      dir="ltr"
+                      [title]="'cards.number' | transloco"
+                      data-student-number
+                      >{{ s.number }}</span
+                    >
                     <bdi dir="ltr" class="num">{{ local(s.phone) }}</bdi>
                     <span class="num">{{ s.startedAt | lxDate: date }}</span>
                   </span>
                   @if (canRegister() && panel()?.id !== s.enrollmentId) {
                     <span class="-me-2 flex gap-0.5 text-fg">
+                      <button
+                        appButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        (click)="openPanel(s, 'card')"
+                        data-card
+                      >
+                        <app-icon name="ticket" [size]="14" />{{ 'cards.open' | transloco }}
+                      </button>
                       @if (!archived()) {
                         <button
                           appButton
@@ -235,11 +275,59 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
                 </span>
               </div>
               @if (panel(); as open) {
-                @if (open.id === s.enrollmentId) {
+                @if (open.id === s.enrollmentId && open.mode === 'card') {
+                  <div
+                    class="flex flex-col gap-3 rounded-row border border-line bg-card p-3.5"
+                    data-card-panel
+                  >
+                    <p class="m-0 text-caption text-muted">
+                      {{ 'cards.about' | transloco: { number: s.number } }}
+                    </p>
+                    @if (cardError(); as e) {
+                      <app-alert>{{ e | transloco }}</app-alert>
+                    }
+                    <div class="flex flex-wrap gap-2">
+                      <button
+                        appButton
+                        type="button"
+                        variant="accent"
+                        size="sm"
+                        [loading]="cardBusy() === 'print'"
+                        [disabled]="!!cardBusy()"
+                        (click)="printCard(s, false)"
+                        data-print-card
+                      >
+                        <app-icon name="printer" [size]="15" />{{ 'cards.print' | transloco }}
+                      </button>
+                      <button
+                        appButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        [loading]="cardBusy() === 'renew'"
+                        [disabled]="!!cardBusy()"
+                        (click)="printCard(s, true)"
+                        data-renew-card
+                      >
+                        {{ 'cards.renew' | transloco }}
+                      </button>
+                      <button
+                        appButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        (click)="panel.set(null)"
+                      >
+                        {{ 'common.cancel' | transloco }}
+                      </button>
+                    </div>
+                    <p class="m-0 text-tag text-muted">{{ 'cards.renewHint' | transloco }}</p>
+                  </div>
+                } @else if (open.id === s.enrollmentId) {
                   <app-student-move-panel
                     [groupId]="groupId()"
                     [student]="s"
-                    [mode]="open.mode"
+                    [mode]="open.mode === 'move' ? 'move' : 'end'"
                     (done)="moved(s, $event)"
                     (cancelled)="panel.set(null)"
                   />
@@ -385,6 +473,8 @@ import { type MoveDone, StudentMovePanel } from './student-move-panel';
 })
 export class GroupStudentsSection {
   private readonly api = inject(GroupsApi);
+  private readonly attendance = inject(AttendanceApi);
+  private readonly printer = inject(CardPrinter);
 
   readonly groupId = input.required<string>();
   readonly capacity = input.required<number>();
@@ -401,7 +491,9 @@ export class GroupStudentsSection {
   protected readonly waitlist = signal<WaitlistEntry[]>([]);
   protected readonly former = signal<FormerStudent[]>([]);
   /** The student whose move or ending form is open. */
-  protected readonly panel = signal<{ id: string; mode: 'move' | 'end' } | null>(null);
+  protected readonly panel = signal<{ id: string; mode: 'move' | 'end' | 'card' } | null>(null);
+  protected readonly cardBusy = signal<'print' | 'renew' | 'all' | null>(null);
+  protected readonly cardError = signal<string | null>(null);
   /** The open form adds to the waitlist, because the group was full when it opened. */
   protected readonly waiting = signal(false);
   /** `<entry id>:give|remove` while it is being sent. */
@@ -473,11 +565,42 @@ export class GroupStudentsSection {
     this.former.set(now.former);
   }
 
-  protected openPanel(student: EnrolledStudent, mode: 'move' | 'end'): void {
+  protected openPanel(student: EnrolledStudent, mode: 'move' | 'end' | 'card'): void {
     this.panel.set({ id: student.enrollmentId, mode });
+    this.cardError.set(null);
     this.adding.set(false);
     this.notice.set(null);
     this.clashes.set([]);
+  }
+
+  /** Prints the cards of every student in the group, by number. */
+  protected async printAll(): Promise<void> {
+    this.cardBusy.set('all');
+    this.cardError.set(null);
+    try {
+      await this.printer.print(await this.attendance.groupCards(this.groupId()));
+    } catch (e) {
+      this.cardError.set(toApiError(e).messageKey);
+    } finally {
+      this.cardBusy.set(null);
+    }
+  }
+
+  /** Prints the student's card; a new one first, for a lost card (the old QR stops working). */
+  protected async printCard(student: EnrolledStudent, renew: boolean): Promise<void> {
+    this.cardBusy.set(renew ? 'renew' : 'print');
+    this.cardError.set(null);
+    try {
+      const sheet = renew
+        ? await this.attendance.renewCard(student.studentId)
+        : await this.attendance.studentCard(student.studentId);
+      await this.printer.print(sheet);
+      this.panel.set(null);
+    } catch (e) {
+      this.cardError.set(toApiError(e).messageKey);
+    } finally {
+      this.cardBusy.set(null);
+    }
   }
 
   /** A move or an ending finished: the freed place may have gone to the waitlist. */

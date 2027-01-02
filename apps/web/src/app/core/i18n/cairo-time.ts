@@ -60,6 +60,13 @@ export const CAIRO_DATE_TIME: Intl.DateTimeFormatOptions = {
   minute: '2-digit',
 };
 
+/** A time of day on Cairo's clock: "4:20 PM". */
+export const CAIRO_TIME: Intl.DateTimeFormatOptions = {
+  timeZone: CAIRO,
+  hour: 'numeric',
+  minute: '2-digit',
+};
+
 /** A day on Cairo's calendar, short: "29 Dec". */
 export const CAIRO_DATE: Intl.DateTimeFormatOptions = {
   timeZone: CAIRO,

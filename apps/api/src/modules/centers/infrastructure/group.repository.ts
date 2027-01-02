@@ -181,12 +181,14 @@ export class GroupRepository {
   /**
    * Removes the group's sessions still to come that its slots no longer make (all of them for an
    * archived group); past ones stay as they were (D98). One that stays the same keeps its id and
-   * its reminder, and one already opened online early is left to go on (M7.4).
+   * its reminder, and one already opened online early, or whose attendance was begun, is left to
+   * go on (M7.4, M5.6a).
    */
   async dropFutureSessions(tx: Tx, groupId: string): Promise<void> {
     await tx.execute(sql`
       delete from group_sessions s
       where s.group_id = ${groupId} and s.starts_at > now() and s.live_opened_at is null
+        and not exists (select 1 from attendance_records a where a.session_id = s.id)
         and not exists (
           select 1 from (${planned(groupId)}) p
           where p.starts_at = s.starts_at and p.ends_at = s.ends_at
@@ -241,7 +243,8 @@ export class GroupRepository {
         select 1 from group_sessions s
         where s.group_id = p.group_id and s.starts_at > now()
           and (s.starts_at = p.starts_at
-            or (s.live_opened_at is not null
+            or ((s.live_opened_at is not null
+                or exists (select 1 from attendance_records a where a.session_id = s.id))
               and tstzrange(s.starts_at, s.ends_at) && tstzrange(p.starts_at, p.ends_at)))
       )`);
     return result.rowCount ?? 0;

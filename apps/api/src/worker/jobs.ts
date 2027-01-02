@@ -21,6 +21,7 @@ import { GroupClassWatch } from '../modules/centers/application/group-class-watc
 import { PushMessenger } from '../modules/notifications/application/push-messenger.js';
 import { BookingSweeper } from '../modules/centers/application/booking-sweeper.js';
 import { WaitlistEngine } from '../modules/centers/application/waitlist-engine.js';
+import { AttendanceCloser } from '../modules/centers/application/attendance-closer.js';
 import { FileScanner } from './file-scanner.js';
 import { FileMover } from './file-mover.js';
 import { VideoSender } from './video-sender.js';
@@ -88,6 +89,8 @@ export const SCHEDULES = {
   'waitlist-watch': { every: 600_000 },
   /** Booking requests nobody answered in 7 days end (M5.5d). */
   'booking-watch': HOURLY,
+  /** Sessions ended an hour ago: online visits become marks, the rest absent (M5.6a). */
+  'attendance-watch': { every: 600_000 },
   /** Parents' weekly summaries, Saturday at 9; Sunday again in case the worker was down (M6.2). */
   'family-week': { pattern: '0 9 * * 6,0', tz: 'Africa/Cairo' },
   /** The same on WhatsApp for those who asked, a part at a time in daytime (M6.3). */
@@ -163,6 +166,7 @@ export class ScheduleProcessor extends WorkerHost {
     private readonly followups: FollowupWatch,
     private readonly waitlists: WaitlistEngine,
     private readonly bookings: BookingSweeper,
+    private readonly attendance: AttendanceCloser,
     private readonly weeks: WeeklyWatch,
     private readonly weekMessages: WeekMessenger,
     private readonly log: JobLog,
@@ -191,6 +195,7 @@ export class ScheduleProcessor extends WorkerHost {
       'followup-watch': () => this.followups.run(),
       'waitlist-watch': () => this.waitlists.sweep(),
       'booking-watch': () => this.bookings.sweep(),
+      'attendance-watch': () => this.attendance.run(),
       'family-week': () => this.weeks.run(),
       'family-week-messages': () => this.weekMessages.run(),
     }[name];

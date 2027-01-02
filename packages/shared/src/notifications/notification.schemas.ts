@@ -38,6 +38,12 @@ export const NOTIFICATION_KINDS = [
   'BOOKING_EXPIRED',
   // Marked absent from a center session, when its attendance closed (M5.6c).
   'CENTER_ABSENT',
+  // A center session cancelled, brought back, or a make-up or added one set (M5.7): to the
+  // group's students, their parents and its teacher.
+  'SESSION_CANCELLED',
+  'SESSION_RESTORED',
+  'SESSION_MAKEUP',
+  'SESSION_EXTRA',
   // A live class starts within half an hour, or the teacher opened it (M7.2).
   'LIVE_SOON',
   'LIVE_STARTED',

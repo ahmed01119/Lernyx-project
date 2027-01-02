@@ -195,6 +195,16 @@ export interface GroupSession {
   room: { id: string; name: string } | null;
   /** Open in the online room now (M7.4). */
   live: boolean;
+  /** Made by the slots, a make-up or an added one (M5.7). */
+  kind: SessionKind;
+  /** When, by whom and why it was cancelled. */
+  cancelled: { at: string; by: string; reason: string | null } | null;
+  /** For a cancelled one: the make-up given in its place. */
+  makeup: { id: string; startsAt: string } | null;
+  /** For a make-up: when the session it replaces was. */
+  makeupFor: { startsAt: string } | null;
+  /** Students of the group without an account: nobody tells them, the desk calls them. */
+  untold?: number;
 }
 
 export interface GroupDetail extends GroupSummary {
@@ -222,6 +232,9 @@ export interface TimetableEntry {
   mode: GroupMode;
   startsAt: string;
   endsAt: string;
+  /** Made by the slots, a make-up or an added one (M5.7). */
+  kind: SessionKind;
+  cancelled: boolean;
 }
 
 export interface Timetable {
@@ -241,4 +254,61 @@ export interface ScheduleConflict {
   kind: 'ROOM' | 'TEACHER';
   groupName: string;
   startsAt: string;
+}
+
+// ---- Cancellations and make-ups (M5.7) ----
+
+export const SESSION_KINDS = ['REGULAR', 'MAKEUP', 'EXTRA'] as const;
+export type SessionKind = (typeof SESSION_KINDS)[number];
+
+export const SESSION_CHANGE_LIMITS = {
+  reasonMax: 200,
+  /** A make-up or an added session is at most this far ahead. */
+  aheadDays: 120,
+  /** Cancelled sessions shown in "My groups". */
+  shownCancelled: 3,
+} as const;
+
+const reason = z
+  .string('INVALID')
+  .trim()
+  .max(SESSION_CHANGE_LIMITS.reasonMax, 'TOO_LONG')
+  .transform((r) => r || null)
+  .nullish();
+
+export const cancelSessionSchema = z.object({ reason });
+export type CancelSessionRequest = z.input<typeof cancelSessionSchema>;
+
+const day = z.string('INVALID').regex(/^\d{4}-\d{2}-\d{2}$/, 'INVALID');
+
+/** A make-up in place of a cancelled session, or an added one: a day and time in Cairo. */
+export const addSessionSchema = z
+  .object({
+    date: day,
+    startMinute: groupSlotSchema.shape.startMinute,
+    durationMinutes: groupSlotSchema.shape.durationMinutes,
+    /** The group's room when left out; ignored for online groups. */
+    roomId: id.nullish(),
+    makeupForId: id.nullish(),
+  })
+  .refine((s) => s.startMinute + s.durationMinutes <= 24 * 60, {
+    path: ['durationMinutes'],
+    message: 'TOO_LATE',
+  });
+export type AddSessionRequest = z.input<typeof addSessionSchema>;
+
+/** Every session of a branch on one day (a holiday, a power cut). */
+export const cancelDaySchema = z.object({ date: day, reason });
+export type CancelDayRequest = z.input<typeof cancelDaySchema>;
+export const cancelDayQuerySchema = z.object({ date: day });
+
+export interface DaySessions {
+  date: string;
+  /** Those still to come that may be cancelled. */
+  sessions: {
+    id: string;
+    group: { id: string; name: string };
+    startsAt: string;
+    room: string | null;
+  }[];
 }

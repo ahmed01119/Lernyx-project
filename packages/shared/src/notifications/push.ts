@@ -41,6 +41,10 @@ export const PUSH_TEXTS: Partial<Record<NotificationKind, Record<Locale, string>
   // A locked screen shows neither the child's name nor the group (M5.6c).
   CENTER_ABSENT: { ar: 'سُجّل غيابك عن حصة', en: 'You were marked absent from a session' },
   CHILD_ABSENT: { ar: 'غياب عن حصة في المركز', en: 'An absence from a center session' },
+  SESSION_CANCELLED: { ar: 'أُلغيت حصة', en: 'A session was cancelled' },
+  SESSION_RESTORED: { ar: 'عادت حصة كانت ملغاة', en: 'A cancelled session is back on' },
+  SESSION_MAKEUP: { ar: 'حصة تعويضية', en: 'A make-up session' },
+  SESSION_EXTRA: { ar: 'حصة إضافية', en: 'An extra session' },
 };
 
 /** Not the ones sent to a team member (some kinds go to both sides): those open in a workspace. */

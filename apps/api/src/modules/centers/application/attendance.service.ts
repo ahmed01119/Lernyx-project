@@ -317,6 +317,8 @@ export class AttendanceService {
     if (!found || (!seesAll(member) && !teaches(member, found))) {
       throw new AppError('SESSION_NOT_FOUND', HttpStatus.NOT_FOUND);
     }
+    // A cancelled session has no attendance (M5.7).
+    if (found.session.cancelledAt) throw new AppError('SESSION_CANCELLED', HttpStatus.CONFLICT);
     return found;
   }
 

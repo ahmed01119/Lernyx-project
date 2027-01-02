@@ -41,6 +41,9 @@ import {
 import { AttendanceService } from './application/attendance.service.js';
 import { FamilyLookupModule } from '../family/family-lookup.module.js';
 import { AttendanceCloser } from './application/attendance-closer.js';
+import { SessionChangesService } from './application/session-changes.service.js';
+import { SessionChangeRepository } from './infrastructure/session-change.repository.js';
+import { SessionChangesController } from './interface/session-changes.controller.js';
 import { AttendanceRepository } from './infrastructure/attendance.repository.js';
 
 // Centers module (section 7.1, M5): branches and rooms (M5.1), groups and timetables (M5.3),
@@ -60,6 +63,7 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
     FamilyLookupModule,
   ],
   controllers: [
+    SessionChangesController,
     BranchesController,
     GroupsController,
     EnrollmentController,
@@ -91,6 +95,8 @@ import { AttendanceRepository } from './infrastructure/attendance.repository.js'
     WaitlistRepository,
     AttendanceService,
     AttendanceCloser,
+    SessionChangesService,
+    SessionChangeRepository,
     AttendanceRepository,
   ],
   // The student's "coming up" card shows online sessions (M7.4).

@@ -226,6 +226,7 @@ export class EnrollmentService {
         const slots = await this.repo.slots(tx, ids);
         const next = await this.groups.nextSessions(tx, ids);
         const live = await this.classes.liveGroups(tx, ids);
+        const changes = await this.groups.studentChanges(tx, ids);
         const teachers = await this.accounts.findMany(
           tx,
           places.map((p) => p.teacherUserId),
@@ -272,6 +273,8 @@ export class EnrollmentService {
                   })),
                 }
               : null,
+            cancelled: changes.cancelled.get(p.groupId) ?? [],
+            nextKind: changes.next.get(p.groupId) ?? null,
           });
         }
       }

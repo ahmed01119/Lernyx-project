@@ -1,9 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ATTENDANCE_LIMITS, ratePercent, type GroupDetail } from '@edu/shared';
+import {
+  ATTENDANCE_LIMITS,
+  ratePercent,
+  SESSION_CHANGE_LIMITS,
+  type GroupDetail,
+  type GroupSession,
+} from '@edu/shared';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { toApiError } from '../../core/api/api-error';
 import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
+import { LxCountPipe } from '../../core/i18n/count.pipe';
 import { LxDatePipe, LxNumberPipe } from '../../core/i18n/format.pipes';
 import { Taxonomy } from '../../core/taxonomy/taxonomy';
 import { WorkspaceContext } from '../../core/workspace/workspace-context';
@@ -15,6 +22,7 @@ import { GroupForm } from './group-form';
 import { GroupStudentsSection } from './group-students';
 import { GroupsApi } from './groups.api';
 import { PoundsPipe, SlotPipe } from './schedule-format';
+import { SessionForm } from './session-form';
 import { SlotsEditor } from './slots-editor';
 import { CardPrinter, StudentCardSheet } from './student-card-sheet';
 
@@ -29,6 +37,7 @@ import { CardPrinter, StudentCardSheet } from './student-card-sheet';
   imports: [
     RouterLink,
     TranslocoPipe,
+    LxCountPipe,
     LxDatePipe,
     LxNumberPipe,
     Alert,
@@ -39,6 +48,7 @@ import { CardPrinter, StudentCardSheet } from './student-card-sheet';
     GroupForm,
     GroupStudentsSection,
     SlotsEditor,
+    SessionForm,
     StudentCardSheet,
     SlotPipe,
     PoundsPipe,
@@ -265,49 +275,211 @@ import { CardPrinter, StudentCardSheet } from './student-card-sheet';
             </section>
 
             <section class="flex flex-col gap-3 rounded-card bg-card p-5 shadow-card">
-              <h2 class="m-0 text-heading font-semibold">{{ 'groups.upcoming' | transloco }}</h2>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="m-0 text-heading font-semibold">{{ 'groups.upcoming' | transloco }}</h2>
+                @if (canSchedule() && !g.archivedAt && !adding()) {
+                  <button
+                    appButton
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-add-extra
+                    (click)="openForm(null)"
+                  >
+                    <app-icon name="plus" [size]="15" />{{ 'sessionChanges.extra' | transloco }}
+                  </button>
+                }
+              </div>
+              @if (adding() && !makeupFor()) {
+                <app-session-form [group]="g" (saved)="changed($event)" (canceled)="closeForm()" />
+              }
               @if (g.upcoming.length) {
                 <ul class="m-0 flex list-none flex-col gap-2 p-0">
                   @for (s of g.upcoming; track s.id) {
                     <li
-                      class="flex items-center justify-between gap-3 rounded-row bg-row px-3.5 py-2.5"
-                      data-session
+                      class="flex flex-col gap-2 rounded-row bg-row px-3.5 py-2.5"
+                      [attr.data-session]="s.cancelled ? 'cancelled' : s.kind"
                     >
-                      <span class="num flex-1 font-medium">{{
-                        s.startsAt | lxDate: dateTime
-                      }}</span>
-                      <span class="text-caption text-muted">
-                        @if (s.room) {
-                          <bdi>{{ s.room.name }}</bdi>
-                        } @else if (!s.live) {
-                          {{ 'groups.mode.ONLINE' | transloco }}
+                      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        <span
+                          class="num flex min-w-0 flex-1 flex-wrap items-center gap-2 font-medium"
+                          [class.text-muted]="s.cancelled"
+                        >
+                          <span [class.line-through]="s.cancelled">{{
+                            s.startsAt | lxDate: dateTime
+                          }}</span>
+                          @if (s.cancelled) {
+                            <span
+                              class="rounded-full bg-track px-2 py-0.5 text-tag font-medium text-muted"
+                              >{{ 'sessionChanges.cancelledTag' | transloco }}</span
+                            >
+                          } @else if (s.kind !== 'REGULAR') {
+                            <span
+                              class="rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
+                              data-kind
+                              >{{ 'sessionChanges.kind.' + s.kind | transloco }}</span
+                            >
+                          }
+                        </span>
+                        <span class="text-caption text-muted">
+                          @if (s.room) {
+                            <bdi>{{ s.room.name }}</bdi>
+                          } @else if (!s.live) {
+                            {{ 'groups.mode.ONLINE' | transloco }}
+                          }
+                        </span>
+                        @if (!s.cancelled) {
+                          @if (rollOpen(s.startsAt)) {
+                            <a
+                              appButton
+                              size="sm"
+                              variant="outline"
+                              [routerLink]="['sessions', s.id, 'roll']"
+                              data-open-roll
+                            >
+                              <app-icon name="check" [size]="15" />{{ 'roll.open' | transloco }}
+                            </a>
+                          }
+                          @if (
+                            s.live ||
+                            (g.mode !== 'IN_PERSON' && !g.archivedAt && isNear(s.startsAt))
+                          ) {
+                            <a
+                              appButton
+                              size="sm"
+                              [variant]="s.live ? 'accent' : 'outline'"
+                              [routerLink]="['sessions', s.id]"
+                              data-open-session
+                            >
+                              <app-icon name="live" [size]="15" />{{
+                                (s.live ? 'live.state.LIVE' : 'groups.openSession') | transloco
+                              }}
+                            </a>
+                          }
+                          @if (
+                            canSchedule() && !g.archivedAt && !begun(s) && cancelling() !== s.id
+                          ) {
+                            <button
+                              appButton
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              data-cancel-session
+                              (click)="askCancel(s.id)"
+                            >
+                              <app-icon name="close" [size]="15" />{{
+                                'sessionChanges.cancel' | transloco
+                              }}
+                            </button>
+                          }
+                        } @else if (canSchedule() && !g.archivedAt) {
+                          @if (!s.makeup && makeupFor()?.id !== s.id) {
+                            <button
+                              appButton
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              data-set-makeup
+                              (click)="openForm(s)"
+                            >
+                              <app-icon name="calendar" [size]="15" />{{
+                                'sessionChanges.setMakeup' | transloco
+                              }}
+                            </button>
+                          }
+                          @if (!s.makeup && !begun(s)) {
+                            <button
+                              appButton
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              [loading]="busy()"
+                              data-restore-session
+                              (click)="restore(s.id)"
+                            >
+                              {{ 'sessionChanges.restore' | transloco }}
+                            </button>
+                          }
                         }
-                      </span>
-                      @if (rollOpen(s.startsAt)) {
-                        <a
-                          appButton
-                          size="sm"
-                          variant="outline"
-                          [routerLink]="['sessions', s.id, 'roll']"
-                          data-open-roll
-                        >
-                          <app-icon name="check" [size]="15" />{{ 'roll.open' | transloco }}
-                        </a>
+                      </div>
+                      @if (s.makeupFor; as from) {
+                        <span class="num text-caption text-muted">{{
+                          'sessionChanges.insteadOf'
+                            | transloco: { time: (from.startsAt | lxDate: dateTime) }
+                        }}</span>
                       }
-                      @if (
-                        s.live || (g.mode !== 'IN_PERSON' && !g.archivedAt && isNear(s.startsAt))
-                      ) {
-                        <a
-                          appButton
-                          size="sm"
-                          [variant]="s.live ? 'accent' : 'outline'"
-                          [routerLink]="['sessions', s.id]"
-                          data-open-session
-                        >
-                          <app-icon name="live" [size]="15" />{{
-                            (s.live ? 'live.state.LIVE' : 'groups.openSession') | transloco
-                          }}
-                        </a>
+                      @if (s.cancelled; as c) {
+                        <span class="text-caption text-muted" data-cancel-note>
+                          @if (c.reason) {
+                            <bdi>{{ c.reason }}</bdi> ·
+                          }
+                          {{ 'sessionChanges.by' | transloco: { name: c.by } }} ·
+                          @if (s.makeup; as mk) {
+                            <span class="num font-medium text-fg" data-makeup-at>{{
+                              'sessionChanges.madeUp'
+                                | transloco: { time: (mk.startsAt | lxDate: dateTime) }
+                            }}</span>
+                          } @else {
+                            {{ 'sessionChanges.noMakeup' | transloco }}
+                          }
+                        </span>
+                        @if (s.untold) {
+                          <span
+                            class="flex items-start gap-1.5 text-caption text-accent-text"
+                            data-untold
+                          >
+                            <app-icon name="phone" [size]="13" />{{
+                              s.untold | lxCount: 'sessionChanges.untold'
+                            }}
+                          </span>
+                        }
+                      }
+                      @if (cancelling() === s.id) {
+                        <div class="flex flex-col gap-2" data-cancel-form>
+                          <input
+                            class="lx-input"
+                            type="text"
+                            [attr.maxlength]="reasonMax"
+                            [placeholder]="'sessionChanges.reason' | transloco"
+                            [attr.aria-label]="'sessionChanges.reason' | transloco"
+                            [value]="reason()"
+                            (input)="reason.set($any($event.target).value)"
+                            data-cancel-reason
+                          />
+                          <p class="m-0 text-caption text-muted">
+                            {{ 'sessionChanges.cancelNote' | transloco }}
+                          </p>
+                          <div class="flex flex-wrap gap-2">
+                            <button
+                              appButton
+                              type="button"
+                              size="sm"
+                              variant="accent"
+                              [loading]="busy()"
+                              data-confirm-cancel
+                              (click)="cancel(s.id)"
+                            >
+                              {{ 'sessionChanges.confirmCancel' | transloco }}
+                            </button>
+                            <button
+                              appButton
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              (click)="cancelling.set(null)"
+                            >
+                              {{ 'sessionChanges.keep' | transloco }}
+                            </button>
+                          </div>
+                        </div>
+                      }
+                      @if (makeupFor()?.id === s.id) {
+                        <app-session-form
+                          [group]="g"
+                          [makeupFor]="s"
+                          (saved)="changed($event)"
+                          (canceled)="closeForm()"
+                        />
                       }
                     </li>
                   }
@@ -386,6 +558,13 @@ export class GroupPage {
   protected readonly editing = signal(false);
   protected readonly scheduling = signal(false);
   protected readonly busy = signal(false);
+  protected readonly reasonMax = SESSION_CHANGE_LIMITS.reasonMax;
+  /** The session whose cancel reason is being typed (M5.7). */
+  protected readonly cancelling = signal<string | null>(null);
+  protected readonly reason = signal('');
+  /** The session form is open: for a make-up of `makeupFor`, else for an added session. */
+  protected readonly adding = signal(false);
+  protected readonly makeupFor = signal<GroupSession | null>(null);
 
   protected readonly canManage = computed(() => {
     this.workspace.access();
@@ -445,6 +624,54 @@ export class GroupPage {
     this.error.set(null);
     try {
       this.group.set(await this.api.setArchived(g.id, !g.archivedAt));
+    } catch (e) {
+      this.error.set(toApiError(e).messageKey);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** A session begun may be neither cancelled nor restored. */
+  protected begun(s: GroupSession): boolean {
+    return Date.parse(s.startsAt) <= Date.now();
+  }
+
+  protected askCancel(id: string): void {
+    this.closeForm();
+    this.reason.set('');
+    this.cancelling.set(id);
+  }
+
+  protected openForm(session: GroupSession | null): void {
+    this.cancelling.set(null);
+    this.makeupFor.set(session);
+    this.adding.set(true);
+  }
+
+  protected closeForm(): void {
+    this.adding.set(false);
+    this.makeupFor.set(null);
+  }
+
+  protected changed(group: GroupDetail): void {
+    this.closeForm();
+    this.cancelling.set(null);
+    this.saved(group);
+  }
+
+  protected cancel(id: string): Promise<void> {
+    return this.run(() => this.api.cancelSession(id, this.reason().trim()));
+  }
+
+  protected restore(id: string): Promise<void> {
+    return this.run(() => this.api.restoreSession(id));
+  }
+
+  private async run(call: () => Promise<GroupDetail>): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      this.changed(await call());
     } catch (e) {
       this.error.set(toApiError(e).messageKey);
     } finally {

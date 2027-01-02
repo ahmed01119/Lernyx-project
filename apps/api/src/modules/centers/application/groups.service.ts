@@ -248,6 +248,8 @@ export class GroupsService {
           branchId: r.branchId,
           room: r.roomId ? { id: r.roomId, name: r.roomName ?? '' } : null,
           mode: r.mode,
+          kind: r.kind,
+          cancelled: r.cancelled,
           startsAt: r.startsAt.toISOString(),
           endsAt: r.endsAt.toISOString(),
         })),
@@ -260,6 +262,7 @@ export class GroupsService {
   /** Makes the sessions to come follow the slots, refusing any clash. */
   private async remake(tx: Tx, groupId: string): Promise<void> {
     await this.repo.dropFutureSessions(tx, groupId);
+    await this.repo.followTeacher(tx, groupId);
     const clash = await this.repo.firstClash(tx, groupId);
     if (clash) {
       const details: ScheduleConflict = {
@@ -326,6 +329,13 @@ export class GroupsService {
     const usedRooms = new Map<string, GroupSlot['room']>();
     for (const slot of summary.slots) if (slot.room) usedRooms.set(slot.room.id, slot.room);
     if (summary.room) usedRooms.set(summary.room.id, summary.room);
+    // Cancellations and make-ups (M5.7): who cancelled, and which session stands for which.
+    const links = await this.repo.makeupLinks(tx, upcoming);
+    const cancellers = await this.accounts.findMany(
+      tx,
+      upcoming.flatMap((s) => (s.cancelledByUserId ? [s.cancelledByUserId] : [])),
+    );
+    const untold = upcoming.some((s) => s.cancelledAt) ? await this.repo.withoutAccount(tx, id) : 0;
     return {
       ...summary,
       upcoming: upcoming.map((s) => ({
@@ -334,6 +344,17 @@ export class GroupsService {
         endsAt: s.endsAt.toISOString(),
         room: s.roomId ? { id: s.roomId, name: rooms.get(s.roomId)?.name ?? '' } : null,
         live: sessionState(s) === 'LIVE',
+        kind: s.kind,
+        cancelled: s.cancelledAt
+          ? {
+              at: s.cancelledAt.toISOString(),
+              by: cancellers.get(s.cancelledByUserId!)?.fullName ?? '',
+              reason: s.cancelReason,
+            }
+          : null,
+        makeup: links.makeups.get(s.id) ?? null,
+        makeupFor: s.makeupForId ? (links.origins.get(s.makeupForId) ?? null) : null,
+        ...(s.cancelledAt ? { untold } : {}),
       })),
       recentOnline: (await this.repo.recentOnline(tx, id, GROUP_LIVE_LIMITS.recent)).map((s) => ({
         id: s.id,

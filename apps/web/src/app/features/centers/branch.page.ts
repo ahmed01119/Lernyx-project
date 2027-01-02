@@ -20,6 +20,7 @@ import { Button } from '../../shared/ui/button';
 import { FormField } from '../../shared/ui/form-field';
 import { Icon } from '../../shared/ui/icon';
 import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui/states';
+import { BranchDayCancel } from './branch-day-cancel';
 import { BranchForm } from './branch-form';
 import { BranchesApi } from './branches.api';
 import { GovernoratePipe } from './governorate.pipe';
@@ -51,6 +52,7 @@ interface RoomEdit {
     EmptyState,
     ErrorState,
     SkeletonRows,
+    BranchDayCancel,
     BranchForm,
     GovernoratePipe,
   ],
@@ -302,6 +304,9 @@ interface RoomEdit {
             </div>
           </form>
         </ng-template>
+        @if (canSchedule() && !b.archivedAt) {
+          <app-branch-day-cancel [branchId]="b.id" />
+        }
       } @else {
         <section class="rounded-card bg-card p-5 shadow-card">
           <app-skeleton-rows [rows]="4" />
@@ -331,6 +336,11 @@ export class BranchPage implements OnInit {
   protected readonly canManage = computed(() => {
     this.workspace.access();
     return this.workspace.can('centers.branch.manage');
+  });
+  /** Who cancels a whole day's sessions (M5.7). */
+  protected readonly canSchedule = computed(() => {
+    this.workspace.access();
+    return this.workspace.can('centers.schedule.manage');
   });
   /** Who may check students in at the door (M5.6b): sees every group and marks attendance. */
   protected readonly atDoor = computed(() => {

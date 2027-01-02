@@ -142,6 +142,7 @@ const FIELDS: Record<string, Key> = {
   itemId: 'question',
   lessonId: 'lesson',
   lessonIds: 'lesson',
+  makeupForId: 'session',
   optionIds: 'question',
   order: 'teacher',
   questionId: 'question',
@@ -165,6 +166,10 @@ const PHONE = { phone: '01000000009' };
 const PDF = { kind: 'DOCUMENT', fileName: 'a.pdf', sizeBytes: 1000 };
 const ESSAY = { kind: 'ESSAY', options: undefined, answer: undefined };
 const ONCE = { installments: null };
+/** A Cairo day soon, for the routes that change a day's sessions (M5.7). */
+const SOON = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(
+  new Date(Date.now() + 2 * 86_400_000),
+);
 /** Where a rule between two fields refuses the body made from the schema. */
 const BODIES: Record<string, Record<string, unknown>> = {
   'PATCH workspace/branches/:id': { ...PHONE, mapUrl: undefined },
@@ -174,6 +179,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'POST workspace/exams/:id/questions': ESSAY,
   'POST workspace/groups/:id/students': PHONE,
   'POST workspace/groups/:id/waitlist': PHONE,
+  'POST workspace/groups/:id/sessions': { date: SOON, startMinute: 600 },
+  'POST workspace/branches/:id/day/cancel': { date: SOON },
   'POST workspace/lessons/:id/media': PDF,
   'POST workspace/question-drafts/:id/accept': ESSAY,
   'POST learn/t/:slug/payments': { reference: '123456789012', sender: '01012345678' },
@@ -193,6 +200,7 @@ const QUERIES: Record<string, (ids: Record<string, string>) => string> = {
   'DELETE workspace/books/:id/price': () => 'version=1',
   'DELETE workspace/courses/:id/price': () => 'version=1',
   'GET learn/t/:slug/faqs': (ids) => `courseId=${ids.course}`,
+  'GET workspace/branches/:id/day': () => `date=${SOON}`,
   'GET learn/t/:slug/books/:id/pages/:number': (ids) => `file=${ids.media}`,
 };
 

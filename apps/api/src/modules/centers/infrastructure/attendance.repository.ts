@@ -151,7 +151,13 @@ export class AttendanceRepository {
       })
       .from(groupSessions)
       .leftJoin(attendanceRecords, eq(attendanceRecords.sessionId, groupSessions.id))
-      .where(and(eq(groupSessions.groupId, groupId), lte(groupSessions.endsAt, sql`now()`)))
+      .where(
+        and(
+          eq(groupSessions.groupId, groupId),
+          lte(groupSessions.endsAt, sql`now()`),
+          isNull(groupSessions.cancelledAt),
+        ),
+      )
       .groupBy(groupSessions.id)
       .orderBy(desc(groupSessions.startsAt))
       .limit(limit);
@@ -224,6 +230,7 @@ export class AttendanceRepository {
       .where(
         and(
           eq(studyGroups.branchId, branchId),
+          isNull(groupSessions.cancelledAt),
           isNull(studyGroups.archivedAt),
           ne(studyGroups.mode, 'ONLINE'),
           lte(groupSessions.startsAt, opens),
@@ -339,6 +346,7 @@ export class AttendanceRepository {
       .where(
         and(
           isNull(groupSessions.attendanceClosedAt),
+          isNull(groupSessions.cancelledAt),
           // One still open online waits: its visits are not all in yet.
           or(isNull(groupSessions.liveOpenedAt), isNotNull(groupSessions.liveEndedAt)),
           lte(groupSessions.endsAt, until),

@@ -148,6 +148,10 @@ export interface MyGroup {
   startedAt: string;
   /** Their attendance in the group (M5.6b); null before any session was marked. */
   attendance: MyGroupAttendance | null;
+  /** Sessions to come that were cancelled, with their make-up if one was set (M5.7). */
+  cancelled: { startsAt: string; makeupAt: string | null }[];
+  /** The next session is a make-up or an added one (M5.7). */
+  nextKind: 'REGULAR' | 'MAKEUP' | 'EXTRA' | null;
 }
 
 // ---- Waitlist (M5.5b, D104) ----

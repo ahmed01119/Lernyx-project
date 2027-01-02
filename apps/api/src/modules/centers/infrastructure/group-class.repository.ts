@@ -69,7 +69,11 @@ export class GroupClassRepository {
       .select()
       .from(groupSessions)
       .where(
-        and(eq(groupSessions.groupId, groupId), or(isLive(), gt(groupSessions.endsAt, sql`now()`))),
+        and(
+          eq(groupSessions.groupId, groupId),
+          isNull(groupSessions.cancelledAt),
+          or(isLive(), gt(groupSessions.endsAt, sql`now()`)),
+        ),
       )
       .orderBy(asc(groupSessions.startsAt))
       .limit(10);
@@ -186,6 +190,7 @@ export class GroupClassRepository {
           eq(groupEnrollments.studentId, studentId),
           eq(groupEnrollments.status, 'ACTIVE'),
           isNull(studyGroups.archivedAt),
+          isNull(groupSessions.cancelledAt),
           or(
             isLive(),
             // A group that meets in both ways is online only once its teacher opens the room.
@@ -255,6 +260,7 @@ export class GroupClassRepository {
           isNull(studyGroups.archivedAt),
           isNull(groupSessions.remindedAt),
           isNull(groupSessions.liveOpenedAt),
+          isNull(groupSessions.cancelledAt),
           gt(groupSessions.startsAt, now),
           lte(groupSessions.startsAt, until),
         ),

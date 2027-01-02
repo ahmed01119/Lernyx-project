@@ -65,7 +65,7 @@ function addDays(day: string, days: number): string {
           <p class="m-0 num text-caption text-muted" data-week-label>
             {{ weekLabel() }}
             @if (table(); as t) {
-              · {{ t.entries.length | lxCount: 'timetable.sessions' }}
+              · {{ held(t) | lxCount: 'timetable.sessions' }}
             }
           </p>
         </div>
@@ -181,10 +181,24 @@ function addDays(day: string, days: number): string {
                   [routerLink]="['../groups', e.groupId]"
                   class="flex flex-col gap-1 rounded-row bg-row px-3 py-2.5 text-fg no-underline transition-colors hover:bg-track"
                   [attr.data-entry]="e.groupName"
+                  [attr.data-cancelled]="e.cancelled || null"
+                  [class.opacity-60]="e.cancelled"
                 >
-                  <span class="num text-tag font-semibold"
-                    ><bdi>{{ time(e.startsAt) }}</bdi> – <bdi>{{ time(e.endsAt) }}</bdi></span
-                  >
+                  <span class="num flex flex-wrap items-center gap-1.5 text-tag font-semibold"
+                    ><span [class.line-through]="e.cancelled"
+                      ><bdi>{{ time(e.startsAt) }}</bdi> – <bdi>{{ time(e.endsAt) }}</bdi></span
+                    >
+                    @if (e.cancelled) {
+                      <span class="rounded-full bg-track px-1.5 text-tag font-medium text-muted">{{
+                        'sessionChanges.cancelledTag' | transloco
+                      }}</span>
+                    } @else if (e.kind !== 'REGULAR') {
+                      <span
+                        class="rounded-full bg-accent-soft px-1.5 text-tag font-medium text-accent-text"
+                        >{{ 'sessionChanges.kind.' + e.kind | transloco }}</span
+                      >
+                    }
+                  </span>
                   <bdi class="text-caption font-semibold leading-snug">{{ e.groupName }}</bdi>
                   <span class="truncate text-tag text-muted">
                     @if (!mineOnly()) {
@@ -328,5 +342,10 @@ export class TimetablePage {
 
   protected time(iso: string): string {
     return this.language.formatDate(iso, { timeZone: CAIRO, hour: 'numeric', minute: '2-digit' });
+  }
+
+  /** Sessions that take place: cancelled ones stay on the week, faded (M5.7). */
+  protected held(t: Timetable): number {
+    return t.entries.filter((e) => !e.cancelled).length;
   }
 }

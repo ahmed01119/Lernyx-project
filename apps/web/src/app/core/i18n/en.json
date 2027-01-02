@@ -1476,7 +1476,11 @@
     "ATTENDANCE_NOT_OPEN": "Attendance cannot be taken now. It opens an hour before the session, and numbers are typed during the session only.",
     "ATTENDANCE_LOCKED": "The session was more than a day ago. Changing its attendance now needs the right to edit attendance.",
     "STUDENT_NOT_IN_GROUP": "{{name}} is not a student of this group.",
-    "NO_SESSION_NOW": "{{name}} has no session at this branch now."
+    "NO_SESSION_NOW": "{{name}} has no session at this branch now.",
+    "SESSION_CANCELLED": "This session is cancelled.",
+    "SESSION_STARTED": "This session has begun, so it can’t be cancelled or brought back.",
+    "SESSION_NOT_CANCELLED": "This session isn’t cancelled.",
+    "MAKEUP_EXISTS": "This session already has a make-up."
   },
   "fields": {
     "REQUIRED": "This field is required.",
@@ -1848,6 +1852,10 @@
       "replyDrafts": {
         "title": "Reply drafts with AI",
         "body": "The team asks for a draft answer to a student's question, and it appears in the reply box. They read it, edit it and send it themselves."
+      },
+      "sessionChanges": {
+        "title": "Cancelled sessions and make-ups",
+        "body": "A center cancels a session, with or without a reason, or a branch’s whole day, and students, their parents and the teacher are told while the room is freed. It sets a make-up or adds an extra session once the room and teacher are checked free, and students see it in their groups."
       }
     },
     "steps": {
@@ -4058,6 +4066,25 @@
       "CHILD_ABSENT": {
         "title": "An absence from a center session",
         "body": "{{workspace}} marked {{child}} absent from the “{{group}}” session on {{day}}."
+      },
+      "SESSION_CANCELLED": {
+        "title": "A session was cancelled",
+        "body": "{{workspace}} cancelled the «{{group}}» session of {{at}}.",
+        "reason": "Reason: {{reason}}."
+      },
+      "SESSION_RESTORED": {
+        "title": "A cancelled session is back on",
+        "body": "The «{{group}}» session of {{at}} takes place as planned."
+      },
+      "SESSION_MAKEUP": {
+        "title": "A make-up session",
+        "body": "{{workspace}} set a make-up session for «{{group}}» on {{at}}.",
+        "room": "Room: {{room}}."
+      },
+      "SESSION_EXTRA": {
+        "title": "An extra session",
+        "body": "{{workspace}} added a session for «{{group}}» on {{at}}.",
+        "room": "Room: {{room}}."
       }
     }
   },
@@ -5696,5 +5723,55 @@
     "of": "Came {{came}} of {{counted}}",
     "mine": "Your attendance",
     "recent": "Latest sessions"
+  },
+  "sessionChanges": {
+    "cancel": "Cancel",
+    "cancelledTag": "Cancelled",
+    "kind": {
+      "REGULAR": "Regular session",
+      "MAKEUP": "Make-up",
+      "EXTRA": "Extra"
+    },
+    "extra": "Extra session",
+    "extraTitle": "An extra session for the group",
+    "makeupFor": "A make-up for the session of {{time}}",
+    "setMakeup": "Set a make-up",
+    "restore": "Undo the cancellation",
+    "insteadOf": "Instead of the session of {{time}}",
+    "by": "Cancelled by {{name}}",
+    "madeUp": "Made up on {{time}}",
+    "noMakeup": "No make-up",
+    "untold": {
+      "zero": "",
+      "one": "1 student has no account on the platform and won’t be told: tell them yourself.",
+      "other": "{{n}} students have no account on the platform and won’t be told: tell them yourself."
+    },
+    "reason": "Reason (optional)",
+    "cancelNote": "The group’s students, their parents and its teacher are told, and the room and teacher are free at that time.",
+    "confirmCancel": "Cancel the session",
+    "keep": "Back",
+    "date": "Day",
+    "save": "Save the session",
+    "formNote": "The teacher is the group’s, and the time is Cairo time. The group’s students and their parents are told.",
+    "day": {
+      "title": "Cancel a day’s sessions",
+      "body": "For a holiday or a power cut: every session still to come at this branch that day is cancelled, and each group’s students, their parents and its teacher are told.",
+      "show": "Show the day’s sessions",
+      "done": {
+        "zero": "No session was cancelled.",
+        "one": "1 session was cancelled.",
+        "other": "{{n}} sessions were cancelled."
+      },
+      "confirm": {
+        "zero": "Cancel the sessions",
+        "one": "Cancel the session",
+        "other": "Cancel {{n}} sessions"
+      },
+      "none": "No sessions still to come at this branch that day."
+    },
+    "mine": {
+      "cancelled": "Session cancelled",
+      "makeup": "Make-up: {{time}}"
+    }
   }
 }

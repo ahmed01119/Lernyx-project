@@ -225,12 +225,43 @@ import { nameIn } from '../public/public-text';
                   }
                 </div>
               }
+              @if (g.cancelled.length) {
+                <ul class="m-0 flex list-none flex-col gap-1 p-0" data-my-cancelled>
+                  @for (c of g.cancelled; track c.startsAt) {
+                    <li
+                      class="flex flex-col gap-0.5 rounded-row bg-accent-soft px-3 py-1.5 text-caption text-accent-text"
+                    >
+                      <span class="num"
+                        >{{ 'sessionChanges.mine.cancelled' | transloco }}:
+                        <span class="line-through">{{ c.startsAt | lxDate: dateTime }}</span></span
+                      >
+                      <span class="num font-medium">
+                        @if (c.makeupAt) {
+                          {{
+                            'sessionChanges.mine.makeup'
+                              | transloco: { time: (c.makeupAt | lxDate: dateTime) }
+                          }}
+                        } @else {
+                          {{ 'sessionChanges.noMakeup' | transloco }}
+                        }
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
               <div
                 class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-caption"
               >
                 <span class="num text-muted" data-next-session>
                   @if (g.nextSessionAt) {
                     {{ 'groups.next' | transloco }}: {{ g.nextSessionAt | lxDate: dateTime }}
+                    @if (g.nextKind && g.nextKind !== 'REGULAR') {
+                      <span
+                        class="ms-1 rounded-full bg-accent-soft px-2 py-0.5 text-tag font-medium text-accent-text"
+                        data-next-kind
+                        >{{ 'sessionChanges.kind.' + g.nextKind | transloco }}</span
+                      >
+                    }
                   } @else {
                     {{ 'groups.noNext' | transloco }}
                   }

@@ -192,6 +192,9 @@ export const groupSlots = pgTable(
  * migration 0037); attendance will point at sessions (M5.7). A changed slot replaces the sessions
  * still to come and leaves past ones as they were.
  */
+/** A session made by the weekly slots, one given in place of a cancelled one, or one added (M5.7). */
+export const sessionKind = pgEnum('session_kind', ['REGULAR', 'MAKEUP', 'EXTRA']);
+
 export const groupSessions = pgTable(
   'group_sessions',
   {
@@ -214,6 +217,13 @@ export const groupSessions = pgTable(
     hostSeenAt: timestamptz(),
     // When the worker closed its attendance (M5.6a): the rest marked absent, online visits noted.
     attendanceClosedAt: timestamptz(),
+    // Cancelled (M5.7): kept, so the slots never make it again; it frees its room and teacher.
+    cancelledAt: timestamptz(),
+    cancelledByUserId: uuid().references(() => users.id, { onDelete: 'restrict' }),
+    cancelReason: text(),
+    kind: sessionKind().notNull().default('REGULAR'),
+    /** The cancelled session a make-up is given in place of. */
+    makeupForId: uuid(),
     ...timestamps,
   },
   (t) => [
@@ -240,6 +250,24 @@ export const groupSessions = pgTable(
     index('group_sessions_to_close')
       .on(t.endsAt)
       .where(sql`${t.attendanceClosedAt} is null`),
+    foreignKey({
+      name: 'group_sessions_makeup_fk',
+      columns: [t.makeupForId, t.workspaceId],
+      foreignColumns: [t.id, t.workspaceId],
+    }).onDelete('restrict'),
+    // One make-up at a time for a cancelled session.
+    uniqueIndex('group_sessions_one_makeup')
+      .on(t.makeupForId)
+      .where(sql`${t.makeupForId} is not null and ${t.cancelledAt} is null`),
+    index('group_sessions_cancelled_by')
+      .on(t.cancelledByUserId)
+      .where(sql`${t.cancelledByUserId} is not null`),
+    check(
+      'group_sessions_cancelled',
+      sql`(${t.cancelledAt} is null) = (${t.cancelledByUserId} is null)
+        and (${t.cancelReason} is null or ${t.cancelledAt} is not null)`,
+    ),
+    check('group_sessions_makeup', sql`(${t.kind} = 'MAKEUP') = (${t.makeupForId} is not null)`),
     check('group_sessions_time', sql`${t.endsAt} > ${t.startsAt}`),
     check(
       'group_sessions_live_times',

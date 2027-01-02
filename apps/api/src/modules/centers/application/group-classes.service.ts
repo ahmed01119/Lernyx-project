@@ -271,6 +271,8 @@ export class GroupClassesService {
   ): Promise<SessionOfGroup> {
     const found = await this.load(tx, member, id, lock);
     if (!mayHost(member, found)) throw new AppError('PERMISSION_DENIED', HttpStatus.FORBIDDEN);
+    // A cancelled session is never opened (M5.7).
+    if (found.session.cancelledAt) throw new AppError('SESSION_CANCELLED', HttpStatus.CONFLICT);
     return found;
   }
 

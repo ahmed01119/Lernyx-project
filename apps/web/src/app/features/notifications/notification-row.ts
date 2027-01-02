@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import type { NotificationItem, NotificationKind } from '@edu/shared';
+import { CAIRO_DATE_TIME } from '../../core/i18n/cairo-time';
 import { LanguageService } from '../../core/i18n/language.service';
 import { relativeTime } from '../../core/i18n/relative-time';
 import { NATIVE_APP } from '../../core/native/native-app';
@@ -59,6 +60,10 @@ const ICONS: Record<NotificationKind, IconName> = {
   COMPLAINT_ESCALATED: 'flag',
   COMPLAINT_PLATFORM_REPLIED: 'chat',
   COMPLAINT_PLATFORM_CLOSED: 'check',
+  SESSION_CANCELLED: 'close',
+  SESSION_RESTORED: 'calendar',
+  SESSION_MAKEUP: 'calendar',
+  SESSION_EXTRA: 'plus',
 };
 
 /** Kinds that fold while unread: their sentence has a plural form per count. */
@@ -75,6 +80,15 @@ const COUNTED = new Set<NotificationKind>([
 
 /** Dates in the words (`endsOn`, a session's `day`) are calendar days. */
 const DATE_PARAMS = ['endsOn', 'day'];
+/** A session's `at` is a day and a time in Cairo (M5.7). */
+const DATE_TIME_PARAMS = ['at'];
+/** Session changes add their reason and room in sentences of their own, when there are any. */
+const SESSION_CHANGES = new Set<NotificationKind>([
+  'SESSION_CANCELLED',
+  'SESSION_RESTORED',
+  'SESSION_MAKEUP',
+  'SESSION_EXTRA',
+]);
 
 /**
  * One notification: what happened in a title and a sentence, and how long ago. Words are
@@ -122,7 +136,9 @@ export class NotificationRow {
       // Isolated, so an Arabic title keeps its order inside an English sentence and back.
       params[k] = DATE_PARAMS.includes(k)
         ? this.language.formatDate(String(v))
-        : `\u2068${v}\u2069`;
+        : DATE_TIME_PARAMS.includes(k)
+          ? this.language.formatDate(String(v), CAIRO_DATE_TIME)
+          : `\u2068${v}\u2069`;
     }
     params['n'] = this.language.formatNumber(count);
     // The phone app says what opened, not that a payment was accepted (D124).
@@ -137,6 +153,10 @@ export class NotificationRow {
     // A picture has no name to say.
     if (kind === 'FILE_INFECTED' && !params['file']) body = t('picture');
     if (params['endsOn']) body += ' ' + t('until');
+    if (SESSION_CHANGES.has(kind)) {
+      if (params['reason']) body += ' ' + t('reason');
+      if (params['room']) body += ' ' + t('room');
+    }
     return { title: t('title'), body };
   });
 

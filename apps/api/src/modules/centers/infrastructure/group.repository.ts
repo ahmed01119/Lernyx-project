@@ -14,10 +14,12 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { LIVE_LIMITS } from '@edu/shared';
+import { LIVE_LIMITS, SESSION_CHANGE_LIMITS } from '@edu/shared';
 import type { Tx } from '../../../database/database.service.js';
 import {
   branches,
+  centerStudents,
+  groupEnrollments,
   type GroupSessionRow,
   groupSessions,
   type GroupSlotRow,
@@ -79,6 +81,8 @@ export interface TimetableRow {
   mode: StudyGroupRow['mode'];
   startsAt: Date;
   endsAt: Date;
+  kind: GroupSessionRow['kind'];
+  cancelled: boolean;
 }
 
 /** A center's groups, their weekly slots and sessions (M5.3). Runs in the caller's transaction. */
@@ -189,12 +193,114 @@ export class GroupRepository {
       delete from group_sessions s
       where s.group_id = ${groupId} and s.starts_at > now() and s.live_opened_at is null
         and not exists (select 1 from attendance_records a where a.session_id = s.id)
+        -- A cancelled one stays, so the slots never make it again (M5.7); a make-up or an added
+        -- one stays while the group is open.
+        and s.cancelled_at is null
+        and (s.kind = 'REGULAR' or exists (
+          select 1 from study_groups g where g.id = s.group_id and g.archived_at is not null))
         and not exists (
           select 1 from (${planned(groupId)}) p
           where p.starts_at = s.starts_at and p.ends_at = s.ends_at
             and p.teacher_user_id = s.teacher_user_id
             and p.room_id is not distinct from s.room_id
         )`);
+  }
+
+  /**
+   * For these sessions (M5.7): the live make-up of each cancelled one, and when the session each
+   * make-up replaces was.
+   */
+  async makeupLinks(tx: Tx, sessions: GroupSessionRow[]) {
+    const makeups = new Map<string, { id: string; startsAt: string }>();
+    const origins = new Map<string, { startsAt: string }>();
+    const cancelled = sessions.filter((s) => s.cancelledAt).map((s) => s.id);
+    const replaced = sessions.flatMap((s) => (s.makeupForId ? [s.makeupForId] : []));
+    if (cancelled.length) {
+      const rows = await tx
+        .select({
+          id: groupSessions.id,
+          for: groupSessions.makeupForId,
+          at: groupSessions.startsAt,
+        })
+        .from(groupSessions)
+        .where(
+          and(inArray(groupSessions.makeupForId, cancelled), isNull(groupSessions.cancelledAt)),
+        );
+      for (const r of rows) makeups.set(r.for!, { id: r.id, startsAt: r.at.toISOString() });
+    }
+    if (replaced.length) {
+      const rows = await tx
+        .select({ id: groupSessions.id, at: groupSessions.startsAt })
+        .from(groupSessions)
+        .where(inArray(groupSessions.id, replaced));
+      for (const r of rows) origins.set(r.id, { startsAt: r.at.toISOString() });
+    }
+    return { makeups, origins };
+  }
+
+  /**
+   * For "My groups" (M5.7): each group's kind of next session, and its sessions to come that were
+   * cancelled, the first few, with their make-up.
+   */
+  async studentChanges(tx: Tx, groupIds: string[]) {
+    const next = new Map<string, GroupSessionRow['kind']>();
+    const cancelled = new Map<string, { startsAt: string; makeupAt: string | null }[]>();
+    if (!groupIds.length) return { next, cancelled };
+    const ids = sql.join(
+      groupIds.map((g) => sql`${g}::uuid`),
+      sql`, `,
+    );
+    const kinds = await tx.execute<{ group_id: string; kind: GroupSessionRow['kind'] }>(sql`
+      select distinct on (group_id) group_id, kind from group_sessions
+      where group_id in (${ids}) and starts_at > now() and cancelled_at is null
+      order by group_id, starts_at`);
+    for (const r of kinds.rows) next.set(r.group_id, r.kind);
+    const rows = await tx.execute<{
+      group_id: string;
+      starts_at: Date;
+      makeup_at: Date | null;
+    }>(sql`
+      select s.group_id, s.starts_at, m.starts_at as makeup_at
+      from group_sessions s
+      left join group_sessions m on m.makeup_for_id = s.id and m.cancelled_at is null
+      where s.group_id in (${ids}) and s.starts_at > now() and s.cancelled_at is not null
+      order by s.starts_at`);
+    for (const r of rows.rows) {
+      const list = cancelled.get(r.group_id) ?? [];
+      if (list.length >= SESSION_CHANGE_LIMITS.shownCancelled) continue;
+      list.push({
+        startsAt: new Date(r.starts_at).toISOString(),
+        makeupAt: r.makeup_at ? new Date(r.makeup_at).toISOString() : null,
+      });
+      cancelled.set(r.group_id, list);
+    }
+    return { next, cancelled };
+  }
+
+  /** The group's students now without an account: a change reaches them by phone only. */
+  async withoutAccount(tx: Tx, groupId: string): Promise<number> {
+    const [row] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(groupEnrollments)
+      .innerJoin(centerStudents, eq(centerStudents.id, groupEnrollments.studentId))
+      .where(
+        and(
+          eq(groupEnrollments.groupId, groupId),
+          eq(groupEnrollments.status, 'ACTIVE'),
+          isNull(centerStudents.userId),
+        ),
+      );
+    return row?.n ?? 0;
+  }
+
+  /** Make-ups and added sessions to come follow the group's teacher when it changes (M5.7). */
+  async followTeacher(tx: Tx, groupId: string): Promise<void> {
+    await tx.execute(sql`
+      update group_sessions s set teacher_user_id = g.teacher_user_id
+      from study_groups g
+      where g.id = s.group_id and s.group_id = ${groupId} and s.kind <> 'REGULAR'
+        and s.starts_at > now() and s.cancelled_at is null and s.live_opened_at is null
+        and s.teacher_user_id <> g.teacher_user_id`);
   }
 
   /**
@@ -211,7 +317,8 @@ export class GroupRepository {
       select case when e.room_id = p.room_id then 'ROOM' else 'TEACHER' end as kind,
              g.name as group_name, e.starts_at
       from planned p
-      join group_sessions e on e.group_id <> ${groupId}
+      join group_sessions e on (e.group_id <> ${groupId} or e.kind <> 'REGULAR')
+        and e.cancelled_at is null
         and tstzrange(e.starts_at, e.ends_at) && tstzrange(p.starts_at, p.ends_at)
         and (e.room_id = p.room_id or e.teacher_user_id = p.teacher_user_id)
       join study_groups g on g.id = e.group_id
@@ -283,7 +390,13 @@ export class GroupRepository {
     const [row] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(groupSessions)
-      .where(and(eq(groupSessions.groupId, groupId), gt(groupSessions.startsAt, sql`now()`)));
+      .where(
+        and(
+          eq(groupSessions.groupId, groupId),
+          gt(groupSessions.startsAt, sql`now()`),
+          isNull(groupSessions.cancelledAt),
+        ),
+      );
     return row?.n ?? 0;
   }
 
@@ -292,7 +405,13 @@ export class GroupRepository {
     const rows = await tx
       .select({ groupId: groupSessions.groupId, at: min(groupSessions.startsAt) })
       .from(groupSessions)
-      .where(and(inArray(groupSessions.groupId, groupIds), gt(groupSessions.startsAt, sql`now()`)))
+      .where(
+        and(
+          inArray(groupSessions.groupId, groupIds),
+          gt(groupSessions.startsAt, sql`now()`),
+          isNull(groupSessions.cancelledAt),
+        ),
+      )
       .groupBy(groupSessions.groupId);
     return new Map(rows.filter((r) => r.at).map((r) => [r.groupId, r.at as Date]));
   }
@@ -332,6 +451,8 @@ export class GroupRepository {
         mode: studyGroups.mode,
         startsAt: groupSessions.startsAt,
         endsAt: groupSessions.endsAt,
+        kind: groupSessions.kind,
+        cancelled: sql<boolean>`${groupSessions.cancelledAt} is not null`,
       })
       .from(groupSessions)
       .innerJoin(studyGroups, eq(studyGroups.id, groupSessions.groupId))

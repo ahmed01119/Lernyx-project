@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # Opens a built iPhone app in a simulator, on a Mac, and walks through it (host.mjs):
-#   iphone.sh <App.app> <folder for pictures and logs> <folder of server.sh>
+#   iphone.sh <App.app> <folder for pictures and logs> <folder of server.sh> <file of simulator.sh>
 set -euo pipefail
 app=$1
 out=$2
 server=$3
+phone_file=$4
 id=app.lernova.mobile
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 
-phone=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-found = [(r, d["udid"]) for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r
-         for d in ds if d["name"].startswith("iPhone 1")]
-print(max(found)[1])')
-xcrun simctl bootstatus "$phone" -b | tail -1
+for _ in $(seq 150); do
+  [ -s "$phone_file" ] && break
+  sleep 2
+done
+[ -s "$phone_file" ] || { echo "The simulator did not start." >&2; exit 1; }
+phone=$(cat "$phone_file")
 trap 'xcrun simctl shutdown "$phone"' EXIT
 xcrun simctl install "$phone" "$app"
 

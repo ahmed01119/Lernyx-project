@@ -6,7 +6,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { availableParallelism, loadavg, tmpdir } from 'node:os';
+import { loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const [platform, shots] = process.argv.slice(2);
@@ -333,30 +333,17 @@ async function seed(video) {
 
 // --- The walk
 
-/** A Mac of GitHub is busy for a while after it starts a simulator; the app is not timed in that. */
-async function calm(seconds) {
-  const from = Date.now();
-  const before = loadavg()[0];
-  while (loadavg()[0] > availableParallelism() && Date.now() - from < seconds * 1000) {
-    await wait(2000);
-  }
-  const waited = Math.round((Date.now() - from) / 1000);
-  console.log(`Load ${before.toFixed(1)}, after ${waited} s ${loadavg()[0].toFixed(1)}.`);
-}
-
 signal('trouble').promise.catch(() => undefined);
 try {
   await db.connect();
   plan = await seed(readFileSync(join(import.meta.dirname, 'lesson.mp4')));
-  await calm(90);
-  console.log('Opening the app.');
+  console.log(`Opening the app. Load of this computer: ${loadavg()[0].toFixed(0)}.`);
 
   phone.ready();
   phone.start();
   await within(signal('end-1').promise, 420, 'the walk');
   // The class is over; what it took goes to the phone.
   teacher?.kill();
-  await calm(60);
   phone.start();
   await within(signal('end-2').promise, 240, 'the second start');
 } catch (e) {

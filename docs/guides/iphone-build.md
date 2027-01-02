@@ -8,6 +8,7 @@ The iPhone app is the same pages as Android's (requirements 10.81). Apple lets i
 
 Then it walks through the app in a simulator (`apps/mobile/walk`), against a new server of its own on the same Mac:
 
+- `simulator.sh` starts the simulator, before the app is built: a new one keeps the Mac busy for minutes.
 - `server.sh` starts PostgreSQL, Redis, LiveKit and the API.
 - `host.mjs` makes a teacher with a course, a book and a class that is on, and a student who has them; it also takes the pictures.
 - `page.js` runs inside the app: it signs the student in, opens the pages, plays the lesson's video, and joins the class and speaks. Then the app is started again, and must still be signed in. `inject.mjs` puts it into the copied pages of that build only.
